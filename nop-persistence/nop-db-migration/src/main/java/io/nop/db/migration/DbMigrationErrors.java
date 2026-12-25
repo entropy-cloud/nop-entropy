@@ -1038,4 +1038,57 @@ public interface DbMigrationErrors {
         "nop.err.db-migration.fake-dry-run-conflict",
         "migrate --fake and migrate --dry-run are mutually exclusive: a fake run writes one "
             + "ledger row while a dry-run writes nothing");
+
+    String ARG_OLD_TABLE_NAME = "oldTableName";
+    String ARG_NEW_TABLE_NAME = "newTableName";
+    String ARG_CHANGE_KIND = "changeKind";
+    String ARG_ASPECT = "aspect";
+
+    /**
+     * The schema diff detected that a table changed its name while keeping its structure.
+     * Automatic rename judgement is not supported (an author-written {@code renameTable}
+     * change is required); producing drop+create instead is forbidden because it loses data.
+     * The old and the new table name are always carried.
+     */
+    ErrorCode ERR_DB_MIGRATION_SCHEMA_DIFF_TABLE_RENAME = ErrorCode.define(
+        "nop.err.db-migration.schema-diff-table-rename",
+        "UNSUPPORTED_TABLE_RENAME: table [{oldTableName}] appears to have been renamed to "
+            + "[{newTableName}]; semantic diff does not judge table renames automatically. "
+            + "Author a renameTable change manually instead (drop+create is not produced)",
+        ARG_OLD_TABLE_NAME, ARG_NEW_TABLE_NAME);
+
+    /**
+     * The schema diff detected a model difference whose change kind cannot be expressed by
+     * the migration model (for example foreign key or sequence differences). It is a typed
+     * rejection or an explicit report entry, never a silent drop and never an escape-hatch
+     * SQL change in disguise.
+     */
+    ErrorCode ERR_DB_MIGRATION_SCHEMA_DIFF_UNSUPPORTED_CHANGE = ErrorCode.define(
+        "nop.err.db-migration.schema-diff-unsupported-change",
+        "The schema diff detected a [{changeKind}] difference that the migration model cannot "
+            + "express: {detail}",
+        ARG_CHANGE_KIND, ARG_DETAIL);
+
+    /**
+     * The schema diff input is not usable: a model cannot be loaded, the two models declare
+     * different querySpaces, or the requested aspect filter names an unknown aspect. It is a
+     * typed failure; the provider never returns a partial result without diagnostics.
+     */
+    ErrorCode ERR_DB_MIGRATION_SCHEMA_DIFF_INPUT_INVALID = ErrorCode.define(
+        "nop.err.db-migration.schema-diff-input-invalid",
+        "The schema diff input is invalid: {detail}",
+        ARG_DETAIL);
+
+    /**
+     * A schema meta lookup failed in a way that is neither "aspect not available in this
+     * dialect" nor "value unknown": the provider implementation itself is broken or the
+     * querySpace/table coordinates are invalid. Distinguishable from
+     * {@code not-available}/{@code unknown} three-value results so callers never mistake a
+     * broken provider for absent metadata.
+     */
+    ErrorCode ERR_DB_MIGRATION_SCHEMA_META_LOOKUP_FAILED = ErrorCode.define(
+        "nop.err.db-migration.schema-meta-lookup-failed",
+        "The schema meta lookup of aspect [{aspect}] on table [{tableName}] in querySpace "
+            + "[{querySpace}] failed: {detail}",
+        ARG_ASPECT, ARG_TABLE_NAME, ARG_QUERY_SPACE, ARG_DETAIL);
 }

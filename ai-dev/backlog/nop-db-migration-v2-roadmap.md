@@ -47,7 +47,7 @@
 - **WI16** 方言能力面清理：消灭名字分支、补齐能力位、不支持能力响亮失败: `done`
 - **WI17** 多库验证：渲染金样 + 能力一致性 + docker 真库矩阵 + CI: `done`
 - **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、ORM 执行路径（`eqlCheck` 由 WI12 交付，本 WI 共享同一 EQL seam）: `done`
-- **WI19** 模型驱动闭环：diff SPI + CLI `generate` + 漂移检查器 + “生成→执行→再 diff 为空”端到端: `todo`
+- **WI19** 模型驱动闭环：diff SPI + CLI `generate` + 漂移检查器 + “生成→执行→再 diff 为空”端到端: `planned`
 - **WI20** 可观测性与审计：事件 SPI、指标、日志字段、危险操作审计: `todo`
 - **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `todo`
 - **WI22** 加固与收口：性能、安全审查、多 querySpace、全量回归、独立 closure audit: `todo`
@@ -343,7 +343,7 @@ flowchart TD
 #### WI19 — 模型驱动闭环
 
 - `ISchemaDiffProvider`（语义 diff，用于 `generate`）/ `ISchemaMetaProvider`（元数据，用于诊断、显式回滚与修复）两个 SPI；CLI 层组合 `OrmDbDiffer`；`generate` 子命令。
-- **前置**：`OrmDbDiffer` 当前输出已渲染的 `DiffDdl` 字符串，不是语义变更模型。必须在 nop-dbtool 提供语义差异输出（或确认可无损映射），否则 `generate` 不得以“SQL 逃生舱迁移”冒充模型驱动生成。
+- **前置（lead 2026-12-25 修订，裁定 (b)）**：语义差异输出可由 nop-dbtool 提供，或在消费侧（CLI 组合）基于结构化模型级 diff（`OrmModelDiffer`/`IDiffValue` 非渲染中间层）实现语义变更投影（G-7(a) 意图等价）。`DiffDdl` 渲染字符串不可无损映射（plan 2681 D1(c) 拒绝证据），`generate` 不得以「SQL 逃生舱迁移」冒充模型驱动生成。
 - 端到端：ORM 模型变更 → diff → 迁移文件 → migrate → 再 diff 为空。
 - 出口：端到端脚本可复现；生成文件符合 `migration.xdef`；拒绝 drop 的约束保持。
 - 条件式 Protected：若改 `nop-dbtool` 公共 API 则 plan-first。

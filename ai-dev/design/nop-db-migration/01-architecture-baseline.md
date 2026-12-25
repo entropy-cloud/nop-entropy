@@ -305,8 +305,10 @@ flowchart LR
     DBM --> CORE[nop-core / nop-xlang]
     DBM -. SPI .-> DIFFSPI[ISchemaDiffProvider]
     DBM -. SPI .-> METASPI[ISchemaMetaProvider]
-    CLI -. 实现 .-> DIFFSPI
-    CLI -. 实现 .-> METASPI
+    DBM -. 默认实现 .-> DIFFSPI
+    DBM -. H2 回读实现 .-> METASPI
+    CLI -. 装配 .-> DIFFSPI
+    CLI -. 装配 .-> METASPI
     CLI --> DBT[nop-dbtool-core]
     DBM -. gen 作者辅助 .-> DBT
     DBM --> LOCKAPI[nop-commons lock API]
@@ -317,7 +319,28 @@ flowchart LR
 - **`nop-dbtool` 的实际边界**：引擎运行时（core / executor / ledger / lock）不依赖 `nop-dbtool-core`，diff 经 `ISchemaDiffProvider` / `ISchemaMetaProvider` SPI 由 CLI 层组合；但 `gen` 作者辅助包（迁移文件生成）当前编译依赖 `nop-dbtool-core`（`io.nop.dbtool.core.diff.*`）。该依赖的最终拆分归 CLI/工具层，核心引擎不因“模型驱动生成”反向依赖工具模块。
 - CLI 层已有 `nop-dbtool-core` 与 `nop-db-migration` 两侧依赖，是组合 `generate` 的正确位置。
 - **平台契约扩展是显式交付物，不是“现成复用”**：nop-orm 的最小 DDL 输入模型与缺失 xlib 标签、`dialect.xdef` 的迁移能力位、以及必要时的 nop-dao 元数据 SPI，都要在 roadmap 中单独立项并承担回归面。
-- 两个可选 SPI 的职责必须分开：`ISchemaDiffProvider` 输出**语义差异模型**（用于 `generate`），不是已渲染的 DDL 字符串；`ISchemaMetaProvider` 提供索引/视图/外键/列细节等元数据（用于诊断、显式回滚与 `repair --compensate`）。二者都不驱动自动失败补偿。若 nop-dbtool 无法提供语义输出，`generate` 保持门禁状态，不退回“把 DDL 字符串塞进迁移文件”。
+- 两个 SPI 的职责必须分开：`ISchemaDiffProvider` 输出**语义差异模型**（用于 `generate`），不是已渲染的 DDL 字符串；`ISchemaMetaProvider` 提供索引/视图/外键/列细节等元数据（用于诊断、显式回滚与 `repair --compensate`）。二者都不驱动自动失败补偿。语义 diff 的接口与默认实现都在 nop-db-migration（实现侧基于 nop-dbtool 的结构化模型级 diff 中间层投影语义变更，nop-dbtool 保持渲染器角色、公共 API 不变），CLI 只做装配与选项映射，不承载 diff 逻辑。
+
+### SPI 契约：`ISchemaDiffProvider` / `ISchemaMetaProvider`
+
+接口定义于 nop-db-migration（`io.nop.db.migration.api`），与默认实现同模块；CLI 层只装配。
+
+**`ISchemaDiffProvider`**（输入/输出/失败语义）：
+
+- 输入：旧 ORM 模型 + 新 ORM 模型（首版仅双模型 diff）；方言上下文由调用方传入，渲染不发生在 SPI 内。
+- 输出：迁移模型语义 change 列表（`DbChangeModel` 域），限定 10 种可自动生成的结构变更 `createTable/dropTable/renameColumn/addColumn/dropColumn/alterColumn/createIndex/dropIndex/createView/dropView`；每个 change 携带逻辑表/列/索引名、列完整定义（类型/size/decimalDigits/nullable/default/主键标记）、querySpace 与 diff 诊断（rename 判定依据、`propIdSetChanged`/`suspiciousMassRename` 旗标透传）。`renameTable` 可被迁移模型表达（作者手写），但语义 diff 不自动判定。
+- aspect-filter：支持按方面清单过滤比较范围（缺省全方面）；受限投影比较（如漂移检查对库侧回读模型）以受限方面清单调用。
+- 判定边界：表级 rename 不自动判定——检测到「仅名字变、结构同」即类型化失败 `UNSUPPORTED_TABLE_RENAME`（列出新旧表名，提示手写 `renameTable`），永不产出 drop+create；列级 rename 沿用列名 pairing 证据，不可判定时产出 add+drop 并附诊断，不静默猜测；foreignKey/sequence/独立 uniqueKey 因迁移模型无对应 change 类型，按显式策略类型化拒绝或报告（fail 缺省 / report 半成品可见），永不静默丢弃、永不以 `sql`/`customChange` 逃生舱冒充。
+- 首版默认实现的输入可见面（2026-12-25 实现裁定，`diff/DefaultSchemaDiffProvider`）：结构化投影以 nop-dbtool `OrmModelDiffer` 的实体级 diff（columns/uniqueKeys/indexes）为基底，因此 (a) `OrmModel` 不携带视图清单，`createView`/`dropView` 不在双模型 diff 的自动判定范围内（视图归作者手写或后续引入视图清单输入再扩）；(b) 结构化 diff 可见的超界类为 `uniqueKey`（幸存表上的唯一键增删改；新建表可内联一枚 uniqueConstraint），foreignKey/sequence 不在 `OrmModel` 结构化 diff 可见面内，待库侧投影（Phase 4）出现相应差异再按同一超界策略处理。
+- aspect-filter 词表归 `SchemaDiffAspects`（tables/columns/columnTypes/nullability/defaults/indexes/uniqueKeys；空集=全方面，未知方面名类型化失败）；漂移检查的可恢复方面清单由该词表的子集表达。
+- 失败语义：模型不可加载、两侧 querySpace 不一致、未知方面名 → 类型化错误；实现必须类型化失败，**不得返回空结果冒充“无差异”**。
+
+**`ISchemaMetaProvider`**（三值语义）：
+
+- 职责：仅为诊断输出、显式 `rollback` 与 `repair --compensate` 补齐元数据，不改变自动状态迁移/自动补偿判定。
+- 输出：表存在性、列级 nullable/default/precision/scale/comment/PK 成员标记、索引（唯一性/列序/方法）、视图定义可用性、外键引用。每个方面一律三值：available / not-available（方言不支持探测）/ unknown；缺失绝不静默当「无」处理。
+- 探测通道：全部经平台 JDBC 模板/数据集元数据与方言设施，零裸 JDBC。探测通道本身失败或坐标非法是类型化错误，与三值结果可区分。
+- 首版实现：H2 `information_schema` 回读；未被任何闭环消费的方法允许 not-available 常量实现并在实现 javadoc 显式声明（三值语义保证可见、非静默）。生产装配（非测试实现注入）在真实消费方出现前保持缺省不注入。
 - 渲染器、账本、执行器与锁都是**每 querySpace 一个子图**：不同 querySpace 可能是不同方言，禁止共享带方言状态的单例。
 - 单 Maven 模块、分层包（`api` / `model` / `core` / `ledger` / `render` / `executor` / `precondition`）优先；在没有独立消费方之前不拆模块。
 

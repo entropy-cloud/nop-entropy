@@ -54,6 +54,7 @@ class TestModulePackageBoundaries {
             "api->core", "api->ledger", "api->model",
             "core-><root>", "core->api", "core->entity", "core->executor", "core->ledger",
             "core->model", "core->precondition", "core->render",
+            "diff-><root>", "diff->api", "diff->executor", "diff->model",
             "executor-><root>", "executor->api", "executor->core", "executor->model",
             "executor->render", "executor->sdk",
             "gen->executor", "gen->model",
@@ -71,7 +72,9 @@ class TestModulePackageBoundaries {
             "api", Set.of("render", "executor", "initialize", "gen"),
             "sdk", Set.of("render", "executor", "ledger"),
             "precondition", Set.of("render", "executor", "ledger"),
-            "gen", Set.of("core", "ledger", "render"));
+            "gen", Set.of("core", "ledger", "render"),
+            "diff", Set.of("core", "ledger", "render", "precondition", "sdk",
+                "initialize", "entity", "gen"));
 
     @Test
     void testHardRulesAndEdgeRatchet() throws Exception {
