@@ -222,7 +222,17 @@ public final class JUnitForkExecutor {
         }
         cp.add(launcherJar.toString());
         cp.add(nopIbClasses.toString());
-        cmd.add(String.join(java.io.File.pathSeparator, cp));
+        // surefire parity (2026-12-26 fix): surefire injects this property into
+        // the forked JVM; tests that spawn a child JVM with the real test
+        // classpath (nop-db-migration two-process crash-recovery/lock tests)
+        // read it and failed 9/9 with "surefire.test.class.path is not set"
+        // under the ib fast path while passing under real Maven surefire.
+        // NOTE: "-cp" was already appended at the head of the command, so the
+        // property must be inserted directly BEFORE it — anything after "-cp"
+        // is consumed as its value by the java launcher.
+        String cpString = String.join(java.io.File.pathSeparator, cp);
+        cmd.add(cmd.size() - 1, "-Dsurefire.test.class.path=" + cpString);
+        cmd.add(cpString);
         cmd.add(IbJUnitRunner.class.getName());
         cmd.add(resultFile.toAbsolutePath().toString());
         cmd.addAll(testClasses);

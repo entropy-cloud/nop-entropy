@@ -836,9 +836,13 @@ public final class JUnitWorkerPool {
         }
         cp.add(launcherJar.toString());
         cp.add(runnerClasses.toString());
+        // surefire parity (2026-12-26 fix): same property injection as the
+        // single-fork executor — see JUnitForkExecutor.
+        String cpString = String.join(java.io.File.pathSeparator, cp);
 
         List<String> cmd = new ArrayList<>();
         cmd.add(javaHomeBin("java"));
+        cmd.add("-Dsurefire.test.class.path=" + cpString);
         String argLine = module.getSurefireArgLine();
         if (argLine != null && !argLine.isBlank()) {
             for (String token : JUnitForkExecutor.tokenizeArgLine(argLine)) {
@@ -879,7 +883,7 @@ public final class JUnitWorkerPool {
         if (module.getSurefireGroups() != null)
             cmd.add("-Dnop.ib.includeTags=" + module.getSurefireGroups());
         cmd.add("-cp");
-        cmd.add(String.join(java.io.File.pathSeparator, cp));
+        cmd.add(cpString);
         cmd.add(IbJUnitRunner.class.getName());
         cmd.add("--worker");
         cmd.add(String.join(",", resetters));
