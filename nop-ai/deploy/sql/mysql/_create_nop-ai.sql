@@ -116,6 +116,25 @@ CREATE TABLE nop_ai_user_account(
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
 create unique index uk_nop_ai_user_account on nop_ai_user_account (USER_ID,PROVIDER,MODEL_CLASS,MODEL) ;
+CREATE TABLE nop_ai_usage_aggregate(
+  ID VARCHAR(36) NOT NULL    COMMENT '主键',
+  USER_ID VARCHAR(64) NOT NULL    COMMENT '用户ID',
+  ACCOUNT_KEY VARCHAR(128) NOT NULL    COMMENT '账号键',
+  MODEL VARCHAR(100) NOT NULL    COMMENT '模型名',
+  WINDOW_START DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)  NOT NULL    COMMENT '窗口起始',
+  PROMPT_TOKENS BIGINT NOT NULL    COMMENT 'Prompt Tokens',
+  COMPLETION_TOKENS BIGINT NOT NULL    COMMENT 'Completion Tokens',
+  TOTAL_TOKENS BIGINT NOT NULL    COMMENT 'Total Tokens',
+  REQUEST_COUNT BIGINT NOT NULL    COMMENT '请求次数',
+  VERSION INTEGER NOT NULL    COMMENT '数据版本',
+  CREATED_BY VARCHAR(50) NOT NULL    COMMENT '创建人',
+  CREATE_TIME DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)  NOT NULL    COMMENT '创建时间',
+  UPDATED_BY VARCHAR(50) NOT NULL    COMMENT '修改人',
+  UPDATE_TIME DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)  NOT NULL    COMMENT '修改时间',
+  constraint PK_nop_ai_usage_aggregate primary key (ID)
+)CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
+
+create unique index uk_nop_ai_usage_aggregate on nop_ai_usage_aggregate (USER_ID,ACCOUNT_KEY,MODEL,WINDOW_START) ;
 CREATE TABLE nop_ai_project_config(
   ID VARCHAR(36) NOT NULL    COMMENT '主键',
   PROJECT_ID VARCHAR(36) NOT NULL    COMMENT '项目ID',
@@ -419,6 +438,8 @@ CREATE TABLE nop_ai_test_result(
    ALTER TABLE nop_ai_gateway_token COMMENT '网关虚拟key';
                 
    ALTER TABLE nop_ai_user_account COMMENT '用户后端账号绑定';
+                
+   ALTER TABLE nop_ai_usage_aggregate COMMENT 'AI用量聚合';
                 
    ALTER TABLE nop_ai_project_config COMMENT '项目配置';
                 

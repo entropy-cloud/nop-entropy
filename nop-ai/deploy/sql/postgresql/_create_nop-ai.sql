@@ -116,6 +116,25 @@ CREATE TABLE nop_ai_user_account(
 );
 
 create unique index uk_nop_ai_user_account on nop_ai_user_account (user_id,provider,model_class,model) ;
+CREATE TABLE nop_ai_usage_aggregate(
+  id VARCHAR(36) NOT NULL ,
+  user_id VARCHAR(64) NOT NULL ,
+  account_key VARCHAR(128) NOT NULL ,
+  model VARCHAR(100) NOT NULL ,
+  window_start TIMESTAMP NOT NULL ,
+  prompt_tokens INT8 NOT NULL ,
+  completion_tokens INT8 NOT NULL ,
+  total_tokens INT8 NOT NULL ,
+  request_count INT8 NOT NULL ,
+  version INT4 NOT NULL ,
+  created_by VARCHAR(50) NOT NULL ,
+  create_time TIMESTAMP NOT NULL ,
+  updated_by VARCHAR(50) NOT NULL ,
+  update_time TIMESTAMP NOT NULL ,
+  constraint PK_nop_ai_usage_aggregate primary key (id)
+);
+
+create unique index uk_nop_ai_usage_aggregate on nop_ai_usage_aggregate (user_id,account_key,model,window_start) ;
 CREATE TABLE nop_ai_project_config(
   id VARCHAR(36) NOT NULL ,
   project_id VARCHAR(36) NOT NULL ,
@@ -589,6 +608,36 @@ CREATE TABLE nop_ai_test_result(
       COMMENT ON COLUMN nop_ai_user_account.updated_by IS '修改人';
                     
       COMMENT ON COLUMN nop_ai_user_account.update_time IS '修改时间';
+                    
+      COMMENT ON TABLE nop_ai_usage_aggregate IS 'AI用量聚合';
+                
+      COMMENT ON COLUMN nop_ai_usage_aggregate.id IS '主键';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.user_id IS '用户ID';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.account_key IS '账号键';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.model IS '模型名';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.window_start IS '窗口起始';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.prompt_tokens IS 'Prompt Tokens';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.completion_tokens IS 'Completion Tokens';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.total_tokens IS 'Total Tokens';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.request_count IS '请求次数';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.version IS '数据版本';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.created_by IS '创建人';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.create_time IS '创建时间';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.updated_by IS '修改人';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.update_time IS '修改时间';
                     
       COMMENT ON TABLE nop_ai_project_config IS '项目配置';
                 
