@@ -43,6 +43,16 @@ public interface IColumnModel extends IEntityPropModel {
 
     boolean isPrimary();
 
+    /**
+     * WI15 plan 2677：DDL 模板（{@code ddl.xlib} 的 {@code ColAutoIncrementDef}）
+     * 对所有列模型统一读取自增标记。ORM 声明面（{@code IColumnModel}）不携带
+     * 自增属性，恒为 {@code false}；迁移侧列声明经最小输入模型
+     * {@code DdlColumnDef} 携带。
+     */
+    default boolean isAutoIncrement() {
+        return false;
+    }
+
     StdSqlType getStdSqlType();
 
     String getDefaultValue();
