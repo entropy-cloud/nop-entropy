@@ -1,7 +1,8 @@
 # 2670 nop-jar-patch Wave 10 更名 nop-artifact-patch（含 v2 线格式写出收口）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-25
+> Completed: 2026-12-25
 > Source: [roadmap Wave 10 header 与 WI65-68、WI58 裁定](../backlog/nop-artifact-patch-roadmap.md)、[设计 §9.3.1/§4.6](../design/nop-artifact-patch/nop-artifact-patch-design.md)、[v2 schema](../design/nop-artifact-patch/nop-artifact-patch-manifest-v2.schema.json)、[nop-refactor 模块文档](../../docs-for-ai/03-modules/nop-refactor.md)
 > Related: [2669 wave9](2669-nop-jar-patch-wave9-recursive-containers-streaming.md)（v2 读侧裁定与 watch-only follow-up 承接源）、[2664 wave1](2664-nop-jar-patch-wave1-identity-kernel.md)
 > 执行工具裁定（Wave 10 header，强制）：Java 类型/符号重命名必须经 nop-refactor rename（`nop-cli refactor rename preview|apply --symbol <fqn> --new-name <id> [--language java] <files...>`），包名/字符串/规则化机械改写经 nop-refactor rewrite（`nop-refactor preview|apply --rules <prefix> <files...>`，或 GraphQL `Refactor__previewRewrite|applyRewrite`）；每次 apply 保存 `RefactorResult` 的 `diff` 与 `verification`（`parseOk`、`symbolIntact`、`residualDiagnostics`、`nonApplied`）作为重构审计证据。nop-refactor 能力不覆盖的步骤（目录 git mv、pom.xml 坐标、文档移动/链接、README）单独列明并逐项复核；若某步本可由 nop-refactor 完成却手工做了，视为未按本计划执行。
@@ -17,7 +18,7 @@
 - Wave 0-9（WI1-64）全部 `done`，M9 已达成（2026-12-25）；测试基线 core 195（+2 skipped）+ cli 9 = 合计 204 用例全绿（roadmap M9 行的「core 204 + cli 9」系合计口径误写，coordinator 已修正为合计口径）；core 测试类 36 个、cli 测试文件 4 个。
 - **`io.nop.jarpatch`**：模块内 545 处（全部在 `nop-tools/nop-jar-patch/*/src`）；模块外仅 9 处，全部在 `ai-dev/backlog/nop-jar-patch-roadmap.md`、`ai-dev/design/nop-jar-patch/nop-jar-patch-design.md`、历史 plans 2664/2669（历史文本，不回写）。
 - **`nop-jar-patch` 字符串**：全仓 383 处 / 70 个文件；模块内 89 处；设计目录 53 处；`docs-for-ai/` **0 处**（WI48 的 docs-for-ai 模块使用文档从未落地——coordinator 裁定 2026-12-25 将最小使用页 + INDEX 路由纳入本计划 Phase 3，收口该残留）；其余为历史 logs/plans/analysis。
-- **`NJP-` 错误码前缀**：全仓 347 处；core `src/main` 78 处、core `src/test` 17 处、cli 0 处、README 9 处、设计文档 120 处、roadmap 13 处；其余为历史 logs/plans/analysis。代码 SSOT `JarPatchErrors.java` 含 58 个 `NJP-` 码；设计 §9.3.1 注册表与该类双向同步（同任务内必须一起改）。
+- **`NJP-` 错误码前缀**：全仓 347 处；core `src/main` 78 处、core `src/test` 17 处、cli 0 处、README 9 处、设计文档 120 处、roadmap 13 处；其余为历史 logs/plans/analysis。代码 SSOT `JarPatchErrors.java` 含 57 个 `NJP-` 注册码（另有前缀常量 `NJP-`）；设计 §9.3.1 注册表与该类双向同步（同任务内必须一起改）。
 - **线格式 SSOT**：`PatchManifest.java`（core `manifest` 包）`:23 FORMAT = "nop-jar-patch"`、`:26 CURRENT_VERSION = 1`；写侧落点 `PatchCreator.java:805`、`DirPatchCreator.java:397`（`rootM.put("formatVersion", CURRENT_VERSION)`）。读取端已接受 v1|v2（plan 2669 Phase 1），v2 写出未落地（WI58 裁定：随本计划以 `format: "nop-artifact-patch"` 首次写出，不先写旧名 v2）。
 - **`.njp` 扩展名**：全仓 194 处，模块内 160 处（README、CLI usage 文本、javadoc、测试）；代码中未发现对扩展名的强制校验（纯用户面约定，非运行时逻辑）。
 - **CLI**：独立 CLI 主类 `NopJarPatchMain`（cli 模块），`:23 @Command(name = "nop-jar-patch")`；`nop-tools/nop-cli` 中 **无** `CliJarPatchCommand`/`jarpatch` 任何接线（`git grep` 0 命中）——设计 §9.5 的 nop-cli 透传尚未实现（roadmap WI46 明示「nop-cli-core 依赖接线随 Wave 6 nop-cli 集成」仍未做），故 WI66 的「CLI 命令名」仅覆盖独立 CLI，nop-cli 面无既存引用需改名。
@@ -106,7 +107,7 @@ Status: completed
 
 - Item Types: `Feature`
 
-- [x] 错误码前缀 `NJP-` → `NAP-`：`ArtifactPatchErrors`（Phase 1 改名后的代码 SSOT）58 个注册码 + **全部 `NJP-` 字面量产生点**（含注册表之外的 warning 码，如 `PatchVerifier` 的 `NJP-UNSIGNED-PATCH` 及其测试断言 `PatchVerifierTest:74`——以 `git grep -rn 'NJP-' -- 'nop-tools'` 全量清单为准，逐条迁移，不得只按 58 码清单）改前缀；全部抛点/测试断言/模块内 fixtures 同步：fixtures **文件名与内容**的 `NJP-` 前缀（`FixtureSuiteTest` 从文件名前缀推导期望码，文件名与内容必须同批改）；README 9 处；设计 §9.3.1 表格同步（120 处中属于注册表与错误对象示例的活动部分）（执行记录 2026-12-25：迁移前 nop-tools 清单 100 处 → 迁移后 0 处；fixtures 42 个文件 git mv + 内容同批改；设计 §9.3.1/§9.3/§9.4 原地同步）
+- [x] 错误码前缀 `NJP-` → `NAP-`：`ArtifactPatchErrors`（Phase 1 改名后的代码 SSOT）57 个注册码 + **全部 `NJP-` 字面量产生点**（含注册表之外的 warning 码，如 `PatchVerifier` 的 `NJP-UNSIGNED-PATCH` 及其测试断言 `PatchVerifierTest:74`——以 `git grep -rn 'NJP-' -- 'nop-tools'` 全量清单为准，逐条迁移，不得只按 57 码清单）改前缀；全部抛点/测试断言/模块内 fixtures 同步：fixtures **文件名与内容**的 `NJP-` 前缀（`FixtureSuiteTest` 从文件名前缀推导期望码，文件名与内容必须同批改）；README 9 处；设计 §9.3.1 表格同步（120 处中属于注册表与错误对象示例的活动部分）（执行记录 2026-12-25：迁移前 nop-tools 清单 100 处 → 迁移后 0 处；fixtures 42 个文件 git mv + 内容同批改；设计 §9.3.1/§9.3/§9.4 原地同步）
 - [x] manifest format 身份：`PatchManifest.FORMAT` → `"nop-artifact-patch"`；`CURRENT_VERSION` 1 → 2；**写出侧**统一落 `formatVersion: 2` + `format: "nop-artifact-patch"` + op `method` 字段落盘（`PatchCreator`/`DirPatchCreator`/merge 重 diff 输出同源），无任何路径再写 `format: "nop-jar-patch"` 或 v1 清单（执行裁定 2026-12-25：`logicalModel` 写出保持 `nop-jar-logical-v1`——reader 接受 v1|v2 模型且切换模型会使逻辑摘要失效，lead 指令未要求；`MIN_READ_VERSION=1`/`MAX_READ_VERSION=2` 不变）
 - [x] **`stored`→`method` 写出迁移**（review F2）：v2 schema 要求 add/replace/nested 带 `method` 且**禁止** `stored`（`ManifestParser` 双向校验，Phase 1 已落地）——逐写出点把现有 `om.put("stored", true)` 映射为 `om.put("method", "STORED"/"DEFLATED")`（已列点：`PatchCreator` ~735/~862、`DirPatchCreator` ~352 nested 路径、merge 重 diff 同源组装路径）；语义映射：真→`STORED`、省略→`DEFLATED`（add 默认）/目标条目方法（nested，沿用既有 `WriteMethods.decideMethod` 决策）；迁移后 grep 证明写出口无 `put("stored"` 残留（执行补记 2026-12-25：reader v2 分支同步把 `method:"STORED"` 映射回内部 `Op.stored` 标志，修复 v2 补丁 apply 侧方法复现缺口——2669 只做了读校验未做映射）
 - [x] **reader format 名双接受改造**（review F3）：`ManifestParser` `expect(root, "format", FORMAT)` 改为接受名字集合 `{"nop-artifact-patch", "nop-jar-patch"}`（旧名只读兼容，写出恒新名）；集合外名字显式 `NAP-SCHEMA-INVALID`；2669 的 v2 读侧 fixtures（`ok/v2-*`，旧 format 名）与全部 v1 fixtures 借此保持可解析——本项是行为性代码变更，不是常量翻转的副产品（执行裁定 2026-12-25：模块内既有 fixtures 的 `format` 字段内容同批迁移为新名（正例 fixtures 自洽、不再演示旧名可解析）；旧名可解析性改由 `ManifestV2ReadTest`（旧名 v1 构造）与新增 `Wave10IdentityAndV2WriteTest.legacyV1NamedPatchReadsAndApplies`（旧名 v1 端到端 apply）覆盖）
@@ -119,7 +120,7 @@ Status: completed
 Exit Criteria:
 
 - [x] `git grep -rn 'NJP-' -- 'nop-tools/nop-artifact-patch'` 仅剩 v1 兼容读取允许的旧字面量（预期为 0——错误码不做运行时兼容，fixtures 中旧 format 名除外）；`ArtifactPatchErrors` 中全部码为 `NAP-` 前缀（实测 0，含 README 兼容注记改写为不带旧字面量）
-- [x] 设计 §9.3.1 注册表与 `ArtifactPatchErrors` 双向一致（逐码比对，58 码）；§9.4 错误对象示例、§9.3 退出码段同步（逐码：注册表 58 码 + `NAP-RAW-DIGEST-MISMATCH`/`NAP-SIGNATURE-VERIFIED`/`NAP-PINNED`/`NAP-UNSIGNED-PATCH` warning 码与代码字面量一致；SSOT 类名更新为 `io.nop.artifactpatch.core.ArtifactPatchErrors`）
+- [x] 设计 §9.3.1 注册表与 `ArtifactPatchErrors` 双向一致（逐码比对，57 个注册码，集合完全相等）；§9.4 错误对象示例、§9.3 退出码段同步（逐码：注册表 57 码 + `NAP-RAW-DIGEST-MISMATCH`/`NAP-SIGNATURE-VERIFIED`/`NAP-PINNED`/`NAP-UNSIGNED-PATCH` warning 码与代码字面量一致；SSOT 类名更新为 `io.nop.artifactpatch.core.ArtifactPatchErrors`）
 - [x] 新 create 产物 manifest：`format=="nop-artifact-patch"`、`formatVersion==2`、每个 add/replace/nested op 带 `method`；merge 输出与 create 输出同口径（golden fixture + writerEmits + merge 断言三面覆盖）
 - [x] 旧 v1 `.njp` 包 fixture 读取 + apply 兼容用例通过；v2 既有读侧 fixtures（2669）不降（ManifestV2ReadTest 8 用例全绿；legacy e2e 正例在案）
 - [x] **端到端验证**：create →（新 format v2 `.nap`）→ apply → verify 空 diff 全链路通过；旧 v1 `.njp` patch → apply 成功（ WI68 兼容条款）
@@ -184,19 +185,19 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] WI65-68 全部达成，roadmap 状态已更新（M10 标记达成）
-- [ ] WI58 裁定收口：v2 写出以 `format: "nop-artifact-patch"` 首次落地，无任何路径写出旧名 v1/v2 清单
-- [ ] 端到端链路：新名 CLI `create → .nap(v2) → apply → verify` 完整连通；旧 `.njp` v1 → apply 兼容链路完整连通
-- [ ] 无静默跳过：未知 format/版本/扩展名语义全部显式错误码，无回落路径
-- [ ] 既有用例数不降（core 195 + cli 9 基线只增不减，合计 204）且全绿
-- [ ] grep 门禁（nop-jar-patch / io.nop.jarpatch / NJP- 残留）通过，豁免清单逐条有据
-- [ ] nop-refactor 执行裁定达成：无「本可由 nop-refactor 完成却手工做」的步骤；`RefactorResult` 证据完整（非空 edits、parseOk=true、symbolIntact=true、nonApplied 已审）
-- [ ] 受影响 owner docs（设计 §4.6/§9.3.1/§9.4、模块 README、`docs-for-ai/03-modules/nop-artifact-patch.md` + INDEX 路由、module-groups 如需）已同步到 live baseline
-- [ ] 独立子 agent closure-audit 已完成并记录证据（见 Closure 段）
-- [ ] **Anti-Hollow Check**：closure audit 验证 (a) 新 format 写出被 create/merge 全部出口实际调用（不只是常量存在），(b) v1 兼容读取路径真实可达（旧包 fixture 实跑），(c) 无空方法体/静默跳过
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0（关闭时）
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-artifact-patch-core --severity high` 退出码 0（关闭时）
+- [x] WI65-68 全部达成，roadmap 状态已更新（M10 标记达成）
+- [x] WI58 裁定收口：v2 写出以 `format: "nop-artifact-patch"` 首次落地，无任何路径写出旧名 v1/v2 清单
+- [x] 端到端链路：新名 CLI `create → .nap(v2) → apply → verify` 完整连通；旧 `.njp` v1 → apply 兼容链路完整连通
+- [x] 无静默跳过：未知 format/版本/扩展名语义全部显式错误码，无回落路径
+- [x] 既有用例数不降（core 195 + cli 9 基线只增不减，合计 204）且全绿
+- [x] grep 门禁（nop-jar-patch / io.nop.jarpatch / NJP- 残留）通过，豁免清单逐条有据
+- [x] nop-refactor 执行裁定达成：无「本可由 nop-refactor 完成却手工做」的步骤；`RefactorResult` 证据完整（非空 edits、parseOk=true、symbolIntact=true、nonApplied 已审）
+- [x] 受影响 owner docs（设计 §4.6/§9.3.1/§9.4、模块 README、`docs-for-ai/03-modules/nop-artifact-patch.md` + INDEX 路由、module-groups 如需）已同步到 live baseline
+- [x] 独立子 agent closure-audit 已完成并记录证据（见 Closure 段）
+- [x] **Anti-Hollow Check**：closure audit 验证 (a) 新 format 写出被 create/merge 全部出口实际调用（不只是常量存在），(b) v1 兼容读取路径真实可达（旧 `.njp` v1 兼容用例实跑：测试内构造真实 v1 清单并走 read+apply），(c) 无空方法体/静默跳过
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0（关闭时）
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-artifact-patch-core --severity high` 退出码 0（关闭时）
 
 ## Deferred But Adjudicated
 
@@ -210,16 +211,23 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: <<完成或关闭时填写：为什么这个 plan 可以关闭>>
-Completed: YYYY-MM-DD
+Status Note: 全部 Phase 1-4 退出标准与 13 条 Closure Gates 已满足并经独立 closure audit（fresh 子 agent、只读核查 live repo）判定 PASS：更名完整、v2 线格式以 `format: "nop-artifact-patch"` 首次写出、旧 v1 `.njp` 只读兼容路径可达、全量测试 211 用例全绿不降、三条 grep 门禁通过且豁免有据、nop-refactor 证据审计通过、owner docs/roadmap 同步、无 anti-hollow 缺陷；仅余已分类的非阻塞 follow-up。审计指出的 3 处文档/注释 Minor 已在本 closure 提交修正。
+Completed: 2026-12-25
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: <<独立审阅者或独立子 agent>>
-- Audit Session: <<如用子 agent，记录 session ID>>
+- Reviewer / Agent: independent `general` subagent, fresh context, read-only closure audit (not the implementer)
+- Audit Session: `ses_d53aa0417ffeFYQljrURShGxLB`
 - Evidence:
-  - <<每条 Exit Criterion / Closure Gate 的 PASS/FAIL + 证据来源>>
+  - **Phase 1-4 Exit Criteria: PASS** — 模块/pom/包/符号改名经 9 个 rename `RefactorResult`（edits=16/1/307/384/90/4/3/3/4，全部 applied=true、parseOk=true、symbolIntact=true、nonApplied=0）；writer 路径 `PatchManifest`/`PatchCreator`/`DirPatchCreator`/`PatchMerger` 只发新 format + version 2 + op `method`；旧 v1 `.njp` 测试（`Wave10IdentityAndV2WriteTest#legacyV1NamedPatchReadsAndApplies`/`#njpExtensionStillAcceptedOnApply`）在默认套件真实读/应用；docs/design/roadmap 迁移与 WI65-68 done / M10 达成已核。
+  - **全量回归** — `mvn -o clean test -pl nop-tools/nop-artifact-patch/nop-artifact-patch-core,nop-tools/nop-artifact-patch/nop-artifact-patch-cli` exit 0（`_tmp/wave10-p4-test.log`）：core 202 run / 2 skipped / 0 failures / 0 errors + cli 9 run = 211 ≥ baseline 204；审计独立复核 surefire 汇总一致，并重跑 focused tests（core 21 + cli 9）全绿 exit 0。
+  - **三条 grep 门禁** — `nop-jar-patch` 在模块/pom 12 命中全部为只读兼容/说明（`PatchManifest.FORMAT_LEGACY`、`RESERVED_CONTROL_DIRS`、`ManifestParser` 兼容注释、兼容测试、README 两行）；`io\.nop\.jarpatch` in `nop-tools` = 0；`NJP-` in `nop-tools` + `ai-dev/design/nop-artifact-patch` = 0。
+  - **nop-refactor 证据** — 审计重解析全部归档 apply JSON：9 个 rename 全 PASS；rewrite 有效载荷全部 parseOk=true、OUT_OF_SCOPE(43 非 Java)/CONFLICT 已分类、固定点收敛；`apply16`/`rewrite-ctors` 为仅日志的规则 pattern 编译失败尝试且已闭环（具体逐文件 edits 已按实测修正入 evidence README / `audit-conclusion.md`）。
+  - **Closure Gates 1-13: PASS** — WI65-68/M10（roadmap 状态块）；WI58 v2 新名首次写出（无旧名写出路径）；E2E 新 CLI 链路与旧 v1 `.njp` apply 链路（测试内构造真实 v1 包并走 read+apply，非冻结历史二进制 fixture）；未知 format/version fail-closed `NAP-SCHEMA-INVALID`；用例数 211≥204 全绿；grep 门禁；nop-refactor 裁定与证据；owner docs 同步（设计 §4.6/§9.3.1/§9.4、v1/v2 schema、模块 README、docs-for-ai 模块页 + INDEX、design README、roadmap、module-groups 核对）；独立 closure audit 已记录；Anti-Hollow (a)(b)(c) PASS；`check-doc-links --strict` exit 0（0 errors，21 warnings 均为历史文本/旧 plan 引用）；`check-plan-checklist --strict` exit 0；`scan-hollow-implementations --module nop-tools/nop-artifact-patch/nop-artifact-patch-core --severity high` exit 0（0 findings）；`check-streaming-gate.ps1` exit 0。
+  - **Anti-Hollow** — (a) create/merge 全部出口实际写出新 format/version 2/`method`（golden + merge 断言验证容器内清单）；(b) v1 双 format 名/版本/`stored` 映射读取路径经真实 v1 `.njp` 测试可达；(c) 高严重度 hollow scan 0 命中、无空方法体/静默回落。
+  - **Minor 修正** — evidence README/`audit-conclusion.md` 改写逐文件 edits 与仅日志失败尝试说明；`DirPatchCreator` 过时 javadoc 更新；错误码计数由 58（含前缀常量）订正为 57 个注册码。审计另记一条既有 out-of-scope 观察（`ApplyCommand` 非 dry-run 时 `--verify exact` 仅 dry-run 生效），非 Wave 10 引入，不在本计划范围。
+  - **Deferred / Non-blocking** — 无 Deferred But Adjudicated；3 条既有 non-blocking follow-up 分类与 2669 一致，未发现被隐藏的 confirmed live defect。
 
 Follow-up:
 
-- <<只记录 non-blocking follow-up；confirmed live defect 不得出现在这里>>
+- 见上 `Non-Blocking Follow-ups` 三条（nop-cli 透传 `out-of-scope improvement` / successor yes；keep 分支孙级残留 `watch-only residual`；GB 级生产基准 `watch-only residual`），均不阻塞本计划关闭。

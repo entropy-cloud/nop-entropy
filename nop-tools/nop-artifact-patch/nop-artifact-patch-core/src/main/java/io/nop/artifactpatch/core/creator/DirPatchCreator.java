@@ -41,7 +41,8 @@ import java.util.stream.Stream;
  * root patch: FILE entries diff as add/remove/replace with blob payloads;
  * changed/added nested archives become nested sub-artifacts (archive rebuild
  * path); {@code replace-all} is rejected on dir artifacts (§3.7). Writer
- * output stays formatVersion 1 (sequencing adjudication, plan header).
+ * output uses the shared manifest identity ({@code PatchManifest.FORMAT}) with
+ * the current format version (v2) and op {@code method} field.
  */
 public final class DirPatchCreator {
     /** create options (dir side). */

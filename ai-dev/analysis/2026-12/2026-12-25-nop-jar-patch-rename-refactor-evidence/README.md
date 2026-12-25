@@ -31,9 +31,17 @@ CreateCommand, Wave9RealMatrixTest). The renames themselves remained tool-driven
   nonApplied: 12 CONFLICT (benign overlap: shorter-prefix rule rewrote the same bytes with identical
   replacement text — audited line-by-line via planned-diff added/removed jarpatch counts 446/446),
   43 OUT_OF_SCOPE (xml/pom/target artifacts — documented, out of Java scope).
-- Passes 2-8 (nested-type imports, per-chain call rules with arg captures, arity variants 0/2/3/4,
-  next-line-chained calls, constant-site literals): fixedpoint reached, editsApplied=0.
-- Evidence: `rewrite-package.apply*.json` (apply RefactorResults; preview JSONs were scratch under `_tmp` and are not archived).
+- Subsequent passes (nested-type imports, per-chain call rules with arg captures, arity variants 0/2/3/4,
+  next-line-chained calls, constant-site literals) converged in multiple iterations. Successful archived
+  apply payloads (per file): `apply2`=4 edits/2 files, `apply3`=54/21 (conflict 4), `apply4`=2/1,
+  `apply5`=0 (fixed point), `apply6`=18/7 (conflict 1), `apply7`=1/1, `apply8`=0 (fixed point),
+  `apply11`=3/3, `apply12`=0 (fixed point), `apply15`=8/4, `apply17`=3/3. All have `parseOk=true` and
+  the same 43 OUT_OF_SCOPE non-Java targets per pass. Numbering gaps (apply9/10/13/14) are unarchived
+  scratch/failed attempts; `apply16` is a failed rule-pattern compile attempt retained as log + `.err`
+  only (no RefactorResult JSON; closed by `apply17`). `rewrite-ctors.apply.json` is likewise a log-only
+  failed attempt (no RefactorResult JSON) closed by the manual constructor-declaration fix below.
+- Evidence: `rewrite-package.apply*.json` (apply RefactorResults where present, plus two log-only failed
+  attempts noted above; preview JSONs were scratch under `_tmp` and are not archived).
 
 ## Capability gaps (nop-refactor, this host) — for coordinator
 
