@@ -23,6 +23,8 @@ jobs:
   doc-gates:
     name: Doc gates (links + SSOT redundancy ratchet)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +37,10 @@ jobs:
         run: node ai-dev/tools/check-doc-links.mjs --strict
       - name: Doc redundancy baseline check (exit 0 required)
         run: node ai-dev/tools/scan-doc-redundancy.mjs --baseline ai-dev/tools/doc-redundancy-baseline.json --strict
+      - name: Mermaid diagrams in docs parse (0 errors required)
+        uses: jasonworden/mermaid-lint-action@2d000e1499185fc65d0f3cda77fd94b391367beb # v1.5.0
+        with:
+          files: 'docs/**/*.md docs-en/**/*.md'
 
   bean-naming:
     name: Bean naming convention (nop prefix)
