@@ -178,7 +178,9 @@ final class BootstrapOptions {
     }
 
     private static String h2FileUrl(Path path) {
-        return "jdbc:h2:file:" + path.toString().replace('\\', '/');
+        // AUTO_COMPACT recovers MVStore pages left by failed/retried indexing batches;
+        // without it a ~900MB live index can grow to tens of GB on disk.
+        return "jdbc:h2:file:" + path.toString().replace('\\', '/') + ";AUTO_COMPACT=20000";
     }
 
     private static Path toAbsolutePath(String raw) {

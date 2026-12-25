@@ -71,7 +71,7 @@ class TestNopCodeCliDbSpec {
         assertEquals(0, result.exitCode());
         String expected = Path.of("relative/dir/db").toAbsolutePath().normalize()
                 .toString().replace('\\', '/');
-        assertEquals("jdbc:h2:file:" + expected, jdbcUrl());
+        assertEquals("jdbc:h2:file:" + expected + ";AUTO_COMPACT=20000", jdbcUrl());
         assertEquals("org.h2.Driver", driver());
     }
 
@@ -82,7 +82,7 @@ class TestNopCodeCliDbSpec {
         assertEquals(0, result.exitCode());
         String expected = tempDir.resolve("data").resolve("db").toAbsolutePath().normalize()
                 .toString().replace('\\', '/');
-        assertEquals("jdbc:h2:file:" + expected, jdbcUrl());
+        assertEquals("jdbc:h2:file:" + expected + ";AUTO_COMPACT=20000", jdbcUrl());
     }
 
     @Test
@@ -161,7 +161,7 @@ class TestNopCodeCliDbSpec {
 
         assertEquals(0, result.exitCode());
         assertTrue(jdbcUrl().startsWith("jdbc:h2:file:"), jdbcUrl());
-        assertTrue(jdbcUrl().endsWith("/foo@bar/db"), jdbcUrl());
+        assertTrue(jdbcUrl().contains("/foo@bar/db;AUTO_COMPACT="), jdbcUrl());
     }
 
     @Test
