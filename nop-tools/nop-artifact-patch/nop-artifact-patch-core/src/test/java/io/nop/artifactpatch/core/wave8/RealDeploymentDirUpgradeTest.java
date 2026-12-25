@@ -41,7 +41,7 @@ class RealDeploymentDirUpgradeTest {
         copyDir(source, target);
         String readme = Files.readString(target.resolve("README.md"), StandardCharsets.UTF_8);
         Files.writeString(target.resolve("README.md"),
-                readme + "\nupgraded-by: nop-jar-patch\n", StandardCharsets.UTF_8);
+                readme + "\nupgraded-by: nop-artifact-patch\n", StandardCharsets.UTF_8);
         Files.writeString(target.resolve("UPGRADED"),
                 "v2-" + System.currentTimeMillis(), StandardCharsets.UTF_8);
 

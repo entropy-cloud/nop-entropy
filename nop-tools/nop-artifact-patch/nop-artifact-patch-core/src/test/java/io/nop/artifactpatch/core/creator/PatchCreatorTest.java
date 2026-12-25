@@ -74,7 +74,7 @@ class PatchCreatorTest {
             put(z, "b.txt", B, 1000L); // unchanged
             put(z, "c.txt", C, 1000L); // added
         });
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         CreateReport r = new PatchCreator().create(base, target, patch,
                 PatchCreator.Options.defaults());
         assertEquals("diff", r.strategy());
@@ -113,7 +113,7 @@ class PatchCreatorTest {
             put(z, "a.txt", A, 1000L);
             put(z, "big.txt", B, 1000L);
         });
-        Path patch = tmp.resolve("rm.njp");
+        Path patch = tmp.resolve("rm.nap");
         CreateReport r = new PatchCreator().create(base, target, patch,
                 PatchCreator.Options.defaults());
         assertEquals(1, r.removeCount());
@@ -127,7 +127,7 @@ class PatchCreatorTest {
             put(z, "a.txt", A, 1000L);
             put(z, "b.txt", B, 1000L);
         });
-        Path patch = tmp.resolve("empty.njp");
+        Path patch = tmp.resolve("empty.nap");
         CreateReport r = new PatchCreator().create(base, base, patch,
                 PatchCreator.Options.defaults());
         // target == base file: replayRaw == base raw → empty ops valid
@@ -149,7 +149,7 @@ class PatchCreatorTest {
             put(z, "b.txt", B, 2000L);
         });
         assertNotEquals(sha(base), sha(target));
-        Path patch = tmp.resolve("meta.njp");
+        Path patch = tmp.resolve("meta.nap");
         CreateReport r = new PatchCreator().create(base, target, patch,
                 PatchCreator.Options.defaults());
         assertEquals("serialization-only", r.strategy());
@@ -161,7 +161,7 @@ class PatchCreatorTest {
     void outputExistsRejectedWithoutForce() throws Exception {
         Path base = jar("o-base.jar", z -> put(z, "a.txt", A, 1000L));
         Path target = jar("o-target.jar", z -> put(z, "a.txt", C, 1000L));
-        Path patch = tmp.resolve("exists.njp");
+        Path patch = tmp.resolve("exists.nap");
         Files.write(patch, new byte[] {1});
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
                 () -> new PatchCreator().create(base, target, patch,
@@ -176,7 +176,7 @@ class PatchCreatorTest {
             put(z, "a.txt", C, 1000L);
             put(z, "b.txt", B, 1000L);
         });
-        Path patch = tmp.resolve("ra.njp");
+        Path patch = tmp.resolve("ra.nap");
         CreateReport r = new PatchCreator().create(base, target, patch,
                 new PatchCreator.Options(false, true));
         assertEquals("replace-all", r.strategy());
@@ -193,7 +193,7 @@ class PatchCreatorTest {
     void dryRunValidatesAndWritesNothing() throws Exception {
         Path base = jar("d-base.jar", z -> put(z, "a.txt", A, 1000L));
         Path target = jar("d-target.jar", z -> put(z, "a.txt", C, 1000L));
-        Path patch = tmp.resolve("d.njp");
+        Path patch = tmp.resolve("d.nap");
         List<Path> before = new ArrayList<>();
         try (var s = Files.list(tmp)) { s.forEach(before::add); }
         CreateReport r = new PatchCreator().create(base, target, patch,

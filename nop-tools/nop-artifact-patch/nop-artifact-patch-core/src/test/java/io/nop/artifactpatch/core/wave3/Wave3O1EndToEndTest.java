@@ -120,7 +120,7 @@ class Wave3O1EndToEndTest {
         Path base = sample;
         Path target = withModifiedLib(base, "target.jar");
 
-        Path patch = tmp.resolve("o1.njp");
+        Path patch = tmp.resolve("o1.nap");
         CreateReport r = new PatchCreator().create(base, target, patch,
                 PatchCreator.Options.defaults());
         // O1 threshold (census ruling): compressed patch <= 5% of target
@@ -211,7 +211,7 @@ class Wave3O1EndToEndTest {
         assumeTrue(sample != null, "machine-local census sample absent");
         Path base = sample;
         Path target = withModifiedLib(base, "target-nr.jar");
-        Path patch = tmp.resolve("nr.njp");
+        Path patch = tmp.resolve("nr.nap");
         CreateReport r = new PatchCreator().create(base, target, patch,
                 new PatchCreator.Options(false, false, false, true, false, false, false, false));
         assertFalse(r.strategy().equals("diff") && r.nestedCount() > 0);

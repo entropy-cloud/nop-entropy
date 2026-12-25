@@ -65,7 +65,7 @@ public final class DirScanner {
      * file whose content parses as a zip container becomes a NESTED entry
      * (entryLogical = containerLogical via JarScanner, entryRaw = sha256 of the
      * archive bytes). Content decides — names/suffixes are irrelevant (§3.3);
-     * zip-magic content that fails to parse is rejected NJP-NESTED-INVALID.
+     * zip-magic content that fails to parse is rejected NAP-NESTED-INVALID.
      * Empty directories, timestamps, permission bits and owners never enter
      * the identity.
      */
@@ -75,10 +75,10 @@ public final class DirScanner {
                     "root is not a directory").param("path", root.toString());
 
         List<DirLogicalDigester.DirIdEntry> entries = new ArrayList<>();
-        Path controlDir = root.resolve(".nop-jar-patch").normalize();
+        Path controlDir = root.resolve(".nop-artifact-patch").normalize();
         try (Stream<Path> stream = Files.walk(root)) {
             stream.filter(Files::isRegularFile)
-                    // the reserved control plane (.nop-jar-patch: lock/journal/
+                    // the reserved control plane (.nop-artifact-patch: lock/journal/
                     // backup/staging, §7.3) never enters dir identity
                     .filter(p -> !p.normalize().startsWith(controlDir))
                     .forEach(p -> {

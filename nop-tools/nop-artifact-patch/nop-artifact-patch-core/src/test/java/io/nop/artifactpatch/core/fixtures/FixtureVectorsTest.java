@@ -68,7 +68,7 @@ public class FixtureVectorsTest {
         envelope.remove("signature");
         byte[] envCanonical = CanonicalJson.write(envelope);
         java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
-        b.write("nop-jar-patch-signature-v1".getBytes(StandardCharsets.UTF_8));
+        b.write("nop-artifact-patch-signature-v1".getBytes(StandardCharsets.UTF_8));
         b.write(0x00);
         int len = manifestBytes.length;
         b.write((len >>> 24) & 0xff);

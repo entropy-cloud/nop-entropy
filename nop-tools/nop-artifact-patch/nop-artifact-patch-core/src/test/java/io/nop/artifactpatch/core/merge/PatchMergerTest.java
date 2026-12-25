@@ -66,12 +66,12 @@ class PatchMergerTest {
         Path mid = jar("mid.jar", B);
         Path finalJar = jar("final.jar", C);
 
-        Path p1 = tmp.resolve("p1.njp");
+        Path p1 = tmp.resolve("p1.nap");
         new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
-        Path p2 = tmp.resolve("p2.njp");
+        Path p2 = tmp.resolve("p2.nap");
         new PatchCreator().create(mid, finalJar, p2, PatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("merged.njp");
+        Path merged = tmp.resolve("merged.nap");
         var result = new PatchMerger().merge(base, List.of(p1, p2), merged, false);
         assertTrue(Files.exists(merged));
 
@@ -87,14 +87,14 @@ class PatchMergerTest {
         Path branch1 = jar("branch1.jar", B);
         Path branch2 = jar("branch2.jar", C);
 
-        Path p1 = tmp.resolve("p1.njp");
+        Path p1 = tmp.resolve("p1.nap");
         new PatchCreator().create(base, branch1, p1, PatchCreator.Options.defaults());
-        Path p2 = tmp.resolve("p2.njp");
+        Path p2 = tmp.resolve("p2.nap");
         new PatchCreator().create(base, branch2, p2, PatchCreator.Options.defaults());
 
         // merging p1+p2 against base: after p1, workspace is B; p2 expects base=A
         // → conflict
-        Path merged = tmp.resolve("merged.njp");
+        Path merged = tmp.resolve("merged.nap");
         assertThrows(Exception.class,
                 () -> new PatchMerger().merge(base, List.of(p1, p2), merged, false));
     }
@@ -103,10 +103,10 @@ class PatchMergerTest {
     void idempotentDuplicatePatches() throws Exception {
         Path base = jar("base.jar", A);
         Path target = jar("target.jar", C);
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("merged.njp");
+        Path merged = tmp.resolve("merged.nap");
         // same patch twice: second should be idempotent skip
         var result = new PatchMerger().merge(base, List.of(patch, patch), merged, false);
         assertTrue(Files.exists(merged));
@@ -132,12 +132,12 @@ class PatchMergerTest {
             put(z, "y.txt", B);
         });
 
-        Path p1 = tmp.resolve("p1.njp");
+        Path p1 = tmp.resolve("p1.nap");
         new PatchCreator().create(base, mid1, p1, PatchCreator.Options.defaults());
-        Path p2 = tmp.resolve("p2.njp");
+        Path p2 = tmp.resolve("p2.nap");
         new PatchCreator().create(mid1, finalJar, p2, PatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("merged.njp");
+        Path merged = tmp.resolve("merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false);
         Path applied = tmp.resolve("applied.jar");
         new PatchApplier().applySingle(merged, base, applied, PatchApplier.Options.logical());
@@ -153,12 +153,12 @@ class PatchMergerTest {
             put(z, "extra.txt", D);
         });
 
-        Path p1 = tmp.resolve("ra-p1.njp");
+        Path p1 = tmp.resolve("ra-p1.nap");
         new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
-        Path p2 = tmp.resolve("ra-p2.njp");
+        Path p2 = tmp.resolve("ra-p2.nap");
         new PatchCreator().create(mid, target, p2, PatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("ra-merged.njp");
+        Path merged = tmp.resolve("ra-merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false);
 
         Path applied = tmp.resolve("ra-applied.jar");
@@ -173,15 +173,23 @@ class PatchMergerTest {
         Path mid = jar("sig-mid.jar", z -> put(z, "a.txt", B));
         Path target = jar("sig-target.jar", z -> put(z, "a.txt", C));
 
-        Path p1 = tmp.resolve("sig-p1.njp");
+        Path p1 = tmp.resolve("sig-p1.nap");
         new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
-        Path p2 = tmp.resolve("sig-p2.njp");
+        Path p2 = tmp.resolve("sig-p2.nap");
         new PatchCreator().create(mid, target, p2, PatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("sig-merged.njp");
+        Path merged = tmp.resolve("sig-merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false);
         var container = new ArtifactPatchContainerReader().read(merged);
         assertNull(container.signatureBytes());
+        // plan 2670 Phase 2: merge re-diffs via PatchCreator, so merged output
+        // carries the same v2 format identity as create (not the inputs' mixed
+        // names — the merge inputs here are freshly created, but the assertion
+        // pins the shared assembly path explicitly).
+        assertEquals(io.nop.artifactpatch.core.manifest.PatchManifest.FORMAT,
+                container.manifest().rawMap().get("format"));
+        assertEquals((long) io.nop.artifactpatch.core.manifest.PatchManifest.CURRENT_VERSION,
+                container.manifest().rawMap().get("formatVersion"));
     }
 
     private static void assertNull(Object o) {

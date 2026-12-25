@@ -144,7 +144,7 @@ public final class PatchCreator {
             // §6.6-5 full dry-run apply self-check (plan 2664/2665 adjudication): the
             // freshly built container must survive an apply simulation on the actual base
             PatchContainerWriter writer = new PatchContainerWriter();
-            Path selfPatch = Files.createTempFile("njp-self-check-", ".njp");
+            Path selfPatch = Files.createTempFile("njp-self-check-", ".nap");
             Path selfOut = Files.createTempFile("njp-self-check-out-", ".jar");
             try {
                 Files.deleteIfExists(selfOut);
@@ -162,7 +162,7 @@ public final class PatchCreator {
                 if (Files.exists(patchPath))
                     throw new ArtifactPatchException(ArtifactPatchErrors.OUTPUT_EXISTS,
                             "output already exists").param("path", patchPath.toString());
-                Path measure = Files.createTempFile("njp-dryrun-", ".njp");
+                Path measure = Files.createTempFile("njp-dryrun-", ".nap");
                 try {
                     writer.writeTo(manifestBytes, null, allBlobs, measure, true);
                     return reportFor(patchPath, Files.size(measure),
@@ -251,7 +251,7 @@ public final class PatchCreator {
     /**
      * §5.2 classpath.idx / layers.idx create-stage normalization (root only).
      * Index-staleness without {@code --fix-derived} fails with
-     * {@code NJP-LAYOUT-INVALID} (hint: --fix-derived / --drop-layers); all
+     * {@code NAP-LAYOUT-INVALID} (hint: --fix-derived / --drop-layers); all
      * rewrites land as ordinary replace/remove ops.
      */
     private void normalizeIndexes(Path base, Built b, StagingBlobStore allBlobs,
@@ -517,7 +517,7 @@ public final class PatchCreator {
                 diffCost += deflateCost(b.targetView.openEntry(te.path()));
             } else if (!be.logical().equals(te.logical())) {
                 // no depth softening: depth beyond Limits.MAX_DEPTH is rejected
-                // by JarScanner with NJP-LIMIT-DEPTH (design §3.7), uniformly on
+                // by JarScanner with NAP-LIMIT-DEPTH (design §3.7), uniformly on
                 // the create and apply paths (plan 2669 Phase 1)
                 // §6.4 strategy pinning (plan 2669 Phase 4): an explicit rule
                 // overrides both the cost decision and global switches such as
@@ -726,8 +726,12 @@ public final class PatchCreator {
                         "logical", op.target().logical())));
             if (op.artifactId() != null)
                 om.put("artifact", op.artifactId());
-            if (op.stored())
-                om.put("stored", true);
+            // v2 write-method decision record (§5.8): nested = target-method
+            // precedence, add/replace = --stored forcing. v2 manifests never
+            // carry the legacy v1 `stored` flag (plan 2670 Phase 2).
+            if ("add".equals(op.op()) || "replace".equals(op.op())
+                    || "nested".equals(op.op()))
+                om.put("method", op.stored() ? "STORED" : "DEFLATED");
             opMaps.add(om);
         }
         m.put("ops", opMaps);
@@ -851,10 +855,12 @@ public final class PatchCreator {
                         "logical", op.target().logical())));
             if (op.artifactId() != null)
                 om.put("artifact", op.artifactId());
-            // v1 write method decision record: nested = §5.8 target-method
-            // precedence; add/replace = --stored forcing (omitted when false)
-            if (op.stored())
-                om.put("stored", true);
+            // v2 write-method decision record: nested = §5.8 target-method
+            // precedence; add/replace = --stored forcing (plan 2670 Phase 2;
+            // the legacy v1 `stored` flag is never written anymore)
+            if ("add".equals(op.op()) || "replace".equals(op.op())
+                    || "nested".equals(op.op()))
+                om.put("method", op.stored() ? "STORED" : "DEFLATED");
             ops.add(om);
         }
         m.put("ops", ops);

@@ -17,12 +17,12 @@ import java.util.List;
 import java.util.concurrent.Callable;
 
 /**
- * Standalone nop-jar-patch CLI (design §9). Entry point {@link #main} is the
+ * Standalone nop-artifact-patch CLI (design §9). Entry point {@link #main} is the
  * only place allowed to call System.exit; embedded callers use {@link #run}.
  */
-@Command(name = "nop-jar-patch",
+@Command(name = "nop-artifact-patch",
         mixinStandardHelpOptions = true,
-        version = "nop-jar-patch 1.0",
+        version = "nop-artifact-patch 1.0",
         description = "Jar / Spring Boot fat jar entry-level diff, patch and merge tool",
         subcommands = {CreateCommand.class, ApplyCommand.class, MergeCommand.class})
 public class NopArtifactPatchMain implements Callable<Integer> {

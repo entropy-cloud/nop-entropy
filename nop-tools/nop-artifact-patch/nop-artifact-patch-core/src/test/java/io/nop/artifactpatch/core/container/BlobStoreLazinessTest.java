@@ -84,7 +84,7 @@ class BlobStoreLazinessTest {
         byte[] manifestBytes = buildManifest(digest, data.length);
 
         // build a container via the streaming writer, then read it back
-        Path njp = tmp.resolve("lazy.njp");
+        Path njp = tmp.resolve("lazy.nap");
         try (StagingBlobStore staging = new StagingBlobStore(tmp.resolve("stage"))) {
             staging.put(digest, new ByteArrayInputStream(data));
             new PatchContainerWriter().writeTo(manifestBytes, null, staging, njp, true);

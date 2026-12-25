@@ -18,7 +18,7 @@ import java.util.zip.ZipOutputStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 实测 nop-cli 不同版本用 nop-jar-patch 机制升级。
+ * 实测 nop-cli 不同版本用 nop-artifact-patch 机制升级。
  * 真实 Quarkus uber-jar（54MB / 32057 条目）版本变更 → patch → apply → 验证。
  */
 class NopCliUpgradeTest {
@@ -60,7 +60,7 @@ class NopCliUpgradeTest {
                 if (n.equals("_vfs/nop/core/app.module.yaml")) {
                     // modify a config file: append upgrade marker
                     var content = new String(data, StandardCharsets.UTF_8);
-                    content += "\n# upgraded by nop-jar-patch\n";
+                    content += "\n# upgraded by nop-artifact-patch\n";
                     data = content.getBytes(StandardCharsets.UTF_8);
                 }
                 if (n.equals("META-INF/MANIFEST.MF")) {
@@ -74,7 +74,7 @@ class NopCliUpgradeTest {
             }
             // add a new file (version marker)
             writeEntry(zos, "_vfs/upgrade-marker.txt",
-                    "nop-jar-patch-upgrade-v2".getBytes(StandardCharsets.UTF_8),
+                    "nop-artifact-patch-upgrade-v2".getBytes(StandardCharsets.UTF_8),
                     ZipEntry.DEFLATED, System.currentTimeMillis());
         }
         return out;
@@ -113,7 +113,7 @@ class NopCliUpgradeTest {
         Files.move(v2, v2.resolveSibling("nop-ib-v2.zip"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 
         // create patch v1→v2
-        Path patch = tmp.resolve("nop-ib-upgrade.njp");
+        Path patch = tmp.resolve("nop-ib-upgrade.nap");
         long t0 = System.currentTimeMillis();
         var report = new PatchCreator().create(v1, v2, patch, PatchCreator.Options.defaults());
         long createMs = System.currentTimeMillis() - t0;
@@ -147,7 +147,7 @@ class NopCliUpgradeTest {
         org.junit.jupiter.api.Assertions.assertNotEquals(
                 Files.size(v1), Files.size(v2), "v2 should differ from v1");
 
-        Path patch = tmp.resolve("nop-cli-upgrade.njp");
+        Path patch = tmp.resolve("nop-cli-upgrade.nap");
         new PatchCreator().create(v1, v2, patch, PatchCreator.Options.defaults());
 
         Path applied = tmp.resolve("nop-cli-applied.jar");

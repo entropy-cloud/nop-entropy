@@ -82,7 +82,7 @@ public final class PatchMerger {
 
             // §12.1-5: re-diff original base vs final workspace → clean merged
             // patch; intermediate blobs are dropped and no signature is inherited
-            Path mergedPatch = session.resolve("merged.njp");
+            Path mergedPatch = session.resolve("merged.nap");
             if (dirBase)
                 new DirPatchCreator().create(base, workspace, mergedPatch,
                         new DirPatchCreator.Options(false, false,
@@ -152,7 +152,7 @@ public final class PatchMerger {
         // The output MUST live in the per-session temp dir (not the system temp
         // root): applySet derives its destination lock root from the output's
         // parent, and locking the shared system temp root would collide with any
-        // concurrent apply on the same machine (false NJP-DEST-LOCKED).
+        // concurrent apply on the same machine (false NAP-DEST-LOCKED).
         Path out = Files.createTempFile(session, "njp-merge-ws-out-", ".jar");
         Files.delete(out); // applySet requires a non-existing output
         try {
@@ -205,7 +205,7 @@ public final class PatchMerger {
      */
     private static Path stripSignature(ArtifactPatchContainerReader.PatchContainer container, Path session)
             throws IOException {
-        Path unsigned = session.resolve("unsigned-input.njp");
+        Path unsigned = session.resolve("unsigned-input.nap");
         new PatchContainerWriter().writeTo(container.manifestBytes(), null,
                 container.blobStore(), unsigned, true);
         return unsigned;

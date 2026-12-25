@@ -73,7 +73,7 @@ public class FixtureSuiteTest {
                     io.nop.artifactpatch.core.manifest.ManifestParser.parse(bytes);
             }, name);
             assertEquals(expected, e.getErrorCode(), name);
-            assertTrue(e.getErrorCode().startsWith("NJP-"));
+            assertTrue(e.getErrorCode().startsWith("NAP-"));
         }
     }
 }

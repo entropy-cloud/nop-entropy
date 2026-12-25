@@ -84,7 +84,7 @@ public final class IndexNormalizer {
      * Rebuilds classpath.idx content for the final jar set (§5.2):
      * vacated slots are inherited by unique-coordinate replacements; leftover
      * additions are appended sorted; ambiguity fails with
-     * {@code NJP-CLASSPATH-AMBIGUOUS}.
+     * {@code NAP-CLASSPATH-AMBIGUOUS}.
      *
      * @param oldIndexText  previous classpath.idx content (null = none)
      * @param finalJars     ordered final lib jar paths relative to the root
@@ -149,7 +149,7 @@ public final class IndexNormalizer {
     /**
      * Minimal layers.idx rewrite (§5.2): explicit FILE entries that no longer
      * exist are dropped; DIR matchers are kept (they cover added/removed jars
-     * beneath them); FILE/DIR ambiguity fails with {@code NJP-LAYERS-AMBIGUOUS}.
+     * beneath them); FILE/DIR ambiguity fails with {@code NAP-LAYERS-AMBIGUOUS}.
      *
      * @param exists predicate answering whether a path exists in the target
      */

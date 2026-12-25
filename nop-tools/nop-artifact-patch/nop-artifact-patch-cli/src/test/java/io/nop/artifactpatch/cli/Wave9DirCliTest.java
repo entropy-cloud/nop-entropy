@@ -39,7 +39,7 @@ class Wave9DirCliTest {
         write(target, "cfg/app.properties", "k=v");
         write(target, "new.txt", "added");
 
-        Path patch = tmp.resolve("patch.njp");
+        Path patch = tmp.resolve("patch.nap");
         int createCode = NopArtifactPatchMain.run(new String[]{
                 "create", "--base-tree", base.toString(), "--target-tree", target.toString(),
                 "-o", patch.toString()});
@@ -71,14 +71,14 @@ class Wave9DirCliTest {
         write(base, "a.txt", "old");
         write(target, "a.txt", "new");
 
-        Path patchPath = tmp.resolve("never.njp");
+        Path patchPath = tmp.resolve("never.nap");
         int createCode = NopArtifactPatchMain.run(new String[]{
                 "create", "--base-tree", base.toString(), "--target-tree", target.toString(),
                 "-o", patchPath.toString(), "--dry-run"});
         assertEquals(0, createCode);
         assertFalse(Files.exists(patchPath), "create --dry-run writes no patch");
 
-        Path patch = tmp.resolve("patch.njp");
+        Path patch = tmp.resolve("patch.nap");
         NopArtifactPatchMain.run(new String[]{
                 "create", "--base-tree", base.toString(), "--target-tree", target.toString(),
                 "-o", patch.toString()});
@@ -89,7 +89,7 @@ class Wave9DirCliTest {
                 "--output-dir", out.toString(), "--dry-run"});
         assertEquals(0, applyCode);
         assertFalse(Files.exists(out), "apply --dry-run writes no destination tree");
-        assertFalse(Files.exists(base.resolve(".nop-jar-patch")),
+        assertFalse(Files.exists(base.resolve(".nop-artifact-patch")),
                 "apply --dry-run creates no control plane");
     }
 
@@ -99,7 +99,7 @@ class Wave9DirCliTest {
         write(base, "a.txt", "x");
         int code = NopArtifactPatchMain.run(new String[]{
                 "create", "--base", base.toString(), "--base-tree", base.toString(),
-                "--target-tree", base.toString(), "-o", tmp.resolve("x.njp").toString()});
+                "--target-tree", base.toString(), "-o", tmp.resolve("x.nap").toString()});
         assertTrue(code != 0, "mixing --base with --base-tree must fail");
         int code2 = NopArtifactPatchMain.run(new String[]{
                 "apply", "--patch", base.toString(), "--base", base.toString(),

@@ -26,14 +26,14 @@ import java.util.regex.Pattern;
  * {@code /}, {@code *} and {@code ?} stay within one segment); the last
  * matching rule wins, otherwise the default applies (implicit default is
  * {@code auto}/{@code allow}). Unknown fields, unknown strategy/delete values
- * and malformed JSON are rejected with {@code NJP-STRATEGY-INVALID}. The
+ * and malformed JSON are rejected with {@code NAP-STRATEGY-INVALID}. The
  * config never enters the patch and apply never reads it — the emitted op
  * forms are self-describing.
  *
  * Adjudication (plan 2669 Phase 4): {@code strategy: replace-all} may only be
  * pinned for the artifact root, expressed with the empty match pattern
  * {@code ""}; a replace-all rule matching any inner entry path is a
- * {@code NJP-POLICY-VIOLATION}.
+ * {@code NAP-POLICY-VIOLATION}.
  */
 public final class StrategyConfig {
     public enum Strategy { AUTO, NESTED, REPLACE, REPLACE_ALL }

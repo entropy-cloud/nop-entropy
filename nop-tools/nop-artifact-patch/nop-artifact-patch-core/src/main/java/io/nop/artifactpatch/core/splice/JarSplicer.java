@@ -114,7 +114,7 @@ public final class JarSplicer {
         // replace-all is exclusive (§4.3 invariant 2): the output is the blob bytes
         for (Op op : ops) {
             if ("replace-all".equals(op.op())) {
-                Path out = Files.createTempFile("nop-jar-patch-splice-", ".jar");
+                Path out = Files.createTempFile("nop-artifact-patch-splice-", ".jar");
                 try {
                     StreamOpener opener = blobOpener.apply(op.target().raw());
                     if (opener == null)
@@ -134,7 +134,7 @@ public final class JarSplicer {
         for (Op op : ops)
             if (op.path() != null)
                 byPath.put(op.path(), op);
-        Path out = Files.createTempFile("nop-jar-patch-splice-", ".jar");
+        Path out = Files.createTempFile("nop-artifact-patch-splice-", ".jar");
         try (ZipFile base = new ZipFile(baseFile.toFile(), ZipFile.OPEN_READ, StandardCharsets.UTF_8);
              ZipOutputStream zos = open(out)) {
             var entries = base.entries();
@@ -221,7 +221,7 @@ public final class JarSplicer {
 
     /** Canonical writer: name→bytes map written deterministically. */
     public static Path canonical(Map<String, byte[]> entries, boolean stored) throws IOException {
-        Path out = Files.createTempFile("nop-jar-patch-canonical-", ".jar");
+        Path out = Files.createTempFile("nop-artifact-patch-canonical-", ".jar");
         TreeMap<String, byte[]> sorted = new TreeMap<>(ContainerView::compareUtf8);
         sorted.putAll(entries);
         try (ZipOutputStream zos = open(out)) {

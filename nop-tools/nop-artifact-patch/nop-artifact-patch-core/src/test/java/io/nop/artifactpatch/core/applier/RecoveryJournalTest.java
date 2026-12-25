@@ -73,7 +73,7 @@ class RecoveryJournalTest {
 
     @Test
     void ownershipTableConflicts() {
-        List<String> paths = List.of("app.jar", ".nop-jar-patch/apply.lock");
+        List<String> paths = List.of("app.jar", ".nop-artifact-patch/apply.lock");
         assertThrows(Exception.class, () -> OwnershipTable.validate(tmp, paths));
     }
 

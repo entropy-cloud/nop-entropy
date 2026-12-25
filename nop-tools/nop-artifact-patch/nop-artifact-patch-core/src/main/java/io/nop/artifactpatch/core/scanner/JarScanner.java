@@ -164,7 +164,7 @@ public final class JarScanner {
 
     /** Extracts the nested container to a temp file, scans it, cleans up. */
     private String scanNested(ZipFile zip, ZipEntry ze, int depth, String name) throws IOException {
-        Path tmp = Files.createTempFile("nop-jar-patch-nested-", ".jar");
+        Path tmp = Files.createTempFile("nop-artifact-patch-nested-", ".jar");
         try {
             try (InputStream in = zip.getInputStream(ze)) {
                 Files.copy(in, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);

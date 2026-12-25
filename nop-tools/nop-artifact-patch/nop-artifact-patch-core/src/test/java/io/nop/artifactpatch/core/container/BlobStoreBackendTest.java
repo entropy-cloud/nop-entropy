@@ -118,7 +118,7 @@ class BlobStoreBackendTest {
     private Path writeContainer(String blobHex, byte[] blobBytes) throws Exception {
         byte[] manifestBytes = ManifestParserTest.bytes(
                 manifestWithBlob(blobHex, blobBytes.length));
-        Path njp = tmp.resolve(blobHex.substring(0, 6) + ".njp");
+        Path njp = tmp.resolve(blobHex.substring(0, 6) + ".nap");
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(njp),
                 StandardCharsets.UTF_8)) {
             ZipEntry m = new ZipEntry(ArtifactPatchContainerReader.MANIFEST_ENTRY);
@@ -181,7 +181,7 @@ class BlobStoreBackendTest {
             // size-mismatch declared in the manifest still fails eagerly at read
             byte[] wrongSizeManifest = ManifestParserTest.bytes(
                     manifestWithBlob(digest, data.length + 1));
-            Path bad = tmp.resolve("bad-size.njp");
+            Path bad = tmp.resolve("bad-size.nap");
             try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(bad),
                     StandardCharsets.UTF_8)) {
                 ZipEntry m = new ZipEntry(ArtifactPatchContainerReader.MANIFEST_ENTRY);
@@ -215,7 +215,7 @@ class BlobStoreBackendTest {
                 manifestWithBlob(digest, data.length));
         // container carries an extra blob not declared in the manifest
         String orphan = sha("orphan".getBytes());
-        Path njp = tmp.resolve("orphan.njp");
+        Path njp = tmp.resolve("orphan.nap");
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(njp),
                 StandardCharsets.UTF_8)) {
             ZipEntry m = new ZipEntry(ArtifactPatchContainerReader.MANIFEST_ENTRY);
@@ -246,7 +246,7 @@ class BlobStoreBackendTest {
         String digest = sha(data);
         byte[] manifestBytes = ManifestParserTest.bytes(
                 manifestWithBlob(digest, data.length));
-        Path njp = tmp.resolve("missing.njp");
+        Path njp = tmp.resolve("missing.nap");
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(njp),
                 StandardCharsets.UTF_8)) {
             ZipEntry m = new ZipEntry(ArtifactPatchContainerReader.MANIFEST_ENTRY);

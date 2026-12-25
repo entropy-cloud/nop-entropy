@@ -43,7 +43,7 @@ class Wave4ApplySetTest {
     void applySetSingleArtifactEndToEnd() throws Exception {
         Path base = jar("base.jar", A);
         Path target = jar("target.jar", C);
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
 
         Path output = tmp.resolve("output.jar");
@@ -64,7 +64,7 @@ class Wave4ApplySetTest {
     void applySetDryRunDoesNotWrite() throws Exception {
         Path base = jar("b.jar", A);
         Path target = jar("t.jar", C);
-        Path patch = tmp.resolve("d.njp");
+        Path patch = tmp.resolve("d.nap");
         new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
 
         Path output = tmp.resolve("dry-out.jar");

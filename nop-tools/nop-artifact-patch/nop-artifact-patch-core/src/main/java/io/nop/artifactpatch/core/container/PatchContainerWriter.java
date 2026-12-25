@@ -39,7 +39,7 @@ public final class PatchContainerWriter {
         if (Files.exists(out) && !force)
             throw new ArtifactPatchException(ArtifactPatchErrors.OUTPUT_EXISTS,
                     "output already exists").param("path", out.toString());
-        Path tmp = Files.createTempFile(out.getParent(), "nop-jar-patch-out-", ".tmp");
+        Path tmp = Files.createTempFile(out.getParent(), "nop-artifact-patch-out-", ".tmp");
         try {
             try (OutputStream os = Files.newOutputStream(tmp)) {
                 writeStream(manifestBytes, signatureBytes, blobs, os);

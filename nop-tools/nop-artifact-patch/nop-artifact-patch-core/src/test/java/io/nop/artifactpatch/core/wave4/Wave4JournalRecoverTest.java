@@ -27,7 +27,7 @@ class Wave4JournalRecoverTest {
     Path tmp;
 
     private Path journal(String runId) {
-        return tmp.resolve(".nop-jar-patch").resolve("journal-" + runId + ".jsonl");
+        return tmp.resolve(".nop-artifact-patch").resolve("journal-" + runId + ".jsonl");
     }
 
     private void writeJournalAtState(String runId, String state, boolean targetExists)

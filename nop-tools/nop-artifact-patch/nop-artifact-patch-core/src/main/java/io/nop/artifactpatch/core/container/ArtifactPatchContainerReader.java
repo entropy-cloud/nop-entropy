@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 /**
- * Reads a {@code .njp} patch container (design §4.1): only the manifest, the
+ * Reads a {@code .nap} patch container (design §4.1): only the manifest, the
  * optional signature envelope, and digest-addressed blobs are legal entries;
  * duplicates, directories, and anything else fail closed. Manifest digests
  * are re-verified against the actual blob bytes.

@@ -100,31 +100,32 @@ Exit Criteria:
 
 ### Phase 2 - 线格式与身份：错误码前缀、format 名、v2 写出、扩展名、CLI 名（WI66 + WI58 写出收口）
 
-Status: planned
 Targets: `nop-artifact-patch-core`（manifest/creator/container/errors + 全部抛点）、`nop-artifact-patch-cli`（usage 文本、`@Command` 名）、`fixtures/`、设计 §9.3.1/§4.6（Phase 3 统一改路径，本 Phase 只改内容口径）
+
+Status: completed
 
 - Item Types: `Feature`
 
-- [ ] 错误码前缀 `NJP-` → `NAP-`：`ArtifactPatchErrors`（Phase 1 改名后的代码 SSOT）58 个注册码 + **全部 `NJP-` 字面量产生点**（含注册表之外的 warning 码，如 `PatchVerifier` 的 `NJP-UNSIGNED-PATCH` 及其测试断言 `PatchVerifierTest:74`——以 `git grep -rn 'NJP-' -- 'nop-tools'` 全量清单为准，逐条迁移，不得只按 58 码清单）改前缀；全部抛点/测试断言/模块内 fixtures 同步：fixtures **文件名与内容**的 `NJP-` 前缀（`FixtureSuiteTest` 从文件名前缀推导期望码，文件名与内容必须同批改）；README 9 处；设计 §9.3.1 表格同步（120 处中属于注册表与错误对象示例的活动部分）
-- [ ] manifest format 身份：`PatchManifest.FORMAT` → `"nop-artifact-patch"`；`CURRENT_VERSION` 1 → 2；**写出侧**统一落 `formatVersion: 2` + `format: "nop-artifact-patch"` + op `method` 字段落盘（`PatchCreator`/`DirPatchCreator`/merge 重 diff 输出同源），无任何路径再写 `format: "nop-jar-patch"` 或 v1 清单
-- [ ] **`stored`→`method` 写出迁移**（review F2）：v2 schema 要求 add/replace/nested 带 `method` 且**禁止** `stored`（`ManifestParser` 双向校验，Phase 1 已落地）——逐写出点把现有 `om.put("stored", true)` 映射为 `om.put("method", "STORED"/"DEFLATED")`（已列点：`PatchCreator` ~735/~862、`DirPatchCreator` ~352 nested 路径、merge 重 diff 同源组装路径）；语义映射：真→`STORED`、省略→`DEFLATED`（add 默认）/目标条目方法（nested，沿用既有 `WriteMethods.decideMethod` 决策）；迁移后 grep 证明写出口无 `put("stored"` 残留
-- [ ] **reader format 名双接受改造**（review F3）：`ManifestParser` `expect(root, "format", FORMAT)` 改为接受名字集合 `{"nop-artifact-patch", "nop-jar-patch"}`（旧名只读兼容，写出恒新名）；集合外名字显式 `NAP-SCHEMA-INVALID`；2669 的 v2 读侧 fixtures（`ok/v2-*`，旧 format 名）与全部 v1 fixtures 借此保持可解析——本项是行为性代码变更，不是常量翻转的副产品
-- [ ] 补丁扩展名 `.njp` → `.nap`：CLI usage/帮助文本、README、javadoc、示例命令全部改用 `.nap`；reader/apply 对 `.njp` 输入不拒绝（纯约定面，代码无扩展名校验——baseline 已证）
-- [ ] CLI 命令名：`@Command(name = "nop-jar-patch")` → `"nop-artifact-patch"`（`NopArtifactPatchMain`）；nop-cli 透传无既存引用（baseline 证实），本项不涉及
-- [ ] **身份字符串迁移**（coordinator 裁定 2026-12-25，WI68 grep 门禁要求生产源码零 `nop-jar-patch` 残留）：`OwnershipTable.CONTROL_DIR`/`ManifestParser.CONTROL_DIR` `.nop-jar-patch` → `.nop-artifact-patch`；`PatchSigner` 签名域 `nop-jar-patch-signature(-v1)` 与 `SIGNATURE_FORMAT` → `nop-artifact-patch-signature(-v1)`（签名域 breaking 无运行时兼容义务，与错误码裁定一致）；temp 前缀 `nop-jar-patch-*` → `nop-artifact-patch-*`；相关 javadoc/usage 同步；既有测试中断言旧字符串的用例同步更新（行为等价性：apply 后 `.nop-artifact-patch` 控制面生效用例）
-- [ ] v2 写出 fixtures 与测试（新写，2669 只有读侧）：合法 v2 写出 golden（含 `method` 字段、新 format 名、`.nap` 容器）、create→apply→verify 往返、v1 `.njp` 旧包读取/apply 兼容正例、旧 format 名被写出路径拒绝的反例
-- [ ] Phase 2 status 切换
+- [x] 错误码前缀 `NJP-` → `NAP-`：`ArtifactPatchErrors`（Phase 1 改名后的代码 SSOT）58 个注册码 + **全部 `NJP-` 字面量产生点**（含注册表之外的 warning 码，如 `PatchVerifier` 的 `NJP-UNSIGNED-PATCH` 及其测试断言 `PatchVerifierTest:74`——以 `git grep -rn 'NJP-' -- 'nop-tools'` 全量清单为准，逐条迁移，不得只按 58 码清单）改前缀；全部抛点/测试断言/模块内 fixtures 同步：fixtures **文件名与内容**的 `NJP-` 前缀（`FixtureSuiteTest` 从文件名前缀推导期望码，文件名与内容必须同批改）；README 9 处；设计 §9.3.1 表格同步（120 处中属于注册表与错误对象示例的活动部分）（执行记录 2026-12-25：迁移前 nop-tools 清单 100 处 → 迁移后 0 处；fixtures 42 个文件 git mv + 内容同批改；设计 §9.3.1/§9.3/§9.4 原地同步）
+- [x] manifest format 身份：`PatchManifest.FORMAT` → `"nop-artifact-patch"`；`CURRENT_VERSION` 1 → 2；**写出侧**统一落 `formatVersion: 2` + `format: "nop-artifact-patch"` + op `method` 字段落盘（`PatchCreator`/`DirPatchCreator`/merge 重 diff 输出同源），无任何路径再写 `format: "nop-jar-patch"` 或 v1 清单（执行裁定 2026-12-25：`logicalModel` 写出保持 `nop-jar-logical-v1`——reader 接受 v1|v2 模型且切换模型会使逻辑摘要失效，lead 指令未要求；`MIN_READ_VERSION=1`/`MAX_READ_VERSION=2` 不变）
+- [x] **`stored`→`method` 写出迁移**（review F2）：v2 schema 要求 add/replace/nested 带 `method` 且**禁止** `stored`（`ManifestParser` 双向校验，Phase 1 已落地）——逐写出点把现有 `om.put("stored", true)` 映射为 `om.put("method", "STORED"/"DEFLATED")`（已列点：`PatchCreator` ~735/~862、`DirPatchCreator` ~352 nested 路径、merge 重 diff 同源组装路径）；语义映射：真→`STORED`、省略→`DEFLATED`（add 默认）/目标条目方法（nested，沿用既有 `WriteMethods.decideMethod` 决策）；迁移后 grep 证明写出口无 `put("stored"` 残留（执行补记 2026-12-25：reader v2 分支同步把 `method:"STORED"` 映射回内部 `Op.stored` 标志，修复 v2 补丁 apply 侧方法复现缺口——2669 只做了读校验未做映射）
+- [x] **reader format 名双接受改造**（review F3）：`ManifestParser` `expect(root, "format", FORMAT)` 改为接受名字集合 `{"nop-artifact-patch", "nop-jar-patch"}`（旧名只读兼容，写出恒新名）；集合外名字显式 `NAP-SCHEMA-INVALID`；2669 的 v2 读侧 fixtures（`ok/v2-*`，旧 format 名）与全部 v1 fixtures 借此保持可解析——本项是行为性代码变更，不是常量翻转的副产品（执行裁定 2026-12-25：模块内既有 fixtures 的 `format` 字段内容同批迁移为新名（正例 fixtures 自洽、不再演示旧名可解析）；旧名可解析性改由 `ManifestV2ReadTest`（旧名 v1 构造）与新增 `Wave10IdentityAndV2WriteTest.legacyV1NamedPatchReadsAndApplies`（旧名 v1 端到端 apply）覆盖）
+- [x] 补丁扩展名 `.njp` → `.nap`：CLI usage/帮助文本、README、javadoc、示例命令全部改用 `.nap`；reader/apply 对 `.njp` 输入不拒绝（纯约定面，代码无扩展名校验——baseline 已证；新增 `njpExtensionStillAcceptedOnApply` 用例把该约定钉进回归）
+- [x] CLI 命令名：`@Command(name = "nop-jar-patch")` → `"nop-artifact-patch"`（`NopArtifactPatchMain`）；nop-cli 透传无既存引用（baseline 证实），本项不涉及
+- [x] **身份字符串迁移**（coordinator 裁定 2026-12-25，WI68 grep 门禁要求生产源码零 `nop-jar-patch` 残留）：`OwnershipTable.CONTROL_DIR`/`ManifestParser.CONTROL_DIR` `.nop-jar-patch` → `.nop-artifact-patch`；`PatchSigner` 签名域 `nop-jar-patch-signature(-v1)` 与 `SIGNATURE_FORMAT` → `nop-artifact-patch-signature(-v1)`（签名域 breaking 无运行时兼容义务，与错误码裁定一致）；temp 前缀 `nop-jar-patch-*` → `nop-artifact-patch-*`；相关 javadoc/usage 同步；既有测试中断言旧字符串的用例同步更新（行为等价性：apply 后 `.nop-artifact-patch` 控制面生效用例）（执行裁定 2026-12-25：签名向量 `vectors/signature-envelope.json`/`signed-input.sha256` 以同一测试私钥按新签名域重生成，`FixtureVectorsTest` 断言域字面量同步——非运行时兼容、纯向量迁移；旧控制目录名保留为**清单保留路径拒绝集合**（`PatchManifest.RESERVED_CONTROL_DIRS` 双名），不做磁盘/恢复兼容，中断在旧目录名上的事务按 lead 裁定为 out of scope）
+- [x] v2 写出 fixtures 与测试（新写，2669 只有读侧）：合法 v2 写出 golden（含 `method` 字段、新 format 名、`.nap` 容器）、create→apply→verify 往返、v1 `.njp` 旧包读取/apply 兼容正例、旧 format 名被写出路径拒绝的反例（新增 `Wave10IdentityAndV2WriteTest` 7 用例：formatIdentityConstants / writerEmitsV2WithMethodAndNeverLegacyName / createdManifestMatchesCommittedGolden（golden=`fixtures/ok/v2-write-golden/manifest.json`）/ createApplyVerifyRoundTripOnNewFormat / legacyV1NamedPatchReadsAndApplies / unknownFormatNameFailsClosed / njpExtensionStillAcceptedOnApply；`PatchMergerTest.serialChainNoSignatureInheritance` 追加 merge 输出 format 名/formatVersion 断言）
+- [x] Phase 2 status 切换
 
 Exit Criteria:
 
-- [ ] `git grep -rn 'NJP-' -- 'nop-tools/nop-artifact-patch'` 仅剩 v1 兼容读取允许的旧字面量（预期为 0——错误码不做运行时兼容，fixtures 中旧 format 名除外）；`ArtifactPatchErrors` 中全部码为 `NAP-` 前缀
-- [ ] 设计 §9.3.1 注册表与 `ArtifactPatchErrors` 双向一致（逐码比对，58 码）；§9.4 错误对象示例、§9.3 退出码段同步
-- [ ] 新 create 产物 manifest：`format=="nop-artifact-patch"`、`formatVersion==2`、每个 add/replace/nested op 带 `method`；merge 输出与 create 输出同口径
-- [ ] 旧 v1 `.njp` 包 fixture 读取 + apply 兼容用例通过；v2 既有读侧 fixtures（2669）不降
-- [ ] **端到端验证**：create →（新 format v2 `.nap`）→ apply → verify 空 diff 全链路通过；旧 v1 `.njp` patch → apply 成功（ WI68 兼容条款）
-- [ ] **接线验证**：`PatchCreator`/`DirPatchCreator`/`PatchMerger` 三个写出口经同一 manifest 组装路径落新 format（代码追踪 + 至少一条 merge 输出断言 format 名/版本）
-- [ ] **无静默跳过**：reader 对未知 format 名/版本显式抛 `NAP-SCHEMA-INVALID`，无静默接受分支（负例测试在案）
-- [ ] **新增功能测试**：v2 写出 golden、method 落盘往返、旧 format 只读兼容、新名写出拒绝旧值反例各有 JUnit 用例（用例数写入本行）
+- [x] `git grep -rn 'NJP-' -- 'nop-tools/nop-artifact-patch'` 仅剩 v1 兼容读取允许的旧字面量（预期为 0——错误码不做运行时兼容，fixtures 中旧 format 名除外）；`ArtifactPatchErrors` 中全部码为 `NAP-` 前缀（实测 0，含 README 兼容注记改写为不带旧字面量）
+- [x] 设计 §9.3.1 注册表与 `ArtifactPatchErrors` 双向一致（逐码比对，58 码）；§9.4 错误对象示例、§9.3 退出码段同步（逐码：注册表 58 码 + `NAP-RAW-DIGEST-MISMATCH`/`NAP-SIGNATURE-VERIFIED`/`NAP-PINNED`/`NAP-UNSIGNED-PATCH` warning 码与代码字面量一致；SSOT 类名更新为 `io.nop.artifactpatch.core.ArtifactPatchErrors`）
+- [x] 新 create 产物 manifest：`format=="nop-artifact-patch"`、`formatVersion==2`、每个 add/replace/nested op 带 `method`；merge 输出与 create 输出同口径（golden fixture + writerEmits + merge 断言三面覆盖）
+- [x] 旧 v1 `.njp` 包 fixture 读取 + apply 兼容用例通过；v2 既有读侧 fixtures（2669）不降（ManifestV2ReadTest 8 用例全绿；legacy e2e 正例在案）
+- [x] **端到端验证**：create →（新 format v2 `.nap`）→ apply → verify 空 diff 全链路通过；旧 v1 `.njp` patch → apply 成功（ WI68 兼容条款）
+- [x] **接线验证**：`PatchCreator`/`DirPatchCreator`/`PatchMerger` 三个写出口经同一 manifest 组装路径落新 format（代码追踪：`PatchMerger:87-92` 直接调用 `DirPatchCreator.create`/`PatchCreator.create`，无独立组装路径；merge 输出断言在 `PatchMergerTest.serialChainNoSignatureInheritance`）
+- [x] **无静默跳过**：reader 对未知 format 名/版本显式抛 `NAP-SCHEMA-INVALID`，无静默接受分支（负例测试在案：`unknownFormatNameFailsClosed` + 既有 `NAP-SCHEMA-INVALID__bad-version` fixture）
+- [x] **新增功能测试**：v2 写出 golden、method 落盘往返、旧 format 只读兼容、新名写出拒绝旧值反例各有 JUnit 用例（用例数写入本行）——新增 7 用例（Wave10IdentityAndV2WriteTest）+ 1 处 merge 断言；core 计数 195→202（+7，2 skipped 不变），cli 9 不变
   - Owner docs：设计 §4.6 版本演进段更新为「v2 写出已随更名落地」的最终状态表述（去叙事）；§9.3.1 前缀同步；`nop-tools/nop-artifact-patch/README.md` format/扩展名段
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 

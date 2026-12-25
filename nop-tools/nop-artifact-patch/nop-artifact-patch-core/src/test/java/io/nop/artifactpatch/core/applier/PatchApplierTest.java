@@ -77,12 +77,12 @@ class PatchApplierTest {
             put(z, "a.txt", C);
             put(z, "b.txt", B);
         });
-        CreateReport cr = createPatch(base, target, "p.njp");
+        CreateReport cr = createPatch(base, target, "p.nap");
         assertEquals("diff", cr.strategy());
 
         Path out = tmp.resolve("out.jar");
         PatchApplier applier = new PatchApplier();
-        ApplyReport r1 = applier.applySingle(tmp.resolve("p.njp"), base, out,
+        ApplyReport r1 = applier.applySingle(tmp.resolve("p.nap"), base, out,
                 PatchApplier.Options.logical());
         assertEquals("applied", r1.overallState());
         assertEquals(List.of(out.toString()), r1.written());
@@ -91,17 +91,17 @@ class PatchApplierTest {
         assertEquals(Files.size(target), Files.size(out));
 
         // idempotent second apply: ALREADY_APPLIED, no write
-        ApplyReport r2 = applier.applySingle(tmp.resolve("p.njp"), out, tmp.resolve("out2.jar"),
+        ApplyReport r2 = applier.applySingle(tmp.resolve("p.nap"), out, tmp.resolve("out2.jar"),
                 PatchApplier.Options.logical());
         assertEquals("already-applied", r2.overallState());
         assertTrue(Files.notExists(tmp.resolve("out2.jar")));
 
         // create on the applied output yields an empty diff against target
-        CreateReport cr2 = new PatchCreator().create(out, target, tmp.resolve("empty.njp"),
+        CreateReport cr2 = new PatchCreator().create(out, target, tmp.resolve("empty.nap"),
                 PatchCreator.Options.defaults());
         assertEquals(0, cr2.addCount() + cr2.removeCount() + cr2.replaceCount());
         ArtifactPatchContainerReader.PatchContainer c =
-                new ArtifactPatchContainerReader().read(tmp.resolve("empty.njp"));
+                new ArtifactPatchContainerReader().read(tmp.resolve("empty.nap"));
         assertEquals(0, c.manifest().blobs().size());
     }
 
@@ -110,10 +110,10 @@ class PatchApplierTest {
         Path base = jar("base.jar", z -> put(z, "a.txt", A));
         Path target = jar("target.jar", z -> put(z, "a.txt", C));
         Path foreign = jar("foreign.jar", z -> put(z, "a.txt", B));
-        createPatch(base, target, "p.njp");
+        createPatch(base, target, "p.nap");
         Path out = tmp.resolve("out.jar");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> new PatchApplier().applySingle(tmp.resolve("p.njp"), foreign, out,
+                () -> new PatchApplier().applySingle(tmp.resolve("p.nap"), foreign, out,
                         PatchApplier.Options.logical()));
         assertEquals(ArtifactPatchErrors.DIGEST_MISMATCH, e.getErrorCode());
         assertTrue(Files.notExists(out));
@@ -130,7 +130,7 @@ class PatchApplierTest {
             put(z, "a.txt", C);
             put(z, "b.txt", B);
         });
-        createPatch(declared, target, "p.njp");
+        createPatch(declared, target, "p.nap");
         // rebuilt base: same entries, different bytes (extra time granularity)
         Path rebuilt = jar("rebuilt.jar", z -> {
             ZipEntry d = new ZipEntry("dir/");
@@ -141,12 +141,12 @@ class PatchApplierTest {
         });
         Path out = tmp.resolve("out.jar");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> new PatchApplier().applySingle(tmp.resolve("p.njp"), rebuilt, out,
+                () -> new PatchApplier().applySingle(tmp.resolve("p.nap"), rebuilt, out,
                         PatchApplier.Options.exact()));
         assertEquals(ArtifactPatchErrors.BASE_REBUILT, e.getErrorCode());
 
         // logical mode accepts the rebuilt base
-        new PatchApplier().applySingle(tmp.resolve("p.njp"), rebuilt, out,
+        new PatchApplier().applySingle(tmp.resolve("p.nap"), rebuilt, out,
                 PatchApplier.Options.logical());
         assertEquals(logicalOf(target), logicalOf(out));
     }
@@ -166,12 +166,12 @@ class PatchApplierTest {
             put(z, "b.txt", B);
         });
         Path target = jar("target.jar", z -> put(z, "a.txt", C));
-        createPatch(base, target, "p.njp");
+        createPatch(base, target, "p.nap");
         Path out = tmp.resolve("out.jar");
 
         // snapshot of the destination tree before dry-run
         List<Path> before = files(tmp);
-        ApplyReport dry = new PatchApplier().applySingle(tmp.resolve("p.njp"), base, out,
+        ApplyReport dry = new PatchApplier().applySingle(tmp.resolve("p.nap"), base, out,
                 PatchApplier.Options.dryRun(PatchApplier.Mode.LOGICAL));
         assertTrue(dry.dryRun());
         assertEquals(List.of(out.toString()), dry.wouldWrite());
@@ -180,7 +180,7 @@ class PatchApplierTest {
         assertArrayEquals(before.toArray(), after.toArray()); // zero destination writes
 
         // dry-run prediction matches the real apply
-        new PatchApplier().applySingle(tmp.resolve("p.njp"), base, out,
+        new PatchApplier().applySingle(tmp.resolve("p.nap"), base, out,
                 PatchApplier.Options.logical());
         assertEquals(logicalOf(target), logicalOf(out));
     }
@@ -197,11 +197,11 @@ class PatchApplierTest {
     void outputAlreadyExistsRejected() throws Exception {
         Path base = jar("e-base.jar", z -> put(z, "a.txt", A));
         Path target = jar("e-target.jar", z -> put(z, "a.txt", C));
-        createPatch(base, target, "e.njp");
+        createPatch(base, target, "e.nap");
         Path out = tmp.resolve("out.jar");
         Files.write(out, new byte[] {1});
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> new PatchApplier().applySingle(tmp.resolve("e.njp"), base, out,
+                () -> new PatchApplier().applySingle(tmp.resolve("e.nap"), base, out,
                         PatchApplier.Options.logical()));
         assertEquals(ArtifactPatchErrors.OUTPUT_EXISTS, e.getErrorCode());
     }
@@ -211,12 +211,12 @@ class PatchApplierTest {
         Path base = jar("base.jar", z -> put(z, "a.txt", A));
         Path target = jar("target.jar", z -> put(z, "a.txt", C));
         Path foreign = jar("foreign.jar", z -> put(z, "a.txt", B));
-        createPatch(base, target, "p.njp");
+        createPatch(base, target, "p.nap");
         Path out = tmp.resolve("out.jar");
         for (PatchApplier.Options o : new PatchApplier.Options[] {
                 PatchApplier.Options.logical(), PatchApplier.Options.dryRun(PatchApplier.Mode.LOGICAL) }) {
             ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                    () -> new PatchApplier().applySingle(tmp.resolve("p.njp"), foreign, out, o));
+                    () -> new PatchApplier().applySingle(tmp.resolve("p.nap"), foreign, out, o));
             assertEquals(ArtifactPatchErrors.DIGEST_MISMATCH, e.getErrorCode());
         }
     }

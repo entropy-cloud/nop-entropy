@@ -12,7 +12,7 @@ import java.util.concurrent.Callable;
 
 @Command(name = "apply", description = "Apply a patch to a base jar or a base directory tree")
 public class ApplyCommand implements Callable<Integer> {
-    @Option(names = {"-p", "--patch"}, required = true, description = "patch .njp file")
+    @Option(names = {"-p", "--patch"}, required = true, description = "patch .nap file")
     private Path patch;
 
     @Option(names = {"--base"}, description = "base jar path (mutually exclusive with --base-dir)")

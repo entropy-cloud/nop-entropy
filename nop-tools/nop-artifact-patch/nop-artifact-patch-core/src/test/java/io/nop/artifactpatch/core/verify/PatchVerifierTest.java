@@ -68,19 +68,19 @@ class PatchVerifierTest {
 
     @Test
     void validUnsignedPatchVerifiesWithWarning() throws Exception {
-        Path p = patch("v-base.jar", "v-target.jar", "v.njp");
+        Path p = patch("v-base.jar", "v-target.jar", "v.nap");
         PatchVerifier.VerifyReport r = new PatchVerifier().verify(p);
         assertTrue(r.ok());
-        assertTrue(r.warnings().stream().anyMatch(w -> "NJP-UNSIGNED-PATCH".equals(w.get("code"))));
+        assertTrue(r.warnings().stream().anyMatch(w -> "NAP-UNSIGNED-PATCH".equals(w.get("code"))));
         assertTrue(r.manifestDigest().matches("[0-9a-f]{64}"));
     }
 
     @Test
     void signedPatchRejectedWithoutTrustSource() throws Exception {
-        Path p = patch("s-base.jar", "s-target.jar", "s.njp");
+        Path p = patch("s-base.jar", "s-target.jar", "s.nap");
         // forge a signature envelope into a copy: the reader accepts the entry,
         // the verifier must reject on policy (Wave 2 has no trust sources)
-        Path signed = tmp.resolve("signed.njp");
+        Path signed = tmp.resolve("signed.nap");
         try (var zin = new java.util.zip.ZipFile(p.toFile());
              var zos = new java.util.zip.ZipOutputStream(Files.newOutputStream(signed))) {
             var e = zin.entries();
@@ -115,7 +115,7 @@ class PatchVerifierTest {
 
     @Test
     void inspectGroupsAndCounts() throws Exception {
-        Path p = patch("i-base.jar", "i-target.jar", "i.njp");
+        Path p = patch("i-base.jar", "i-target.jar", "i.nap");
         var report = new PatchVerifier().inspect(p, "extension");
         assertEquals(1, ((Map<?, ?>) report.get("ops")).get("replace"));
         assertEquals(1, ((Map<?, ?>) report.get("groups")).get("txt"));
@@ -125,9 +125,9 @@ class PatchVerifierTest {
 
     @Test
     void tamperedBlobRejected() throws Exception {
-        Path p = patch("t-base.jar", "t-target.jar", "t.njp");
+        Path p = patch("t-base.jar", "t-target.jar", "t.nap");
         // tamper a blob byte in a copy — digest mismatch at read time
-        Path bad = tmp.resolve("bad.njp");
+        Path bad = tmp.resolve("bad.nap");
         byte[] bytes = Files.readAllBytes(p);
         for (int i = bytes.length - 1; i > 0; i--)
             if (bytes[i] != 0) { bytes[i] ^= 0x55; break; }

@@ -151,7 +151,7 @@ class Wave9StreamingMemoryBoundTest {
                         + "(run with -DargLine=-Xmx256m); skipping on unconstrained heap");
         Path base = jarWithSparseEntry(tmp.resolve("base.jar"), "big.bin", false);
         Path target = jarWithSparseEntry(tmp.resolve("target.jar"), "big.bin", true);
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         Path output = tmp.resolve("out.jar");
 
         PatchCreator.CreateReport cr = new PatchCreator().create(base, target, patch,

@@ -89,7 +89,7 @@ public final class SpringBootLayouts {
 
     /**
      * Read-only layout validation (§5.2 invariants). Returns warnings; throws
-     * {@code NJP-LAYOUT-INVALID} on violations. {@code strict} promotes
+     * {@code NAP-LAYOUT-INVALID} on violations. {@code strict} promotes
      * warnings to the same failure.
      */
     public static List<String> validate(String layout, ContainerView view,
@@ -292,7 +292,7 @@ public final class SpringBootLayouts {
     /**
      * §7.4 rebuild post-verification (plan 2669 Phase 3): detect + validate a
      * staged archive output exactly like create does. Violations throw
-     * {@code NJP-LAYOUT-INVALID}.
+     * {@code NAP-LAYOUT-INVALID}.
      */
     public static void validateRebuilt(ContainerView view) {
         Map<String, String> attrs = manifestAttrs(view);

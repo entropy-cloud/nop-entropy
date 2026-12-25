@@ -46,7 +46,7 @@ class Wave4RecoverIntegrationTest {
     void applyCreatesBackupForRecover() throws Exception {
         Path base = jar("base.jar", A);
         Path target = jar("target.jar", C);
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
 
         Path output = tmp.resolve("out.jar");
@@ -62,7 +62,7 @@ class Wave4RecoverIntegrationTest {
     @Test
     void recoverDryRunReportsActions() throws Exception {
         // manually create a journal in COMMITTING state
-        Path controlDir = tmp.resolve(".nop-jar-patch");
+        Path controlDir = tmp.resolve(".nop-artifact-patch");
         Files.createDirectories(controlDir);
         Path journalFile = controlDir.resolve("journal-test.jsonl");
         RecoveryJournal journal = new RecoveryJournal(journalFile);
@@ -82,7 +82,7 @@ class Wave4RecoverIntegrationTest {
     @Test
     void rollbackFromCommittingRestoresFromBackup() throws Exception {
         // setup: create a real backup file and a journal in COMMITTING state
-        Path controlDir = tmp.resolve(".nop-jar-patch");
+        Path controlDir = tmp.resolve(".nop-artifact-patch");
         Files.createDirectories(controlDir);
         Path journalFile = controlDir.resolve("journal-test.jsonl");
         Path backupDir = controlDir.resolve("backup").resolve("run-1");

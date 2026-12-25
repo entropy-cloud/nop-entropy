@@ -16,7 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * formatVersion 2 read-side fixtures (design §4.6; plan 2669 Phase 1):
  * legal v2 manifests parse, legal v1 manifests keep parsing, and illegal v2
- * shapes fail closed with NJP-SCHEMA-INVALID. The writer stays v1.
+ * shapes fail closed with NAP-SCHEMA-INVALID. Since plan 2670 Phase 2 the
+ * writer emits formatVersion 2 under the new format name.
  */
 public class ManifestV2ReadTest {
     private static byte[] res(String path) throws Exception {
@@ -47,14 +48,14 @@ public class ManifestV2ReadTest {
     @Test
     void v2UnknownLogicalModelRejected() throws Exception {
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> ManifestParser.parse(res("bad/NJP-SCHEMA-INVALID__v2-unknown-logical-model.json")));
+                () -> ManifestParser.parse(res("bad/NAP-SCHEMA-INVALID__v2-unknown-logical-model.json")));
         assertEquals(ArtifactPatchErrors.SCHEMA_INVALID, e.getErrorCode());
     }
 
     @Test
     void v2DirIdAsLogicalModelRejected() throws Exception {
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> ManifestParser.parse(res("bad/NJP-SCHEMA-INVALID__v2-dir-id-as-logical-model.json")));
+                () -> ManifestParser.parse(res("bad/NAP-SCHEMA-INVALID__v2-dir-id-as-logical-model.json")));
         assertEquals(ArtifactPatchErrors.SCHEMA_INVALID, e.getErrorCode());
     }
 
@@ -95,14 +96,14 @@ public class ManifestV2ReadTest {
     @Test
     void v2OpMissingMethodRejected() throws Exception {
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> ManifestParser.parse(res("bad/NJP-SCHEMA-INVALID__v2-op-missing-method.json")));
+                () -> ManifestParser.parse(res("bad/NAP-SCHEMA-INVALID__v2-op-missing-method.json")));
         assertEquals(ArtifactPatchErrors.SCHEMA_INVALID, e.getErrorCode());
     }
 
     @Test
     void unsupportedVersionRejected() throws Exception {
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> ManifestParser.parse(res("bad/NJP-SCHEMA-INVALID__bad-version.json")));
+                () -> ManifestParser.parse(res("bad/NAP-SCHEMA-INVALID__bad-version.json")));
         assertEquals(ArtifactPatchErrors.SCHEMA_INVALID, e.getErrorCode());
     }
 }

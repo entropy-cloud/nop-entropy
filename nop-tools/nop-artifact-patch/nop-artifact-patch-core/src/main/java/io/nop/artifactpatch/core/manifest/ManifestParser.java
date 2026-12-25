@@ -34,8 +34,6 @@ public final class ManifestParser {
     private static final Set<String> REF_FIELDS = Set.of("raw", "logical");
     /** Managed sidecar suffixes any artifact may own for its final path (§7.3). */
     private static final Set<String> SIDECAR_SUFFIXES = Set.of(".sha256", ".sha1", ".md5");
-    private static final String CONTROL_DIR = ".nop-jar-patch";
-
     private ManifestParser() {
     }
 
@@ -55,7 +53,13 @@ public final class ManifestParser {
             if (!TOP_FIELDS.contains(key) && !key.startsWith("x-"))
                 throw new ArtifactPatchException(ArtifactPatchErrors.SCHEMA_UNKNOWN_FIELD,
                         "unknown manifest field").param("field", key);
-        expect(root, "format", PatchManifest.FORMAT);
+        // §4.6: reader accepts the current format name plus the legacy
+        // "nop-jar-patch" name (read-only compat, plan 2670 Phase 2); any
+        // other name fails closed with SCHEMA-INVALID — no silent fallback.
+        String format = stringField(root, "format");
+        if (!PatchManifest.READ_FORMATS.contains(format))
+            throw new ArtifactPatchException(ArtifactPatchErrors.SCHEMA_INVALID,
+                    "unsupported format").param("format", format);
         expect(root, "digestAlgorithm", PatchManifest.DIGEST_ALGORITHM);
         long version = intField(root, "formatVersion");
         if (version < PatchManifest.MIN_READ_VERSION
@@ -63,7 +67,7 @@ public final class ManifestParser {
             throw new ArtifactPatchException(ArtifactPatchErrors.SCHEMA_INVALID,
                     "unsupported formatVersion").param("version", version);
         // §4.6: reader accepts logicalModel v1 and v2, fail-closed otherwise;
-        // write-out stays v1 until the Wave 10 rename (plan 2669 Phase 1)
+        // write-out is v2 since the Wave 10 rename (plan 2670 Phase 2)
         String logicalModel = stringField(root, "logicalModel");
         if (!PatchManifest.LOGICAL_MODELS.contains(logicalModel))
             throw new ArtifactPatchException(ArtifactPatchErrors.SCHEMA_INVALID,
@@ -304,7 +308,7 @@ public final class ManifestParser {
             throw new ArtifactPatchException(ArtifactPatchErrors.MANIFEST_INVARIANT,
                     "top-level artifact path not normalized").param("path", p);
         String first = p.split("/", 2)[0];
-        if (first.equals(CONTROL_DIR))
+        if (PatchManifest.RESERVED_CONTROL_DIRS.contains(first))
             throw new ArtifactPatchException(ArtifactPatchErrors.PATH_RESERVED,
                     "top-level path enters the reserved control plane").param("path", p);
     }
@@ -347,9 +351,8 @@ public final class ManifestParser {
         String kind = stringField(m, "kind");
         if (!"jar".equals(kind) && !"dir".equals(kind))
             throw inv("unsupported artifact kind").param("kind", kind);
-        // plan 2669 Phase 2 (sequencing adjudication): writer output stays
-        // formatVersion 1, so kind dir must be readable under v1 as well; v2
-        // dir manifests remain readable (§4.6 read-side support).
+        // plan 2669 Phase 2 (sequencing adjudication): kind dir must stay
+        // readable under v1 as well; v2 dir manifests remain readable (§4.6).
         String baseLayout = optString(m, "baseLayout");
         String targetLayout = stringField(m, "targetLayout");
         if (!LAYOUTS.contains(targetLayout))
@@ -402,6 +405,11 @@ public final class ManifestParser {
             throw inv("stored must be boolean");
         if (m.get("stored") instanceof Boolean b)
             stored = b;
+        // v2 carries the write method instead of the v1 `stored` flag; map it
+        // onto the internal flag so apply reproduces the recorded method.
+        if (version >= PatchManifest.MAX_READ_VERSION
+                && "STORED".equals(m.get("method")))
+            stored = true;
         return new Op(op, optString(m, "path"), base, target, optString(m, "artifact"),
                 stored, m);
     }

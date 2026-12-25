@@ -60,7 +60,7 @@ class Wave9StrategyCliTest {
         Path target = jar("target.jar", false);
         Path cfg = config("deny.json",
                 "{\"rules\": [{\"match\": \"gone.txt\", \"delete\": \"deny\"}]}");
-        Path patch = tmp.resolve("patch.njp");
+        Path patch = tmp.resolve("patch.nap");
         int code = NopArtifactPatchMain.run(new String[]{
                 "create", "--base", base.toString(), "--target", target.toString(),
                 "-o", patch.toString(), "--strategy-config", cfg.toString()});
@@ -72,7 +72,7 @@ class Wave9StrategyCliTest {
     void upgradeModeCreatesPatchAndWarnsAboutDeletion() throws Exception {
         Path base = jar("up-base.jar", true);
         Path target = jar("up-target.jar", false);
-        Path patch = tmp.resolve("up.njp");
+        Path patch = tmp.resolve("up.nap");
         ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
         int code = NopArtifactPatchMain.run(new String[]{
                 "create", "--base", base.toString(), "--target", target.toString(),
@@ -101,7 +101,7 @@ class Wave9StrategyCliTest {
     void upgradeModeRejectsReplaceAll() throws Exception {
         Path base = jar("ra-base.jar", false);
         Path target = jar("ra-target.jar", true);
-        Path patch = tmp.resolve("ra.njp");
+        Path patch = tmp.resolve("ra.nap");
         int code = NopArtifactPatchMain.run(new String[]{
                 "create", "--base", base.toString(), "--target", target.toString(),
                 "-o", patch.toString(), "--mode", "upgrade", "--prefer-replace-all"});

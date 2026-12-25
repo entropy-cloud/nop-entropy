@@ -276,7 +276,7 @@ class JarScannerTest {
     @Test
     void archiveSuffixWithoutZipMagicRejected() throws IOException {
         // any archive suffix (.jar/.war/.zip/.ear/.jmod) without zip magic is
-        // NJP-NESTED-INVALID, not a plain file (design §3.3)
+        // NAP-NESTED-INVALID, not a plain file (design §3.3)
         Path p = jar("fake.jar", zos -> {
             put(zos, "lib/fake.jar", "definitely not a zip".getBytes(StandardCharsets.UTF_8),
                     ZipEntry.DEFLATED, -1);

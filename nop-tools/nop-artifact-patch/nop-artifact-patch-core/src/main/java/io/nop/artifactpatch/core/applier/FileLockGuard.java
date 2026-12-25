@@ -11,9 +11,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 /**
- * Destination exclusive lock (design §7.3-8): {@code <dest>/.nop-jar-patch/
+ * Destination exclusive lock (design §7.3-8): {@code <dest>/.nop-artifact-patch/
  * apply.lock} held via FileChannel lock for the whole transaction. Lock
- * conflict → exit-code 4 mapping via {@code NJP-DEST-LOCKED}.
+ * conflict → exit-code 4 mapping via {@code NAP-DEST-LOCKED}.
  */
 public final class FileLockGuard implements AutoCloseable {
     private final FileChannel channel;

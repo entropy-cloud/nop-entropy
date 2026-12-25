@@ -41,12 +41,12 @@ class Wave4ApplySetIntegrationTest {
     void lockFileCreatedAndReleased() throws Exception {
         Path base = jar("base.jar", A);
         Path target = jar("target.jar", C);
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
 
         Path output = tmp.resolve("out.jar");
         Path outputRoot = output.getParent();
-        Path lockFile = outputRoot.resolve(".nop-jar-patch").resolve("apply.lock");
+        Path lockFile = outputRoot.resolve(".nop-artifact-patch").resolve("apply.lock");
 
         assertFalse(Files.exists(lockFile), "lock should not exist before apply");
 
@@ -59,13 +59,13 @@ class Wave4ApplySetIntegrationTest {
     void journalWrittenAndCleanedAfterApply() throws Exception {
         Path base = jar("base.jar", A);
         Path target = jar("target.jar", C);
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
 
         Path output = tmp.resolve("out.jar");
         new PatchApplier().applySingle(patch, base, output, PatchApplier.Options.logical());
 
-        Path controlDir = output.getParent().resolve(".nop-jar-patch");
+        Path controlDir = output.getParent().resolve(".nop-artifact-patch");
         if (Files.exists(controlDir)) {
             try (var s = Files.list(controlDir)) {
                 boolean hasJournal = s.anyMatch(f ->

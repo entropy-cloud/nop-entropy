@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Wave 9 Phase 4 (plan 2669, WI61 + WI55): strategy config parsing and rule
- * resolution (design §6.4), delete gating (NJP-POLICY-VIOLATION), strategy
+ * resolution (design §6.4), delete gating (NAP-POLICY-VIOLATION), strategy
  * pinning, upgrade-mode semantics (replace-all rejected, deletes warn) and
  * the self-describing-ops invariant (apply never reads the config).
  */
@@ -156,7 +156,7 @@ class StrategyConfigDeleteSemanticsTest {
     }
 
     // ------------------------------------------------------------------
-    // delete gating (NJP-POLICY-VIOLATION, no partial output)
+    // delete gating (NAP-POLICY-VIOLATION, no partial output)
     // ------------------------------------------------------------------
 
     @Test
@@ -166,7 +166,7 @@ class StrategyConfigDeleteSemanticsTest {
             put(z, "gone.txt", C);
         });
         Path target = jar("t.jar", z -> put(z, "keep.txt", A));
-        Path patch = tmp.resolve("denied.njp");
+        Path patch = tmp.resolve("denied.nap");
         StrategyConfig c = config(
                 "{\"rules\": [{\"match\": \"gone.txt\", \"delete\": \"deny\"}]}");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
@@ -201,7 +201,7 @@ class StrategyConfigDeleteSemanticsTest {
         byte[] big = new byte[50_000];
         new java.util.Random(7).nextBytes(big);
         NestedPair pair = nestedPair("noRec", big);
-        Path patchAuto = tmp.resolve("no-rec-auto.njp");
+        Path patchAuto = tmp.resolve("no-rec-auto.nap");
         // global switch --no-recursive: default auto policy never emits a
         // nested op (whole-entry replace; the artifact-level cost decision may
         // fold it further into replace-all for this small carrier jar)
@@ -210,7 +210,7 @@ class StrategyConfigDeleteSemanticsTest {
         assertNotEquals("nested", firstOpOp(patchAuto));
 
         // explicit nested rule overrides the global switch (config > switch)
-        Path patchPinned = tmp.resolve("no-rec-pinned.njp");
+        Path patchPinned = tmp.resolve("no-rec-pinned.nap");
         CreateReport r = new PatchCreator().create(pair.base(), pair.target(), patchPinned,
                 // still --no-recursive: the explicit nested rule must override it
                 new PatchCreator.Options(false, false, false, true, false, false,
@@ -227,12 +227,12 @@ class StrategyConfigDeleteSemanticsTest {
         byte[] big = new byte[50_000];
         new java.util.Random(11).nextBytes(big);
         NestedPair pair = nestedPair("rep", big);
-        Path patchAuto = tmp.resolve("rep-auto.njp");
+        Path patchAuto = tmp.resolve("rep-auto.nap");
         new PatchCreator().create(pair.base(), pair.target(), patchAuto,
                 PatchCreator.Options.defaults());
         assertEquals("nested", firstOpOp(patchAuto));
 
-        Path patchPinned = tmp.resolve("rep-pinned.njp");
+        Path patchPinned = tmp.resolve("rep-pinned.nap");
         new PatchCreator().create(pair.base(), pair.target(), patchPinned,
                 opts(config("{\"rules\": [{\"match\": \"lib/app.jar\", "
                         + "\"strategy\": \"replace\"}]}"), false));
@@ -243,7 +243,7 @@ class StrategyConfigDeleteSemanticsTest {
     void replaceAllPinnedAtArtifactRootIsHonored() throws Exception {
         Path base = jar("ra-b.jar", z -> put(z, "a.txt", A));
         Path target = jar("ra-t.jar", z -> put(z, "a.txt", C));
-        Path patch = tmp.resolve("ra.njp");
+        Path patch = tmp.resolve("ra.nap");
         CreateReport r = new PatchCreator().create(base, target, patch,
                 opts(config("{\"rules\": [{\"match\": \"\", "
                         + "\"strategy\": \"replace-all\"}]}"), false));
@@ -256,7 +256,7 @@ class StrategyConfigDeleteSemanticsTest {
         byte[] big = new byte[1000];
         new java.util.Random(3).nextBytes(big);
         NestedPair pair = nestedPair("raInner", big);
-        Path patch = tmp.resolve("ra-inner.njp");
+        Path patch = tmp.resolve("ra-inner.nap");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
                 () -> new PatchCreator().create(pair.base(), pair.target(), patch,
                         opts(config("{\"rules\": [{\"match\": \"lib/app.jar\", "
@@ -272,7 +272,7 @@ class StrategyConfigDeleteSemanticsTest {
     void upgradeModeRejectsReplaceAllFromConfigAndSwitch() throws Exception {
         Path base = jar("up-b.jar", z -> put(z, "a.txt", A));
         Path target = jar("up-t.jar", z -> put(z, "a.txt", C));
-        Path patch = tmp.resolve("up-ra.njp");
+        Path patch = tmp.resolve("up-ra.nap");
         // (a) explicit replace-all rule
         StrategyConfig c = config("{\"rules\": [{\"match\": \"\", "
                 + "\"strategy\": \"replace-all\"}]}");
@@ -302,7 +302,7 @@ class StrategyConfigDeleteSemanticsTest {
             put(z, "keep.txt", A);
             put(z, "big.bin", big);
         });
-        Path patch = tmp.resolve("up-del.njp");
+        Path patch = tmp.resolve("up-del.nap");
         CreateReport r = new PatchCreator().create(base, target, patch, opts(null, true));
         assertEquals(1, r.removeCount());
         assertTrue(!r.warnings().isEmpty() && r.warnings().get(0).contains("gone.txt"),
@@ -332,7 +332,7 @@ class StrategyConfigDeleteSemanticsTest {
         writeFile(baseTree, "a.txt", A);
         writeFile(baseTree, "docs/old.txt", C);
         writeFile(targetTree, "a.txt", A);
-        Path patch = tmp.resolve("dir-denied.njp");
+        Path patch = tmp.resolve("dir-denied.nap");
         StrategyConfig c = config(
                 "{\"rules\": [{\"match\": \"docs/**\", \"delete\": \"deny\"}]}");
         DirPatchCreator.Options options = new DirPatchCreator.Options(false, false, c, false);
@@ -352,7 +352,7 @@ class StrategyConfigDeleteSemanticsTest {
         Path targetTree = tmp.resolve("dir2-target");
         writeFile(baseTree, "lib/app.jar", innerBase);
         writeFile(targetTree, "lib/app.jar", innerTarget);
-        Path patch = tmp.resolve("dir2.njp");
+        Path patch = tmp.resolve("dir2.nap");
         StrategyConfig c = config(
                 "{\"rules\": [{\"match\": \"lib/app.jar\", \"strategy\": \"replace\"}]}");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
@@ -368,7 +368,7 @@ class StrategyConfigDeleteSemanticsTest {
         writeFile(baseTree, "a.txt", A);
         writeFile(baseTree, "gone.txt", C);
         writeFile(targetTree, "a.txt", A);
-        Path patch = tmp.resolve("dir3.njp");
+        Path patch = tmp.resolve("dir3.nap");
         CreateReport r = new DirPatchCreator().create(baseTree, targetTree, patch,
                 new DirPatchCreator.Options(false, false, null, true));
         assertTrue(!r.warnings().isEmpty() && r.warnings().get(0).contains("gone.txt"),

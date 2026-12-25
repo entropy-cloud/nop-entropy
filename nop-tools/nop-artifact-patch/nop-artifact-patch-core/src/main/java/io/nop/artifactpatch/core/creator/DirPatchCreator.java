@@ -198,7 +198,7 @@ public final class DirPatchCreator {
         // §6.6-5 self-check analogue: the freshly built patch must survive a
         // dry-run apply on the actual base tree (no lock/journal/destination
         // writes — §11.2 commit-strategy injection)
-        Path selfPatch = Files.createTempFile("njp-dir-self-check-", ".njp");
+        Path selfPatch = Files.createTempFile("njp-dir-self-check-", ".nap");
         Path selfOutParent = Files.createTempDirectory("njp-dir-self-check-out-");
         try {
             writer.writeTo(manifestBytes, null, allBlobs, selfPatch, true);
@@ -216,7 +216,7 @@ public final class DirPatchCreator {
             if (Files.exists(patchPath))
                 throw new ArtifactPatchException(ArtifactPatchErrors.OUTPUT_EXISTS,
                         "output already exists").param("path", patchPath.toString());
-            Path measure = Files.createTempFile("njp-dir-dryrun-", ".njp");
+            Path measure = Files.createTempFile("njp-dir-dryrun-", ".nap");
             try {
                 writer.writeTo(manifestBytes, null, allBlobs, measure, true);
                 return report(patchPath, Files.size(measure), targetTree, ops, adds,
@@ -348,8 +348,10 @@ public final class DirPatchCreator {
         EntryRef target = m.get("target") == null ? null
                 : new EntryRef((String) ((Map<?, ?>) m.get("target")).get("raw"),
                         (String) ((Map<?, ?>) m.get("target")).get("logical"));
+        boolean stored = "STORED".equals(m.get("method"))
+                || Boolean.TRUE.equals(m.get("stored"));
         return new Op((String) m.get("op"), (String) m.get("path"), base, target,
-                (String) m.get("artifact"), Boolean.TRUE.equals(m.get("stored")), m);
+                (String) m.get("artifact"), stored, m);
     }
 
     private static Map<String, Object> childMap(String id, String path, String entryPath,
@@ -384,6 +386,11 @@ public final class DirPatchCreator {
                         "logical", op.target().logical())));
             if (op.artifactId() != null)
                 om.put("artifact", op.artifactId());
+            // v2 write-method decision record (§5.8); see PatchCreator
+            // artifactMap — the legacy v1 `stored` flag is never written.
+            if ("add".equals(op.op()) || "replace".equals(op.op())
+                    || "nested".equals(op.op()))
+                om.put("method", op.stored() ? "STORED" : "DEFLATED");
             out.add(om);
         }
         return out;

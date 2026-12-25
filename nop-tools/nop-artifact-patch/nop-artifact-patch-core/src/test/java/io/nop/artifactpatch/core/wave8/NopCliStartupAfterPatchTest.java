@@ -47,7 +47,7 @@ class NopCliStartupAfterPatchTest {
                 byte[] data = zin.getInputStream(ze).readAllBytes();
                 if (ze.getName().equals("_vfs/nop/core/app.module.yaml")) {
                     var content = new String(data, StandardCharsets.UTF_8)
-                            + "\n# patched-by-nop-jar-patch\n";
+                            + "\n# patched-by-nop-artifact-patch\n";
                     data = content.getBytes(StandardCharsets.UTF_8);
                 }
                 var e = new java.util.zip.ZipEntry(ze.getName());
@@ -60,7 +60,7 @@ class NopCliStartupAfterPatchTest {
         }
 
         // patch v1→v2, apply to v1 → patched.jar
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new PatchCreator().create(v1, v2, patch, PatchCreator.Options.defaults());
         // patch must be tiny: only ONE entry changed (O1 ≤5% threshold)
         long patchSize = Files.size(patch);

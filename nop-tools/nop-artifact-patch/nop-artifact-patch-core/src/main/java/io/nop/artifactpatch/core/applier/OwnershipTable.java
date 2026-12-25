@@ -16,7 +16,7 @@ import java.util.Set;
  * conflict fails without creating a single file.
  */
 public final class OwnershipTable {
-    public static final String CONTROL_DIR = ".nop-jar-patch";
+    public static final String CONTROL_DIR = ".nop-artifact-patch";
     public static final String[] SIDECAR_SUFFIXES = {".sha256", ".sha1", ".md5"};
 
     private OwnershipTable() {
@@ -25,8 +25,8 @@ public final class OwnershipTable {
     /**
      * Validates ownership for one destination root. {@code artifactPaths} are
      * the normalized final output paths (relative to {@code root}); conflicts
-     * throw {@code NJP-PATH-COLLISION} / {@code NJP-PATH-RESERVED} /
-     * {@code NJP-PATH-OWNERSHIP-CONFLICT} and no lock/journal is created.
+     * throw {@code NAP-PATH-COLLISION} / {@code NAP-PATH-RESERVED} /
+     * {@code NAP-PATH-OWNERSHIP-CONFLICT} and no lock/journal is created.
      */
     public static void validate(Path root, List<String> artifactPaths) {
         Set<String> exact = new HashSet<>();

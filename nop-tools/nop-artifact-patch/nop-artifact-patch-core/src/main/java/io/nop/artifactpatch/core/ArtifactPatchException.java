@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * Single exception type for the jar-patch core (design §10.2): carries a stable
- * {@code NJP-*} error code plus English message and optional context params.
+ * {@code NAP-*} error code plus English message and optional context params.
  * Silent swallowing of IO or validation failures is forbidden; everything that
  * fails surfaces through this type.
  */
@@ -32,7 +32,7 @@ public class ArtifactPatchException extends RuntimeException {
         this.params = params == null ? Collections.emptyMap() : Map.copyOf(params);
     }
 
-    /** Stable {@code NJP-*} code; coarse exit-code mapping happens in the CLI layer. */
+    /** Stable {@code NAP-*} code; coarse exit-code mapping happens in the CLI layer. */
     public String getErrorCode() {
         return errorCode;
     }

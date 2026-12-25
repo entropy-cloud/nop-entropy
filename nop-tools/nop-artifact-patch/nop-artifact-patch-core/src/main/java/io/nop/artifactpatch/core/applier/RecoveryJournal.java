@@ -18,7 +18,7 @@ import java.util.TreeMap;
 
 /**
  * Resource-level recovery journal (design §7.5): JSONL append-only file under
- * {@code <dest>/.nop-jar-patch/journal-<run-id>.jsonl}. First line is the
+ * {@code <dest>/.nop-artifact-patch/journal-<run-id>.jsonl}. First line is the
  * header (run, preSnapshot digest); each later line is one full resource
  * state record with a checksum over the canonical record body. Tail lines
  * with a broken checksum are dropped at recovery time.

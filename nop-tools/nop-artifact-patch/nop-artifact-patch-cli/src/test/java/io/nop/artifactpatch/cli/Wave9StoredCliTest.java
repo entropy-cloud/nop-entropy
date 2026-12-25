@@ -58,7 +58,7 @@ class Wave9StoredCliTest {
     void createStoredFlagForcesPatchEntriesStoredEndToEnd() throws Exception {
         Path base = jar("base.jar", false);
         Path target = jar("target.jar", true);
-        Path patch = tmp.resolve("patch.njp");
+        Path patch = tmp.resolve("patch.nap");
         int code = NopArtifactPatchMain.run(new String[]{
                 "create", "--base", base.toString(), "--target", target.toString(),
                 "-o", patch.toString(), "--stored"});

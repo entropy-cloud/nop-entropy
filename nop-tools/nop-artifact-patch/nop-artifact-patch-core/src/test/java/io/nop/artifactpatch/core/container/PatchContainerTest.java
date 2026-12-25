@@ -69,7 +69,7 @@ class PatchContainerTest {
         byte[] njp2 = w.write(manifestBytes, null, Map.of(blobHex, payload));
         assertArrayEquals(njp1, njp2); // deterministic output
 
-        Path njpFile = tmp.resolve("ok.njp");
+        Path njpFile = tmp.resolve("ok.nap");
         Files.write(njpFile, njp1);
         ArtifactPatchContainerReader.PatchContainer c = new ArtifactPatchContainerReader().read(njpFile);
         assertArrayEquals(manifestBytes, c.manifestBytes());
@@ -90,7 +90,7 @@ class PatchContainerTest {
         // reader refuses a declared size that differs from actual bytes
         byte[] wrongSizeManifest = ManifestParserTest.bytes(
                 manifestWithBlob(blobHex, payload.length + 1));
-        Path p = tmp.resolve("bad-size.njp");
+        Path p = tmp.resolve("bad-size.nap");
         Files.write(p, w.write(wrongSizeManifest, null, Map.of(blobHex, payload)));
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
                 () -> new ArtifactPatchContainerReader().read(p));

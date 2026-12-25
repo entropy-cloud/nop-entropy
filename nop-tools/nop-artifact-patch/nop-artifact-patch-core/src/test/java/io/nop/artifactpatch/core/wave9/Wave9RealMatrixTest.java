@@ -412,7 +412,7 @@ class Wave9RealMatrixTest {
             put(zos, "app.bin", payload(53, 1 << 16));
         }
 
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         PatchCreator.CreateReport r = new PatchCreator().create(base, target, patch,
                 PatchCreator.Options.defaults());
         assertTrue(r.nestedCount() >= 1, "inner change must ride a nested child artifact");
@@ -441,7 +441,7 @@ class Wave9RealMatrixTest {
         Assumptions.assumeTrue(sample != null, "machine-local census sample absent");
         Path target = buildBootTarget(sample, "boot-target.jar");
 
-        Path patch = tmp.resolve("boot.njp");
+        Path patch = tmp.resolve("boot.nap");
         // --fix-derived equivalent: the new lib changes the lib set, so the
         // derived classpath.idx must be normalized (§5.2)
         new PatchCreator().create(sample, target, patch,
@@ -495,7 +495,7 @@ class Wave9RealMatrixTest {
         Files.copy(patchedLib, lib, StandardCopyOption.REPLACE_EXISTING);
         Files.deleteIfExists(patchedLib);
 
-        Path patch = tmp.resolve("boot-dir.njp");
+        Path patch = tmp.resolve("boot-dir.nap");
         new DirPatchCreator().create(baseDir, targetDir, patch,
                 DirPatchCreator.Options.defaults());
 
@@ -538,7 +538,7 @@ class Wave9RealMatrixTest {
                 StandardCopyOption.REPLACE_EXISTING);
         Files.deleteIfExists(patchedJar);
 
-        Path patch = tmp.resolve("nopib.njp");
+        Path patch = tmp.resolve("nopib.nap");
         new DirPatchCreator().create(baseDir, targetDir, patch,
                 DirPatchCreator.Options.defaults());
 
@@ -601,7 +601,7 @@ class Wave9RealMatrixTest {
     @Test
     void deletionMatrixAllowLandsOnArchiveSide() throws Exception {
         DeletionPair pair = deletionPair("del-a", false);
-        Path patch = tmp.resolve("del-a.njp");
+        Path patch = tmp.resolve("del-a.nap");
         new PatchCreator().create(pair.base(), pair.target(), patch, allowConfig());
         Path out = tmp.resolve("del-a-out.jar");
         new PatchApplier().applySingle(patch, pair.base(), out,
@@ -630,7 +630,7 @@ class Wave9RealMatrixTest {
     @Test
     void deletionMatrixAllowLandsOnDirSide() throws Exception {
         DeletionPair pair = deletionPair("del-d", true);
-        Path patch = tmp.resolve("del-d.njp");
+        Path patch = tmp.resolve("del-d.nap");
         new DirPatchCreator().create(pair.base(), pair.target(), patch,
                 DirPatchCreator.Options.defaults());
         Path out = tmp.resolve("del-d-out");
@@ -646,7 +646,7 @@ class Wave9RealMatrixTest {
     @Test
     void deletionDenyOnWholeNestedJarIsRejected() throws Exception {
         DeletionPair pair = deletionPair("del-neg", false);
-        Path patch = tmp.resolve("del-neg.njp");
+        Path patch = tmp.resolve("del-neg.nap");
         StrategyConfig deny = StrategyConfig.parse(
                 "{\"rules\": [{\"match\": \"libs/nested2.jar\", \"delete\": \"deny\"}]}"
                         .getBytes(StandardCharsets.UTF_8));
@@ -683,7 +683,7 @@ class Wave9RealMatrixTest {
                     "inner.jar", innerTarget, "static.bin", payload(82, 1 << 16)))));
             put(zos, "app.bin", payload(83, 1 << 16));
         }
-        Path patch = tmp.resolve("m.njp");
+        Path patch = tmp.resolve("m.nap");
         new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
         var artifacts = new io.nop.artifactpatch.core.container.ArtifactPatchContainerReader()
                 .read(patch).manifest().artifacts();

@@ -19,12 +19,12 @@ import java.util.TreeMap;
 
 /**
  * Ed25519 detached signature generation/verification (design §8.3).
- * signedInput = UTF8("nop-jar-patch-signature-v1") || 0x00 ||
+ * signedInput = UTF8("nop-artifact-patch-signature-v1") || 0x00 ||
  *               u32be(len(manifestBytes)) || manifestBytes ||
  *               canonicalJson(envelopeWithoutSignature).
  */
 public final class PatchSigner {
-    public static final String SIGNATURE_FORMAT = "nop-jar-patch-signature";
+    public static final String SIGNATURE_FORMAT = "nop-artifact-patch-signature";
     public static final String ALGORITHM = "Ed25519";
     public static final long SIGNATURE_VERSION = 1L;
 
@@ -96,7 +96,7 @@ public final class PatchSigner {
     /** Computes the signed input bytes (design §8.3). */
     public static byte[] signedInput(byte[] manifestBytes,
             Map<String, Object> envelopeWithoutSignature) {
-        String domain = "nop-jar-patch-signature-v1";
+        String domain = "nop-artifact-patch-signature-v1";
         byte[] domBytes = domain.getBytes(StandardCharsets.UTF_8);
         byte[] envCanonical = io.nop.artifactpatch.core.json.CanonicalJson.write(envelopeWithoutSignature);
         java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();

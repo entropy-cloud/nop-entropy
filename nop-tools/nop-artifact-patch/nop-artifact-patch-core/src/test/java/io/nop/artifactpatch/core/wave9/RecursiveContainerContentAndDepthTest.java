@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Wave 9 Phase 1: nested containers are recognized by content (design §3.3)
  * and nesting depth is uniformly capped at {@code Limits.MAX_DEPTH} with
- * {@code NJP-LIMIT-DEPTH} — no silent fallback to plain entries on either the
+ * {@code NAP-LIMIT-DEPTH} — no silent fallback to plain entries on either the
  * create or the apply path (roadmap WI58).
  */
 class RecursiveContainerContentAndDepthTest {
@@ -75,7 +75,7 @@ class RecursiveContainerContentAndDepthTest {
         Path target = jar("target.jar", z -> put(z, "payload.bin",
                 Files.readAllBytes(innerTarget), 1000L));
 
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         PatchCreator.CreateReport r = new PatchCreator().create(base, target, patch,
                 PatchCreator.Options.defaults());
         assertEquals(1, r.nestedCount(), "renamed nested zip must become a nested op");
@@ -102,7 +102,7 @@ class RecursiveContainerContentAndDepthTest {
         // the full chain and reject, not fall back to a plain-entry replace
         Path base = jar("base-shell.jar", z -> put(z, "n.jar",
                 Files.readAllBytes(deepest), 1000L));
-        Path patch = tmp.resolve("deep.njp");
+        Path patch = tmp.resolve("deep.nap");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
                 () -> new PatchCreator().create(base, deepTarget, patch,
                         PatchCreator.Options.defaults()));
@@ -114,7 +114,7 @@ class RecursiveContainerContentAndDepthTest {
         // a shallow, valid patch ...
         Path shallowBase = jar("s-base.jar", z -> put(z, "a.txt", A, 1000L));
         Path shallowTarget = jar("s-target.jar", z -> put(z, "a.txt", C, 1000L));
-        Path patch = tmp.resolve("shallow.njp");
+        Path patch = tmp.resolve("shallow.nap");
         new PatchCreator().create(shallowBase, shallowTarget, patch,
                 PatchCreator.Options.defaults());
         // ... applied onto a base that carries a chain deeper than MAX_DEPTH

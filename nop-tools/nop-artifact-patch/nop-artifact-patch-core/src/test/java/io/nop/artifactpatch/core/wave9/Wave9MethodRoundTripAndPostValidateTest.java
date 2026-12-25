@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * unchanged entries are copied byte-for-byte with their original method),
  * §5.8 add-default table at the container level, nested target-method
  * precedence, the {@code --stored} forcing, and the apply-side rebuild
- * layout re-validation ({@code NJP-LAYOUT-INVALID}).
+ * layout re-validation ({@code NAP-LAYOUT-INVALID}).
  */
 class Wave9MethodRoundTripAndPostValidateTest {
     @TempDir
@@ -101,7 +101,7 @@ class Wave9MethodRoundTripAndPostValidateTest {
     void replaceKeepsDeflatedMethodRoundTrip() throws Exception {
         Path base = jar("r-base.jar", z -> put(z, "a.txt", A, ZipEntry.DEFLATED, 1000L));
         Path target = jar("r-target.jar", z -> put(z, "a.txt", C, ZipEntry.DEFLATED, 1000L));
-        Path patch = create(base, target, "r.njp", PatchCreator.Options.defaults());
+        Path patch = create(base, target, "r.nap", PatchCreator.Options.defaults());
         Path out = apply(patch, base, "r-out.jar");
         assertEquals(ZipEntry.DEFLATED, methodOf(out, "a.txt"),
                 "replaced DEFLATED entry stays DEFLATED (§5.8 v1 replace rule)");
@@ -117,7 +117,7 @@ class Wave9MethodRoundTripAndPostValidateTest {
             put(z, "s.bin", A, ZipEntry.STORED, 1000L);
             put(z, "d.txt", C, ZipEntry.DEFLATED, 2000L);
         });
-        Path patch = create(base, target, "u.njp", PatchCreator.Options.defaults());
+        Path patch = create(base, target, "u.nap", PatchCreator.Options.defaults());
         Path out = apply(patch, base, "u-out.jar");
         assertEquals(ZipEntry.STORED, methodOf(out, "s.bin"));
         assertEquals(ZipEntry.DEFLATED, methodOf(out, "d.txt"));
@@ -136,7 +136,7 @@ class Wave9MethodRoundTripAndPostValidateTest {
             put(z, "notes.txt", A, ZipEntry.DEFLATED, 1000L);
             put(z, "img.png", png, ZipEntry.DEFLATED, 1000L);
         });
-        Path patch = create(base, target, "d.njp", PatchCreator.Options.defaults());
+        Path patch = create(base, target, "d.nap", PatchCreator.Options.defaults());
         Path out = apply(patch, base, "d-out.jar");
         assertEquals(ZipEntry.DEFLATED, methodOf(out, "notes.txt"),
                 "plain text add defaults DEFLATED");
@@ -158,7 +158,7 @@ class Wave9MethodRoundTripAndPostValidateTest {
                 ZipEntry.DEFLATED, 1000L));
         Path target = jar("n-target.jar", z -> put(z, "payload.bin", nestedChanged(),
                 ZipEntry.STORED, 1000L));
-        Path patch = create(base, target, "n.njp", PatchCreator.Options.defaults());
+        Path patch = create(base, target, "n.nap", PatchCreator.Options.defaults());
         var container = new ArtifactPatchContainerReader().read(patch);
         assertEquals(Boolean.TRUE, container.manifest().artifacts().get(0)
                 .ops().get(0).stored(), "nested op records the target method");
@@ -183,7 +183,7 @@ class Wave9MethodRoundTripAndPostValidateTest {
         // entries still keep their original method (recorded adjudication)
         PatchCreator.Options options = new PatchCreator.Options(false, false, false,
                 false, false, false, false, false, true);
-        Path patch = create(base, target, "f.njp", options);
+        Path patch = create(base, target, "f.nap", options);
         Path out = apply(patch, base, "f-out.jar");
         assertEquals(ZipEntry.STORED, methodOf(out, "new.txt"), "--stored forces add STORED");
         assertEquals(ZipEntry.STORED, methodOf(out, "s.bin"));
@@ -194,7 +194,7 @@ class Wave9MethodRoundTripAndPostValidateTest {
     /**
      * Apply post-verification (§7.4 rebuild layout re-validation): a
      * replace-all blob whose embedded Boot lib jar is DEFLATED passes the
-     * logical digest checks but must fail with NJP-LAYOUT-INVALID before the
+     * logical digest checks but must fail with NAP-LAYOUT-INVALID before the
      * artifact is committed.
      */
     @Test
@@ -216,7 +216,7 @@ class Wave9MethodRoundTripAndPostValidateTest {
             zos.finish();
             blob = bos.toByteArray();
         }
-        Path patch = buildReplaceAllContainer(base, blob, "pv.njp");
+        Path patch = buildReplaceAllContainer(base, blob, "pv.nap");
         Path out = tmp.resolve("pv-out.jar");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
                 () -> new PatchApplier().applySingle(patch, base, out,

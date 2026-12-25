@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Wave 9 Phase 3 (roadmap WI60): nested archives DIRECTLY under the Spring
  * Boot lib roots (BOOT-INF/lib; war: WEB-INF/lib + WEB-INF/lib-provided) are
  * forced STORED for add/replace/nested in every op form; violations fail
- * NJP-LAYOUT-INVALID at create. The constraint applies only to the outer
+ * NAP-LAYOUT-INVALID at create. The constraint applies only to the outer
  * container entry — entries inside a nested lib jar follow the child
  * artifact's own layout.
  */
@@ -155,7 +155,7 @@ class Wave9LibRootStoredTest {
                 new String[] {"BOOT-INF/lib/keep.jar", "BOOT-INF/lib/newlib.jar"},
                 z -> put(z, "BOOT-INF/lib/newlib.jar", nested("newlib", C),
                         ZipEntry.STORED, 1000L));
-        Path patch = tmp.resolve("boot.njp");
+        Path patch = tmp.resolve("boot.nap");
         new PatchCreator().create(base, target, patch,
                 PatchCreator.Options.defaults());
         Path out = tmp.resolve("boot-out.jar");
@@ -173,7 +173,7 @@ class Wave9LibRootStoredTest {
         Path target = bootJar("bad-target.jar", new String[] {"BOOT-INF/lib/keep.jar"},
                 z -> put(z, "BOOT-INF/lib/bad.jar", nested("bad", C),
                         ZipEntry.DEFLATED, 1000L));
-        Path patch = tmp.resolve("bad.njp");
+        Path patch = tmp.resolve("bad.nap");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
                 () -> new PatchCreator().create(base, target, patch,
                         PatchCreator.Options.defaults()));
@@ -189,7 +189,7 @@ class Wave9LibRootStoredTest {
                 z -> put(z, "WEB-INF/lib-provided/bad.jar", nested("bad", C),
                         ZipEntry.DEFLATED, 1000L));
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> new PatchCreator().create(okBase, badTarget, tmp.resolve("w.njp"),
+                () -> new PatchCreator().create(okBase, badTarget, tmp.resolve("w.nap"),
                         PatchCreator.Options.defaults()));
         assertEquals(ArtifactPatchErrors.LAYOUT_INVALID, e.getErrorCode());
 
@@ -201,7 +201,7 @@ class Wave9LibRootStoredTest {
         Path changedTarget = warJar("war2-target.jar", new String[] {"WEB-INF/lib/keep.jar"},
                 z -> put(z, "WEB-INF/lib-provided/prov.jar", nested("prov", C),
                         ZipEntry.STORED, 1000L));
-        Path patch = tmp.resolve("war.njp");
+        Path patch = tmp.resolve("war.nap");
         new PatchCreator().create(changedBase, changedTarget, patch,
                 PatchCreator.Options.defaults());
         Path out = tmp.resolve("war-out.jar");
@@ -222,7 +222,7 @@ class Wave9LibRootStoredTest {
                 new String[] {"BOOT-INF/lib/app-lib.jar", "BOOT-INF/lib/keep.jar"},
                 z -> put(z, "BOOT-INF/lib/app-lib.jar", nested("inner", C),
                         ZipEntry.STORED, 1000L));
-        Path patch = tmp.resolve("inner.njp");
+        Path patch = tmp.resolve("inner.nap");
         new PatchCreator().create(base, target, patch, PatchCreator.Options.defaults());
         Path out = tmp.resolve("inner-out.jar");
         new PatchApplier().applySingle(patch, base, out, PatchApplier.Options.logical());
@@ -258,7 +258,7 @@ class Wave9LibRootStoredTest {
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
                 () -> new JarScanner().scan(bad));
         // fail closed: either the explicit §5.8 intake rejection or the JDK
-        // ZipFile CEN validation (surfaced as NJP-NESTED-INVALID); never a
+        // ZipFile CEN validation (surfaced as NAP-NESTED-INVALID); never a
         // silent pass-through of a method other than 0/8
         assertTrue(ArtifactPatchErrors.LAYOUT_INVALID.equals(e.getErrorCode())
                 || ArtifactPatchErrors.NESTED_INVALID.equals(e.getErrorCode()),

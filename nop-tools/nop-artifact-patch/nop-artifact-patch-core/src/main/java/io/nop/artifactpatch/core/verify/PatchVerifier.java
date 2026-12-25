@@ -61,11 +61,11 @@ public final class PatchVerifier {
         switch (decision.decision()) {
             case UNTRUSTED -> throw new ArtifactPatchException(decision.code(),
                     decision.message());
-            case VERIFIED -> warnings.add(warning("NJP-SIGNATURE-VERIFIED",
+            case VERIFIED -> warnings.add(warning("NAP-SIGNATURE-VERIFIED",
                     "patch signature verified"));
-            case PINNED -> warnings.add(warning("NJP-PINNED",
+            case PINNED -> warnings.add(warning("NAP-PINNED",
                     "patch content pinned by expected digest"));
-            case UNSIGNED_OK -> warnings.add(warning("NJP-UNSIGNED-PATCH",
+            case UNSIGNED_OK -> warnings.add(warning("NAP-UNSIGNED-PATCH",
                     decision.message() != null ? decision.message()
                             : "patch carries no signature"));
         }

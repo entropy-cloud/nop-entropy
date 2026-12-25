@@ -222,7 +222,7 @@ class DirContainerPatchTest {
         writeFile(target, "new.txt", NEW); // add
         // lib/x.txt removed
 
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         CreateReport r = new DirPatchCreator().create(base, target, patch,
                 DirPatchCreator.Options.defaults());
         assertEquals("diff", r.strategy());
@@ -260,7 +260,7 @@ class DirContainerPatchTest {
         writeFile(base, "readme.txt", OLD);
         writeFile(target, "readme.txt", OLD);
 
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new DirPatchCreator().create(base, target, patch, DirPatchCreator.Options.defaults());
 
         // nested sub-artifact: root dir carries a nested op + child artifact
@@ -287,7 +287,7 @@ class DirContainerPatchTest {
         writeFile(base, "a.txt", OLD);
         writeZip(target, "lib/newdep.jar", new LinkedHashMap<>(
                 Map.of("f.txt", NEW)));
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new DirPatchCreator().create(base, target, patch, DirPatchCreator.Options.defaults());
         Path out = tmp.resolve("out");
         new PatchApplier().applySet(patch, null, base, out,
@@ -307,7 +307,7 @@ class DirContainerPatchTest {
         writeFile(base, "a.txt", OLD);
         writeFile(target, "a.txt", NEW);
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class,
-                () -> new DirPatchCreator().create(base, target, tmp.resolve("p.njp"),
+                () -> new DirPatchCreator().create(base, target, tmp.resolve("p.nap"),
                         DirPatchCreator.Options.withReplaceAll()));
         assertEquals(ArtifactPatchErrors.POLICY_VIOLATION, e.getErrorCode());
 
@@ -355,7 +355,7 @@ class DirContainerPatchTest {
         writeFile(target, "b.txt", OLD);
 
         // create dry-run: no patch written
-        Path patchPath = tmp.resolve("never.njp");
+        Path patchPath = tmp.resolve("never.nap");
         new DirPatchCreator().create(base, target, patchPath,
                 DirPatchCreator.Options.dryRunOptions());
         assertFalse(Files.exists(patchPath));
@@ -363,14 +363,14 @@ class DirContainerPatchTest {
         // apply dry-run: base tree byte-identical, output absent, no control dir
         Map<String, String> beforeSnapshot = snapshot(base);
         Path out = tmp.resolve("out");
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new DirPatchCreator().create(base, target, patch, DirPatchCreator.Options.defaults());
         var report = new PatchApplier().applySet(patch, null, base, out,
                 PatchApplier.Options.dryRun(PatchApplier.Mode.LOGICAL), false);
         assertTrue(report.dryRun());
         assertEquals("needs-apply", report.overallState());
         assertFalse(Files.exists(out));
-        assertFalse(Files.exists(base.resolve(".nop-jar-patch")));
+        assertFalse(Files.exists(base.resolve(".nop-artifact-patch")));
         assertEquals(beforeSnapshot, snapshot(base));
     }
 
@@ -393,7 +393,7 @@ class DirContainerPatchTest {
         Path target = tmp.resolve("target");
         writeFile(baseDir, "lib/a.txt", OLD);
         writeFile(target, "lib/a.txt", NEW);
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new DirPatchCreator().create(baseDir, target, patch, DirPatchCreator.Options.defaults());
         String baseLogical = dirLogical(baseDir);
         String targetLogical = dirLogical(target);
@@ -401,7 +401,7 @@ class DirContainerPatchTest {
         // ---- all-old: crash after the final replace, before COMMITTED ----
         Path crashed = tmp.resolve("crashed");
         copyTree(baseDir, crashed);
-        Path control = crashed.resolve(".nop-jar-patch");
+        Path control = crashed.resolve(".nop-artifact-patch");
         String run = "run-crash";
         Path backup = Recover.backupPath(control, run, "lib/a.txt");
         Files.createDirectories(backup.getParent());
@@ -421,7 +421,7 @@ class DirContainerPatchTest {
         // ---- all-new: roll-forward completes from staged content ----
         Path rolled = tmp.resolve("rolled");
         copyTree(baseDir, rolled);
-        Path control2 = rolled.resolve(".nop-jar-patch");
+        Path control2 = rolled.resolve(".nop-artifact-patch");
         String run2 = "run-crash2";
         Path staged = Recover.stagedPath(control2, run2, "lib/a.txt");
         Files.createDirectories(staged.getParent());
@@ -455,7 +455,7 @@ class DirContainerPatchTest {
                 PosixFilePermission.OWNER_EXECUTE, PosixFilePermission.GROUP_READ);
         Files.setPosixFilePermissions(base.resolve("run.sh"), perms);
 
-        Path patch = tmp.resolve("p.njp");
+        Path patch = tmp.resolve("p.nap");
         new DirPatchCreator().create(base, target, patch, DirPatchCreator.Options.defaults());
 
         // output mode: replaced file keeps base permissions

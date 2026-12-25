@@ -158,12 +158,12 @@ class Wave9RecursiveMergeTest {
         writeFile(finalTree, "app.txt", C);
         writeFile(finalTree, "conf/keep.txt", A);
 
-        Path p1 = tmp.resolve("dir-p1.njp");
+        Path p1 = tmp.resolve("dir-p1.nap");
         new DirPatchCreator().create(base, mid, p1, DirPatchCreator.Options.defaults());
-        Path p2 = tmp.resolve("dir-p2.njp");
+        Path p2 = tmp.resolve("dir-p2.nap");
         new DirPatchCreator().create(mid, finalTree, p2, DirPatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("dir-merged.njp");
+        Path merged = tmp.resolve("dir-merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false,
                 PatchMerger.Options.defaults());
 
@@ -192,12 +192,12 @@ class Wave9RecursiveMergeTest {
         writeZip(finalTree, "libs/lib.jar", Map.of("x.txt", B, "big.bin", payload(11, 16384)));
         writeFile(finalTree, "app.txt", B);
 
-        Path p1 = tmp.resolve("nb-p1.njp");
+        Path p1 = tmp.resolve("nb-p1.nap");
         new DirPatchCreator().create(base, mid, p1, DirPatchCreator.Options.defaults());
-        Path p2 = tmp.resolve("nb-p2.njp");
+        Path p2 = tmp.resolve("nb-p2.nap");
         new DirPatchCreator().create(mid, finalTree, p2, DirPatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("nb-merged.njp");
+        Path merged = tmp.resolve("nb-merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false);
 
         Path baseCopy = copyTree(base, "nb-apply-base");
@@ -248,12 +248,12 @@ class Wave9RecursiveMergeTest {
             put(zos, "libs/inner.jar", innerC);
         }
 
-        Path p1 = tmp.resolve("zz-p1.njp");
+        Path p1 = tmp.resolve("zz-p1.nap");
         new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
-        Path p2 = tmp.resolve("zz-p2.njp");
+        Path p2 = tmp.resolve("zz-p2.nap");
         new PatchCreator().create(mid, finalJar, p2, PatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("zz-merged.njp");
+        Path merged = tmp.resolve("zz-merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false);
 
         Path applied = tmp.resolve("zz-applied.jar");
@@ -269,7 +269,7 @@ class Wave9RecursiveMergeTest {
     }
 
     // ------------------------------------------------------------------
-    // conflicts stay NJP-MERGE-CONFLICT on both container kinds
+    // conflicts stay NAP-MERGE-CONFLICT on both container kinds
     // ------------------------------------------------------------------
 
     @Test
@@ -281,11 +281,11 @@ class Wave9RecursiveMergeTest {
         writeFile(dirBase, "app.txt", A);
         writeFile(branch1, "app.txt", B);
         writeFile(branch2, "app.txt", C);
-        Path dp1 = tmp.resolve("cf-dir-p1.njp");
-        Path dp2 = tmp.resolve("cf-dir-p2.njp");
+        Path dp1 = tmp.resolve("cf-dir-p1.nap");
+        Path dp2 = tmp.resolve("cf-dir-p2.nap");
         new DirPatchCreator().create(dirBase, branch1, dp1, DirPatchCreator.Options.defaults());
         new DirPatchCreator().create(dirBase, branch2, dp2, DirPatchCreator.Options.defaults());
-        Path dirMerged = tmp.resolve("cf-dir-merged.njp");
+        Path dirMerged = tmp.resolve("cf-dir-merged.nap");
         ArtifactPatchException dirEx = assertThrows(ArtifactPatchException.class,
                 () -> new PatchMerger().merge(dirBase, List.of(dp1, dp2), dirMerged, false));
         assertEquals(ArtifactPatchErrors.MERGE_CONFLICT, dirEx.getErrorCode());
@@ -304,11 +304,11 @@ class Wave9RecursiveMergeTest {
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(jBranch2))) {
             put(zos, "app.txt", C);
         }
-        Path jp1 = tmp.resolve("cf-jar-p1.njp");
-        Path jp2 = tmp.resolve("cf-jar-p2.njp");
+        Path jp1 = tmp.resolve("cf-jar-p1.nap");
+        Path jp2 = tmp.resolve("cf-jar-p2.nap");
         new PatchCreator().create(jarBase, jBranch1, jp1, PatchCreator.Options.defaults());
         new PatchCreator().create(jarBase, jBranch2, jp2, PatchCreator.Options.defaults());
-        Path jarMerged = tmp.resolve("cf-jar-merged.njp");
+        Path jarMerged = tmp.resolve("cf-jar-merged.nap");
         ArtifactPatchException jarEx = assertThrows(ArtifactPatchException.class,
                 () -> new PatchMerger().merge(jarBase, List.of(jp1, jp2), jarMerged, false));
         assertEquals(ArtifactPatchErrors.MERGE_CONFLICT, jarEx.getErrorCode());
@@ -333,12 +333,12 @@ class Wave9RecursiveMergeTest {
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(finalJar))) {
             put(zos, "a.txt", C);
         }
-        Path p1 = tmp.resolve("bl-p1.njp");
-        Path p2 = tmp.resolve("bl-p2.njp");
+        Path p1 = tmp.resolve("bl-p1.nap");
+        Path p2 = tmp.resolve("bl-p2.nap");
         new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
         new PatchCreator().create(mid, finalJar, p2, PatchCreator.Options.defaults());
 
-        Path merged = tmp.resolve("bl-merged.njp");
+        Path merged = tmp.resolve("bl-merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false);
 
         var container = new ArtifactPatchContainerReader().read(merged);
@@ -364,7 +364,7 @@ class Wave9RecursiveMergeTest {
         writeFile(mid, "app.txt", B);
         writeFile(finalTree, "app.txt", C);
 
-        Path p1 = tmp.resolve("sg-p1.njp");
+        Path p1 = tmp.resolve("sg-p1.nap");
         new DirPatchCreator().create(base, mid, p1, DirPatchCreator.Options.defaults());
 
         // sign p1 with a fresh Ed25519 key pair
@@ -372,24 +372,24 @@ class Wave9RecursiveMergeTest {
         KeyPair kp = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         var envelope = PatchSigner.signWithKeyPair(unsigned.manifestBytes(),
                 kp.getPrivate(), kp.getPublic());
-        Path signedP1 = tmp.resolve("sg-p1-signed.njp");
+        Path signedP1 = tmp.resolve("sg-p1-signed.nap");
         Files.write(signedP1, new PatchContainerWriter().write(unsigned.manifestBytes(),
                 CanonicalJson.write(envelope), unsigned.blobs()));
         assertTrue(new ArtifactPatchContainerReader().read(signedP1).signatureBytes() != null,
                 "fixture patch must be signed");
 
-        Path p2 = tmp.resolve("sg-p2.njp");
+        Path p2 = tmp.resolve("sg-p2.nap");
         new DirPatchCreator().create(mid, finalTree, p2, DirPatchCreator.Options.defaults());
 
         // default: signed input without a trust decision is rejected
-        Path rejected = tmp.resolve("sg-rejected.njp");
+        Path rejected = tmp.resolve("sg-rejected.nap");
         ArtifactPatchException ex = assertThrows(ArtifactPatchException.class,
                 () -> new PatchMerger().merge(base, List.of(signedP1, p2), rejected, false));
         assertEquals(ArtifactPatchErrors.SIGNATURE_UNVERIFIED, ex.getErrorCode());
         assertFalse(Files.exists(rejected));
 
         // with --trust-patch the merge succeeds and the output is unsigned
-        Path merged = tmp.resolve("sg-merged.njp");
+        Path merged = tmp.resolve("sg-merged.nap");
         new PatchMerger().merge(base, List.of(signedP1, p2), merged, false,
                 new PatchMerger.Options(null, false, true));
         assertNull(new ArtifactPatchContainerReader().read(merged).signatureBytes(),
@@ -426,8 +426,8 @@ class Wave9RecursiveMergeTest {
             put(zos, "static.bin", payload(6, 32768));
             put(zos, "libs/inner.jar", innerC);
         }
-        Path p1 = tmp.resolve("st-p1.njp");
-        Path p2 = tmp.resolve("st-p2.njp");
+        Path p1 = tmp.resolve("st-p1.nap");
+        Path p2 = tmp.resolve("st-p2.nap");
         new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
         new PatchCreator().create(mid, finalJar, p2, PatchCreator.Options.defaults());
 
@@ -436,7 +436,7 @@ class Wave9RecursiveMergeTest {
                 + "\"strategy\":\"replace\"}]}";
         Path config = tmp.resolve("st-config.json");
         Files.writeString(config, configJson, StandardCharsets.UTF_8);
-        Path merged = tmp.resolve("st-merged.njp");
+        Path merged = tmp.resolve("st-merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false,
                 new PatchMerger.Options(StrategyConfig.load(config), false, false));
 
@@ -493,8 +493,8 @@ class Wave9RecursiveMergeTest {
             put(zos, "libs/mid.jar", midC);
         }
 
-        Path p1 = tmp.resolve("tl-p1.njp");
-        Path p2 = tmp.resolve("tl-p2.njp");
+        Path p1 = tmp.resolve("tl-p1.nap");
+        Path p2 = tmp.resolve("tl-p2.nap");
         new PatchCreator().create(base, mid, p1, PatchCreator.Options.defaults());
         new PatchCreator().create(mid, finalJar, p2, PatchCreator.Options.defaults());
 
@@ -506,7 +506,7 @@ class Wave9RecursiveMergeTest {
                 PatchApplier.Options.logical());
 
         // merged result applied straight to the original base
-        Path merged = tmp.resolve("tl-merged.njp");
+        Path merged = tmp.resolve("tl-merged.nap");
         new PatchMerger().merge(base, List.of(p1, p2), merged, false);
         Path mergedApplied = tmp.resolve("tl-merged-applied.jar");
         new PatchApplier().applySingle(merged, base, mergedApplied,

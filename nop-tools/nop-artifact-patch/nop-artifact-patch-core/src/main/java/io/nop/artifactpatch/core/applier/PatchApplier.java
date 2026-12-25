@@ -274,7 +274,7 @@ public final class PatchApplier {
                             .param("artifact", m.artifact().id());
                 // §7.4 rebuild layout re-validation (plan 2669 Phase 3): the
                 // staged archive output must satisfy the same layout policy as
-                // create (lib-root STORED etc.); violation → NJP-LAYOUT-INVALID
+                // create (lib-root STORED etc.); violation → NAP-LAYOUT-INVALID
                 io.nop.artifactpatch.core.layout.SpringBootLayouts.validateRebuilt(sv);
                 String sRaw = sha(s);
                 if (options.mode() == Mode.EXACT && !sRaw.equals(m.artifact().target().raw()))

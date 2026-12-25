@@ -406,7 +406,7 @@ setDigest(side) =
 
 ### 4.6 版本演进
 
-- `formatVersion` 是整数主版本；读取端接受 `1` 与 `2`（2 的增量见 §4.3），拒绝 `>2` 或 `<1`。任何语义变化（字段含义、op 语义、摘要输入）必须递增。v2 读取支持先行落地（reader 接受 `formatVersion: 2`、`logicalModel: nop-jar-logical-v2`、`kind: dir` 与 op `method` 枚举）；v2 写出（含 `method` 字段落盘）随 Wave 10 更名以 `format: "nop-artifact-patch"` 首次落地。
+- `formatVersion` 是整数主版本；读取端接受 `1` 与 `2`（2 的增量见 §4.3），拒绝 `>2` 或 `<1`。任何语义变化（字段含义、op 语义、摘要输入）必须递增。读取端接受 `format: "nop-artifact-patch"` 与旧名 `format: "nop-jar-patch"`（只读兼容，不再写出；集合外名字拒绝）。当前写出口径：`formatVersion: 2` + `format: "nop-artifact-patch"` + add/replace/nested op 带 `method` 枚举落盘（v1 `stored` 标志只读、不再写出）。
 - 兼容的附加信息只能放在 manifest 根对象的 `x-` 字段；其他任何位置的未知字段一律拒绝（不是忽略）。schema 使用判别联合并关闭未知属性。
 - `logicalModel` 与 `formatVersion` 分离：规范化算法变化递增 `logicalModel`，所有摘要随之失效。
 - `writerProfile` 与格式分离：writer 的排序/压缩/元数据策略变化递增 profile；`--verify=exact` 只在 profile 相同且当前实现提供该确定性 profile 时成立。
@@ -1116,27 +1116,27 @@ recover --journal <file> [--rollback|--roll-forward] [--dry-run] [--json]
 | 3 | 需要恢复：存在未完成 journal，或提交中断 |
 | 4 | 策略拒绝：签名/信任不满足、布局不支持、目标被锁或为自 patch |
 
-细节错误用稳定错误码表达（`NJP-*`），退出码只是粗分类。
+细节错误用稳定错误码表达（`NAP-*`），退出码只是粗分类。
 
 #### 9.3.1 错误码注册表
 
-代码级 SSOT 为 `nop-jar-patch-core` 的 `io.nop.jarpatch.core.JarPatchErrors`；下表与该类必须双向同步（任何一侧新增/改名，同任务内更新另一侧）。
+代码级 SSOT 为 `nop-artifact-patch-core` 的 `io.nop.artifactpatch.core.ArtifactPatchErrors`；下表与该类必须双向同步（任何一侧新增/改名，同任务内更新另一侧）。Wave 10 更名（plan 2670）后前缀统一为 `NAP-`，更名前旧前缀的错误码不做运行时兼容。
 
 | 分组 | 错误码 |
 |---|---|
-| 条目/容器 intake（§3.3） | `NJP-ENTRY-NAME-INVALID`、`NJP-ENTRY-PATH-UNSAFE`、`NJP-ENTRY-DUPLICATE`、`NJP-NESTED-INVALID` |
-| 限额（§8.4） | `NJP-LIMIT-DEPTH`、`NJP-LIMIT-DEPTH-JSON`、`NJP-LIMIT-ENTRY-SIZE`、`NJP-LIMIT-TOTAL-SIZE`、`NJP-LIMIT-RATIO`、`NJP-LIMIT-ENTRY-COUNT`、`NJP-LIMIT-PATH`、`NJP-LIMIT-MANIFEST`、`NJP-LIMIT-PATCH`、`NJP-LIMIT-PATCH-GROWTH`（§6.5 patch 未显著小于 target 时默认拒绝） |
-| canonical JSON / schema（§4.2/§4.6） | `NJP-JSON-DUPLICATE-KEY`、`NJP-JSON-NUMBER`（一码覆盖非整数/指数/超 64-bit）、`NJP-JSON-INVALID`、`NJP-SCHEMA-UNKNOWN-FIELD`、`NJP-SCHEMA-INVALID` |
-| manifest 不变量（§4.3） | `NJP-MANIFEST-INVARIANT`、`NJP-HEX-INVALID` |
-| 路径所有权（§4.3 不变量 2 尾、§7.3） | `NJP-PATH-COLLISION`、`NJP-PATH-RESERVED`、`NJP-PATH-OWNERSHIP-CONFLICT` |
-| blob（§4.5） | `NJP-BLOB-MISSING`、`NJP-BLOB-ORPHAN`、`NJP-BLOB-DIGEST-MISMATCH`、`NJP-BLOB-SIZE-MISMATCH` |
-| base/target 校验（§3.5） | `NJP-BASE-REBUILT`、`NJP-TARGET-RAW-MISMATCH`、`NJP-WRITER-UNVERIFIABLE`、`NJP-DIGEST-MISMATCH`、`NJP-RAW-DIGEST-MISMATCH`（警告级）、`NJP-RAW-NOT-INPUT`（信息级，§6.6 重放 raw ≠ 输入 target raw 时报告） || 目的地/输出（§6.1、§7.3） | `NJP-OUTPUT-EXISTS`、`NJP-DEST-LOCKED`、`NJP-TARGET-LOCKED`、`NJP-SELF-PATCH`、`NJP-IO-FAILED`（信息级 IO 失败，退出 1） |
-| journal / 恢复（§7.5/§7.6） | `NJP-JOURNAL-INVALID`、`NJP-RECOVERY-CONFLICT`、`NJP-RECOVERY-IO` |
-| merge（§12） | `NJP-MERGE-CONFLICT`、`NJP-MERGE-MAPPING-CONFLICT` |
-| 策略配置（§6.4） | `NJP-POLICY-VIOLATION`、`NJP-STRATEGY-INVALID` |
-| 布局（§5.2/§5.3/§5.5） | `NJP-CLASSPATH-AMBIGUOUS`、`NJP-LAYERS-AMBIGUOUS`、`NJP-LAYOUT-INVALID` |
-| 签名/信任（§8.3） | `NJP-SIGNATURE-INVALID`、`NJP-SIGNATURE-KEY-ID`、`NJP-SIGNATURE-UNVERIFIED`、`NJP-SIGNATURE-ALGORITHM`、`NJP-SIGNATURE-ENVELOPE`、`NJP-UNTRUSTED-PATCH`、`NJP-EXPECT-DIGEST-MISMATCH` |
-| jar 内容签名（§5.6） | `NJP-SIGNATURE-BROKEN` |
+| 条目/容器 intake（§3.3） | `NAP-ENTRY-NAME-INVALID`、`NAP-ENTRY-PATH-UNSAFE`、`NAP-ENTRY-DUPLICATE`、`NAP-NESTED-INVALID` |
+| 限额（§8.4） | `NAP-LIMIT-DEPTH`、`NAP-LIMIT-DEPTH-JSON`、`NAP-LIMIT-ENTRY-SIZE`、`NAP-LIMIT-TOTAL-SIZE`、`NAP-LIMIT-RATIO`、`NAP-LIMIT-ENTRY-COUNT`、`NAP-LIMIT-PATH`、`NAP-LIMIT-MANIFEST`、`NAP-LIMIT-PATCH`、`NAP-LIMIT-PATCH-GROWTH`（§6.5 patch 未显著小于 target 时默认拒绝） |
+| canonical JSON / schema（§4.2/§4.6） | `NAP-JSON-DUPLICATE-KEY`、`NAP-JSON-NUMBER`（一码覆盖非整数/指数/超 64-bit）、`NAP-JSON-INVALID`、`NAP-SCHEMA-UNKNOWN-FIELD`、`NAP-SCHEMA-INVALID` |
+| manifest 不变量（§4.3） | `NAP-MANIFEST-INVARIANT`、`NAP-HEX-INVALID` |
+| 路径所有权（§4.3 不变量 2 尾、§7.3） | `NAP-PATH-COLLISION`、`NAP-PATH-RESERVED`、`NAP-PATH-OWNERSHIP-CONFLICT` |
+| blob（§4.5） | `NAP-BLOB-MISSING`、`NAP-BLOB-ORPHAN`、`NAP-BLOB-DIGEST-MISMATCH`、`NAP-BLOB-SIZE-MISMATCH` |
+| base/target 校验（§3.5） | `NAP-BASE-REBUILT`、`NAP-TARGET-RAW-MISMATCH`、`NAP-WRITER-UNVERIFIABLE`、`NAP-DIGEST-MISMATCH`、`NAP-RAW-DIGEST-MISMATCH`（警告级）、`NAP-RAW-NOT-INPUT`（信息级，§6.6 重放 raw ≠ 输入 target raw 时报告） || 目的地/输出（§6.1、§7.3） | `NAP-OUTPUT-EXISTS`、`NAP-DEST-LOCKED`、`NAP-TARGET-LOCKED`、`NAP-SELF-PATCH`、`NAP-IO-FAILED`（信息级 IO 失败，退出 1） |
+| journal / 恢复（§7.5/§7.6） | `NAP-JOURNAL-INVALID`、`NAP-RECOVERY-CONFLICT`、`NAP-RECOVERY-IO` |
+| merge（§12） | `NAP-MERGE-CONFLICT`、`NAP-MERGE-MAPPING-CONFLICT` |
+| 策略配置（§6.4） | `NAP-POLICY-VIOLATION`、`NAP-STRATEGY-INVALID` |
+| 布局（§5.2/§5.3/§5.5） | `NAP-CLASSPATH-AMBIGUOUS`、`NAP-LAYERS-AMBIGUOUS`、`NAP-LAYOUT-INVALID` |
+| 签名/信任（§8.3） | `NAP-SIGNATURE-INVALID`、`NAP-SIGNATURE-KEY-ID`、`NAP-SIGNATURE-UNVERIFIED`、`NAP-SIGNATURE-ALGORITHM`、`NAP-SIGNATURE-ENVELOPE`、`NAP-UNTRUSTED-PATCH`、`NAP-EXPECT-DIGEST-MISMATCH` |
+| jar 内容签名（§5.6） | `NAP-SIGNATURE-BROKEN` |
 
 ### 9.4 JSON 输出
 
@@ -1154,12 +1154,12 @@ recover --journal <file> [--rollback|--roll-forward] [--dry-run] [--json]
     "targetSet": {"count": 1, "digest": "..."}
   },
   "warnings": [
-    {"code": "NJP-RAW-DIGEST-MISMATCH", "message": "content matches; serialization differs"}
+    {"code": "NAP-RAW-DIGEST-MISMATCH", "message": "content matches; serialization differs"}
   ]
 }
 ```
 
-错误对象：`{"code":"NJP-...","message":"...","artifact":"...","path":"...","expected":"...","actual":"..."}`。`message` 为英文；CLI 文本模式可本地化。
+错误对象：`{"code":"NAP-...","message":"...","artifact":"...","path":"...","expected":"...","actual":"..."}`。`message` 为英文；CLI 文本模式可本地化。
 
 ### 9.5 透传规则
 

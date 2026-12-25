@@ -207,7 +207,7 @@ public class ManifestParserTest {
     void pathCollisionAndReservedRejected() {
         Map<String, Object> m = validManifest();
         Map<String, Object> artifact = ((List<Map<String, Object>>) (List<?>) m.get("artifacts")).get(0);
-        artifact.put("path", ".nop-jar-patch/evil.jar");
+        artifact.put("path", ".nop-artifact-patch/evil.jar");
         ArtifactPatchException e = assertThrows(ArtifactPatchException.class, () -> ManifestParser.parse(bytes(m)));
         assertEquals(ArtifactPatchErrors.PATH_RESERVED, e.getErrorCode());
     }
