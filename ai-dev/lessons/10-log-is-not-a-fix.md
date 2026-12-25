@@ -47,5 +47,5 @@ nop-metadata 审计发现两处静默吞异常（P2-MA4-001/002），MR2 R2.11 �
 ## 参考
 
 - `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/service/entity/NopMetaTagLabelBizModel.java`（getWfNameFromMeta，R3.6 修复后 `prop_get`）
-- 审计：`ai-dev/audits/arm-index-nop-metadata.md`（P2-MA4-001/002 → R2.11；P2-MA5-401 → R3.6）
+- 审计：`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（P2-MA4-001/002 → R2.11；P2-MA5-401 → R3.6）
 - 修复：roadmap R2.11（补 LOG.warn）/ R3.6（根因修复 + 测试）

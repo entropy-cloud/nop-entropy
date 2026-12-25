@@ -3,7 +3,7 @@
 在审计-修复闭环（MA → MR → MV → MG）中，对**修复声明的可追溯性**做核验时使用此提示。它把 nop-ai 闭环（MR1-MR4/MV）中反复出现且值得固化的三类检查项固化为可执行步骤：fix-status 与 live repo 的追溯核验、zero-test 模块扫描、凭证字段跨层暴露核查。
 
 ```text
-阅读 `AGENTS.md`、修复追踪表（如 `ai-dev/audits/arm-index.md`）、相关审计报告、修复 plan 与 live 代码。
+阅读 `AGENTS.md`、修复追踪表（如 `ai-dev/archived/audits/2026-08/arm-index.md`）、相关审计报告、修复 plan 与 live 代码。
 
 你的任务：核验修复声明（fixed/done 行）在 live repo 中是否可追溯。核验按以下三类检查项执行，每项都有明确的执行步骤与输出格式。
 

@@ -328,7 +328,7 @@ Layer 1 之前必须先解决 §4 Layer 0 的 2 个阻塞项（L0-1 agent.regist
 
 ## 5b. 安全审计发现追踪（2026-06-15 deep audit）
 
-来源：`ai-dev/audits/2026-06-15-deep-audit-nop-ai-agent/`。每个发现的修复状态在此追踪，修复后 ❌→✅ 并标注落地 plan。
+来源：`ai-dev/archived/audits/2026-06/2026-06-15-deep-audit-nop-ai-agent`。每个发现的修复状态在此追踪，修复后 ❌→✅ 并标注落地 plan。
 
 | 发现 ID | 严重程度 | 修复状态 | 落地 plan / 说明 |
 |---------|---------|---------|-----------------|
@@ -347,7 +347,7 @@ Layer 1 之前必须先解决 §4 Layer 0 的 2 个阻塞项（L0-1 agent.regist
 
 ## 5c. 安全审计发现追踪（2026-06-19 deep audit）
 
-来源：`ai-dev/audits/2026-06-19-1355-deep-audit-nop-ai-agent/`（dimension 13 = security）。每个发现的修复状态在此追踪，修复后 ❌→✅ 并标注落地 plan。
+来源：`ai-dev/archived/audits/2026-06/2026-06-19-1355-deep-audit-nop-ai-agent`（dimension 13 = security）。每个发现的修复状态在此追踪，修复后 ❌→✅ 并标注落地 plan。
 
 | 发现 ID | 严重程度 | 修复状态 | 落地 plan / 说明 |
 |---------|---------|---------|-----------------|
@@ -363,7 +363,7 @@ Layer 1 之前必须先解决 §4 Layer 0 的 2 个阻塞项（L0-1 agent.regist
 
 ## 5d. 可靠性审计发现追踪（2026-06-19 deep audit dimension 14）
 
-来源：`ai-dev/audits/2026-06-19-1355-deep-audit-nop-ai-agent/`（dimension 14 = async/transaction）。每个发现的修复状态在此追踪，修复后 ❌→✅ 并标注落地 plan。
+来源：`ai-dev/archived/audits/2026-06/2026-06-19-1355-deep-audit-nop-ai-agent`（dimension 14 = async/transaction）。每个发现的修复状态在此追踪，修复后 ❌→✅ 并标注落地 plan。
 
 | 发现 ID | 严重程度 | 修复状态 | 落地 plan / 说明 |
 |---------|---------|---------|-----------------|

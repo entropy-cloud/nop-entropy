@@ -46,5 +46,5 @@ nop-ai 模块组自初始提交起经过多轮 `mvn clean install` + `mvn test`�
 
 ## 参考
 
-- `ai-dev/audits/2026-07-31-XXXX-arm-MA4.3-nop-ai-test-coverage.md`（7 个零测试模块清单）
-- `ai-dev/audits/arm-index.md`（MA4.3-01/02/05 等 P1 行，MR2/MR4 修复后均有测试文件证据）
+- `ai-dev/archived/audits/2026-07/2026-07-31-XXXX-arm-MA4.3-nop-ai-test-coverage.md`（7 个零测试模块清单）
+- `ai-dev/archived/audits/2026-08/arm-index.md`（MA4.3-01/02/05 等 P1 行，MR2/MR4 修复后均有测试文件证据）

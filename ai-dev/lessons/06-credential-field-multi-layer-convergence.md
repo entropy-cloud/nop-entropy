@@ -42,5 +42,5 @@ nop-ai 审计发现 `NopAiModel.apiKey`（LLM 模型凭证）存在完整的多�
 ## 参考
 
 - `nop-ai/model/nop-ai.orm.xml`（apiKey 列 `tagSet="enc,not-query,not-sort,not-pub"`）
-- `ai-dev/audits/arm-index.md` §MR4 裁定 #1（三层暴露链裁定）
+- `ai-dev/archived/audits/2026-08/arm-index.md` §MR4 裁定 #1（三层暴露链裁定）
 - `nop-ai-meta/src/test/java/io/nop/ai/meta/TestNopAiModelApiKeyXmeta.java`

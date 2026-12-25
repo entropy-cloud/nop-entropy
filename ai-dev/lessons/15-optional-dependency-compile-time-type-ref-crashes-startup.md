@@ -70,5 +70,5 @@ Caused by: java.lang.NoClassDefFoundError: io/nop/nosql/core/INosqlService
 - `docs-for-ai/03-modules/nop-job.md`（:264 `nopJobInvoker_` 前缀+executorKind 后缀）与 `docs-for-ai/03-runbooks/generate-business-code.md`（:104 `nopCodeRuleVariable_` 前缀经 `ioc:collect-beans` 自动收集）——前缀收集是平台命名型扩展点的统一装配机制
 - `docs-for-ai/04-reference/source-anchors.md`（IOC-003：平台内置 bean 广泛 `nop*` 命名是仓库强约定，非 IoC 保留前缀规则）
 - `nop-auth/nop-auth-service/pom.xml`（`nop-nosql-core` `<optional>true</optional>`）
-- 计划：`ai-dev/plans/2026-08-13-0900-1-mfa-db-store-and-default-db.md`（Phase 3 类加载崩溃修复 = collect-beans name-prefix 收集 + 条件注册）
+- 计划：`ai-dev/archived/plans/2026-08/2026-08-13-0900-1-mfa-db-store-and-default-db.md`（Phase 3 类加载崩溃修复 = collect-beans name-prefix 收集 + 条件注册）
 - 相关教训：08（校验函数存在≠接线——同理，类存在≠可加载）

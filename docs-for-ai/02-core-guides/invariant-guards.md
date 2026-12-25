@@ -48,7 +48,7 @@ node ai-dev/tools/check-sensitive-literal-leak.mjs --module nop-metadata
 # 无 baseline：命中即红（exit 1）；模式 b（CI/聚合入口形态）：对账通过即绿
 node ai-dev/tools/check-silent-wrong-result.mjs --module nop-metadata
 node ai-dev/tools/check-silent-wrong-result.mjs --module nop-metadata \
-  --baseline ai-dev/audits/nop-metadata-invariants/baseline-cycle2/silent-wrong-result.json
+  --baseline ai-dev/archived/audits/2026-08/nop-metadata-invariants/baseline-cycle2/silent-wrong-result.json
 
 # 单子族调试 / 快照再生成 / 自验证 fixture
 node ai-dev/tools/check-silent-wrong-result.mjs --module nop-metadata --rule locale

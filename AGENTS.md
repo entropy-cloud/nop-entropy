@@ -1,5 +1,7 @@
 # AGENTS.md - Nop Entropy Development Guide
 
+HARD RULE: 本文件必须被全文阅读，不允许只阅读截断的片段
+
 ## Project Overview
 
 `nop-entropy` 是一个可替代 Spring 的全栈 Java 框架（Nop 平台），采用可逆计算原理。
@@ -290,7 +292,7 @@ setx JAVA_HOME "$jdk"
 - **Naming**: PascalCase (classes), camelCase (methods/variables), UPPER_SNAKE_CASE (constants)
 - **Formatting**: 4-space indentation, keep lines ~80–120 chars where reasonable
 - **Package names**: modules use `io.nop.<module-name>` (e.g., `io.nop.ai.core`, `io.nop.stream.core`)
-- **Imports**: grouped (io.nop.* → jakarta.*/javax.* → third-party → java.*)，组间空行分隔；静态导入放最后（与代码库实际惯例一致，见 `ai-dev/audits/2026-07-31-0539-arm-MA4.2-nop-ai-style.md` MA4.2-14 裁定）
+- **Imports**: grouped (io.nop.* → jakarta.*/javax.* → third-party → java.*)，组间空行分隔；静态导入放最后（与代码库实际惯例一致，见 `ai-dev/archived/audits/2026-07/2026-07-31-0539-arm-MA4.2-nop-ai-style.md` MA4.2-14 裁定）
 - **Error handling**: Two-tier strategy (see `docs-for-ai/02-core-guides/error-handling.md`): (1) Framework core & public APIs: `NopException` + `ErrorCode` + `.param(...)`. (2) Module internals & AI-driven code: module-level exception class (e.g. `NopAiException`) with English string messages. Never use bare `RuntimeException`. Error messages must be in English.
 - Avoid noisy refactors; keep diffs minimal and focused
 - **Temporary files**: Use `_tmp/` under the project root (`<project-root>/_tmp/`) for ALL temporary files, scratch data, and intermediate outputs. NEVER use system-level `/tmp/` — it is outside the project sandbox and will trigger `external_directory` permission prompts that block non-interactive `opencode run` sessions.

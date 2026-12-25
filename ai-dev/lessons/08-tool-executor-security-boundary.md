@@ -42,7 +42,7 @@ MA6.2（Agent 编排安全审计）对 nop-ai toolkit 工具执行器层的审�
 
 ## 参考
 
-- `ai-dev/audits/2026-07-31-arm-MA6.2-nop-ai-agent-security.md`（4 个 P1 全部在 tool executor 层）
-- `ai-dev/audits/arm-index.md`（P1-MA6.2-001~004，MR3 修复证据）
+- `ai-dev/archived/audits/2026-07/2026-07-31-arm-MA6.2-nop-ai-agent-security.md`（4 个 P1 全部在 tool executor 层）
+- `ai-dev/archived/audits/2026-08/arm-index.md`（P1-MA6.2-001~004，MR3 修复证据）
 - `nop-ai/nop-ai-toolkit/src/main/java/io/nop/ai/toolkit/tools/HttpRequestExecutor.java`、`BashExecutor.java`
 - `nop-ai/nop-ai-toolkit/src/main/java/io/nop/ai/toolkit/fs/LocalToolFileSystem.java`（接线修复）

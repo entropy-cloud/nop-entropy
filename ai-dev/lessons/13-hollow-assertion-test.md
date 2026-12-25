@@ -52,6 +52,6 @@ R2.3 修复：真实 ruleId → 断言 status 语义 + 非存在 ruleId → 断�
 ## 参考
 
 - `nop-metadata/nop-metadata-service/src/test/java/io/nop/metadata/service/TestNopMetaQualityRuleBizModel.java`（R2.3 重写后行为断言）
-- 审计：`ai-dev/audits/arm-index-nop-metadata.md`（P1-MA4-401）
+- 审计：`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（P1-MA4-401）
 - 修复：roadmap R2.3（空洞测试 → 行为断言）
 - 相关教训：07（零测试模块不可见）、08（校验函数存在≠接线）

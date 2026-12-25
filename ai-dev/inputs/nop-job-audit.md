@@ -56,7 +56,7 @@
 
 11. 明确有问题的，则需要代码中有一定的注释
 来自 *AR-65 (adversarial review finding)*，记录在：
-- 源头：ai-dev/audits/2026-06-04-adversarial-review-nop-job-r8/01-open-findings.md:350-371
+- 源头：ai-dev/archived/audits/2026-06/2026-06-04-adversarial-review-nop-job-r8/01-open-findings.md:350-371
 - 修复计划：ai-dev/archived/2026-06/110-nop-job-r8-and-deep-audit-remediation.md:132
 - 架构基线：ai-dev/design/nop-job/01-architecture-baseline.md:324-342
 核心原因有三：

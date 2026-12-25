@@ -63,7 +63,7 @@
 
 ## 收口（2026-10-17，plan 2460）
 
-6 条全部定位并修复，验证见 `ai-dev/plans/2460-flux-manual-test-findings-fix.md` 的 Closure：
+6 条全部定位并修复，验证见 `ai-dev/archived/plans/2026-10/2460-flux-manual-test-findings-fix.md` 的 Closure：
 
 1. **下载文件名乱码** — `fixed`：后端 `GraphQLResponseHelper` 增补 RFC 5987 `filename*=UTF-8''`（`nop-graphql-core`）；回归 `TestGraphQLResponseHelper`；前端 flux `extractFilename` 已支持 `filename*`。
 2. **操作日志"操作"列多个** — `fixed`：行操作列改保留名 `__operation`（`flux-web/grid_crud.xpl`），避免与 `NopAuthOpLog.operation` 数据列同名被 flux 表格合并；回归 `TestNopAuthOpLogColumns`；浏览器实测表头为「业务操作 + 操作」。

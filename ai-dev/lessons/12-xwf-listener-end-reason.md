@@ -47,5 +47,5 @@ R3.4 修复：*end listener 增加结束原因判定，`wfRt.wf.record.appState 
 ## 参考
 
 - `nop-metadata/nop-metadata-service/src/main/resources/_vfs/nop/wf/metaDataContractApproval/v1.xwf` + `tagLabelConfirmApproval/v1.xwf`（R3.4 修复后带 appState 判定）
-- 审计：`ai-dev/audits/2026-08-05-0856-arm-MA7.6-nop-metadata-workflow.md`（P1-MA7.6-01）
+- 审计：`ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.6-nop-metadata-workflow.md`（P1-MA7.6-01）
 - 修复：roadmap R2.1（引入回归）/ R3.4（结束原因守卫 + 测试）

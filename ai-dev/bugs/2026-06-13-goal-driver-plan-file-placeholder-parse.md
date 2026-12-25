@@ -11,7 +11,7 @@
 - **诊断难点**：错误信息把锅指向 AI（“AI returned placeholder”），让人以为是模型没遵循指令，方向被带偏。
 - **先查了什么**：直接读第一次 PLAN_DRAFT 的完整 log（`_tmp/2026-06-13-223030-goal-driver/oc-PLAN_DRAFT-1781363088281-0tw337.log`），而不是只看 engine 的 ERROR 行。
 - **被排除的假设**：
-  - “AI 没创建文件” —— 排除：log 末尾 `Write ai-dev/plans/160-nop-ai-agent-talent.md` + `ls -la` 确认磁盘上文件真实存在（18454 bytes，23:11 创建）。
+  - “AI 没创建文件” —— 排除：log 末尾 `Write ai-dev/archived/plans/2026-06/160-nop-ai-agent-talent.md` + `ls -la` 确认磁盘上文件真实存在（18454 bytes，23:11 创建）。
   - “AI 返回了占位符” —— 排除：log 第 304–306 行 AI 真实输出是 `<PLAN_FILE>/Users/abc/.../160-nop-ai-agent-talent.md</PLAN_FILE>`，是正确绝对路径。
 - **确认根因的直接证据**：`grep -n "FLOW_VARS\|PLAN_FILE\|AI_STEP_RESULT"` 该 log 文件，发现 `<FLOW_VARS>` 出现两次：
   - 第 45–47 行：**prompt 里的示例文本**（`/path/to/plan.md` 占位符），来自已删除的 goal-driver plan-draft 提示词文件对应片段。

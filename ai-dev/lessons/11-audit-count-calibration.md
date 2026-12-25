@@ -44,5 +44,5 @@ grep -o '<unique-key name=' nop-metadata/model/nop-metadata.orm.xml | wc -l   # 
 ## 参考
 
 - `nop-metadata/model/nop-metadata.orm.xml`（36 个 unique-key 元素）
-- 审计：`ai-dev/audits/2026-08-05-0856-arm-MA7.3-nop-metadata-import-sync.md`（MA7.3-01 计数勘误）
+- 审计：`ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.3-nop-metadata-import-sync.md`（MA7.3-01 计数勘误）
 - 修复：roadmap R3.19 展开器裁决（69→36 口径更正）；MV V.1 计数复核（--no-filename 防 I18n 文件名污染）

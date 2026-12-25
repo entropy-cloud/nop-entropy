@@ -45,5 +45,5 @@ nop-metadata 审计（MA7.3-01 + P2-MA6.6-001 根因纠正）发现：`nop-metad
 - `nop-metadata/model/nop-metadata.orm.xml`（36 个 unique-key，R3.19 补 constraint 后全部带属性）
 - `nop-metadata/deploy/sql/mysql/oracle/postgresql/`（三方言 DDL）
 - `nop-persistence/nop-orm/src/main/resources/_vfs/nop/orm/xlib/ddl/ddl.xlib`（constraint 发射门 :81-82）
-- `ai-dev/audits/2026-08-05-0856-arm-MA7.3-nop-metadata-import-sync.md`（MA7.3-01）+ `ai-dev/audits/2026-08-04-1748-arm-MA6.6-nop-metadata-fix-verification.md`（P2-MA6.6-001）
+- `ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.3-nop-metadata-import-sync.md`（MA7.3-01）+ `ai-dev/archived/audits/2026-08/2026-08-04-1748-arm-MA6.6-nop-metadata-fix-verification.md`（P2-MA6.6-001）
 - 修复：roadmap R3.19（plan-2026-08-05-0746-2 Phase 4，DdlSqlCreator 断言测试）

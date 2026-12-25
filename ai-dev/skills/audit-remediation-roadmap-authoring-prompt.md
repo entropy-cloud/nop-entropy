@@ -80,7 +80,7 @@
 
 ### 已有审计记录与已知问题（必需——避免重复审计）
 - `ai-dev/audits/` 下目标模块的相关审计目录（如 `ai-dev/audits/*nop-ai-agent*`）
-- `ai-dev/audits/nop-ai-agent-audit-tracker.md`（如果审计 nop-ai-agent）
+- `ai-dev/archived/audits/2026-06/nop-ai-agent-audit-tracker.md`（如果审计 nop-ai-agent）
 - `ai-dev/lessons/` 下的全部经验笔记
 
 ### 已有路线图（必需——理解编排范式）
@@ -377,7 +377,7 @@ ai-dev/audits/YYYY-MM-DD-HHmm-arm-<milestone>-<module>-<dimension>.md
 
 #### 审计报告索引（强制）
 
-M0 必须初始化 **`ai-dev/audits/arm-index.md`**——本轮全部审计报告的统一入口。
+M0 必须初始化 **`ai-dev/archived/audits/2026-08/arm-index.md`**——本轮全部审计报告的统一入口。
 
 索引格式：
 
@@ -516,7 +516,7 @@ graph LR
 
 注意：
 - `commands` 路径需按实际模块位置调整（如 nop-ai-agent 在 `../nop-ai/nop-ai-agent`）
-- 审计工作项生成的 plan，其 EXECUTE 产物是审计报告（存 `ai-dev/audits/arm-*.md`）+ 同步更新 `ai-dev/audits/arm-index.md`
+- 审计工作项生成的 plan，其 EXECUTE 产物是审计报告（存 `ai-dev/audits/arm-*.md`）+ 同步更新 `ai-dev/archived/audits/2026-08/arm-index.md`
 - 审计工作项若在 EXECUTE 发现 P0，plan 必须包含就地修复 Phase 或生成异步注入修复 plan
 
 ## 步骤 8 — 自检（产出前强制）
@@ -543,7 +543,7 @@ graph LR
 
 ### 报告归档自检
 - [ ] 所有审计报告使用 `arm-` 前缀命名规范
-- [ ] M0 初始化了 `ai-dev/audits/arm-index.md` 索引骨架
+- [ ] M0 初始化了 `ai-dev/archived/audits/2026-08/arm-index.md` 索引骨架
 - [ ] Finding ID 规范在 roadmap 规则中声明
 
 ### 结构自检

@@ -43,4 +43,4 @@ Java 方法经 XLang 表达式（`svc!.method(...)`）动态调用，**Java 向 
 
 ## 关联
 
-- 处置过程：`ai-dev/audits/check2/nop-sys.md` P3 死代码条目标注（2026-08-28 修正）、plan346 Non-Blocking Follow-ups、`ai-dev/logs/2026/08-28.md`
+- 处置过程：`ai-dev/archived/audits/2026-09/check2/nop-sys.md` P3 死代码条目标注（2026-08-28 修正）、plan346 Non-Blocking Follow-ups、`ai-dev/logs/2026/08-28.md`

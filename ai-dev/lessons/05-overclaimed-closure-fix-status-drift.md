@@ -40,6 +40,6 @@ nop-ai 审计-修复闭环中，MR 计划文本与 arm-index 修复状态表声�
 
 ## 参考
 
-- `ai-dev/audits/arm-index.md` §MR4 P1 表逐行核验（3 例 overclaim 的完整记录）
-- `ai-dev/plans/2026-07-31-1024-1-arm-mr4-adjudication.md`（MR2/MR3 overclaim 纠正）
-- `ai-dev/plans/2026-07-31-1024-2-arm-mv-validation.md`（P1-MA5-003 纠正 + SPI 裁定）
+- `ai-dev/archived/audits/2026-08/arm-index.md` §MR4 P1 表逐行核验（3 例 overclaim 的完整记录）
+- `ai-dev/archived/plans/2026-07/2026-07-31-1024-1-arm-mr4-adjudication.md`（MR2/MR3 overclaim 纠正）
+- `ai-dev/archived/plans/2026-07/2026-07-31-1024-2-arm-mv-validation.md`（P1-MA5-003 纠正 + SPI 裁定）
