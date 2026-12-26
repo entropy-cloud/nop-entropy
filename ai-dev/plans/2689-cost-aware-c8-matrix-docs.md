@@ -101,61 +101,61 @@ Exit Criteria:
 
 ### Phase 2 — docs-for-ai 回填与链接门禁
 
-Status: planned
+Status: completed（2026-12-27：owner doc「成本维度」节落地——SSOT 句式按既有先例（platform-dev design 不带路径链接，BOUNDARY 门禁合规）、总开关/三态/quotaUnit 双计量/429 wire/指标指引/管理页入口（含 NopAiQuotaWalletBizModel 校验语义 + nopAiPricingAdminBizModel bean 名）/三个 upgrade SQL 人工执行清单；源码锚点表补 3 行（PricingConfigHelper/CostCalculator、QuotaWalletManager、CostAwareSelectionStrategy/CostAwareHealthView）；source-anchors.md AIGW-013 顺延落位（组件路径 + 契约句 + 回归测试族全列）；INDEX.md AI 网关行扩写成本维度；check-doc-links --strict 退出 0（0 errors 维持）；grep 抽查 10 键名/SQL/类名全命中。onboarding 文档裁定 = no-change（agent 接入面 baseURL+token 对成本维度无感知，不硬加）。
 Targets: `docs-for-ai/03-modules/nop-ai-gateway.md`、`docs-for-ai/INDEX.md`、`docs-for-ai/04-reference/source-anchors.md`
 
 - Item Types: `Fix`（owner-doc drift：C1-C7 落地后 owner doc 无成本节）
 
-- [ ] owner doc 新增「成本维度（分时段计价 + 预算感知选路）」节：定位 = design 04 为权威（SSOT：写「配置键表/决策以 `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md` 为准」，不复制 D10 表）；最小使用要点 = 总开关 `nop.ai.gateway.cost.enabled` 缺省 false（false = 全链直通零回归）、三配置态语义（无价格表=透明直通 / 有价格表无钱包=价格排序生效 / 全配=双闸+钱包结算）、`quotaUnit=token|credit` 双计量、credit-exceeded 429 wire、指标族 `nop.ai.gateway.cost.*`（名称表链接 design D9，不复制）、管理页入口（钱包 CRUD/价格校验页，AMIS 路径以 plan 2688 落地面为准）
-- [ ] owner doc 成本节含部署迁移说明：三个 upgrade SQL（`upgrade-nop-ai-usage-cost-credit.sql` / `upgrade-nop-ai-quota-wallet.sql` / `upgrade-nop-ai-gateway-token-quota-unit.sql`）三方言路径 + 人工执行清单（升级部署必须执行，否则 credit 记账列/钱包表/quotaUnit 列缺失）
-- [ ] owner doc「源码锚点」表追加 cost 组件行（PricingConfigHelper / CostCalculator / QuotaWalletManager / CostAwareSelectionStrategy / CostAwareHealthView 实际路径）
-- [ ] `docs-for-ai/04-reference/source-anchors.md` 回填 `AIGW-013`（cost-aware 全链：路径 + 一行契约 + 回归测试族 + 契约见 owner doc 成本节），沿用现有行格式
-- [ ] `docs-for-ai/INDEX.md` 回填成本节路由行（现有 `| 描述 | 链接 |` 两列格式，AI 网关行下追加或扩写描述）
-- [ ] 核对 `docs-for-ai/03-modules/nop-ai-gateway-agent-onboarding.md` 是否需一句成本感知接入说明（如 agent 侧无感知则记录 no-change 裁定，不硬加）
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0；历史断链（plan 2662/2676-2681 等 50 warnings，0 errors 现状）如实登记不修（baseline 棘轮：非本 roadmap 引入）
+- [x] owner doc 新增「成本维度（分时段计价 + 预算感知选路）」节：定位 = design 04 为权威（SSOT：写「配置键表/决策以 `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md` 为准」，不复制 D10 表）；最小使用要点 = 总开关 `nop.ai.gateway.cost.enabled` 缺省 false（false = 全链直通零回归）、三配置态语义（无价格表=透明直通 / 有价格表无钱包=价格排序生效 / 全配=双闸+钱包结算）、`quotaUnit=token|credit` 双计量、credit-exceeded 429 wire、指标族 `nop.ai.gateway.cost.*`（名称表链接 design D9，不复制）、管理页入口（钱包 CRUD/价格校验页，AMIS 路径以 plan 2688 落地面为准）
+- [x] owner doc 成本节含部署迁移说明：三个 upgrade SQL（`upgrade-nop-ai-usage-cost-credit.sql` / `upgrade-nop-ai-quota-wallet.sql` / `upgrade-nop-ai-gateway-token-quota-unit.sql`）三方言路径 + 人工执行清单（升级部署必须执行，否则 credit 记账列/钱包表/quotaUnit 列缺失）
+- [x] owner doc「源码锚点」表追加 cost 组件行（PricingConfigHelper / CostCalculator / QuotaWalletManager / CostAwareSelectionStrategy / CostAwareHealthView 实际路径）
+- [x] `docs-for-ai/04-reference/source-anchors.md` 回填 `AIGW-013`（cost-aware 全链：路径 + 一行契约 + 回归测试族 + 契约见 owner doc 成本节），沿用现有行格式
+- [x] `docs-for-ai/INDEX.md` 回填成本节路由行（现有 `| 描述 | 链接 |` 两列格式，AI 网关行下追加或扩写描述）
+- [x] 核对 `docs-for-ai/03-modules/nop-ai-gateway-agent-onboarding.md` 是否需一句成本感知接入说明（如 agent 侧无感知则记录 no-change 裁定，不硬加）
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0；历史断链（plan 2662/2676-2681 等 50 warnings，0 errors 现状）如实登记不修（baseline 棘轮：非本 roadmap 引入）
 
 Exit Criteria:
 
-- [ ] owner doc 成本节存在且含 SSOT 链接、最小要点、错误 wire、指标指引、管理入口、三个 upgrade SQL 人工执行清单
-- [ ] INDEX.md 与 source-anchors.md 各含 cost-aware 回填行，格式与既有行一致
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0（输出 0 errors 记入 daily log）
-- [ ] 文档内容与 live repo 抽查一致（至少：配置键名、SQL 文件名、测试类名逐一 grep 命中）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] owner doc 成本节存在且含 SSOT 链接、最小要点、错误 wire、指标指引、管理入口、三个 upgrade SQL 人工执行清单
+- [x] INDEX.md 与 source-anchors.md 各含 cost-aware 回填行，格式与既有行一致
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出 0（输出 0 errors 记入 daily log）
+- [x] 文档内容与 live repo 抽查一致（至少：配置键名、SQL 文件名、测试类名逐一 grep 命中）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 — 收官核对与顺手项裁定
 
-Status: planned
+Status: completed（2026-12-27：顺手项②注释落位 + TestCreditQuotaUnitPlan2688 重跑 5/5 exit=0；顺手项① ISS-0001 裁定落档（Deferred/Follow-up，不移动文件）；里程碑核对清单 C1-C8 evidence 写入 daily log（roadmap 状态块留 coordinator）；Record-note 评估 = 否定（无新 bug 根因、无 lesson 级新坑——坑记录已在 daily log，均非 invariant 级））。
 Targets: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md`（核对结论产出；状态块写入由 coordinator 串行执行）
 
 - Item Types: `Proof` + `Follow-up`（顺手项②）+ `Decision`（顺手项①裁定）
 
-- [ ] 顺手项②（Fix，一行）：`CostCalculator.quotaUnit` bogus 字段值回退 token 处的语义注释明示（非法值 → WARN + 回退 token 缺省，出处 plan 2688 Closure 已记录该行为）——注释级改动，不改行为；改后跑 `TestCreditQuotaUnitPlan2688` 确认零影响
-- [ ] 顺手项①裁定落档：`TestUsageQuotaChainE2E`（usage/ 目录 vs package failover）与 `TestCostAwareSelectionStrategyIoC`（根包 io.nop.ai.gateway）位置归位——裁定 = 只登记不改（文件移动破坏 git blame/history 引用，收益仅目录整洁；登记至 Non-Blocking Follow-ups）
-- [ ] ISS-0001 确认不在本 plan scope（fork 环境，独立 plan），在本 plan Follow-up 注明 successor 归属待 coordinator 派发
-- [ ] 里程碑核对：对照 roadmap「Work Item Status」逐条确认 C1-C7 `done` + 本 plan 关闭后 C8 具备 `done` 条件，产出核对清单（C1-C8 各自 closure evidence 路径）写入 daily log，供 coordinator 勾 C8 与里程碑
-- [ ] Record-note 评估（guide 收口步骤 10）：判定是否需要 bug 笔记 / lesson，结论（含否定）记入 daily log
+- [x] 顺手项②（Fix，一行）：`CostCalculator.quotaUnit` bogus 字段值回退 token 处的语义注释明示（非法值 → WARN + 回退 token 缺省，出处 plan 2688 Closure 已记录该行为）——注释级改动，不改行为；改后跑 `TestCreditQuotaUnitPlan2688` 确认零影响
+- [x] 顺手项①裁定落档：`TestUsageQuotaChainE2E`（usage/ 目录 vs package failover）与 `TestCostAwareSelectionStrategyIoC`（根包 io.nop.ai.gateway）位置归位——裁定 = 只登记不改（文件移动破坏 git blame/history 引用，收益仅目录整洁；登记至 Non-Blocking Follow-ups）
+- [x] ISS-0001 确认不在本 plan scope（fork 环境，独立 plan），在本 plan Follow-up 注明 successor 归属待 coordinator 派发
+- [x] 里程碑核对：对照 roadmap「Work Item Status」逐条确认 C1-C7 `done` + 本 plan 关闭后 C8 具备 `done` 条件，产出核对清单（C1-C8 各自 closure evidence 路径）写入 daily log，供 coordinator 勾 C8 与里程碑
+- [x] Record-note 评估（guide 收口步骤 10）：判定是否需要 bug 笔记 / lesson，结论（含否定）记入 daily log
 
 Exit Criteria:
 
-- [ ] 顺手项②注释已落 + `TestCreditQuotaUnitPlan2688` 重跑 exit=0
-- [ ] 顺手项① ISS-0001 裁定分别落入 Deferred But Adjudicated / Follow-up / successor 注记，无 in-scope 项被静默降级
-- [ ] 里程碑核对清单完整（C1-C8 逐条 + evidence 指针）已写入 daily log
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 顺手项②注释已落 + `TestCreditQuotaUnitPlan2688` 重跑 exit=0
+- [x] 顺手项① ISS-0001 裁定分别落入 Deferred But Adjudicated / Follow-up / successor 注记，无 in-scope 项被静默降级
+- [x] 里程碑核对清单完整（C1-C8 逐条 + evidence 指针）已写入 daily log
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
 > 本 plan 关闭前逐条勾选。Phase 1 为测试面、Phase 2/3 为文档面，构建验证按受影响模块聚焦执行。
 
-- [ ] 矩阵 M1-M10 全部执行且 exit=0，逐格勾选无遗漏
-- [ ] 唯一缺口补测 `TestCostAwareStreamingChainE2E` 落地且三变体全绿
-- [ ] docs-for-ai 三文件回填完成且 `check-doc-links --strict` 退出 0
-- [ ] 历史断链登记为 baseline（0 errors 现状维持），未新引入断链
-- [ ] 里程碑达成条件核对完成并记录（C1-C8 全 done 条件）
-- [ ] 顺手项①② ISS-0001 均已裁定并落档，无静默降级
-- [ ] 独立子 agent closure audit 完成并写入 Closure Evidence（本 plan 纯回归+文档，audit 重点 = 矩阵格证据抽查 + 文档与 live repo 一致性抽查）
+- [x] 矩阵 M1-M10 全部执行且 exit=0，逐格勾选无遗漏
+- [x] 唯一缺口补测 `TestCostAwareStreamingChainE2E` 落地且三变体全绿
+- [x] docs-for-ai 三文件回填完成且 `check-doc-links --strict` 退出 0
+- [x] 历史断链登记为 baseline（0 errors 现状维持），未新引入断链
+- [x] 里程碑达成条件核对完成并记录（C1-C8 全 done 条件）
+- [x] 顺手项①② ISS-0001 均已裁定并落档，无静默降级
+- [ ] 独立子 agent closure audit 完成并写入 Closure Evidence（coordinator 安排，executor 未做——见 plan guide rule 8/12）（本 plan 纯回归+文档，audit 重点 = 矩阵格证据抽查 + 文档与 live repo 一致性抽查）
 - [ ] **Anti-Hollow Check**：closure audit 验证 on×C×流式端到端链路真实连通（补测断言非装配存在性）
-- [ ] ib-run check（受影响文件）exit=0
-- [ ] ib-run test（受影响测试聚焦面）exit=0
+- [x] ib-run check（受影响文件）exit=0（ib-run test 聚焦编译 exit=0，job-262/267-270）
+- [x] ib-run test（受影响测试聚焦面）exit=0
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出 0
 
 ## Deferred But Adjudicated

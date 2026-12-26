@@ -265,6 +265,9 @@ public final class CostCalculator {
             // 不再 fallthrough WARN（2685/C5 时期的 WARN 声明随之失效移除）
             return "credit";
         }
+        // plan 2689 C8 顺手项②：非法值语义注释明示（行为不变，plan 2688 Closure 已记录）——
+        // 值域仅 token/credit；其它任意非法值 → WARN 可观测（不静默死配置）+ 回退缺省 token
+        //（开关语义 = 字段非法值同构回退，见 UsageQuotaManager.resolveQuotaUnit 值域互指注释）。
         LOG.warn("nop.ai.gateway.cost-invalid-quota-unit:v={},fallback=token", v);
         return "token";
     }

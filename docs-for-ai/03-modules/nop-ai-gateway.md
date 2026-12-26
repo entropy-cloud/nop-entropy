@@ -58,6 +58,18 @@ user 凭据/候选过滤 SPI 已落地（plan 2673 WI5）：`IUserModelCredentia
 - **配额执行**：虚拟 key 的 `quotaLimit` 在 auth 解析后、failover attempt 循环前的快路径判定（零 attempt 消费）。计量单位 = totalTokens；窗口 = 固定栅格窗（`nop.gateway.ai-auth.quota.window-ms`，缺省 3600000 = 1h，起点对齐 epoch，跨窗自然重置）；进程内计数器惰性初始化自聚合表，预检不逐请求读 DB。超限 → 429 + OpenAI error wire `type=insufficient_quota, code=insufficient_quota`（专用错误码 `nop.err.ai.gateway.quota-exceeded`）。`quotaLimit=null = 不限`（零回归）；无 userPrincipal（本地适配器/直通形态）预检直通。
 - **多实例近似性**（03-design §3.7）：配额计数为进程内近似值，不实现集中化共享存储；重启窗口内未落库增量会丢。JWT 形态无配额载体（quotaLimit 是虚拟 key 表字段），其限额不在本图。
 
+### 成本维度（分时段计价 + 预算感知选路，plans 2682-2688）
+
+**权威来源（SSOT）**：架构决策、配置键完整表（D10）、指标名称完整表（D9）、slot 语义（D3）、双闸序（D4）——以 nop-ai-gateway 设计文档 04（cost-aware pricing and selection design；platform-dev design，位于设计文档目录，非 docs-for-ai 路由，惯例同上「多用户接入」节 03-design）为准，本节只写使用要点，不复制表。
+
+- **总开关**：`nop.ai.gateway.cost.enabled`，缺省 `false` = 全链直通零回归（价格表不读、钱包不闸不入账、聚合列 `cost_credit` 不写、无 `nop.ai.gateway.cost.*` 指标、策略面无成本视图——plan 2689 B1 Fix 后含 `record` 持久面逐位）。
+- **三配置态**（enabled=true）：无价格表 = 计价缺失透明直通（不构成不可用）；有价格表无钱包 = 价格排序生效、预算维度透明；全配（价格表 + 钱包）= 双闸（token 配额闸 → 钱包信用闸）+ 钱包 day/month 结算。
+- **quotaUnit 双计量**：虚拟 key 列 `quota_unit`（`token`（缺省/null 回退全局键 `nop.ai.gateway.cost.quota-unit`）| `credit`）——credit 模式下 `quotaLimit` 语义 = credit 上限，窗口计数累加聚合列 `cost_credit`（缺价按 0 记，漏拒不误拒）。
+- **429 wire**：钱包信用超限错误码 `nop.err.ai.gateway.credit-exceeded`（定义于 `NopAiGatewayErrors`） 与 token 配额闸 `nop.err.ai.gateway.quota-exceeded` 同出 `429 + insufficient_quota` wire（含流式首字节前 fallback 分支）；precheck 钱包闸在请求入口生效（流式零上游触达）。
+- **指标族**：`nop.ai.gateway.cost.*`（request.credit / selection.skipped-budget 等，enabled=false 无 meter）——名称/维度/语义以 design 04 D9 为准。
+- **管理页入口**（nop-ai-web，AMIS）：钱包 CRUD `/nop/ai/pages/NopAiQuotaWallet/`（main/picker/balance；手工建行仅 `periodType=fixed`，day/month 行由记账 UPSERT 生成，管理面只补 `creditLimit`）、余额查询 `balance.page.yaml`（`NopAiQuotaWallet__queryBalance`，写入校验 `NopAiQuotaWalletBizModel`：手工建行仅 fixed / periodStart·periodType 不可变 / creditUsed 不可直写；DB 行为准、进程内计数近似）、价格表只读校验页 `/nop/ai/pages/AiPricingAdmin/main.page.yaml`（`AiPricingAdmin__listPricing`，bean `nopAiPricingAdminBizModel`，校验唯一来源 = PricingConfigHelper 加载时 fail-fast）。
+- **部署迁移（人工执行清单）**：升级部署必须执行三方言增量 SQL（mysql/oracle/postgresql 三目录齐备），否则 credit 记账列/钱包表/quotaUnit 列缺失：`nop-ai/deploy/sql/{mysql,oracle,postgresql}/upgrade-nop-ai-usage-cost-credit.sql`、`upgrade-nop-ai-quota-wallet.sql`、`upgrade-nop-ai-gateway-token-quota-unit.sql`。
+
 ### 请求审计日志（plan 2675 WI7 Phase 2）
 
 `AiAuditGatewayInterceptor`（bean `nopAiAuditGatewayInterceptor`，部署须在 gateway.xml 显式挂载，auth 之后）：每请求一条结构化日志（logger `nop.ai.gateway.audit`），字段 = userId / model / backend accountKey(masked) / tokenHash(masked) / 结果（状态码或 error 类名）/ 耗时 ms / 用量摘要（prompt/completion/total）。脱敏纪律：token / 真实 apiKey / Authorization 头绝不落日志（maskKey 语义：前 4 位 + 长度）；身份缺失（userPrincipal null）显式记 null 不跳过审计。
@@ -340,6 +352,9 @@ bean 已在 `nop-ai-gateway` 的 `ai-gateway-defaults.beans.xml` 注册（经 `/
 | 业务消息层 | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/channel/ChannelMessageServiceImpl.java` |
 | 扫码登录端点 | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/login/ChannelLoginApiBizModel.java` |
 | 扫码登录编排 / 错误码 | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/login/ChannelLoginScanProcessor.java` / `NopAiGatewayErrors.java` |
+| 成本：定价配置 / 折算 | `nop-ai/nop-ai-core/src/main/java/io/nop/ai/core/service/PricingConfigHelper.java` / `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/cost/CostCalculator.java` |
+| 成本：钱包 | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/wallet/QuotaWalletManager.java` |
+| 成本：预算感知选路 | `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/CostAwareSelectionStrategy.java` / `CostAwareHealthView`（装饰器，同目录 IModelClassHealth 成本视图） |
 
 ## 时钟口径
 
