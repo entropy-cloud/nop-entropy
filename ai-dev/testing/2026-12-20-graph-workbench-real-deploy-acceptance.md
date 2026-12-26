@@ -31,3 +31,11 @@ deep-analysis 验收变更无关）。另注：demo 须在**非项目目录**启
 
 - `GET /graph/index.html` 200；`GET /graph/vendor/cytoscape.esm.min.mjs` 200。
 - 结果写入本文件并改 Status: passed/blocked 解除。
+
+## 复验结果（2026-12-26，passed）
+
+- 前述两个阻断均已解除（并发会话修复 dead-surface scope 与 NOP_AI_PROJECT 租户迁移）。
+- `./mvnw -pl nop-demo/nop-quarkus-demo -am package -DskipTests` exit 0（含 graph 静态资源入包确认）。
+- 全新 H2 工作目录启动 `quarkus-run.jar`：`nop-quarkus-demo 2.0.0-SNAPSHOT ... started in 5.958s. Listening on: http://0.0.0.0:8080`（启动期日志残留 116 处 Duplicate column 为非致命的重复初始化告警，不影响服务）。
+- 真实容器 curl 验收：`/graph/index.html` 200、`/graph/workbench.mjs` 200、`/graph/lib/data.js` 200、`/graph/vendor/cytoscape.esm.min.mjs` 200；index.html 内容与源文件一致。
+- 结论：WI12/plan 2635 遗留"真实部署静态路径未验证"follow-up **闭环**。注意运行约束：须在非项目目录启动（否则 use-current-project-resources 注入 src/_vfs 造成 duplicate-vfs-resource）。
