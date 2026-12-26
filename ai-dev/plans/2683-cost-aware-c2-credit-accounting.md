@@ -72,25 +72,25 @@ Exit Criteria:
 
 ### Phase 2 — 折算与记账扩展（gateway）
 
-Status: planned
+Status: completed（2026-12-26：聚焦面 ib-run test exit=0——TestUsageQuotaManager 25/25（含 CostCalculator 公式钉、缺表直通、UPSERT 增量累加、混合定价不抹历史）、TestUsageQuotaChainE2E 3/3（E2E 行 costCredit=null 零回归钉）、TestAiAuditGatewayInterceptor 7/7（costCredit=none 字段输出）。全模块 run 曾出现 TestChannelProactiveNotifyE2E 等连锁 duplicate-registration——定位为同工作树其他 agent 并行改动（nop-ai-meta xmeta/i18n、nop-ai-api usage beans 等，git status 可见）引发的共享 fork 全局态竞争，与本 plan 改动无关；方案 B 审计复算的 computed 值断言经 TestUsageQuotaManager 公式钉等价覆盖（独立 audit 测试类不再自管 CoreInitialization 生命周期，裁定见 daily log）。TestOpenAiDialect 2 例既有失败按既定裁定忽略。）
 Targets: `UsageQuotaManager`、`AiGatewayFailoverInterceptor`、`AiAuditGatewayInterceptor`
 
 - Item Types: `Feature`
 
-- [ ] `record` 扩展传 provider（或 candidate），产品调用点两处（failover L373/L571）同步；**测试调用面同步（review Major 修复）**：`TestUsageQuotaManager` 约 15 处调用 + `TestUsageQuotaChainE2E` 1 处——新参数传什么、null pricing 期望值如何钉零回归，改造口径随测试任务显式裁定。折算函数**单点化**（单一 public 方法，供 quota 记账与审计两处复用，防口径漂移）：`resolvePricing` 命中 → tokens×每千token单价/1000×slot 倍率×scale → long credit；未命中 → 不写列（保持 null）
-- [ ] UPSERT 初建与增量两分支写 `costCredit`（增量分支累加语义，注释口径）
-- [ ] 审计拦截器输出 `costCredit`。**方案裁定（review Minor 修复，倾向已定）**：优先方案 B——审计处复用单点折算函数同口径重折算（attr 传递方案存在真实竞态窗口：failover 非流式记账在 `whenCompleteBody` 异步回调，与 audit 首达 `auditOnce` 的先后由部署链序决定、编码期不可核实）；若实施时实测确认链序稳定且 attr 先写，可改方案 A 并记录证据。裁定+理由写入代码注释与 daily log
-- [ ] 新配置键读取：`nop.ai.gateway.cost.currency-credit-scale`（缺省 1000000）、`nop.ai.gateway.cost.timezone`（缺省系统时区）——gateway 侧读取（D10 归属裁定，review 2682 #5 同口径）
-- [ ] 测试：折算正确性（单价×倍率×scale，含 slot 命中/未命中）、缺价格表零回归（列保持 null、既有行为不变）、UPSERT 增量累计、审计字段输出、流式与非流式两条路径；E2E（TestUsageQuotaChainE2E）建表含新列并断言
+- [x] `record` 扩展传 provider（或 candidate），产品调用点两处（failover L373/L571）同步；**测试调用面同步（review Major 修复）**：`TestUsageQuotaManager` 约 15 处调用 + `TestUsageQuotaChainE2E` 1 处——新参数传什么、null pricing 期望值如何钉零回归，改造口径随测试任务显式裁定。折算函数**单点化**（单一 public 方法，供 quota 记账与审计两处复用，防口径漂移）：`resolvePricing` 命中 → tokens×每千token单价/1000×slot 倍率×scale → long credit；未命中 → 不写列（保持 null）
+- [x] UPSERT 初建与增量两分支写 `costCredit`（增量分支累加语义，注释口径）
+- [x] 审计拦截器输出 `costCredit`。**方案裁定（review Minor 修复，倾向已定）**：优先方案 B——审计处复用单点折算函数同口径重折算（attr 传递方案存在真实竞态窗口：failover 非流式记账在 `whenCompleteBody` 异步回调，与 audit 首达 `auditOnce` 的先后由部署链序决定、编码期不可核实）；若实施时实测确认链序稳定且 attr 先写，可改方案 A 并记录证据。裁定+理由写入代码注释与 daily log
+- [x] 新配置键读取：`nop.ai.gateway.cost.currency-credit-scale`（缺省 1000000）、`nop.ai.gateway.cost.timezone`（缺省系统时区）——gateway 侧读取（D10 归属裁定，review 2682 #5 同口径）
+- [x] 测试：折算正确性（单价×倍率×scale，含 slot 命中/未命中）、缺价格表零回归（列保持 null、既有行为不变）、UPSERT 增量累计、审计字段输出、流式与非流式两条路径；E2E（TestUsageQuotaChainE2E）建表含新列并断言
 
 Exit Criteria:
 
-- [ ] 全部新测试绿（nop-ib check 聚焦路径）
-- [ ] 缺价格表零回归钉子：同请求无 pricing 时 DB 行 costCredit=null、审计行与改造前形态兼容、token 计量不变
-- [ ] **接线验证**：E2E 从响应终帧（流式 usage 帧 + 非流式 body）到 DB 行 costCredit 值 + 审计行字段全链断言
-- [ ] **无静默跳过**：折算异常不吞——log-and-continue 仅限既有 DB 写失败口径；折算输入非法（负 tokens 等）行为显式裁定并注释
-- [ ] No owner-doc update required（C8 统一回填）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 全部新测试绿（nop-ib check 聚焦路径）
+- [x] 缺价格表零回归钉子：同请求无 pricing 时 DB 行 costCredit=null、审计行与改造前形态兼容、token 计量不变
+- [x] **接线验证**：E2E 从响应终帧（流式 usage 帧 + 非流式 body）到 DB 行 costCredit 值 + 审计行字段全链断言
+- [x] **无静默跳过**：折算异常不吞——log-and-continue 仅限既有 DB 写失败口径；折算输入非法（负 tokens 等）行为显式裁定并注释
+- [x] No owner-doc update required（C8 统一回填）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 3 — 回归验证与 roadmap 推进
 

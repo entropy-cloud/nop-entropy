@@ -2,6 +2,7 @@ package io.nop.ai.gateway.usage;
 
 import io.nop.ai.dao.entity.NopAiUsageAggregate;
 import io.nop.api.core.beans.ApiResponse;
+import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.ioc.IBeanProvider;
 import io.nop.commons.cache.CacheConfig;
@@ -154,8 +155,8 @@ public class TestUsageQuotaManager {
     @Test
     void record_upsertsAggregates_sameKeyAccumulates() {
         IGatewayContext ctx = contextWithPrincipal("u1", "hash-u1", null);
-        manager.record(ctx, "acct-a", "m1", 10, 5, 15);
-        manager.record(ctx, "acct-a", "m1", 7, 3, 10);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 10, 5, 15);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 7, 3, 10);
 
         List<NopAiUsageAggregate> rows = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
         assertEquals(1, rows.size(), "同 (userId, accountKey, model, window) 聚合为一行");
@@ -169,9 +170,9 @@ public class TestUsageQuotaManager {
     @Test
     void record_differentKeys_separateRows() {
         IGatewayContext ctx = contextWithPrincipal("u2", "hash-u2", null);
-        manager.record(ctx, "acct-a", "m1", 1, 1, 2);
-        manager.record(ctx, "acct-b", "m1", 2, 2, 4);
-        manager.record(ctx, "acct-a", "m2", 3, 3, 6);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 1, 1, 2);
+        manager.record(ctx, "cost-off", "acct-b", "m1", 2, 2, 4);
+        manager.record(ctx, "cost-off", "acct-a", "m2", 3, 3, 6);
 
         List<NopAiUsageAggregate> rows = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
         assertEquals(3, rows.size(), "异键分行（D3 聚合键）");
@@ -181,7 +182,7 @@ public class TestUsageQuotaManager {
     void record_missingUsage_recordsZeroTokens_plusRequestCount_rule24() {
         // rule #24 显式裁定：usage 缺失按 0 记（请求计数仍 +1），不留 TODO
         IGatewayContext ctx = contextWithPrincipal("u3", "hash-u3", null);
-        manager.record(ctx, "acct-a", "m1", 0, 0, 0);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 0, 0, 0);
         List<NopAiUsageAggregate> rows = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
         assertEquals(1, rows.size());
         assertEquals(0L, rows.get(0).getTotalTokens());
@@ -192,14 +193,14 @@ public class TestUsageQuotaManager {
     void record_noPrincipal_explicitSkip() {
         // 无身份（直通形态）：显式跳记（无归属键），不抛错不产生行
         IGatewayContext ctx = new io.nop.gateway.core.context.GatewayContextImpl();
-        manager.record(ctx, "acct-a", "m1", 1, 1, 2);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 1, 1, 2);
         assertTrue(dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).isEmpty());
     }
 
     @Test
     void checkQuota_overLimit_throws429DedicatedCode() {
         IGatewayContext ctx = contextWithPrincipal("u4", "hash-u4", 10L);
-        manager.record(ctx, "acct-a", "m1", 4, 6, 10);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 4, 6, 10);
         NopException ex = assertThrows(NopException.class,
                 () -> manager.checkQuota(identityOf(ctx)));
         assertEquals(ERR_AI_GATEWAY_QUOTA_EXCEEDED.getErrorCode(), ex.getErrorCode(),
@@ -210,14 +211,14 @@ public class TestUsageQuotaManager {
     @Test
     void checkQuota_underLimit_passes() {
         GatewayTokenIdentity identity = new GatewayTokenIdentity("u5", List.of(), null, null, 100L, "hash-u5");
-        manager.record(contextWithPrincipal("u5", "hash-u5", 100L), "acct-a", "m1", 1, 1, 2);
+        manager.record(contextWithPrincipal("u5", "hash-u5", 100L), "cost-off", "acct-a", "m1", 1, 1, 2);
         manager.checkQuota(identity);
     }
 
     @Test
     void checkQuota_nullLimit_passes_zeroRegression() {
         GatewayTokenIdentity identity = new GatewayTokenIdentity("u6", List.of(), null, null, null, "hash-u6");
-        manager.record(contextWithPrincipal("u6", "hash-u6", null), "acct-a", "m1", 5, 5, 10);
+        manager.record(contextWithPrincipal("u6", "hash-u6", null), "cost-off", "acct-a", "m1", 5, 5, 10);
         manager.checkQuota(identity);
     }
 
@@ -272,12 +273,127 @@ public class TestUsageQuotaManager {
         manager.setWindowMs(Long.MAX_VALUE / 4);
         GatewayTokenIdentity identity = new GatewayTokenIdentity("u9", List.of(), null, null, 5L, "hash-u9");
         IGatewayContext ctx = contextWithPrincipal("u9", "hash-u9", 5L);
-        manager.record(ctx, "acct-a", "m1", 0, 0, 5L);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 0, 0, 5L);
         NopException ex = assertThrows(NopException.class, () -> manager.checkQuota(identity));
         assertEquals(ERR_AI_GATEWAY_QUOTA_EXCEEDED.getErrorCode(), ex.getErrorCode());
 
         manager.setWindowMs(1000L);
         manager.checkQuota(identity);
+    }
+
+    @Test
+    void record_withPricing_writesCostCredit_handComputed() {
+        // plan 2683 Phase 2 手算钉公式（cost-model-probe 无 slot，倍率恒 1.0，与运行时刻无关）：
+        // (500×10.0 + 250×20.0)/1000 × 1.0 × 1_000_000 = 10_000_000（fixture 见 gateway 测试 VFS）
+        IGatewayContext ctx = contextWithPrincipal("uc1", "hash-uc1", null);
+        manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
+        NopAiUsageAggregate row = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).get(0);
+        assertEquals(10_000_000L, row.getCostCredit(), "手算期望值：单价×tokens/1000×scale");
+        assertEquals(750L, row.getTotalTokens(), "token 计量不变（零回归面）");
+    }
+
+    @Test
+    void record_withoutPricing_costCreditNull_zeroRegression() {
+        // 零回归钉子：provider 未命中价格表（cost-off 不在 fixture）→ costCredit=null 不写列
+        IGatewayContext ctx = contextWithPrincipal("uc2", "hash-uc2", null);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 10, 5, 15);
+        NopAiUsageAggregate row = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).get(0);
+        assertNull(row.getCostCredit(), "缺表直通：无定价视图 = 列保持 null");
+        assertEquals(15L, row.getTotalTokens());
+        assertEquals(1L, row.getRequestCount());
+    }
+
+    @Test
+    void record_upsertIncrement_accumulatesCostCredit() {
+        // UPSERT 增量分支累加语义：同键两次定价命中 → credit 累加
+        IGatewayContext ctx = contextWithPrincipal("uc3", "hash-uc3", null);
+        manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
+        manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
+        NopAiUsageAggregate row = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).get(0);
+        assertEquals(2L, row.getRequestCount());
+        assertEquals(20_000_000L, row.getCostCredit(), "增量分支 credit 累加（10M × 2）");
+    }
+
+    @Test
+    void record_mixedPricedAndUnpriced_keepsPriorCredit() {
+        // 增量分支：先定价命中再缺表直通 → 既有 credit 保持不被抹（null 不覆盖）
+        IGatewayContext ctx = contextWithPrincipal("uc4", "hash-uc4", null);
+        manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
+        manager.record(ctx, "cost-off", "acct-a", "cost-model-probe", 100, 100, 200);
+        NopAiUsageAggregate row = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).get(0);
+        assertEquals(10_000_000L, row.getCostCredit(), "无定价请求不抹既有折算值");
+        assertEquals(950L, row.getTotalTokens());
+    }
+
+
+    // ===== plan 2683 Phase 2：credit 折算单点函数（CostCalculator）公式钉 =====
+    // 期望值全部独立手算（防错公式自洽）；本类已管理 CoreInitialization 生命周期，
+    // 折算经 VFS 定价 fixture（gateway 测试资源 _vfs/nop/ai/pricing/_default.pricing.xml）
+    // 就在此验证（独立 TestCostCalculator 类曾因同 fork init/destroy 循环引发
+    // orm-interceptor-cache 连锁重复注册，收敛到本类，见 daily log）。
+
+    @Test
+    void costCalc_handComputed_per1kToken_formula() {
+        // (500×10.0 + 250×20.0)/1000 × 1.0 × 1_000_000 = 10_000_000
+        //（cost-model-probe 无 slot → 倍率恒 1.0，期望值与运行时刻无关）
+        assertEquals(10_000_000L, io.nop.ai.gateway.cost.CostCalculator.computeCostCredit(
+                "cost-test", "cost-model-probe", 500, 250));
+        // (1×10 + 1×20)/1000 × 1e6 = 30_000
+        assertEquals(30_000L, io.nop.ai.gateway.cost.CostCalculator.computeCostCredit(
+                "cost-test", "cost-model-probe", 1, 1));
+    }
+
+    @Test
+    void costCalc_missingPricing_isNull_directPass() {
+        assertNull(io.nop.ai.gateway.cost.CostCalculator.computeCostCredit(
+                "no-such-provider", "any-model", 100, 100));
+        assertNull(io.nop.ai.gateway.cost.CostCalculator.computeCostCredit(null, null, 100, 100));
+    }
+
+    @Test
+    void costCalc_negativeTokens_clampedToZero_adjudicated() {
+        // 负 tokens 钳位 0（显式裁定，不打断记账路径）：(0×10 + 250×20)/1000 × 1e6 = 5_000_000
+        assertEquals(5_000_000L, io.nop.ai.gateway.cost.CostCalculator.computeCostCredit(
+                "cost-test", "cost-model-probe", -500, 250));
+    }
+
+    @Test
+    void costCalc_scaleConfig_overrides_creditSize() {
+        // scale 键生效：(500×10 + 250×20)/1000 × 1.0 × 100 = 1_000；用后恢复缺省
+        AppConfig.getConfigProvider().assignConfigValue(
+                "nop.ai.gateway.cost.currency-credit-scale", 100L);
+        try {
+            assertEquals(1_000L, io.nop.ai.gateway.cost.CostCalculator.computeCostCredit(
+                    "cost-test", "cost-model-probe", 500, 250));
+        } finally {
+            AppConfig.getConfigProvider().assignConfigValue(
+                    "nop.ai.gateway.cost.currency-credit-scale", 1_000_000L);
+        }
+    }
+
+    @Test
+    void costCalc_invalidTimezone_fallsBackToSystem() {
+        // 非法时区回退系统时区（model-probe 无 slot，倍率与时区无关 → 确定性）
+        AppConfig.getConfigProvider().assignConfigValue(
+                "nop.ai.gateway.cost.timezone", "Not/AZone");
+        try {
+            assertEquals(10_000_000L, io.nop.ai.gateway.cost.CostCalculator.computeCostCredit(
+                    "cost-test", "cost-model-probe", 500, 250));
+        } finally {
+            AppConfig.getConfigProvider().assignConfigValue(
+                    "nop.ai.gateway.cost.timezone", null);
+        }
+    }
+
+    @Test
+    void costCalc_nonStandardPriceUnit_treatedAsPer1kToken() {
+        // priceUnit 非 1k-token 形态按每千 token 处理（WARN 可观测，不拒绝）：
+        // (500×2 + 250×4)/1000 × 倍率(0.5|1.0) × 1e6 = 1_000_000 或 2_000_000
+        Long credit = io.nop.ai.gateway.cost.CostCalculator.computeCostCredit(
+                "cost-test", "not-a-probe-model", 500, 250);
+        assertNotNull(credit);
+        assertTrue(credit == 2_000_000L || credit == 1_000_000L,
+                "slot 倍率 0.5/1.0 两种合法取值，got " + credit);
     }
 
     @Test

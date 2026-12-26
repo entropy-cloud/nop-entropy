@@ -585,8 +585,8 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         long prompt = totals != null ? totals[UsageQuotaManager.IDX_PROMPT] : 0L;
         long completion = totals != null ? totals[UsageQuotaManager.IDX_COMPLETION] : 0L;
         long total = totals != null ? totals[UsageQuotaManager.IDX_TOTAL] : 0L;
-        usageQuotaManager.record(svcCtx, candidate.getAccountKey(), candidate.getModel(),
-                prompt, completion, total);
+        usageQuotaManager.record(svcCtx, candidate.getProvider(), candidate.getAccountKey(),
+                candidate.getModel(), prompt, completion, total);
     }
 
     // ======================= 共享辅助 =======================

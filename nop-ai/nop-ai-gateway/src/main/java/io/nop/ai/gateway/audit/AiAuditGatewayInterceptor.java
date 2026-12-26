@@ -1,5 +1,6 @@
 package io.nop.ai.gateway.audit;
 
+import io.nop.ai.gateway.cost.CostCalculator;
 import io.nop.ai.gateway.usage.UsageQuotaManager;
 import io.nop.api.core.beans.ApiRequest;
 import io.nop.api.core.beans.ApiResponse;
@@ -142,9 +143,23 @@ public class AiAuditGatewayInterceptor implements IGatewayInterceptor {
                 + "/" + usage[UsageQuotaManager.IDX_TOTAL]
                 : "0/0/0";
 
+        // plan 2683 Phase 2（方案 B 裁定，review Minor 修复）：审计处复用单点折算函数
+        // {@link CostCalculator#computeCostCredit} 同口径重折算，而非复用记账侧 attr——
+        // failover 非流式记账发生在 whenCompleteBody 异步回调，与 audit 首达 auditOnce 的
+        // 先后由部署链序决定、编码期不可核实，attr 方案存在真实竞态窗口；重折算输入
+        // （provider/model/usage）与记账完全同源，口径由单点函数保证不漂移。
+        // 无定价视图 → 输出 none（缺表直通 D1；输出 none 而非省略，保持行格式稳定可解析）。
+        String costProvider = request != null
+                ? request.getStringProperty(io.nop.ai.gateway.failover.FailoverConstants.PROP_PROVIDER)
+                : null;
+        long costPrompt = usage != null ? usage[UsageQuotaManager.IDX_PROMPT] : 0L;
+        long costCompletion = usage != null ? usage[UsageQuotaManager.IDX_COMPLETION] : 0L;
+        Long costCredit = CostCalculator.computeCostCredit(costProvider, model, costPrompt, costCompletion);
+
         AUDIT_LOG.info("ai-audit: userId={}, model={}, accountKey={}, tokenHash={}, result={}, "
-                        + "elapsedMs={}, usage(prompt/completion/total)={}",
-                userId, model, accountKey, tokenHash, result, elapsedMs, usageSummary);
+                        + "elapsedMs={}, usage(prompt/completion/total)={}, costCredit={}",
+                userId, model, accountKey, tokenHash, result, elapsedMs, usageSummary,
+                costCredit != null ? costCredit : "none");
     }
 
     private static long elapsedMs(IGatewayContext svcCtx) {

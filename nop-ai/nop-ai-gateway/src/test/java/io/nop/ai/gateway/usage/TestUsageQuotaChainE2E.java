@@ -49,6 +49,7 @@ import static io.nop.ai.gateway.failover.W7GatewayTestSupport.buildHandler;
 import static io.nop.ai.gateway.failover.W7GatewayTestSupport.context;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -293,6 +294,9 @@ public class TestUsageQuotaChainE2E {
         assertEquals("-", rows.get(0).getAccountKey(), "记账键 = candidate accountKey（主账号形态 candidate 键为 null → \"-\" 哨兵，绑定凭据仅进认证头）；");
         assertEquals("wi3-model-a", rows.get(0).getModel());
         assertEquals(1L, rows.get(0).getRequestCount());
+        // plan 2683 零回归钉子（E2E 面）：无价格表（provider 不在 fixture）→ DB 行
+        // costCredit=null，既有记账行为逐位不变
+        assertNull(rows.get(0).getCostCredit(), "缺表直通：E2E 行 costCredit 保持 null");
         // harness 注：InvokeProcessor getBodyAsBean(ApiResponse) 对裸 OpenAI body 走宽松
         // parse（unknown prop 丢弃），resp.data 无 usage map → 本 harness 记 0/0/0（rule #24
         // usage 缺失显式裁定路径的真实触发）。tokens>0 的记账断言由 TestUsageQuotaManager
@@ -302,7 +306,7 @@ public class TestUsageQuotaChainE2E {
 
         // 推窗到 limit：注入窗口用量 100（等价真实 usage 帧的记账增量；DB 聚合行 + 内存
         // 计数器同步，与 D2 计数器协议一致）
-        quotaManager.record(ctx1, "-", "wi3-model-a", 0, 0, 100L);
+        quotaManager.record(ctx1, "cost-off", "-", "wi3-model-a", 0, 0, 100L);
 
         // 第 2 发：quotaLimit=100（窗口用量已 100 >= 100）→ 429 + insufficient_quota wire，
         // 零后端触达 + 零 attempt 消费（预检在 auth 之后、failover attempt 之前）

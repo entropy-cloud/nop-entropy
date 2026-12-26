@@ -1,6 +1,7 @@
 package io.nop.ai.gateway.usage;
 
 import io.nop.ai.dao.entity.NopAiUsageAggregate;
+import io.nop.ai.gateway.cost.CostCalculator;
 import io.nop.ai.gateway.error.NopAiGatewayErrors;
 import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.beans.query.QueryBean;
@@ -142,7 +143,7 @@ public class UsageQuotaManager {
      *
      * @param totalTokens usage 缺失时传 0（请求计数仍 +1——显式裁定，rule #24）
      */
-    public void record(IGatewayContext svcCtx, String accountKey, String model,
+    public void record(IGatewayContext svcCtx, String provider, String accountKey, String model,
                        long promptTokens, long completionTokens, long totalTokens) {
         // 聚合键列 NOT NULL；candidate 主形态（无 accountRef）accountKey 可为 null——
         // ORM 将空串绑定为 null（实测 23502），用 "-" 哨兵承载「平台默认主账号」键（落档）
@@ -152,9 +153,13 @@ public class UsageQuotaManager {
             return;
         }
         long windowStart = windowStartOf(System.currentTimeMillis());
+        // plan 2683 Phase 2（D8）：响应时点 slot 折算 credit（单点函数 CostCalculator，审计同口径）；
+        // 无定价表/未命中 → null = 不写列（缺表直通 D1，零回归）。折算在 try 内：与 DB 写同一
+        // log-and-continue 出口（成本是观测维度，不因折算异常阻断响应路径）。
+        Long costCredit = CostCalculator.computeCostCredit(provider, model, promptTokens, completionTokens);
         try {
             upsertAggregate(identity.getUserId(), acctKey, model, windowStart,
-                    promptTokens, completionTokens, totalTokens);
+                    promptTokens, completionTokens, totalTokens, costCredit);
         } catch (Exception e) {
             // fire-and-forget 近似性（D2 Major-3）：记账失败不影响响应，WARN 可观测
             LOG.warn("nop.ai.gateway.usage-record-failed:userId={},model={}", identity.getUserId(), model, e);
@@ -221,23 +226,25 @@ public class UsageQuotaManager {
     }
 
     private void upsertAggregate(String userId, String accountKey, String model, long windowStart,
-                                 long promptTokens, long completionTokens, long totalTokens) {
+                                 long promptTokens, long completionTokens, long totalTokens,
+                                 Long costCredit) {
         IEntityDao<NopAiUsageAggregate> entityDao = dao();
         if (ormTemplate != null) {
             ormTemplate.runInSession(s -> {
                 upsertInSession(entityDao, userId, accountKey, model, windowStart,
-                        promptTokens, completionTokens, totalTokens);
+                        promptTokens, completionTokens, totalTokens, costCredit);
                 return null;
             });
         } else {
             upsertInSession(entityDao, userId, accountKey, model, windowStart,
-                    promptTokens, completionTokens, totalTokens);
+                    promptTokens, completionTokens, totalTokens, costCredit);
         }
     }
 
     private void upsertInSession(IEntityDao<NopAiUsageAggregate> entityDao, String userId,
                                  String accountKey, String model, long windowStart,
-                                 long promptTokens, long completionTokens, long totalTokens) {
+                                 long promptTokens, long completionTokens, long totalTokens,
+                                 Long costCredit) {
         NopAiUsageAggregate row = entityDao.findFirstByQuery(
                 byAggregateKeyQuery(userId, accountKey, model, windowStart));
         if (row == null) {
@@ -253,6 +260,8 @@ public class UsageQuotaManager {
             row.setCompletionTokens(completionTokens);
             row.setTotalTokens(totalTokens);
             row.setRequestCount(1L);
+            // plan 2683：初建分支写折算 credit（null = 无定价视图，缺表直通不写列）
+            row.setCostCredit(costCredit);
             java.sql.Timestamp now = new Timestamp(System.currentTimeMillis());
             if (row.getVersion() == null || row.getVersion() == 0) {
                 row.setVersion(1);
@@ -270,6 +279,11 @@ public class UsageQuotaManager {
             row.setCompletionTokens(nvl(row.getCompletionTokens()) + completionTokens);
             row.setTotalTokens(nvl(row.getTotalTokens()) + totalTokens);
             row.setRequestCount(nvl(row.getRequestCount()) + 1L);
+            // plan 2683：增量分支累加语义——本请求 credit 并入窗口累计；本请求无定价
+            // 视图（costCredit=null）时保持既有值不变（缺表直通不抹历史折算）
+            if (costCredit != null) {
+                row.setCostCredit(nvl(row.getCostCredit()) + costCredit);
+            }
         }
     }
 

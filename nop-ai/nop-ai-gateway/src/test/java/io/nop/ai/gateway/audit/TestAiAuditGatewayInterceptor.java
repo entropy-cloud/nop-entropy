@@ -7,7 +7,11 @@ import io.nop.gateway.core.auth.IGatewayTokenResolver;
 import io.nop.gateway.core.context.GatewayContextImpl;
 import io.nop.gateway.core.context.IGatewayContext;
 import io.nop.gateway.core.interceptor.IGatewayInvocation;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+
+import io.nop.core.CoreConstants;
+import io.nop.core.initialize.CoreInitialization;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * </ul>
  */
 public class TestAiAuditGatewayInterceptor {
+
 
     private static final String PLAIN_ACCOUNT_KEY = "sk-real-backend-secret-key-0123456789";
 
@@ -222,4 +227,21 @@ public class TestAiAuditGatewayInterceptor {
         assertEquals("***len=4", AiAuditGatewayInterceptor.maskSecret("abcd"));
         assertEquals("abcd***len=9", AiAuditGatewayInterceptor.maskSecret("abcd12345"));
     }
+
+    @Test
+    void auditLine_containsCostCreditField_zeroRegressionCompatible() throws Exception {
+        // plan 2683 Phase 2：审计行新增 costCredit 字段（方案 B 复算裁定）；无定价命中
+        // （provider 属性未设 → 缺表直通）输出 none——行格式向后兼容（contains 断言旧字段不破）
+        ApiRequest<Object> request = chatRequest();
+        IGatewayContext ctx = contextWithPrincipal(request, "alice", "abcd1234ef567890", PLAIN_ACCOUNT_KEY);
+        AiAuditGatewayInterceptor interceptor = new AiAuditGatewayInterceptor();
+        interceptor.onRequest(request, ctx);
+
+        List<String> lines = captureAudit(() -> interceptor.onStreamComplete(ctx));
+        assertEquals(1, lines.size());
+        assertTrue(lines.get(0).contains("costCredit=none"),
+                "无定价视图 → costCredit=none（缺表直通 D1，格式稳定）");
+        assertTrue(lines.get(0).contains("usage(prompt/completion/total)=0/0/0"));
+    }
+
 }

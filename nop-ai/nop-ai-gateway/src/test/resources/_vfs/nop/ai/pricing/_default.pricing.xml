@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+gateway 测试用定价 fixture（plan 2683 Phase 2）：
+provider cost-test：inputPrice 2.0 / outputPrice 4.0（usd/1k-token），闲时段 00:00-08:00 ×0.5；
+model cost-test/cost-model-probe：覆盖价 inputPrice 10.0 / outputPrice 20.0，无 slot（恒 1.0）。
+provider 名刻意区别于其他测试用的 provider，避免污染既有用例（其余 provider 缺表直通）。
+-->
+<aiPricing x:schema="/nop/schema/ai/ai-pricing.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <providers>
+        <provider name="cost-test" inputPrice="2.0" outputPrice="4.0" priceUnit="usd/1k-token">
+            <slots>
+                <slot begin="00:00" end="08:00" multiplier="0.5"/>
+            </slots>
+        </provider>
+    </providers>
+
+    <models>
+        <model provider="cost-test" model="cost-model-probe" inputPrice="10.0" outputPrice="20.0"/>
+    </models>
+
+</aiPricing>
