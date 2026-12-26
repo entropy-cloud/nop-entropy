@@ -1,0 +1,45 @@
+# 价格表只读校验页（plan 2688 Phase 4 R4）：浏览已解析价目表 + 加载/校验错误展示。
+# 校验唯一来源 = PricingConfigHelper C1 加载时 fail-fast；错误以 error/errorCode/message 结构返回。
+type: page
+title: AI Pricing Config (read-only)
+body:
+  - type: page
+    css:
+      '.pricing-error': { color: '#e04c4c' }
+    body:
+      - type: service
+        api:
+          url: /r/AiPricingAdmin__listPricing
+          method: get
+        body:
+          - type: container
+            visibleOn: '${error == true}'
+            className: 'pricing-error'
+            body:
+              - type: tpl
+                tpl: 'Pricing config load/validation error: ${errorCode} — ${description}'
+          - type: tpl
+            visibleOn: '${!error && total == 0}'
+            tpl: 'No pricing config (opt-in: absent file = no cost view).'
+          - type: table
+            visibleOn: '${!error && total > 0}'
+            source: '${items}'
+            columns:
+              - name: provider
+                label: Provider
+              - name: model
+                label: Model
+              - name: inputPrice
+                label: Input Price
+              - name: outputPrice
+                label: Output Price
+              - name: priceUnit
+                label: Price Unit
+              - name: slots
+                label: Slots
+                type: tpl
+                tpl: |
+                  ${slots | raw | map:slot => `${slot.begin}-${slot.end}×${slot.multiplier == null ? '1.0' : slot.multiplier}${slot.days ? ' [' + slot.days + ']' : ''}` | join('; ')}
+          - type: tpl
+            visibleOn: '${!error}'
+            tpl: 'Slot multiplier defaults to 1.0 when no slot matches (D3); validation owned by PricingConfigHelper load-time fail-fast (C1).'

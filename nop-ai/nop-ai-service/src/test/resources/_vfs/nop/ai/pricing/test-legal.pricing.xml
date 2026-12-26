@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<aiPricing x:schema="/nop/schema/ai/ai-pricing.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+    <providers>
+        <provider name="p-a" inputPrice="1.0" outputPrice="2.0" priceUnit="usd/1k-token">
+            <slots>
+                <slot begin="00:00" end="08:00" multiplier="0.5"/>
+            </slots>
+        </provider>
+    </providers>
+    <models>
+        <model provider="p-a" model="m-1" inputPrice="3.0" outputPrice="4.0">
+            <slots>
+                <slot begin="22:00" end="23:00" days="Mon,Tue" multiplier="0.8"/>
+            </slots>
+        </model>
+    </models>
+</aiPricing>

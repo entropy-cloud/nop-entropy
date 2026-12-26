@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<aiPricing x:schema="/nop/schema/ai/ai-pricing.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+    <providers>
+        <provider name="p-bad" inputPrice="1.0" outputPrice="2.0">
+            <slots>
+                <slot begin="00:00" end="08:00" multiplier="-0.5"/>
+            </slots>
+        </provider>
+    </providers>
+</aiPricing>

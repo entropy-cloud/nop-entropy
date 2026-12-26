@@ -127,6 +127,19 @@ public class PricingConfigHelper {
     }
 
     /**
+     * plan 2688 Phase 4 R4：管理面只读加载入口——与 {@link #resolvePricing} 同源守卫
+     * （VFS 未初始化 / 文件不存在 / 空 providers → null = opt-in 合法空态），加载后对
+     * 全量 slot 表执行 C1 加载时校验。管理页不重复实现校验逻辑。
+     *
+     * @return 全量定价配置；无定价表时 <b>null</b>（合法空态，非异常）。
+     * @throws NopAiCoreException 配置存在但 slot 表非法（重叠 / 负 multiplier /
+     *                            HH:mm 不可解析）——加载时 fail-fast，原样上抛。
+     */
+    public static AiPricingConfig loadValidatedPricing() {
+        return loadPricing();
+    }
+
+    /**
      * 解析 (provider, model) 命中价：model 级覆盖优先，provider 级缺省兜底。
      *
      * @return 命中价视图；无定价表 / 未命中（缺表直通，D1）/ 空配置时返回 <b>null</b>

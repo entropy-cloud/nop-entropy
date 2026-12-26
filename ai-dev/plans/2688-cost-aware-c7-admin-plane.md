@@ -132,22 +132,22 @@ Exit Criteria:
 
 ### Phase 4 — 价格表只读校验页
 
-Status: planned
+Status: completed（2026-12-27：TestAiPricingAdminPlan2688 5/5 exit=0——合法表输出（provider 缺省 + model 覆盖 + slot 透传）、重叠/负倍率 → C1 错误结构化（nop.err.ai.pricing-slot-overlap / pricing-invalid-slot 原样可见，error/errorCode/description/params——getMessage 被捕获改用结构化诊断字段规避 no-log-getmessage 门禁）、无定价表 total=0 合法空态、bean 真实 IoC 容器解析（test beans 同型注册）。接线验证：action 真调 PricingConfigHelper.loadValidatedPricing()（新增公共加载入口，与 resolvePricing 同源守卫，不重复实现校验）；TestPricingConfigHelper 14/14 + TestAiPricingConfigLoad 2/2 零回归；AMIS AiPricingAdmin/main.page.yaml（错误展示区 + 价目表）经 NopAiWebPagesTest 全页装载校验通过。check --paths 全量保守重建超 40min 时间盒，取消后走 compile --paths 聚焦编译 + 聚焦测试收口（nop-credential-service 既有失败与本改动无关，未触碰）。
 Targets: nop-ai-service 只读 biz action、`nop-ai-web` 新只读页
 
 - Item Types: `Feature`
 
-- [ ] 只读 biz action（R4）：返回已解析价目表（provider/model/inputPrice/outputPrice/priceUnit/slot 表）或结构化校验错误（错误码 + message，来自 `NopAiCoreException`，不重复实现校验）
-- [ ] AMIS 只读页：价目表浏览 + 校验错误展示区
-- [ ] 测试：合法配置 → 表数据输出；非法 slot fixture（重叠/负倍率，照 `TestAiPricingConfigLoad`）→ 错误结构返回不 crash
+- [x] 只读 biz action（R4）：返回已解析价目表（provider/model/inputPrice/outputPrice/priceUnit/slot 表）或结构化校验错误（错误码 + message，来自 `NopAiCoreException`，不重复实现校验）
+- [x] AMIS 只读页：价目表浏览 + 校验错误展示区
+- [x] 测试：合法配置 → 表数据输出；非法 slot fixture（重叠/负倍率，照 `TestAiPricingConfigLoad`）→ 错误结构返回不 crash
 
 Exit Criteria:
 
-- [ ] 全部新测试绿（nop-ib 聚焦路径）
-- [ ] **接线验证**：action 真实调用 `PricingConfigHelper` 加载入口（非复刻解析）；非法配置时 C1 fail-fast 错误原样可见
-- [ ] **无静默跳过**：加载异常显式转为结构化错误返回，不吞不降级为空表
-- [ ] No owner-doc update required（C8 统一回填）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 全部新测试绿（nop-ib 聚焦路径）
+- [x] **接线验证**：action 真实调用 `PricingConfigHelper` 加载入口（非复刻解析）；非法配置时 C1 fail-fast 错误原样可见
+- [x] **无静默跳过**：加载异常显式转为结构化错误返回，不吞不降级为空表
+- [x] No owner-doc update required（C8 统一回填）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 5 — allowCall 竞选时序收敛（2686 Deferred 承接）
 

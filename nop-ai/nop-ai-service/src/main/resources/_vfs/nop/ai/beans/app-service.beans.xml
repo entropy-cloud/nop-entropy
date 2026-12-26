@@ -21,4 +21,8 @@
          SPI 位于 nop-ai-core）。Agent 引擎装配时注入本实现替代已弃用的 raw-JDBC
          DbModelSwitchedMessageWriter（embedded 无 ORM 部署除外）。 -->
     <bean id="nopOrmModelSwitchedMessageWriter" class="io.nop.ai.service.agent.OrmModelSwitchedMessageWriter"/>
+
+    <!-- plan 2688 Phase 4 R4：价格表只读管理面（加载/校验唯一来源 = PricingConfigHelper
+         C1 fail-fast，本 BizModel 只做结构化展示，不重复实现校验）。 -->
+    <bean id="nopAiPricingAdminBizModel" class="io.nop.ai.service.pricing.AiPricingAdminBizModel"/>
 </beans>
