@@ -23,7 +23,6 @@ import java.util.List;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
-import static io.nop.db.migration.DbMigrationErrors.ARG_PURPOSE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;

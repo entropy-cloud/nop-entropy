@@ -24,11 +24,9 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_TYPE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CAPABILITY;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DIALECT_NAME;
 import static io.nop.db.migration.DbMigrationErrors.ARG_ELEMENT_NAME;
-import static io.nop.db.migration.DbMigrationErrors.ARG_PURPOSE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNSUPPORTED;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SQL_ESCAPE_HATCH_FORBIDDEN;
 
 final class RenderSupport {
@@ -81,18 +79,6 @@ final class RenderSupport {
     static DmlStatement dml(MigrationRenderContext context, String sql, List<Object> params,
                             boolean unsafeLegacyWhere) {
         return new DmlStatement(sql, params, context.getChangeId(), unsafeLegacyWhere);
-    }
-
-    /**
-     * The EQL is syntactically valid but its compilation/execution belongs to
-     * WI18: it is a typed failure, never a fallback to concatenated SQL and
-     * never a silent skip.
-     */
-    static NopException eqlUnavailable(MigrationRenderContext context, DbChangeModel change, String purpose) {
-        return new NopException(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE)
-                .param(ARG_CHANGE_ID, change.getId())
-                .param(ARG_VERSION, context.getVersion())
-                .param(ARG_PURPOSE, purpose);
     }
 
     /**

@@ -62,7 +62,6 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DIALECT_NAME;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNSUPPORTED;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -426,14 +425,16 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testCreateViewWithEqlBodyIsTypedNotExecutable() {
+    void testCreateViewWithEqlBodyWithoutOrmRuntimeIsTypedNotExecutable() {
         CreateViewChange change = new CreateViewChange();
         change.setId("mx-cv-eql");
         change.setType(ChangeTypes.CREATE_VIEW);
         change.setName("mx_cv_eql");
         change.setBody("select id from mx_cv_base");
 
-        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE);
+        // WI18 D4: without an ORM runtime the EQL view body is rejected at plan
+        // time with the same code as the eql change - never a raw SQL fallback
+        assertTypedNonExecutable(context(change), ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE);
         assertFalse(jdbcTemplate.existsView("default", null, "mx_cv_eql"));
     }
 

@@ -142,14 +142,13 @@ class TestMigrationSqlPreview extends AbstractMigrationTestCase {
         assertEquals(MigrationStatementKind.ESCAPE_HATCH, escape.getKind());
         assertEquals(EscapeHatchSource.SQL, escape.getSource());
         assertTrue(escape.isUnsafe());
-        // WI18 Phase 1 note: EqlStatement has a real producer now (EqlHandler +
-        // EqlCompiler). The preview-level executability flag flip is Phase 6, so
-        // the kind here is still covered by a constructed case.
+        // WI18 Phase 6: EqlStatement has a real producer (EqlHandler + EqlCompiler) and the
+        // preview-level executability semantics are flipped: an EQL statement is executable.
         MigrationPreviewStatement eql = MigrationPreviewStatement.of(
                 new EqlStatement("update t set a = ?", List.of(1)), "V9.0.0__eql", 0);
         assertEquals(MigrationStatementKind.EQL, eql.getKind());
-        assertFalse(eql.isExecutable(), "EQL execution is not available in this baseline");
-        assertNotNull(eql.getNote());
+        assertTrue(eql.isExecutable(), "the EQL statement is executable through the ORM runtime");
+        assertNull(eql.getNote(), "the retired EQL not-executable marker is gone");
         assertTrue(eql.isPreviewable(), "the EQL SQL is still shown");
 
         String text = result.toSqlText(MigrationSqlPreview.MODE_PLAN);
@@ -174,10 +173,10 @@ class TestMigrationSqlPreview extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testEqlStatementIsRenderedButMarkedNotExecutable() {
+    void testEqlStatementIsRenderedAndExecutable() {
         MigrationChangePlan eqlChange = new MigrationChangePlan("c-eql", "eql", 0,
                 ReplayClass.NON_REPLAYABLE, Atomicity.SINGLE_STATEMENT, Reversibility.IMPOSSIBLE,
-                MigrationGuardPlan.none(), null, List.of(MigrationRiskFlag.EQL_NOT_EXECUTABLE),
+                MigrationGuardPlan.none(), null, List.of(MigrationRiskFlag.NONE),
                 true, null, List.of(MigrationPreviewStatement.of(
                 new EqlStatement("update t set a = ?", List.of(1)), "V1.0.0__eql", 0)));
         MigrationPlanEntry entry = entry("V1.0.0__eql", "eql migration", List.of(eqlChange));
@@ -187,8 +186,9 @@ class TestMigrationSqlPreview extends AbstractMigrationTestCase {
 
         String text = result.toSqlText(MigrationSqlPreview.MODE_PLAN);
 
-        assertTrue(text.contains("update t set a = ?\n-- params: [1]\n"
-                + "-- note: EQL execution is not available in this baseline (WI18)\n"), text);
+        assertTrue(text.contains("update t set a = ?\n-- params: [1]\n"), text);
+        assertFalse(text.contains("EQL execution is not available"),
+                "the retired EQL not-executable marker never renders");
     }
 
     // ------------------------------------------------------------------

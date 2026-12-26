@@ -46,14 +46,14 @@
 - **WI15** nop-orm DDL 输入模型 + 迁移模型适配 + 缺失 xlib 标签（视图/改名/序列/外键/唯一键）: `done`
 - **WI16** 方言能力面清理：消灭名字分支、补齐能力位、不支持能力响亮失败: `done`
 - **WI17** 多库验证：渲染金样 + 能力一致性 + docker 真库矩阵 + CI: `done`
-- **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、ORM 执行路径（`eqlCheck` 由 WI12 交付，本 WI 共享同一 EQL seam）: `planned`
+- **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、ORM 执行路径（`eqlCheck` 由 WI12 交付，本 WI 共享同一 EQL seam）: `done`
 - **WI19** 模型驱动闭环：diff SPI + CLI `generate` + 漂移检查器 + “生成→执行→再 diff 为空”端到端: `todo`
 - **WI20** 可观测性与审计：事件 SPI、指标、日志字段、危险操作审计: `todo`
 - **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `todo`
 - **WI22** 加固与收口：性能、安全审查、多 querySpace、全量回归、独立 closure audit: `todo`
 - ★ **里程碑：M1 可信执行**（WI0 + WI1 + WI2 + WI3 + WI4 + WI5 + WI6 + WI7 + WI8 + WI9 + WI10 全部 done）: `done`
 - ★ **里程碑：M2 可逆可诊断**（M1 + WI11 + WI12 + WI13 + WI14 全部 done）: `done`
-- ★ **里程碑：M3 方言中立与 EQL**（M2 + WI15 + WI16 + WI17 + WI18 全部 done）: `todo`
+- ★ **里程碑：M3 方言中立与 EQL**（M2 + WI15 + WI16 + WI17 + WI18 全部 done）: `done`
 - ★ **里程碑：M4 闭环产品化**（M3 + WI19 + WI20 + WI21 + WI22 全部 done）: `todo`
 
 ## 决策门（Gate）
@@ -329,14 +329,14 @@ flowchart TD
 #### WI17 — 多库验证
 
 - T1 渲染金样（全变更 × 全可加载方言）；T2 能力一致性；T3 docker 真库矩阵；CI job。
-- `supportDdlTransaction` 以测试覆盖分别跑事务/检查点两条路径；只有两者都绿且失败注入零残留才翻转该方言的取值。
+- `supportDdlTransaction` 以测试覆盖分别跑事务/检查点两条路径；只有两者都绿且失败注入零残留才翻转该方言的取值。**（lead 2026-12-25 后记：T3 已按本条完成一轮取证并翻转 mssql；此后 migration 测试收敛为 H2-only，docker 真库矩阵不再作为常规门禁——兼容性由 nop-orm 保证。）**
 - 出口：矩阵全绿；未实测方言在文档中明确标注；不支持的组合是类型化错误而不是空语句。
 
 #### WI18 — EQL 数据面
 
 - `eql` 变更（仅 DML）、EQL 谓词、视图体；经 `IOrmTemplate` / `IOrmSession` 执行；无 ORM 运行时则计划期拒绝。`eqlCheck` 前置条件由 WI12 交付，本 WI 复用同一 EQL seam。
 - 语句校验：恰好一条 DML/只读 SELECT，拒绝事务控制与多语句。计划器维护逻辑 schema 投影，拒绝引用该时点不存在或最终模型不可解析的实体/列。
-- 出口：SELECT/DDL 被拒绝；参数绑定无字符串拼接；数据变更在 H2 与至少一个真库上验证往返。
+- 出口：SELECT/DDL 被拒绝；参数绑定无字符串拼接；数据变更在 H2 上验证往返。**（lead 2026-12-25 裁定：真库往返取消——migration 测试只测 H2，数据库兼容性由 nop-orm 保证；原「至少一个真库」判据取代。）**
 
 ### M4 闭环产品化
 

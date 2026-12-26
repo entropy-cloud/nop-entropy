@@ -70,10 +70,8 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_CAPABILITY;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DIALECT_NAME;
 import static io.nop.db.migration.DbMigrationErrors.ARG_EXPECTED;
-import static io.nop.db.migration.DbMigrationErrors.ARG_PURPOSE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNSUPPORTED;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFLICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
@@ -182,12 +180,15 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testViewEqlBodyIsTypedNotExecutableWithZeroWrites() {
+    void testViewEqlBodyWithoutOrmRuntimeIsTypedRejectedWithZeroWrites() {
         DbMigrationModel migration = load(EQL_DIR + "/eql-view-body.migration.xml");
 
         NopException error = migrateFails(migration);
 
-        assertEqlUnavailable(error, "neg-eql-view-body", migration.getVersion(), "view body");
+        // WI18 D4: without an ORM runtime the EQL view body is rejected at plan
+        // time with the shared typed error; nothing writes
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), error.getErrorCode());
+        assertEquals("neg-eql-view-body", error.getParam(ARG_CHANGE_ID));
         assertFalse(jdbcTemplate.existsView(QS, null, "neg_eql_view"), "no view is created");
     }
 
@@ -504,14 +505,6 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
         assertNotNull(history);
         assertEquals(LedgerStates.FAILED, history.getState());
         return error;
-    }
-
-    private static void assertEqlUnavailable(NopException error, String changeId, String version,
-                                             String purpose) {
-        assertEquals(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE.getErrorCode(), error.getErrorCode());
-        assertEquals(changeId, error.getParam(ARG_CHANGE_ID));
-        assertEquals(version, error.getParam(ARG_VERSION));
-        assertEquals(purpose, error.getParam(ARG_PURPOSE));
     }
 
     private List<String> changeStates(int attempt) {

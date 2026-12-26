@@ -191,6 +191,10 @@ public class TestDdlRenderGoldenMatrix {
                 return change;
             }
             case ChangeTypes.CREATE_VIEW: {
+                // WI18 D3 (lead 裁定 2026-12-25)：T1 不扩 eql 格点——EQL 视图体不经 xlib
+                // 渲染（经 ORM EQL 编译器执行，方言差异由 ORM 层承载），无 xlib 渲染面可
+                // 冻结；本矩阵的 createView 格点冻结的是 LEGACY <selectSql> 形态，格点数
+                // 维持 165。eql 的方言覆盖证据由 H2 行为金样 + T3 真库往返承载。
                 CreateViewChange change = new CreateViewChange();
                 change.setId("gm-cv");
                 change.setType(changeType);

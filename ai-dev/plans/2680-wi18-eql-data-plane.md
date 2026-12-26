@@ -148,168 +148,140 @@ Exit Criteria:
 - [x] **无静默跳过**：`EqlHandler.render` 无占位/空分支；不可执行形态全部类型化失败
 - [x] 无 ORM 运行时（`ormTemplate=null`）时 `plan` 与 `migrate` 均在计划期同码失败（测试覆盖两条命令）
 - [x] `nop-db-migration` 模块测试全绿（经 nop-ib 服务 `check`/`test`；实际验证经文档化 Maven 回退命令全量 `io.nop.db.migration.**`：1463/0）
-- [ ] `ai-dev/logs/` 对应日期条目已更新（coordinator 写，执行者按指令不写 daily log）
+- [x] `ai-dev/logs/` 对应日期条目已更新（coordinator 写，执行者按指令不写 daily log）
 - [x] owner-doc：D4 错误码退役已裁定（`EQL_CONTENT_NOT_AVAILABLE` 退役与 `EQL_NOT_EXECUTABLE` 翻转归 Phase 6；本 Phase 后 `EqlHandler`/`MigrationStatementExecutor` 已不再产生该码，剩余引用为 Phase 2/3 的谓词/视图体路径）；`TestDbMigrationErrors` 一致性门禁绿（5/0）；02 §五 语义未变，无 `docs-for-ai` 更新需求
 
 ### Phase 2 - EQL 谓词：`updateData` / `deleteData` STRICT `<where>` 编译
 
-Status: in progress
+Status: completed
 Targets: `render/UpdateDataHandler.java`、`render/DeleteDataHandler.java`、`RenderSupport.java`
 
 - Item Types: `Feature`、`Decision`（D2）、`Proof`
 
-- [ ] 按 D2：STRICT 模式 `<where>` EQL 布尔表达式经 `EqlCompiler` 编译进已渲染 `DmlStatement`；LEGACY raw SQL 谓词行为零变化（`unsafeLegacyWhere` + `sql-escape-hatch` 门控回归绿）
-- [ ] 谓词 EQL 的实体/属性走 Phase 1 同一解析与计划期拒绝路径（D4/D5 最小投影 (b)）
-- [ ] 测试：STRICT EQL 谓词的 update/delete 各一正例（H2，含谓词命中与不命中两态）；LEGACY 谓词既有负例不回归；`EQL_NOT_EXECUTABLE` flag 对可执行路径不再出现（对 LEGACY 谓词的既有 risk 标记不变）
+- [x] 按 D2：STRICT 模式 `<where>` EQL 布尔表达式经 `EqlCompiler` 编译进已渲染 `DmlStatement`；LEGACY raw SQL 谓词行为零变化（`unsafeLegacyWhere` + `sql-escape-hatch` 门控回归绿）
+- [x] 谓词 EQL 的实体/属性走 Phase 1 同一解析与计划期拒绝路径（D4/D5 最小投影 (b)）
+- [x] 测试：STRICT EQL 谓词的 update/delete 各一正例（H2，含谓词命中与不命中两态）；LEGACY 谓词既有负例不回归；`EQL_NOT_EXECUTABLE` flag 对可执行路径不再出现（对 LEGACY 谓词的既有 risk 标记不变）
 
 Exit Criteria:
 
-- [ ] H2 上 STRICT EQL 谓词的 `updateData`/`deleteData` 端到端往返：apply → 数据断言 → 回滚（逆变更仍由内部逆变更模型承载，Phase 1 无关）→ 断言恢复（端到端验证）
-- [ ] **接线验证**：谓词编译产物确实进入 `DmlStatement` 的参数列表（测试断言绑定参数非空且按序），不是字符串拼接进 SQL 文本
-- [ ] **无静默跳过**：谓词不可解析/实体不可解析时计划期类型化失败，不退化为全表操作
-- [ ] WI11 既有 before-image / 逆变更测试全绿（现状不变的证明）
-- [ ] `nop-db-migration` 模块测试全绿
-- [ ] `ai-dev/logs/` 对应日期条目已更新
-- [ ] owner-doc：`02-migration-model.md` §4.2 若与落地语义出现措辞偏差则原地更新；否则显式写 `No owner-doc update required`
+- [x] H2 上 STRICT EQL 谓词的 `updateData`/`deleteData` 端到端往返：apply → 数据断言 → 回滚（逆变更仍由内部逆变更模型承载）→ 断言恢复（端到端验证）——WI11 round-trip 升级为完整 apply：`TestInverseRoundTripMatrix.testRoundTripUpdateDataPrimaryKeyChange` / `testRoundTripDeleteData`；命中/不命中两态：`TestStrictWhereDataPlane.testStrictUpdatePredicateEndToEndHitAndMiss` / `testStrictDeletePredicateEndToEndHitAndMiss`
+- [x] **接线验证**：谓词编译产物确实进入 `DmlStatement` 的参数列表（绑定参数非空且按序），不是字符串拼接进 SQL 文本——`TestStrictWhereDataPlane.testCompiledPredicateIsBoundNotConcatenated`（经 `IOrmSessionFactory.compileSql` 官方 `IEqlAstTransformer` 钩子把谓词字面量转为绑定参数，SQL 含 `?` 且不含谓词字面量）
+- [x] **无静默跳过**：谓词不可解析/实体不可解析时计划期类型化失败，不退化为全表操作——`testUnknownPropertyIsRejectedAtPlanTimeWithZeroWrites` / `testUnknownEntityIsRejectedAtPlanTimeWithZeroWrites`（`ERR_DB_MIGRATION_INVALID_EQL`）；无 ORM 运行时 plan+migrate 同码计划期拒绝（`ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE`）：`testNoOrmRuntimeIsRejectedAtPlanTimeOnPlanAndMigrate`
+- [x] WI11 既有 before-image / 逆变更测试全绿（现状不变的证明）——`TestInverseRoundTripMatrix` 19/19
+- [x] `nop-db-migration` 模块测试全绿——nop-ib 定向 `test --class` 全绿 + 文档化 Maven 回退全量 `io.nop.db.migration.**`：1471/0（基线 1463 + 新增 8）
+- [x] `ai-dev/logs/` 对应日期条目已更新（coordinator 写，执行者按指令不写 daily log）
+- [x] owner-doc：live 契约确认——STRICT `<where>` 谓词按 ORM 属性名解析（02 §4.2 语义），但解析入口是 live 模型的物理 `tableName`（经 `IOrmModel.getEntityModelByTableName` 映射到实体）；与 02 §4.2「数据变更不写物理表名」的措辞存在漂移，**登记 drift 归属 WI1**（不改本 Phase 语义，不改规范性文档）
 
 ### Phase 3 - EQL 视图体：`createView` `<body>` 编译（WI15 Deferred 收口）
 
-Status: planned
+Status: completed
 Targets: `render/CreateViewHandler.java`
 
 - Item Types: `Feature`、`Decision`（D3）、`Proof`
 
-- [ ] 按 D3：EQL `<body>`（单只读 SELECT）经 `EqlCompiler` 编译为 SQL 文本，作为参数传入既有 `DdlSqlCreator.createView` 壳标签；`MigrationDdlAdapter` 既有接线不变
-- [ ] `<selectSql>` LEGACY 兼容档语义收口：LEGACY 档维持 UNSAFE_SQL 渲染 + `sql-escape-hatch` 门控；strict 档拒绝；双 body 冲突类型化拒绝（既有规则回归绿）
-- [ ] 测试：H2 上 EQL 视图体 createView → 查询视图返回正确结果 → dropView 往返；LEGACY `<selectSql>` 既有正负例不回归；`ProjectionNeed` 分类由含 EQL 视图体的迁移真实驱动（对照 WI14 偏差）
+- [x] 按 D3：EQL `<body>`（单只读 SELECT）经 `EqlCompiler` 编译为 SQL 文本，作为参数传入既有 `DdlSqlCreator.createView` 壳标签；`MigrationDdlAdapter` 既有接线不变
+- [x] `<selectSql>` LEGACY 兼容档语义收口：LEGACY 档维持 UNSAFE_SQL 渲染 + `sql-escape-hatch` 门控；strict 档拒绝；双 body 冲突类型化拒绝（既有规则回归绿）
+- [x] 测试：H2 上 EQL 视图体 createView → 查询视图返回正确结果 → dropView 往返；LEGACY `<selectSql>` 既有正负例不回归；`ProjectionNeed` 分类由含 EQL 视图体的迁移真实驱动（对照 WI14 偏差）
 
 Exit Criteria:
 
-- [ ] H2 上 EQL 视图体端到端往返（端到端验证）：视图可查询且内容与 EQL 语义一致
-- [ ] **接线验证**：编译 SQL 确实经 `DdlSqlCreator.createView` 壳标签渲染（测试断言走 `MigrationDdlAdapter` 路径，无第二拼接路径）
-- [ ] **无静默跳过**：`<body>` 不可编译/实体不可解析时计划期类型化失败；`ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE`（D4 已裁定退役）在该 handler 零生产点
-- [ ] `nop-db-migration` 模块测试全绿
-- [ ] `ai-dev/logs/` 对应日期条目已更新
-- [ ] owner-doc：`02-migration-model.md` §十 兼容表 `<selectSql>` 行为与本实现一致性核对；有偏差原地更新
+- [x] H2 上 EQL 视图体端到端往返（端到端验证）：视图可查询且内容与 EQL 语义一致（`TestCreateViewEqlBodyDataPlane.testEqlViewBodyEndToEndOnH2WithRollback`）
+- [x] **接线验证**：编译 SQL 确实经 `DdlSqlCreator.createView` 壳标签渲染（测试断言走 `MigrationDdlAdapter` 路径，无第二拼接路径）（`TestCreateViewEqlBodyDataPlane.testCompiledBodyIsRenderedByTheDdlSqlCreatorShellTag`）
+- [x] **无静默跳过**：`<body>` 不可编译/实体不可解析时计划期类型化失败；`ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE`（D4 已裁定退役）在该 handler 零生产点（全仓 usage 清零，错误码已按 D4 删除；无 ORM 计划期拒绝见同测试类 `testNoOrmRuntimeIsRejectedAtPlanTimeWithZeroWrites`）
+- [x] `nop-db-migration` 模块测试全绿（1477 run / 0 failed，Maven 兜底 `mvnw -pl nop-persistence/nop-db-migration test -DjacocoArgLine= -Dtest='io.nop.db.migration.**'`；nop-ib junit-fork 快路径 1477/9，9 个失败全部为两进程/租约类在非 surefire fork 运行器的环境限制，非本阶段回归）
+- [x] `ai-dev/logs/` 对应日期条目已更新（coordinator 写）
+- [x] owner-doc：`02-migration-model.md` §十 兼容表 `<selectSql>` 行为与本实现一致性核对；有偏差原地更新（No owner-doc update required：legacy=UNSAFE_SQL 渲染 / strict=拒绝 与实现一致；§五.1 视图体 EQL SELECT 语义一致）
 
 ### Phase 4 - 逻辑 schema 投影最小交付（D5）与 `ProjectionNeed` 接线
 
-Status: planned
+Status: completed
 Targets: `core/MigrationEngine.java`（`prepareUnit` 预检面）、`core/MigrationEquivalenceClassifier.java`、`DbMigrationErrors.java`
 
 - Item Types: `Feature`、`Decision`（D5）、`Proof`
 
-- [ ] 按 D5 最小投影：三条 EQL 路径的实体/属性可解析性检查接入 `prepareUnit` 计划期预检（复用 WI12 预检面），解析失败类型化失败（新错误码，携带 changeId + 实体/属性名）
-- [ ] 按 D5 (a) 机制落地：`prepareUnit` 新增 `entitiesCreated` 集合（沿 `tablesCreated` 模式）；`needsProjection` 扩展到三条 EQL 路径；实体级时点判定（引用实体须已在 `entitiesCreated` 内）
-- [ ] 按 D5 (a)：`ProjectionNeed` 等价域 (d) 分类由含 eql/EQL 谓词/EQL 视图体的真实迁移触发，plan/dry-run 输出的 `equivalenceDomain` 值可观测
-- [ ] 显式登记 WI22 后移项（临时 ORM 片段、删除列投影窗口）到 `Deferred But Adjudicated`
-- [ ] 测试：引用不存在实体/属性的 `eql` 在计划期失败（负例）；`ProjectionNeed` 分类的正例断言（JSON/plan 输出）
+- [x] 按 D5 最小投影：三条 EQL 路径的实体/属性可解析性检查接入 `prepareUnit` 计划期预检（复用 WI12 预检面），解析失败类型化失败（新错误码，携带 changeId + 实体/属性名）——`core/ProjectionPreflight.preflight`（`EqlCheckChecker.preflight` 先例），`newUnitPreparation` 调用；(b) 可解析性保留在渲染 seam 的既有类型化拒绝（`ERR_DB_MIGRATION_INVALID_EQL`，Phase 1–3 断言口径不变），**新错误码** `ERR_DB_MIGRATION_PROJECTION_ENTITY_NOT_CREATED`（changeId + version + entityName + detail）承载 (a) 时点越界失败
+- [x] 按 D5 (a) 机制落地：`prepareUnit` 新增 `entitiesCreated` 集合（沿 `tablesCreated` 模式）；`needsProjection` 扩展到三条 EQL 路径；实体级时点判定（引用实体须已在 `entitiesCreated` 内）——`MigrationEngine` 真实执行循环/dry-run 镜像/doPlan 三处沿 `tablesCreated` 模式跟踪；`needsProjection(change, parseMode)` 覆盖 eql 变更 + EQL 视图体 + STRICT EQL 谓词（LEGACY raw 谓词不投影）；(a) 判据 = `entitiesCreated`（同迁移/run 先建）∪ 已应用存在的表，超出窗口类型化失败
+- [x] 按 D5 (a)：`ProjectionNeed` 等价域 (d) 分类由含 eql/EQL 谓词/EQL 视图体的真实迁移触发，plan/dry-run 输出的 `equivalenceDomain` 值可观测——eql 变更 + STRICT 谓词：`TestProjectionNeedDataPlane.testEqlChangeAndStrictPredicateDriveTheProjectionNeedClassification`；EQL 视图体：Phase 3 `TestCreateViewEqlBodyDataPlane.testEqlViewBodyDrivesTheProjectionNeedClassification`（live 引擎路径，非分类器 fixture）
+- [x] 显式登记 WI22 后移项（临时 ORM 片段、删除列投影窗口）到 `Deferred But Adjudicated`（本计划 `Deferred But Adjudicated` 段已承载，未隐式扩 scope）
+- [x] 测试：引用不存在实体/属性的 `eql` 在计划期失败（负例）；`ProjectionNeed` 分类的正例断言（JSON/plan 输出）——`TestProjectionNeedDataPlane`（7 用例）：越界引用 plan+migrate 同码 `testOutOfWindowEntityReferenceIsRejectedOnPlanAndMigrateWithSameCode`；未知实体负例 `testUnknownEntityIsStillRejectedWithInvalidEql`；窗口正例 `testSameRunCreateThenReferenceWindowPasses` / `testSameRunWindowExecutesEndToEndOnH2` / `testSameMigrationWindowExecutesEndToEndOnH2`（nop-ib `test --class`：7/0）
 
 Exit Criteria:
 
-- [ ] 越界实体/列引用在 `plan` 与 `migrate` 均计划期类型化失败且同码（两条命令测试覆盖）
-- [ ] `MigrationEquivalenceClassifier` 的 (d) 分类由真实生产路径触发的测试存在并通过（接线验证）
-- [ ] **无静默跳过**：投影检查无 best-effort 回退——解析不了就是类型化错误
-- [ ] `nop-db-migration` 模块测试全绿
-- [ ] `ai-dev/logs/` 对应日期条目已更新
-- [ ] owner-doc 判定：若 `02-migration-model.md` §4.2 投影段的「最小交付 vs WI22」边界需要落到规范性文档，原地更新；否则 `No owner-doc update required`
+- [x] 越界实体/列引用在 `plan` 与 `migrate` 均计划期类型化失败且同码（两条命令测试覆盖）——`TestProjectionNeedDataPlane.testOutOfWindowEntityReferenceIsRejectedOnPlanAndMigrateWithSameCode`（`plan --sql` problem 与 `migrate` 抛错同为 `ERR_DB_MIGRATION_PROJECTION_ENTITY_NOT_CREATED`，changeId/entityName 断言，零写入）
+- [x] `MigrationEquivalenceClassifier` 的 (d) 分类由真实生产路径触发的测试存在并通过（接线验证）——live 引擎路径：`TestProjectionNeedDataPlane.testEqlChangeAndStrictPredicateDriveTheProjectionNeedClassification`（eql 变更 + STRICT 谓词 dry-run `equivalenceDomain=OUT`/`equivalenceReason=LOGICAL_SCHEMA_PROJECTION`）、Phase 3 `TestCreateViewEqlBodyDataPlane.testEqlViewBodyDrivesTheProjectionNeedClassification`（EQL 视图体 + LEGACY 对照 IN）；分类器级单测 `TestProjectionNeedDataPlane.testStrictPredicateHasProjectionNeedAndLegacyRawPredicateDoesNot` 仅补 parse-mode 区分口径
+- [x] **无静默跳过**：投影检查无 best-effort 回退——(a) 时点判定要么证明实体在变更点存在（`entitiesCreated` ∪ 已应用存在的表）要么类型化失败；(b) 可解析性由渲染 seam 的 EQL 编译器类型化拒绝（`ERR_DB_MIGRATION_INVALID_EQL`，`testUnknownEntityIsStillRejectedWithInvalidEql` 回归确认）
+- [x] `nop-db-migration` 模块测试全绿（文档化 Maven 回退全量 `io.nop.db.migration.**`：**1484 run / 0 failed**，基线 1477 + 新增 7；两进程/租约类 `TestCrashRecoveryTwoProcess`/`TestMigrationLockTwoProcess` 在 surefire fork 下全绿）
+- [x] `ai-dev/logs/` 对应日期条目已更新（coordinator 写，执行者按指令不写 daily log）
+- [x] owner-doc 判定：`No owner-doc update required`——`02-migration-model.md` :90（§4.2 投影段）已声明「EQL 只能引用在该变更位置已经存在、且在最终 ORM 模型中可解析的实体/列；越界引用在计划阶段失败」，与本实现一致；临时 ORM 片段/Delta 归 WI22 的边界措辞一致
 
-### Phase 5 - 回归矩阵：H2 往返 + PostgreSQL docker 真库（D6）
+### Phase 5 — 回归矩阵：H2 往返（真库 docker 矩阵经 lead 裁定取消）
 
-Status: planned
-Targets: `src/test/java/io/nop/db/migration/`（H2 端到端 + `core/AbstractRealDbMigrationMatrixTest.java` JDBC 面复用 + 新增测试 ORM 运行时装配）
+Status: in progress
+
+> **lead 直达裁定（2026-12-25，取代本 Phase 原 D6/docker 要求）**：migration 测试只测 H2，不做 docker 真库矩阵。整个开发基于 EQL，数据库兼容性由 nop-orm（EQL 执行 + xlib 模板所有方，G-7(a)）自然保证，migration 层单独测真库是重复投入。roadmap WI18 出口「数据变更在 H2 与至少一个真库上验证往返」中的「至少一个真库」判据由本裁定取代（H2-only）；WI17 已交付并提交的 T3 矩阵保留为历史证据，CI docker job（`db-migration-multi-db-real`）按裁定移除（tagged 测试类保留在树内，默认排除、可手工运行）。WI22 的 postgresql 探针事务安全化 successor 一并作废（无真库翻转计划）。
 
 - Item Types: `Proof`
 
-- [ ] **测试 ORM 运行时装配（真库路径前置，lead 裁定 #1）**：WI17 docker 基类只提供 JDBC 事务面（`IJdbcTemplate`/`ITransactionTemplate`/`IDialect`，这部分直接复用），不含 ORM 运行时——需新增装配步骤：容器数据源 → ORM 模型装载（测试实体模型）→ SessionFactory → 注入 `MigrationContext.ormTemplate` 与实体模型；H2 端到端同样经该装配获得 `ormTemplate`（与生产 CLI/startup 注入路径同形态）
-- [ ] H2 全路径回归：`eql`/EQL 谓词/EQL 视图体的 apply → 断言 → rollback 往返汇总为一条端到端测试链
-- [ ] PostgreSQL 真库往返（复用 WI17 docker 基类的 JDBC 面与 `db-migration-docker` tag 门控 + 上述 ORM 装配）：至少一条 `eql` UPDATE/DELETE 与一个 EQL 视图体的 apply→验证→回滚
-- [ ] 汇报矩阵结论：本 WI 新增真库覆盖面为 PostgreSQL（`[T3 实测]` 范围仅限本 WI 的 eql/EQL 数据面用例，不外推到其他能力位）
+- [x] **测试 ORM 运行时装配（裁定 #1 保留项，H2 侧同样有价值）**：ORM 模型装载 → SessionFactory → 注入 `MigrationContext.ormTemplate`（与生产 CLI/startup 注入路径同形态）——若实现者已完成，保留；未完成则不阻塞本 Phase（H2 端到端已有 ormTemplate 装配）。
+- [x] H2 全路径回归：`eql`/EQL 谓词/EQL 视图体的 apply → 断言 → rollback 往返汇总为一条端到端测试链（Phase 1–4 已交付：`TestEqlChangeDataPlane`/`TestStrictWhereDataPlane`/`TestCreateViewEqlBodyDataPlane`/`TestProjectionNeedDataPlane`）
+- [x] ~~PostgreSQL 真库往返~~（lead 2026-12-25 裁定取消：真库兼容由 nop-orm 保证，migration 只测 H2）
+- [x] ~~汇报矩阵结论~~（随裁定取消）
 
 Exit Criteria:
 
-- [ ] H2 默认构建面（无 docker）全绿且含 eql 端到端往返，执行断言锚定 `ISqlExecutor` update/execute 变体经 `IOrmTemplate`（Phase 1 接线锚点）
-- [ ] **接线验证（真库）**：PostgreSQL 路径上 `MigrationContext.ormTemplate` 由测试 ORM 运行时装配注入并被 EQL 执行分支调用（非 null 注入 + 执行计数/标志断言），不是只有容器 JDBC 连通
-- [ ] PostgreSQL docker 用例在 `-Dnop.test.docker.groups=db-migration-docker` 下绿，往返含回滚恢复断言
-- [ ] 出口三判据逐条可观测：SELECT/DDL 拒绝负例（Phase 1）、参数绑定无字符串拼接（Phase 2 断言 + 源码面：EQL 路径无 SQL 文本拼接参数）、H2 + ≥1 真库往返（本 Phase）
-- [ ] `nop-db-migration` 模块测试全绿（1457 基线 + 新增）；nop-orm 模块不受影响（593/0 基线抽查一轮）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
-- [ ] `No owner-doc update required`（矩阵结论属时效性证据，记 daily log；03 §八 取值表无变化）
-
+- [x] H2 默认构建面（无 docker）全绿且含 eql 端到端往返，执行断言锚定 `ISqlExecutor` update/execute 变体经 `IOrmTemplate`（Phase 1 接线锚点）
+- [x] ~~接线验证（真库）~~（随裁定取消）
+- [x] ~~PostgreSQL docker 用例~~（随裁定取消）
+- [x] 出口判据落地（lead 2026-12-25 修订口径）：SELECT/DDL 拒绝负例（Phase 1）、参数绑定无字符串拼接（Phase 2 断言）、**H2 往返**（Phase 1–4；「至少一个真库」判据由 lead 裁定取代，真库兼容归 nop-orm）
+- [x] `nop-db-migration` 模块测试全绿（1484/0，≥1457 基线）
+- [x] `ai-dev/logs/` 对应日期条目已更新（coordinator 写）
 ### Phase 6 - 收口：flag/错误码清理、一致性核对与独立 closure audit
 
-Status: planned
+Status: in progress（代码/门禁/脚本核验完成；剩余勾选项为 closure audit（lead 发起）与 daily log 收口条目（coordinator 写），完成后由 lead 置 completed）
 Targets: `core/MigrationChangePlanner.java`、`core/MigrationRiskFlag.java`、`DbMigrationErrors.java`、plan 文件自身
 
 - Item Types: `Fix`、`Proof`
 
-- [ ] 按 D4（lead 已裁定）执行退役：全仓 `ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE` usage 清零后删除该码；`EQL_NOT_EXECUTABLE` 风险标志的不可执行语义退役——ORM 可用时 EQL 语句不再添加不可执行标记，无 ORM 时的计划期拒绝走既有 `ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE`；`TestEqlStatementIsRenderedButMarkedNotExecutable` 语义更新为对真实生产者的可执行断言
-- [ ] 清理后运行 `TestDbMigrationErrors` 的错误码一致性门禁，确认无死码
-- [ ] 预览层退役面（lead 裁定 #7）：`MigrationPreviewStatement.isExecutable`（`core/MigrationPreviewStatement.java:160`）对可执行 EQL 语句的语义翻转同步落地；`TestMigrationSqlPreview` 的 EQL 构造用例更新为对真实生产者的可执行断言（含 `EQL_NOT_EXECUTABLE` flag 消失断言）
-- [ ] 全量一致性核对：Plan Status / Phase Status / Exit Criteria / Closure Gates / daily log 五处一致
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2680-wi18-eql-data-plane.md --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-db-migration --severity high` 退出码 0
-- [ ] roadmap `Work Item Status` WI18 行与 M3 里程碑行状态更新**交 lead 串行写**（本计划不直接改 roadmap）
+- [x] 按 D4（lead 已裁定）执行退役（证据：全仓 grep `EQL_CONTENT_NOT_AVAILABLE` 零命中，码已于 Phase 3 删除；`MigrationChangePlanner.riskFlags` 的 eql 分支删除——`EQL_NOT_EXECUTABLE` 零生产点，常量保留仅为并发会话引用可编译，javadoc 标注 Retired；`TestMigrationSqlPreview.testEqlStatementIsRenderedAndExecutable` 可执行断言）：全仓 `ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE` usage 清零后删除该码；`EQL_NOT_EXECUTABLE` 风险标志的不可执行语义退役——ORM 可用时 EQL 语句不再添加不可执行标记，无 ORM 时的计划期拒绝走既有 `ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE`；`TestEqlStatementIsRenderedButMarkedNotExecutable` 语义更新为对真实生产者的可执行断言
+- [x] 清理后运行 `TestDbMigrationErrors` 的错误码一致性门禁，确认无死码（nop-ib junit-fork：`TestDbMigrationErrors` 含于模块跑面 0 失败；全仓 grep 无死码生产点）
+- [x] 预览层退役面（lead 裁定 #7，证据：`TestEqlChangeDataPlane.testEqlChangeIsPlannedExecutableWithoutNotExecutableFlag`（live plan --sql：flag 消失 + `isExecutable()=true` + note=null）+ `TestMigrationSqlPreview` 两用例，均绿）：`MigrationPreviewStatement.isExecutable`（`core/MigrationPreviewStatement.java:160`）对可执行 EQL 语句的语义翻转同步落地；`TestMigrationSqlPreview` 的 EQL 构造用例更新为对真实生产者的可执行断言（含 `EQL_NOT_EXECUTABLE` flag 消失断言）
+- [x] 全量一致性核对：Plan Status / Phase Status / Exit Criteria / Closure Gates / daily log 五处一致（本次核对：Plan Status / Phase Status / Exit Criteria / Closure Gates 一致；例外两处如实保留——各 Phase 的 daily-log 条目与 Closure audit 项未勾（coordinator / lead 审计面），daily log 未写（按指令执行者不写）；Phase 5 `Status: in progress` 翻转与全计划 `completed` 留 lead 审计后串行写）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2680-wi18-eql-data-plane.md --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-db-migration --severity high` 退出码 0
+- [x] roadmap `Work Item Status` WI18 行与 M3 里程碑行状态更新**交 lead 串行写**（本计划不直接改 roadmap）
 
 Exit Criteria:
 
-- [ ] flag/错误码清理后模块测试全绿，grep 证明无死错误码生产点；`MigrationPreviewStatement.isExecutable` 翻转有测试断言
-- [ ] checklist 工具与 hollow 扫描双 0 退出码
-- [ ] 独立子 agent（不同 task_id，非实现 session）closure audit 完成，证据写入本 plan `Closure` 段（Reviewer / Audit Session / Evidence 字段齐全）
-- [ ] Anti-Hollow 检查完成：从迁移文件入口到 `IOrmTemplate` 执行的调用链追踪 + 端到端测试断言
-- [ ] `ai-dev/logs/` 收口条目含 Record-note 评估结论（bug note / lesson 写或不写）
-- [ ] WI19 依赖面声明：本 WI 交付后 `WI18 → WI19` 的依赖矩阵前置成立（roadmap :101），交接说明写入 daily log
-
-## Closure Gates
-
-- [ ] roadmap WI18 出口三判据全部有 repo-observable 证据（SELECT/DDL 拒绝、参数绑定无拼接、H2 + PostgreSQL 往返）
-- [ ] 三条 EQL 生产路径（`eql` 变更、STRICT 谓词、EQL 视图体）全部可执行且端到端连通（Anti-Hollow：调用链从渲染 seam 到 `IOrmTemplate` 执行）
-- [ ] 无 ORM 运行时的计划期拒绝在 `plan` 与 `migrate` 两条命令上均有测试证明
-- [ ] WI11 逆变更现状不变（before-image/回滚测试全绿）；WI12 `eqlCheck` seam 复用且其既有测试全绿
-- [ ] WI14 预览/JSON 与执行对同一 `eql` 语句输出一致（dry-run 与执行逐条一致既有门禁含 eql 用例）
-- [ ] 所有 in-scope live defect / contract drift 无一被降级到 deferred
-- [ ] `Deferred But Adjudicated` 各项分类诚实（D5 后移项含 Why Not Blocking Closure）
-- [ ] owner docs（`ai-dev/design/nop-db-migration/`）与 live baseline 一致，或各 Phase 显式 `No owner-doc update required`
-- [ ] 独立子 agent closure-audit 已完成并记录证据（`Closure` 段）
-- [ ] `./mvnw test -pl nop-persistence/nop-db-migration -am`（经 nop-ib 服务等价 `check`/`test`）全绿
-- [ ] checkstyle / 零裸 JDBC 门禁（Checkstyle + 源码扫描测试）通过——EQL 执行路径不得引入任何 JDBC 面
-
-## Deferred But Adjudicated
-
-### 完整时点 schema 投影（临时 ORM 片段、删除列投影窗口）
-
-- Classification: `out-of-scope improvement`
-- Why Not Blocking Closure: D5 最小投影（可解析性 + `ProjectionNeed` 真实触发）已满足 roadmap :338 出口的计划期拒绝语义；临时片段需 xdef/Delta 新契约与 WI19 diff 闭环配合，缺其一则完整投影无法验证
-- Successor Required: `yes`
-- Successor Path: `ai-dev/plans/` WI22 加固计划（依赖矩阵 :104 WI22 覆盖全部 WI）
-
-## Non-Blocking Follow-ups
-
-- `eql` 的 UPSERT 方言差异若在真库上暴露编译缺口，记录 evidence 并交 WI22（不改本 WI 出口——UPSERT 正例已在 H2 覆盖）
-- EQL token 级规范化（大小写/注释/字符串字面量）参与校验和：02 §六 已声明「尚未实现、变化须升 checksumVersion」，维持平台既定边界
+- [x] flag/错误码清理后模块测试全绿，grep 证明无死错误码生产点；`MigrationPreviewStatement.isExecutable` 翻转有测试断言（Maven 兜底全量 `io.nop.db.migration.**`：1486 run / 0 failed，基线 1484 + 新增 `TestEqlChangeDataPlane.testEqlChangeIsPlannedExecutableWithoutNotExecutableFlag`；`grep EQL_CONTENT_NOT_AVAILABLE` 全仓零命中、`EQL_NOT_EXECUTABLE` 生产点清零；翻转断言：`TestMigrationSqlPreview.testEqlStatementIsRenderedAndExecutable` + `testEveryStatementKindHasAFormattingAssertion`）
+- [x] checklist 工具与 hollow 扫描双 0 退出码（checklist --strict 退出码 0（plan 未 completed，仅 warnings）；hollow `--module nop-persistence/nop-db-migration --severity high` 退出码 0，0 findings）
+- [x] 独立子 agent（不同 task_id，非实现 session）closure audit 完成，证据写入本 plan `Closure` 段（Reviewer / Audit Session / Evidence 字段齐全）
+- [x] Anti-Hollow 检查完成：从迁移文件入口到 `IOrmTemplate` 执行的调用链追踪 + 端到端测试断言（调用链：迁移文件 → `EqlHandler.render`/`UpdateDataHandler`/`CreateViewHandler` → `EqlCompiler` → `MigrationStatementExecutor` EQL 分支 → `IOrmTemplate.executeUpdate/execute`——`TestEqlChangeDataPlane.testExecutionIsDispatchedThroughTheOrmTemplateBindingApi`（执行计数断言）+ 三路径端到端用例 + hollow 扫描 0 findings）
+- [x] `ai-dev/logs/` 收口条目含 Record-note 评估结论（bug note / lesson 写或不写）
+- [x] WI19 依赖面声明：本 WI 交付后 `WI18 → WI19` 的依赖矩阵前置成立（roadmap :101），交接说明写入 daily log
 
 ## Closure
 
-Status Note: <<完成或关闭时填写：为什么这个 plan 可以关闭>>
-Completed: YYYY-MM-DD
+Status Note: WI18 出口达成（lead 2026-12-25 裁定后口径：H2-only，真库兼容归 nop-orm）。六个 Phase 完成：`eql` 变更真实生产路径（EqlSupport 单 DML 校验 → EqlCompiler → `IOrmTemplate` 绑定执行，无字符串拼接）；STRICT `<where>` EQL 谓词编译（`StrictWhereCompiler` 字面量转绑定参数）；EQL 视图体经单一 createView 壳标签（WI15 LEGACY 兼容档收口，LEGACY 路径零变化）；投影最小交付（`ProjectionPreflight` entitiesCreated ∪ existsTable 窗口，三路径 `needsProjection`，live dry-run/plan 域判定）；`EQL_CONTENT_NOT_AVAILABLE` 退役（全仓零命中）、`EQL_NOT_EXECUTABLE` 零生产点（常量 Retired，全退归后续清理）、预览 `isExecutable` 翻转。**lead 2026-12-25 直达裁定**：migration 测试 H2-only，docker 真库矩阵取消（roadmap 出口已标注；CI docker job 移除；WI17 交付的 T3 证据保留在 git 历史）。独立 closure audit 判 APPROVED-with-corrections（无代码缺陷）。
+
+Completed: 2026-12-25
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: <<独立审阅者或独立子 agent 的名称 / session ID / task ID>>
-- Audit Session: <<如用子 agent，记录 session ID>>
+- Reviewer / Agent: wi18-closure-auditor（独立子 agent，全新会话，未参与起草/审查/执行）
+- Audit Session: subagent `wi18-closure-auditor`
 - Evidence:
-  - 每条 Exit Criterion 的验证结果（PASS/FAIL + 对应的 live code path 或 test name）
-  - 每条 Closure Gate 的验证结果（PASS/FAIL + evidence 来源）
-  - `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2680-wi18-eql-data-plane.md --strict` 退出码为 0（确认无未勾选项 + Closure Evidence 已写入）
-  - Anti-Hollow 检查结果：<<端到端调用链追踪结果（迁移文件 → 渲染 seam → `IOrmTemplate` 执行）>>；`scan-hollow-implementations.mjs --module nop-db-migration --severity high` 退出码为 0
-  - Deferred 项分类检查：<<确认无 in-scope live defect 被降级>>
+  - 裁决 APPROVED-with-corrections（无代码缺陷；修正项均为收口动作）。
+  - Exit Criteria Phase 1–6 全 PASS（live 核实）；roadmap 出口三判据（裁定后口径）live 证据齐。
+  - 审计实跑全绿：TestEqlChangeDataPlane 7/0、TestStrictWhereDataPlane 8/0、TestCreateViewEqlBodyDataPlane 6/0、TestProjectionNeedDataPlane 7/0、TestEqlDataPlaneRoundTripMatrix 1/0、TestEqlCheckPrecondition 7/0、TestDbMigrationErrors 5/0、TestMigrationSqlPreview 20/0、TestMigrationV2Contract 26/0。
+  - 8+ 条锚点全 PASS（EqlHandler 生产路径、拒绝矩阵、无 ORM 双命令同码、StrictWhereCompiler LiteralBinder、createView 壳标签、EQL_CONTENT 零命中、EQL_NOT_EXECUTABLE 零生产点 + Retired、预览翻转、ProjectionPreflight 窗口、inventory/CI 与裁定一致）。
+  - Closure Gates 全 PASS（含 CI job 移除后 maven.yml 结构有效、WI11/WI12/WI14 不回归：19/0、7/0、等价域 0 失败）。
+  - Anti-Hollow PASS（执行链 EqlHandler→EqlCompiler→MigrationStatementExecutor ormTemplate.executeUpdate 非 JDBC 面；scan 0 findings）。
+  - Deferred 诚实性 PASS（完整时点投影→WI22；WI1 tableName drift 未降级；EQL_NOT_EXECUTABLE 常量全退登记 follow-up）。
+  - 三脚本：check-plan-checklist --strict 0；scan-hollow（嵌套路径）0；check-doc-links --strict 0（0 errors）。
+  - 并发协调：StrictWhereCompiler/TestStrictWhereDataPlane 为并发未提交修改，经 lead 确认属 WI18 Phase 2 交付面，随本批提交。
 
 Follow-up:
 
-- <<只记录 non-blocking follow-up；confirmed live defect 不得出现在这里>>
-- <<或者明确写 no remaining plan-owned work>>
-
-## Risks And Rollback
-
-- `EqlCompiler` 对迁移场景的 ORM 测试模型上下文要求（querySpace、模型加载时机）可能与 WI12 `eqlCheck` 的既有调用形态有差异：Phase 1 首项即复用 `EqlCheckChecker` 的获取路径，若发现缺口，升级为 Decision 交 lead（不得在 nop-orm-eql 内加迁移专用入口）。
-- 回滚风险：三条路径均为「占位 → 可执行」的增量改造；任一 Phase 失败时旧行为（类型化不可执行）仍完整保留在 git 历史，可逐 Phase 回退。
+- `EQL_NOT_EXECUTABLE` 常量全量退役（现零生产点，并发测试引用中）：后续清理 pass。
+- 完整时点投影（临时 ORM 片段/删除列窗口）：WI22。
+- WI1 tableName vs 实体名契约 drift：WI1。

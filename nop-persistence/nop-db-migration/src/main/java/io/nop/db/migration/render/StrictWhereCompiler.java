@@ -15,6 +15,18 @@ import io.nop.db.migration.core.EqlSupport;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.orm.IOrmTemplate;
 import io.nop.orm.eql.ICompiledSql;
+import io.nop.orm.eql.ast.EqlASTVisitor;
+import io.nop.orm.eql.parse.EqlExprASTParser;
+import io.nop.orm.eql.sql.AstToEqlGenerator;
+import io.nop.orm.eql.ast.SqlAllProjection;
+import io.nop.orm.eql.ast.SqlAlias;
+import io.nop.orm.eql.ast.SqlAndExpr;
+import io.nop.orm.eql.ast.SqlOrExpr;
+import io.nop.orm.eql.ast.SqlFrom;
+import io.nop.orm.eql.ast.SqlQualifiedName;
+import io.nop.orm.eql.ast.SqlSingleTableSource;
+import io.nop.orm.eql.ast.SqlTableName;
+import io.nop.orm.eql.ast.SqlWhere;
 import io.nop.orm.eql.param.ISqlParamBuilder;
 import io.nop.orm.eql.IEqlAstTransformer;
 import io.nop.orm.eql.ast.SqlBetweenExpr;
@@ -105,12 +117,13 @@ final class StrictWhereCompiler {
         // the same syntax seam as the model validator: a boolean expression without
         // runtime parameter markers, before any compilation
         EqlSupport.requireBooleanExpr(where, changeId);
-        EqlSupport.requireNoParameters(where, changeId);
 
-        // a synthetic single-table select drives the platform compiler: the alias is the
-        // physical table name, so the generated predicate references it unqualified-safe
-        // inside an UPDATE/DELETE over the same table
-        String eql = "select o from " + entityModel.getName() + " " + tableName + " where " + where;
+        // the EQL statement grammar requires alias-qualified property references while the
+        // expression grammar accepts bare property names: parse the predicate as an
+        // expression, reject runtime parameter markers on it, qualify bare property names
+        // with the synthetic alias, and rebuild the statement text with the platform echo
+        // generator - no second SQL generation path
+        String eql = syntheticSelectEql(entityModel.getName(), tableName, where, changeId);
         LiteralBinder binder = new LiteralBinder(changeId, where);
         ICompiledSql compiled;
         try {
@@ -135,13 +148,98 @@ final class StrictWhereCompiler {
     }
 
     /**
+     * Builds the synthetic {@code select} statement text that drives the platform
+     * compiler. The predicate is parsed as an EQL <em>expression</em> (the same
+     * {@code EqlExprASTParser} as {@code EqlSupport.requireBooleanExpr}), bare property
+     * references are qualified with the synthetic alias (the physical table name, so the
+     * generated predicate stays unqualified-safe inside an UPDATE/DELETE over the same
+     * table), and the statement text is echoed by the platform EQL echo generator.
+     */
+    /**
+     * The expression-level counterpart of {@code EqlSupport.requireNoParameters}: a
+     * {@code <where>} predicate is an expression, not a statement program, so the runtime
+     * parameter markers are rejected on the parsed expression itself.
+     */
+    private static void rejectParameterMarkers(SqlExpr expr, String where, String changeId) {
+        final boolean[] found = {false};
+        new EqlASTVisitor() {
+            @Override
+            public void visitSqlParameterMarker(SqlParameterMarker node) {
+                found[0] = true;
+            }
+        }.visit(expr);
+        if (found[0]) {
+            throw EqlSupport.invalid(changeId, "runtime parameters are not supported here", where);
+        }
+    }
+
+    private static String syntheticSelectEql(String entityName, String tableName, String where,
+                                             String changeId) {
+        SqlExpr predicate = new EqlExprASTParser().parseFromText(null, where);
+        rejectParameterMarkers(predicate, where, changeId);
+        qualifyBareNames(predicate, tableName, where, changeId);
+
+        SqlQualifiedName alias = new SqlQualifiedName();
+        alias.setName(tableName);
+
+        SqlAllProjection projection = new SqlAllProjection();
+        projection.setOwner(alias);
+
+        SqlTableName table = new SqlTableName();
+        table.setName(entityName);
+        SqlAlias tableAlias = new SqlAlias();
+        tableAlias.setAlias(tableName);
+        SqlSingleTableSource source = new SqlSingleTableSource();
+        source.setTableName(table);
+        source.setAlias(tableAlias);
+        SqlFrom from = new SqlFrom();
+        from.setTableSources(List.of(source));
+
+        SqlWhere whereNode = new SqlWhere();
+        whereNode.setExpr(predicate);
+        SqlQuerySelect query = new SqlQuerySelect();
+        query.setProjections(List.of(projection));
+        query.setFrom(from);
+        query.setWhere(whereNode);
+
+        SqlSelectWithCte select = new SqlSelectWithCte();
+        select.setSelect(query);
+        SqlProgram program = new SqlProgram();
+        program.setStatements(List.of(select));
+
+        AstToEqlGenerator echo = new AstToEqlGenerator();
+        echo.visit(program);
+        return echo.getSql().end().getText();
+    }
+
+    /**
+     * Qualifies every bare property reference with the synthetic alias. A property name
+     * that is already qualified keeps its owner; the compiler resolves the property
+     * against the ORM model and any unknown name is a typed compilation failure.
+     */
+    private static void qualifyBareNames(SqlExpr expr, String tableName, String where,
+                                         String changeId) {
+        if (expr instanceof SqlColumnName) {
+            SqlColumnName column = (SqlColumnName) expr;
+            if (column.getOwner() == null) {
+                SqlQualifiedName owner = new SqlQualifiedName();
+                owner.setName(tableName);
+                column.setOwner(owner);
+            }
+            return;
+        }
+        for (SqlExpr child : LiteralBinder.children(expr)) {
+            qualifyBareNames(child, tableName, where, changeId);
+        }
+    }
+
+    /**
      * Extracts the generated predicate: the first top-level {@code where} keyword outside
      * any quoted region. The synthetic select has no WHERE-bearing construct before the
      * predicate itself, so the first match is the predicate; anything ambiguous fails the
      * compilation instead of being guessed.
      */
-    private static String extractWhereFragment(String sql) {
-        int index = topWhereIndex(sql);
+    private static String extractWhereFragment(String sql) {        int index = topWhereIndex(sql);
         return index < 0 ? null : sql.substring(index + "where".length()).trim();
     }
 
@@ -204,13 +302,13 @@ final class StrictWhereCompiler {
         public void transformBeforeAnalyze(SqlProgram ast, String name, String sql,
                                            io.nop.orm.eql.compile.ISqlCompileContext context) {
             SqlStatement statement = ast.getStatements().get(0);
-            if (!(statement instanceof SqlSelectWithCte selectWithCte)) {
-                throw unbindable("statement kind " + statement.getStatementKind());
-            }
-            SqlSelect select = selectWithCte.getSelect();
+            SqlSelect select = statement instanceof SqlSelectWithCte
+                    ? ((SqlSelectWithCte) statement).getSelect()
+                    : (statement instanceof SqlSelect ? (SqlSelect) statement : null);
             if (!(select instanceof SqlQuerySelect querySelect) || querySelect.getWhere() == null
                     || querySelect.getWhere().getExpr() == null) {
-                throw unbindable("the synthetic select has no WHERE clause");
+                throw unbindable("statement kind " + statement.getStatementKind()
+                        + " is not the synthetic select");
             }
             SqlExpr bound = bind(querySelect.getWhere().getExpr());
             if (containsLiteral(bound)) {
@@ -246,6 +344,18 @@ final class StrictWhereCompiler {
                 binary.setLeft(bind(binary.getLeft()));
                 binary.setRight(bind(binary.getRight()));
                 return binary;
+            }
+            if (expr instanceof SqlAndExpr) {
+                SqlAndExpr andExpr = (SqlAndExpr) expr;
+                andExpr.setLeft(bind(andExpr.getLeft()));
+                andExpr.setRight(bind(andExpr.getRight()));
+                return andExpr;
+            }
+            if (expr instanceof SqlOrExpr) {
+                SqlOrExpr orExpr = (SqlOrExpr) expr;
+                orExpr.setLeft(bind(orExpr.getLeft()));
+                orExpr.setRight(bind(orExpr.getRight()));
+                return orExpr;
             }
             if (expr instanceof SqlNotExpr) {
                 SqlNotExpr notExpr = (SqlNotExpr) expr;
@@ -330,7 +440,7 @@ final class StrictWhereCompiler {
             if (expr instanceof SqlLiteral && !(expr instanceof SqlNullLiteral)) {
                 return true;
             }
-            for (SqlExpr child : children(expr)) {
+            for (SqlExpr child : LiteralBinder.children(expr)) {
                 if (containsLiteral(child)) {
                     return true;
                 }
@@ -338,11 +448,17 @@ final class StrictWhereCompiler {
             return false;
         }
 
-        private List<SqlExpr> children(SqlExpr expr) {
+        private static List<SqlExpr> children(SqlExpr expr) {
             List<SqlExpr> children = new ArrayList<>(2);
             if (expr instanceof SqlBinaryExpr) {
                 children.add(((SqlBinaryExpr) expr).getLeft());
                 children.add(((SqlBinaryExpr) expr).getRight());
+            } else if (expr instanceof SqlAndExpr) {
+                children.add(((SqlAndExpr) expr).getLeft());
+                children.add(((SqlAndExpr) expr).getRight());
+            } else if (expr instanceof SqlOrExpr) {
+                children.add(((SqlOrExpr) expr).getLeft());
+                children.add(((SqlOrExpr) expr).getRight());
             } else if (expr instanceof SqlNotExpr) {
                 children.add(((SqlNotExpr) expr).getExpr());
             } else if (expr instanceof SqlIsNullExpr) {
@@ -372,7 +488,6 @@ final class StrictWhereCompiler {
             } else if (expr instanceof SqlCastExpr) {
                 children.add(((SqlCastExpr) expr).getExpr());
             }
-            children.removeIf(child -> child instanceof SqlColumnName);
             return children;
         }
     }

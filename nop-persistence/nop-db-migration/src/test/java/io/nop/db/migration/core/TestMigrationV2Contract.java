@@ -30,7 +30,6 @@ import java.util.Set;
 
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTE_MARK_REMOVED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DB_TYPE_FILTER_NESTED_CHANGE;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_CONTEXT_EXPRESSION;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
@@ -350,7 +349,7 @@ class TestMigrationV2Contract extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testViewBodyFailsLoudlyUntilEqlRuntimeExists() {
+    void testViewEqlBodyWithoutOrmRuntimeFailsLoudlyAtPlanTime() {
         CreateViewChange view = new CreateViewChange();
         view.setId("v1");
         view.setName("v_test");
@@ -358,9 +357,11 @@ class TestMigrationV2Contract extends AbstractMigrationTestCase {
 
         MigrationContext context = new MigrationContext();
         context.setDialect(dialect);
+        // WI18 D4: no ORM runtime - the EQL view body is rejected at plan time
+        // with the shared typed error, never a raw SQL fallback
         NopException e = assertThrows(NopException.class,
             () -> new CreateViewExecutor().execute(view, context, dialect));
-        assertEquals(ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE.getErrorCode(), e.getErrorCode());
+        assertEquals(ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE.getErrorCode(), e.getErrorCode());
     }
 
     private DbMigrationModel load(String path, MigrationParseMode mode) {

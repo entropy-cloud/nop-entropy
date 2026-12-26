@@ -27,7 +27,8 @@ import java.util.List;
  * <p>The SQL text and the ordered parameters are copied verbatim from the
  * {@link MigrationStatement}; nothing is rewritten, no parameter is inlined and no
  * terminator is added. {@code executable} is a statement property, not a plan decision:
- * an EQL statement is previewable but has no execution surface in this baseline (WI18).</p>
+ * an EQL statement is executable through the ORM runtime; without an ORM template the
+ * whole change is rejected at plan time, so no preview statement is produced.</p>
  */
 public final class MigrationPreviewStatement {
 
@@ -91,8 +92,7 @@ public final class MigrationPreviewStatement {
                 EqlStatement eql = (EqlStatement) statement;
                 return new MigrationPreviewStatement(MigrationStatementKind.EQL, eql.getSql(),
                         eql.getParams(), version, null, changeOrder, null, null, false, false,
-                        false, false,
-                        "EQL execution is not available in this baseline (WI18)");
+                        false, true, null);
             }
             case ESCAPE_HATCH: {
                 EscapeHatchStatement escape = (EscapeHatchStatement) statement;
@@ -161,7 +161,7 @@ public final class MigrationPreviewStatement {
         return executable;
     }
 
-    /** An explicit marker (EQL not executable, customChange not previewable), or {@code null}. */
+    /** An explicit marker (customChange not previewable), or {@code null}. */
     public String getNote() {
         return note;
     }

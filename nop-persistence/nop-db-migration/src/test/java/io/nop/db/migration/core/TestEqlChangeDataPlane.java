@@ -10,6 +10,9 @@ import io.nop.db.migration.api.EqlStatement;
 import io.nop.db.migration.render.MigrationRenderer;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.MigrationStatementKind;
+import io.nop.db.migration.core.MigrationPlanResult;
+import io.nop.db.migration.core.MigrationPreviewStatement;
+import io.nop.db.migration.core.MigrationRiskFlag;
 import io.nop.db.migration.model.DbMigrationModel;
 import io.nop.db.migration.model.EqlChange;
 import io.nop.orm.IOrmTemplate;
@@ -27,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -230,6 +234,34 @@ class TestEqlChangeDataPlane extends AbstractMigrationTestCase {
         assertFalse(tableExists("eql_probe_t"));
         assertEquals("Alice", singleValue("SELECT NAME FROM " + BIZ_TABLE + " WHERE ID = 1"),
                 "the plan-time rejection never writes");
+    }
+
+    // ------------------------------------------------------------------
+    // D4 Phase 6: the EQL not-executable semantics are retired
+    // ------------------------------------------------------------------
+
+    @Test
+    void testEqlChangeIsPlannedExecutableWithoutNotExecutableFlag() {
+        DbMigrationModel migration = migration("1.0.4",
+                eql("eql-executable", "update " + ENTITY + " o set o.name = 'Exec' where o.id = 1"));
+
+        MigrationContext planContext = baseContext();
+        planContext.setSqlPreview(true);
+        planContext.setMigrations(List.of(migration));
+        MigrationPlanResult plan = engine.plan(planContext);
+        assertFalse(plan.hasPreviewProblems(), plan.getPreviewProblems().toString());
+
+        List<MigrationRiskFlag> flags = plan.getEntries().get(0).getChanges().get(0).getRiskFlags();
+        assertFalse(flags.contains(MigrationRiskFlag.EQL_NOT_EXECUTABLE),
+                "the retired flag is no longer produced for an eql change");
+        assertFalse(flags.isEmpty(), "the risk flags stay explicit, never empty");
+
+        MigrationPreviewStatement statement =
+                plan.getEntries().get(0).getChanges().get(0).getStatements().get(0);
+        assertEquals(MigrationStatementKind.EQL, statement.getKind());
+        assertTrue(statement.isExecutable(),
+                "the preview-level executability semantics are flipped: the EQL statement is executable");
+        assertNull(statement.getNote(), "the retired not-executable marker note is gone");
     }
 
     // ------------------------------------------------------------------

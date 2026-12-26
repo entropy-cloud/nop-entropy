@@ -19,6 +19,7 @@ import io.nop.dao.api.QuerySpaceEnv;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.dao.jdbc.datasource.ReadWriteHint;
+import io.nop.db.migration.MigrationParseMode;
 import io.nop.db.migration.RunOnChange;
 import io.nop.db.migration.PreconditionOnFail;
 import io.nop.db.migration.api.IMigrationEngine;
@@ -820,7 +821,25 @@ public class MigrationEngine implements IMigrationEngine {
         // the equivalence classification of this migration must only see the schema state
         // the earlier migrations of this run created, never its own changes (plan D12)
         MigrationEquivalenceClassifier.Result equivalence = classifyEquivalence(migration,
-                wouldSeedOrReset, prepared, tablesCreated, tablesAltered);
+                wouldSeedOrReset, prepared, tablesCreated, tablesAltered, parseMode(context));
+
+        // WI18 Phase 4 (D5): the (a) projection time-point judgment is part of the unit,
+        // so the dry-run mirrors its typed failure exactly like the real unit (same code)
+        try {
+            ProjectionPreflight.preflight(migration, context, tablesCreated);
+        } catch (NopException failure) {
+            recordDryRunUnitFailure(entry, migration, previewProblems, failure);
+            if (context.isFailFast() && migration.isFailOnError()) {
+                throw failure;
+            }
+            List<MigrationChangePlan> failed = new ArrayList<>();
+            for (MigrationChangePlan changePlan : entry.getChanges()) {
+                failed.add(changePlan.withPreview(false,
+                        "unit failed: " + failure.getErrorCode(), List.of()));
+            }
+            return entry.withChanges(failed).withDryRunOutcome(false, false,
+                    equivalence.getDomain(), equivalence.getReason());
+        }
 
         // per-change guard mirror and on-demand rendering
         boolean wouldSkip = false;
@@ -927,13 +946,14 @@ public class MigrationEngine implements IMigrationEngine {
                                                                       boolean wouldSeedOrReset,
                                                                       List<PreparedChange> prepared,
                                                                       Set<String> tablesCreated,
-                                                                      Set<String> tablesAltered) {
+                                                                      Set<String> tablesAltered,
+                                                                      MigrationParseMode parseMode) {
         List<MigrationEquivalenceClassifier.GuardedChange> guarded = new ArrayList<>();
         boolean projectionNeed = false;
         String version = migration.getVersion();
         for (int i = 0; i < prepared.size(); i++) {
             PreparedChange pc = prepared.get(i);
-            if (MigrationEquivalenceClassifier.needsProjection(pc.getChange())) {
+            if (MigrationEquivalenceClassifier.needsProjection(pc.getChange(), parseMode)) {
                 projectionNeed = true;
             }
             IMigrationChangeHandler handler = handlerRegistry.get(pc.getChange().getType());
@@ -948,6 +968,11 @@ public class MigrationEngine implements IMigrationEngine {
         }
         return MigrationEquivalenceClassifier.classify(wouldSeedOrReset,
                 migration.getPreconditions(), guarded, tablesCreated, tablesAltered, projectionNeed);
+    }
+
+    /** The effective parse mode of the command context (the render seam's default). */
+    private static MigrationParseMode parseMode(MigrationContext context) {
+        return context.getParseMode() == null ? MigrationParseMode.STRICT : context.getParseMode();
     }
 
     /** Run-order schema bookkeeping for the equivalence classifier (plan D12 condition 3). */
@@ -1110,6 +1135,9 @@ public class MigrationEngine implements IMigrationEngine {
         // The preview uses the same renderer factory as the execution path (A9).
         IMigrationRenderer previewRenderer = sqlPreview ? newRenderer(context, dialect) : null;
         List<MigrationPreviewProblem> previewProblems = new ArrayList<>();
+        // WI18 Phase 4 (D5): the entities the earlier migrations of this run create, the
+        // same run-order bookkeeping the dry-run mirror keeps for the equivalence classifier
+        Set<String> entitiesCreated = new HashSet<>();
 
         List<MigrationPlanEntry> entries = new ArrayList<>();
         for (MigrationInfoEntry infoEntry : info.getEntries()) {
@@ -1126,9 +1154,10 @@ public class MigrationEngine implements IMigrationEngine {
                     snapshot, judged.validation, policy, changes);
             if (sqlPreview && entry.getAction() == MigrationPlanAction.EXECUTE
                     && entry.isExecutable()) {
-                entry = entry.withChanges(renderPreview(migration, entry, previewRenderer,
-                        previewProblems));
+                entry = previewWithProjectionPreflight(migration, entry, context, previewRenderer,
+                        previewProblems, entitiesCreated);
             }
+            ProjectionPreflight.collectCreatedTables(migration, entitiesCreated);
             entries.add(entry);
         }
         // plan takes no takeover probe (no lock, read-only snapshot only, D6): the view
@@ -1182,6 +1211,35 @@ public class MigrationEngine implements IMigrationEngine {
             }
         }
         return rendered;
+    }
+
+    /**
+     * The plan --sql preview of one executable migration, prefixed by the WI18 Phase 4
+     * (D5) projection time-point preflight: the same typed failure the real unit throws,
+     * recorded as a preview problem (the plan command's unit-failure shape), so plan and
+     * migrate reject an out-of-window EQL entity reference with the same error code.
+     */
+    private MigrationPlanEntry previewWithProjectionPreflight(DbMigrationModel migration,
+                                                              MigrationPlanEntry entry,
+                                                              MigrationContext context,
+                                                              IMigrationRenderer previewRenderer,
+                                                              List<MigrationPreviewProblem> previewProblems,
+                                                              Set<String> entitiesCreated) {
+        try {
+            ProjectionPreflight.preflight(migration, context, entitiesCreated);
+        } catch (NopException failure) {
+            // the exception object is carried in full (class + message), so no detail is lost
+            previewProblems.add(new MigrationPreviewProblem(migration.getVersion(),
+                    entry.getChanges().isEmpty() ? null : entry.getChanges().get(0).getChangeId(),
+                    failure.getErrorCode(), String.valueOf(failure)));
+            List<MigrationChangePlan> blocked = new ArrayList<>();
+            for (MigrationChangePlan changePlan : entry.getChanges()) {
+                blocked.add(changePlan.withPreview(false,
+                        "unit failed: " + failure.getErrorCode(), List.of()));
+            }
+            return entry.withChanges(blocked);
+        }
+        return entry.withChanges(renderPreview(migration, entry, previewRenderer, previewProblems));
     }
 
     /**
@@ -1705,6 +1763,10 @@ public class MigrationEngine implements IMigrationEngine {
                     snapshot.getMaxAppliedVersion());
         }
 
+        // WI18 Phase 4 (D5): the entities an earlier migration of this run creates, the
+        // tablesCreated pattern of the dry-run bookkeeping, feeding the (a) projection
+        // time-point judgment of prepareUnit
+        Set<String> entitiesCreated = new HashSet<>();
         for (DbMigrationModel migration : migrations) {
             // the single selection (plan D1): plan, dry-run and this loop share it
             MigrationSelection selection = MigrationSelector.select(migration, snapshot, context);
@@ -1743,7 +1805,7 @@ public class MigrationEngine implements IMigrationEngine {
                         migration.getVersion(), snapshot.getMaxAppliedVersion());
             }
             migrateOne(migration, context, coordinator, historyManager, result, renderer, session,
-                    selection);
+                    selection, entitiesCreated);
         }
 
         return result;
@@ -2571,7 +2633,7 @@ public class MigrationEngine implements IMigrationEngine {
                             MigrationTransactionCoordinator coordinator,
                             MigrationHistoryManager historyManager, MigrationResult result,
                             IMigrationRenderer renderer, MigrationCommandSession session,
-                            MigrationSelection selection) {
+                            MigrationSelection selection, Set<String> entitiesCreated) {
         // D6: change boundary - a lost command lease aborts before any ledger write
         MigrationLockSession.checkBoundary();
         MigrationLedgerStore store = historyManager.getLedgerStore();
@@ -2579,7 +2641,7 @@ public class MigrationEngine implements IMigrationEngine {
 
         UnitPreparation preparation = coordinator.runSuspended(
                 () -> prepareUnit(migration, context, store, repeatable,
-                        selection == null ? null : selection.getDecision()));
+                        selection == null ? null : selection.getDecision(), entitiesCreated));
         if (preparation == null) {
             // applied version under runOn=ALWAYS still returns early: the runtime
             // re-execution semantics belong to the recovery work item (F5)
@@ -2636,7 +2698,7 @@ public class MigrationEngine implements IMigrationEngine {
      */
     private UnitPreparation prepareUnit(DbMigrationModel migration, MigrationContext context,
                                         MigrationLedgerStore store, boolean repeatable,
-                                        MigrationUnitDecision decision) {
+                                        MigrationUnitDecision decision, Set<String> entitiesCreated) {
         String version = migration.getVersion();
 
         NopDbMigrationHistory row = store.loadHistory(version);
@@ -2655,7 +2717,7 @@ public class MigrationEngine implements IMigrationEngine {
                     store.resetToPending(version, requireAttempt(row));
                     row = loadHistoryOrFail(store, version, context);
                 }
-                return newUnitPreparation(migration, context, row, repeatable);
+                return newUnitPreparation(migration, context, row, repeatable, entitiesCreated);
             case SKIP:
                 if (decision.getReason() == MigrationDecisionReason.LEGACY_CHECKSUM_NOT_COMPARED) {
                     // D8: a legacy checksum was computed over the pre-v2 model
@@ -2749,11 +2811,16 @@ public class MigrationEngine implements IMigrationEngine {
      * change id, unregistered checksum version) can not leave a half-started attempt behind.
      */
     private UnitPreparation newUnitPreparation(DbMigrationModel migration, MigrationContext context,
-                                               NopDbMigrationHistory row, boolean repeatable) {
+                                               NopDbMigrationHistory row, boolean repeatable,
+                                               Set<String> entitiesCreated) {
         String version = migration.getVersion();
         // D6: entity/column resolution of eqlCheck happens at plan time, against the
         // command's ORM model, before the changeset executes (never a runtime false).
         EqlCheckChecker.preflight(migration.getPreconditions(), context, version);
+        // WI18 Phase 4 (D5): the (a) projection time-point judgment of the three EQL
+        // paths runs at plan time too - before any attempt is allocated, never at
+        // execution time (the same typed failure the dry-run mirrors)
+        ProjectionPreflight.preflight(migration, context, entitiesCreated);
         List<PreparedChange> prepared = prepareChanges(version, migration.getChangeset());
 
         Map<String, Object> metadata = new LinkedHashMap<>();

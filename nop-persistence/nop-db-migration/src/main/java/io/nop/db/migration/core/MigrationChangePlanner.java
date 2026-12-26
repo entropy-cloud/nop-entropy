@@ -133,10 +133,6 @@ public final class MigrationChangePlanner {
         if (beforeImage != null && beforeImage != BeforeImageRequirement.NONE) {
             flags.add(MigrationRiskFlag.BEFORE_IMAGE_REQUIRED);
         }
-        if ("eql".equals(change == null ? null : change.getType())) {
-            // renderable, but the execution surface can not serve EQL in this baseline (WI18)
-            flags.add(MigrationRiskFlag.EQL_NOT_EXECUTABLE);
-        }
         if (flags.isEmpty()) {
             flags.add(MigrationRiskFlag.NONE);
         }

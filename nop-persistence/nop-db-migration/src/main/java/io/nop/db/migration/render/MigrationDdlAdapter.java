@@ -204,6 +204,14 @@ final class MigrationDdlAdapter {
         return new DdlViewDef(change.getName(), change.getSelectSql());
     }
 
+    /**
+     * WI18 Phase 3 / D3：EQL 视图体经平台 EQL 编译器产出的方言 SELECT 文本仍走同一
+     * {@link DdlSqlCreator#createView} 壳标签入口——唯一的 CREATE VIEW 渲染路径。
+     */
+    static DdlViewDef viewDefOf(CreateViewChange change, String selectSql) {
+        return new DdlViewDef(change.getName(), selectSql);
+    }
+
     static String dropViewNameOf(DropViewChange change) {
         return change.getName();
     }

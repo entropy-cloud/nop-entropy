@@ -7,9 +7,11 @@
  */
 package io.nop.db.migration.core;
 
+import io.nop.db.migration.model.CreateViewChange;
 import io.nop.db.migration.model.DbPreconditionModel;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.IPreconditionContainer;
+import io.nop.db.migration.api.ChangeTypes;
 
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -192,7 +194,51 @@ public final class MigrationEquivalenceClassifier {
 
     /** Whether the change type renders through the logical schema projection (WI18, category d). */
     public static boolean needsProjection(DbChangeModel change) {
-        return change != null && "eql".equals(change.getType());
+        return needsProjection(change, io.nop.db.migration.MigrationParseMode.STRICT);
+    }
+
+    /**
+     * Whether the change renders through the logical schema projection (WI18, category d),
+     * under the given parse mode (WI18 Phase 4 / D5): the {@code eql} change, the EQL
+     * {@code <body>} of {@code createView} and - in STRICT parse mode - the EQL
+     * {@code <where>} predicate of {@code updateData} / {@code deleteData} all resolve
+     * entity and property names against the ORM model at plan time. A LEGACY raw SQL
+     * predicate (escape hatch) is not resolved against the model and has no projection need.
+     */
+    public static boolean needsProjection(DbChangeModel change,
+                                          io.nop.db.migration.MigrationParseMode parseMode) {
+        if (change == null) {
+            return false;
+        }
+        String type = change.getType();
+        if (io.nop.db.migration.api.ChangeTypes.EQL.equals(type)) {
+            return true;
+        }
+        // WI18 Phase 3: an EQL view body renders through the projection too - its
+        // entity references are resolved against the ORM model at plan time
+        if (io.nop.db.migration.api.ChangeTypes.CREATE_VIEW.equals(type)
+                && change instanceof CreateViewChange
+                && ((CreateViewChange) change).getBody() != null) {
+            return true;
+        }
+        // WI18 Phase 4: the STRICT <where> predicate of the data changes is an EQL boolean
+        // expression resolved against the ORM model (design 02 §4.2)
+        if ((io.nop.db.migration.api.ChangeTypes.UPDATE_DATA.equals(type)
+                || io.nop.db.migration.api.ChangeTypes.DELETE_DATA.equals(type))
+                && io.nop.commons.util.StringHelper.isNotBlank(dataChangeWhere(change))) {
+            return parseMode != io.nop.db.migration.MigrationParseMode.LEGACY;
+        }
+        return false;
+    }
+
+    private static String dataChangeWhere(DbChangeModel change) {
+        if (change instanceof io.nop.db.migration.model.UpdateDataChange) {
+            return ((io.nop.db.migration.model.UpdateDataChange) change).getWhere();
+        }
+        if (change instanceof io.nop.db.migration.model.DeleteDataChange) {
+            return ((io.nop.db.migration.model.DeleteDataChange) change).getWhere();
+        }
+        return null;
     }
 
     /** Convenience: an empty unmodifiable set for callers without earlier tables. */

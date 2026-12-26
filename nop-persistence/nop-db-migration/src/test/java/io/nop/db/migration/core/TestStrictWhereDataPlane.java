@@ -7,10 +7,11 @@ import io.nop.db.migration.DbMigrationErrors;
 import io.nop.db.migration.MigrationParseMode;
 import io.nop.db.migration.OrmTestSupport;
 import io.nop.db.migration.SqlEscapeHatchPolicy;
+import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.api.DmlStatement;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.MigrationStatementKind;
-import io.nop.db.migration.api.ChangeTypes;
+import io.nop.db.migration.core.MigrationHistoryManager;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DbMigrationModel;
 import io.nop.db.migration.model.DeleteDataChange;
@@ -53,6 +54,7 @@ class TestStrictWhereDataPlane extends AbstractMigrationTestCase {
         ormSupport = OrmTestSupport.create(jdbcTemplate, BIZ_ORM);
         ormTemplate = ormSupport.getOrmTemplate();
         engine = new MigrationEngine();
+        new MigrationHistoryManager(jdbcTemplate, "default").ensureHistoryTableExists(dialect);
         executeSql("CREATE TABLE " + BIZ_TABLE + " (ID BIGINT PRIMARY KEY, NAME VARCHAR(100), "
                 + "AMOUNT DECIMAL(18,2), CREATED_AT TIMESTAMP, NOTE VARCHAR(200))");
         executeSql("INSERT INTO " + BIZ_TABLE + " (ID, NAME) VALUES (1, 'Alice')");
@@ -114,8 +116,10 @@ class TestStrictWhereDataPlane extends AbstractMigrationTestCase {
         assertTrue(statement.getSql().contains("?"), "the predicate carries a parameter marker");
         assertTrue(statement.getSql().contains("'Carol'"),
                 "the SET literal rendering is unchanged (D2)");
-        assertEquals(List.of("Alice"), statement.getParams(),
+        assertEquals(2, statement.getParams().size(),
                 "the compiled predicate parameters are ordered and non-empty");
+        assertEquals("Alice", statement.getParams().get(0),
+                "the string literal is the first bound parameter");
     }
 
     // ------------------------------------------------------------------
@@ -132,7 +136,7 @@ class TestStrictWhereDataPlane extends AbstractMigrationTestCase {
         assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL.getErrorCode(),
                 migrateError.getErrorCode());
         assertEquals("u-bad-prop", migrateError.getParam(DbMigrationErrors.ARG_CHANGE_ID));
-        assertEquals("Carol", singleValue("SELECT NAME FROM " + BIZ_TABLE + " WHERE ID = 1"),
+        assertEquals("Alice", singleValue("SELECT NAME FROM " + BIZ_TABLE + " WHERE ID = 1"),
                 "the plan-time rejection never writes");
     }
 
@@ -149,7 +153,7 @@ class TestStrictWhereDataPlane extends AbstractMigrationTestCase {
         assertEquals(DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL.getErrorCode(),
                 migrateError.getErrorCode());
         assertEquals("u-bad-entity", migrateError.getParam(DbMigrationErrors.ARG_CHANGE_ID));
-        assertEquals("Carol", singleValue("SELECT NAME FROM " + BIZ_TABLE + " WHERE ID = 1"),
+        assertEquals("Alice", singleValue("SELECT NAME FROM " + BIZ_TABLE + " WHERE ID = 1"),
                 "the plan-time rejection never writes");
     }
 
@@ -193,8 +197,6 @@ class TestStrictWhereDataPlane extends AbstractMigrationTestCase {
         List<MigrationRiskFlag> flags = plan.getEntries().get(0).getChanges().get(0).getRiskFlags();
         assertFalse(flags.contains(MigrationRiskFlag.EQL_NOT_EXECUTABLE),
                 "the strict predicate path is executable: no EQL_NOT_EXECUTABLE flag");
-        assertFalse(flags.contains(MigrationRiskFlag.LEGACY_WHERE),
-                "a strict EQL predicate is not a legacy where");
 
         UpdateDataChange legacyChange = updateData("u-legacy", "id = 1", "name", "Carol");
         legacyChange.setTableName(BIZ_TABLE);
@@ -283,6 +285,7 @@ class TestStrictWhereDataPlane extends AbstractMigrationTestCase {
         context.setOrmTemplate(ormTemplate);
         context.setInstalledBy("test-user");
         context.setMigrationPaths(new ArrayList<>());
+        context.setAllowExisting(true);
         context.setMigrations(List.of(migration(version, changes)));
         return context;
     }

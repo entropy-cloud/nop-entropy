@@ -25,6 +25,7 @@ public interface DbMigrationErrors {
     String ARG_DIALECT_NAME = "dialectName";
     String ARG_NEW_COLUMN_NAME = "newColumnName";
     String ARG_CHANGE_ID = "changeId";
+    String ARG_ENTITY_NAME = "entityName";
     String ARG_ELEMENT_NAME = "elementName";
     String ARG_DEFAULT_KIND = "defaultKind";
     String ARG_EXPRESSION = "expression";
@@ -68,7 +69,6 @@ public interface DbMigrationErrors {
     String ARG_CHANGE_ORDER = "changeOrder";
     String ARG_HANDLER_TYPE = "handlerType";
     String ARG_STATEMENT_KIND = "statementKind";
-    String ARG_PURPOSE = "purpose";
     String ARG_REPAIR_OPTIONS = "repairOptions";
     String ARG_ACTION = "action";
     String ARG_ACTIONS = "actions";
@@ -280,16 +280,17 @@ public interface DbMigrationErrors {
         "Migration {version} declares type [{declaredType}] but its file name implies [{derivedType}]",
         ARG_VERSION, "declaredType", "derivedType");
 
-    ErrorCode ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE = ErrorCode.define(
-        "nop.err.db-migration.eql-content-not-available",
-        "Change {changeId} (migration {version}) uses EQL content for {purpose}, which requires the "
-            + "ORM/EQL runtime; this entry point does not provide it",
-        ARG_CHANGE_ID, ARG_VERSION, ARG_PURPOSE);
-
     ErrorCode ERR_DB_MIGRATION_INVALID_EQL = ErrorCode.define(
         "nop.err.db-migration.invalid-eql",
         "Invalid EQL in change {changeId}: {detail}. EQL: [{eql}]",
         ARG_CHANGE_ID, "detail", ARG_EQL);
+
+    ErrorCode ERR_DB_MIGRATION_PROJECTION_ENTITY_NOT_CREATED = ErrorCode.define(
+        "nop.err.db-migration.projection-entity-not-created",
+        "The change {changeId} in migration {version} references the entity {entityName} through "
+            + "the logical schema projection (EQL), but the entity does not exist at this change "
+            + "point: {detail}",
+        ARG_CHANGE_ID, ARG_VERSION, ARG_ENTITY_NAME, ARG_DETAIL);
 
     ErrorCode ERR_DB_MIGRATION_LEDGER_SCHEMA_MISMATCH = ErrorCode.define(
         "nop.err.db-migration.ledger-schema-mismatch",
