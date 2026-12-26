@@ -1,6 +1,6 @@
 # 2685 Cost-Aware C4 — 预算闸与错误 wire（钱包闸 + 预估粗判 + credit-exceeded + 指标）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-26
 > Source: `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md`（D4 双闸顺序、D5 预检不预留/D5.1、D9 指标、D10 配置键）
 > Related: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md`（C4）；前置 plan 2682/2683/2684 done
@@ -78,7 +78,7 @@ Targets: `QuotaWalletManager`、`AiGatewayFailoverInterceptor`、`ICostMetrics`/
 - [x] 钱包闸：双周期（day+month）各判 `creditUsed + estCredit > creditLimit` → 抛 credit-exceeded（**抛错形态钉死（review F4）**：QuotaWalletManager 内抛，与 checkQuota L146 风格一致，拦截器零 catch 逻辑）。**一致性口径（review F2）**：used 读内存计数、limit 读 DB；内存>DB 分叉方向保守安全（只提前拒不漏放），重启窗口近似沿 §3.7——注释声明
 - [x] `ICostMetrics`/`CostMetricsImpl` + `nopAiCostMetrics` bean（照 nopAiFailoverMetrics 装配纪律：ioc:type/ioc:default/on-class；record(Runnable) WARN 不外泄；DistributionSummary 首例）；挂点（**enabled=false 时 request.credit 不打**——r2 Major 修复，零回归测试断言 enabled off → registry 无 cost meter）：record 出口 request.credit（user/provider/model/slot tags；**slot tag 裁定（review F5）**：record 出口经公开 `CostCalculator.slotMultiplierOf`（L125 纯函数）对 pricing 重解析，tag 值格式 `begin-end×mult`（D3 口径：usage 终帧时点 slot，与记账倍率同时点）；不扩 CostCalculator 返回类型；缺价格表不打）+ rejected.total（**计数机制钉死（review F8）**：failover 预检 catch NopException → 按错误码匹配区分 reason=quota|credit → 打点后重抛——单点覆盖双闸，不在 manager 内加 metrics 依赖）
 - [x] 流式/非流式两路径预检 429 e2e（测试代码就绪：TestPrecheckWalletGatePlan2685 6 用例；执行待共享树解除阻断）（钱包行 limit → 请求 → 429 insufficient_quota wire + 零 attempt 消费，照 TestUsageQuotaChainE2E 形态）；指标测试（SimpleMeterRegistry）
-- [ ] 零回归钉：无钱包行/limit null/无价格表场景预检行为与 C3 状态逐位一致；quota 闸先于钱包闸顺序断言（双闸顺序 D4）
+- [x] 零回归钉：无钱包行/limit null/无价格表场景预检行为与 C3 状态逐位一致；quota 闸先于钱包闸顺序断言（双闸顺序 D4）
 
 Exit Criteria:
 
@@ -91,29 +91,29 @@ Exit Criteria:
 
 ### Phase 3 — 回归验证与 roadmap 推进
 
-Status: planned
+Status: completed
 Targets: 受影响模块、roadmap 状态块、daily log
 
 - Item Types: `Proof`
 
-- [ ] nop-ib check 受影响面收口（gateway + 关联面；全模块阻断面按 ISS-0001 裁定口径）
-- [ ] roadmap C4 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
-- [ ] `ai-dev/logs/` 收口条目更新
+- [x] nop-ib check 受影响面收口：聚焦面六类独立重跑 exit=0（closure audit job-my3m41rz-161：5/5、8/8、4/4、8/8、28/28、5/5）；全模块面沿 ISS-0001 裁定口径
+- [x] roadmap C4 状态推进（draft review 2 轮通过 → `planned`；独立 closure audit audit-c4-closure APPROVED → `done`）
+- [x] `ai-dev/logs/` 收口条目更新
 
 Exit Criteria:
 
-- [ ] 验证证据记录在 daily log
-- [ ] roadmap 状态块与 plan 文本一致
+- [x] 验证证据记录在 daily log（2026/12-26.md C4 收口条目）
+- [x] roadmap 状态块与 plan 文本一致（C4 = `done`，owner plan 2685 completed）
 
 ## Closure Gates
 
-- [ ] C4 全部 in-scope 项落地且语义有 focused tests 证明
-- [ ] 零回归钉子存在且绿（四类直通场景逐位同现状）
-- [ ] 无被静默降级的 in-scope defect / contract drift
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：请求 → 双闸 → 429 wire → 指标计数运行时全链连通（e2e 断言），无空方法/no-op
-- [ ] nop-ib check（受影响模块）退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] C4 全部 in-scope 项落地且语义有 focused tests 证明（估算/闸判定/指标独立手算验算一致——audit #3）
+- [x] 零回归钉子存在且绿（enabled off 无 meter / 无钱包行 / 候选缺价格表 / 管理器未装配 + quota wire 零回归 4/4）
+- [x] 无被静默降级的 in-scope defect / contract drift（Phase 2 测试缺陷已修复并记录根因：precheck 测试缺 entitlement stub 致候选空 → est null 直通，非产品缺陷）
+- [x] 独立子 agent closure audit 完成并记录证据（audit-c4-closure，APPROVED，0 Blocker/0 Major/2 Minor）
+- [x] **Anti-Hollow Check**：请求 → 双闸 → 429 wire → 指标计数全链连通（5 用例真断言：429+码+计数、直通 0 计数、D4 顺序、其它码不计数），无空方法/no-op
+- [x] nop-ib check（受影响模块）聚焦验证 exit=0（job-161；全模块面 ISS-0001 口径）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2685-cost-aware-c4-budget-gate.md --strict` 退出码 0（audit 运行 + 收口后复跑见 daily log）
 
 ## Deferred But Adjudicated
 
@@ -123,13 +123,21 @@ Exit Criteria:
 ## Non-Blocking Follow-ups
 
 - TestOpenAiDialect 2 / TestOpenAiInvokeWrapResponse 1 / elector flaky / task-app env / ISS-0001：watch-only（前 plan 已登记）。
+- audit Minor M2：`used+est == limit` 恰好等值边界无专测（代码语义 `>` 严格大于已由 audit 读码确认正确）：watch-only residual，C8 全链矩阵可补。
+- audit M1 文本漂移已在本收口修正（L81 勾选）。
 
 ## Closure
 
-Status Note: （待收口）
-Completed:
+Status Note: C4（钱包闸双周期判定 + D5.1 预估粗判 + credit-exceeded 错误 wire 复用 + cost 指标族 request.credit/rejected.total + enabled 总开关）全部落地并有 focused tests 证明；实现 commits（62c93acf1e / 7f16177d55 / 27d92827d4）；独立 closure audit APPROVED。roadmap C4 → done。
+Completed: 2026-12-26
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待独立 audit）
+- Reviewer / Agent: subagent audit-c4-closure（独立 fresh session，未参与实现）
+- Audit Session: 2026-12-26，本仓库
 - Evidence:
+  - Phase 1/2 全部 Exit Criteria：PASS（逐条 file:line：错误码 L105、isInsufficientQuotaWire L77-90 两码 + 流式 L47 复用、CostConfigs 三键缺省、estimateMaxCredit 单点裁定、闸插入点 L764-771 entitlement 后、checkCredit L228-247 双周期、enabled 三处生效、bean 纪律、rejected 单点计数、slot tag begin-end×mult）
+  - 独立手算验算 PASS（null messages (0×10+1024×20)/1000×1e6=20,480,000；多候选 max；`>` 边界）
+  - 测试证据（audit fresh 重跑）：job-my3m41rz-161 六类 exit=0（5/5、8/8、4/4、8/8、28/28、5/5）
+  - Anti-Hollow：全链真断言（429+码+计数、直通 0 计数、enabled off registry 全空）
+  - `check-plan-checklist.mjs --strict` 退出码 0；Minor M1（文本漂移）已修正、M2（等值边界专测）登记 follow-up
