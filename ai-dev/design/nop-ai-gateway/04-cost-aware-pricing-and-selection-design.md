@@ -68,7 +68,7 @@ slot 表结构 = 有序 `<slot begin="HH:mm" end="HH:mm" [days="Mon,Tue,..."] mu
 
 新 ORM 实体 `NopAiQuotaWallet`（表 `nop_ai_quota_wallet`）：唯一键
 `(userId, periodType, periodStart)`；列 `creditLimit`（null = 不限）、`creditUsed`；
-周期起点折算 = `periodType=day` 按本地日、`month` 按自然月、`fixed` 固定窗口（起点由
+周期起点折算 = `periodType=day` 按本地日（日界时区复用 `nop.ai.gateway.cost.timezone`，与 slot 判定同旋钮）、`month` 按自然月、`fixed` 固定窗口（起点由
 管理面写入，用完即止，适配「一次性订阅包」）。多实例近似性与 §3.7 同口径：
 进程内计数惰性初始化自 DB，重启窗口内未落库增量会丢，不做集中化共享存储。
 
