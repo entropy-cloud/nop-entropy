@@ -244,6 +244,30 @@ public class QuotaWalletManager {
     }
 
     /**
+     * 非抛覆盖判定（plan 2686 C5 R4）：双周期（day+month）口径与 {@link #checkCredit}
+     * <b>同源同判</b>（任一周期 {@code creditUsed + est > creditLimit} → 不覆盖）——
+     * 两处判定互指本注释防漂移。直通形态：est null / fixed / 无行 / limit null → true
+     * （覆盖，与 checkCredit 直通逐位一致）。
+     */
+    public boolean isCovered(String userId, Long estimatedCost) {
+        if (estimatedCost == null) {
+            return true;
+        }
+        for (String periodType : new String[]{PERIOD_DAY, PERIOD_MONTH}) {
+            String periodStart = periodStartOf(userId, periodType);
+            Long limit = creditLimitOf(userId, periodType);
+            if (limit == null) {
+                continue;
+            }
+            long used = ensureCreditUsed(userId, periodType, periodStart);
+            if (used + estimatedCost > limit) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * 内存计数确保已建（惰性 init 自 DB creditUsed）——闸判定用，防漏放。
      */
     private long ensureCreditUsed(String userId, String periodType, String periodStart) {

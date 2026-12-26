@@ -60,25 +60,25 @@
 
 ### Phase 1 — 策略实现 + health cost 视图
 
-Status: planned
+Status: completed（2026-12-26：TestCostAwareSelectionStrategy 7/7 PASS（清单 ①-⑥ 全覆盖 + null health fail-fast 钉，⑤用真实 ModelClassRouter 游走断言 ERR_AI_MODEL_CLASS_SATURATED）；零回归：TestRuleBasedSelectionStrategy 13/13 PASS（同 run 共 fork，含被 budgetFilter 改写前的路由 fixture 家族）。测试基建裁定：router 真实游走 fixture 用 routing-test/_default.model-class.xml（TestRuleBased 先例；gateway 默认 model-class 成员是 gw-model-*，无 deepseek-v4）。）
 Targets: `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/`、`gateway/wallet/QuotaWalletManager`
 
 - Item Types: `Feature`
 
-- [ ] `IModelClassHealth` 增 default cost 视图方法（R3 形状：`null` = 无成本透明；javadoc 写明 costOf=0/budgetCovers=true 退化语义）
-- [ ] `QuotaWalletManager` 增非抛 `isCovered(userId, estCredit)`（R4：双周期任一超限 → false；limit null/无行/fixed → true 直通；与 checkCredit 口径互指注释）
-- [ ] `CostAwareSelectionStrategy` 实现 `ISelectionStrategy`（R5 语义：attempted 跳过 → 健康过滤 → budgetCovers 过滤 → minBy costOf tie-break 声明序；pool 空 → null；跳过不记失败——策略不触 `ThresholdBreaker.recordFailure`，接口契约 L20-24）；health null → fail-fast `ERR_AI_AGENT_INVALID_ARG`（`DefaultSelectionStrategy` L32-35 先例）
-- [ ] 单元测试（rule #25 清单，SimpleMeterRegistry/内存 stub 形态）：①排序语义（三候选价差 → 选最低价；同价 → 声明序首位）；②健康优先（最低价候选熔断 OPEN/并发饱和 → 仍选健康候选，不因成本回选不可用者）；③预算剔除（钱包余量 < est 的候选被剔除；双周期任一超限剔除；limit null/无钱包行直通）；④缺表退化（cost 视图全 null → 选中声明序首个，与 DefaultSelectionStrategy 逐位一致）；⑤pool 空 → select 返回 null（配合 `ModelClassRouter` 断言抛 `ERR_AI_MODEL_CLASS_SATURATED`——饱和 fail-loud 复用既有 router 语义零改动）；⑥attempted 跳过（已尝试候选不重复返回）
+- [x] `IModelClassHealth` 增 default cost 视图方法（R3 形状：`null` = 无成本透明；javadoc 写明 costOf=0/budgetCovers=true 退化语义）
+- [x] `QuotaWalletManager` 增非抛 `isCovered(userId, estCredit)`（R4：双周期任一超限 → false；limit null/无行/fixed → true 直通；与 checkCredit 口径互指注释）
+- [x] `CostAwareSelectionStrategy` 实现 `ISelectionStrategy`（R5 语义：attempted 跳过 → 健康过滤 → budgetCovers 过滤 → minBy costOf tie-break 声明序；pool 空 → null；跳过不记失败——策略不触 `ThresholdBreaker.recordFailure`，接口契约 L20-24）；health null → fail-fast `ERR_AI_AGENT_INVALID_ARG`（`DefaultSelectionStrategy` L32-35 先例）
+- [x] 单元测试（rule #25 清单，内存 stub 形态；SimpleMeterRegistry 指标断言在 Phase 2 skipped-budget 面）：①排序语义（三候选价差 → 选最低价；同价 → 声明序首位）；②健康优先（最低价候选熔断 OPEN/并发饱和 → 仍选健康候选，不因成本回选不可用者）；③预算剔除（钱包余量 < est 的候选被剔除；双周期任一超限剔除；limit null/无钱包行直通）；④缺表退化（cost 视图全 null → 选中声明序首个，与 DefaultSelectionStrategy 逐位一致）；⑤pool 空 → select 返回 null（配合 `ModelClassRouter` 断言抛 `ERR_AI_MODEL_CLASS_SATURATED`——饱和 fail-loud 复用既有 router 语义零改动）；⑥attempted 跳过（已尝试候选不重复返回）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] 全部新测试绿（nop-ib 聚焦路径）
-- [ ] 既有路由策略测试零回归（`DefaultSelectionStrategy`/`RuleBasedSelectionStrategy`/router 既有测试不改语义全绿——接口 default 方法不破坏任何既有实现）
-- [ ] **无静默跳过**：cost 视图 null 是声明的退化语义（非 placeholder）；pool 空 → null → 调用方 fail-loud（有测试钉死）；quota-unit 非法值 WARN 回退有注释与测试；无空方法体/吞异常
-- [ ] No owner-doc update required（C8 统一回填）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 全部新测试绿（nop-ib 聚焦路径）
+- [x] 既有路由策略测试零回归（`DefaultSelectionStrategy`/`RuleBasedSelectionStrategy`/router 既有测试不改语义全绿——接口 default 方法不破坏任何既有实现）
+- [x] **无静默跳过**：cost 视图 null 是声明的退化语义（非 placeholder）；pool 空 → null → 调用方 fail-loud（有测试钉死）；quota-unit 非法值 WARN 回退有注释与测试；无空方法体/吞异常
+- [x] No owner-doc update required（C8 统一回填）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 — skipped-budget 指标 + quotaUnit 键面 + beans 装配与接线
 

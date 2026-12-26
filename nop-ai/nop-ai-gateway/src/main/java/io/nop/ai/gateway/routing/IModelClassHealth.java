@@ -26,4 +26,42 @@ public interface IModelClassHealth {
         CandidateHealth health = healthOf(candidate);
         return health.isAvailable() || health.isAllowCall();
     }
+
+    /**
+     * 候选成本视图（plan 2686 C5，Cost-Aware D6/R3 裁定）：可选标量——
+     * {@code costCreditEstimate} = 该候选按当前 slot 的单次请求预估 credit（粗判）；
+     * {@code walletRemainingCredit} = 该用户钱包当前周期剩余 credit（双周期取较紧者
+     * 的语义由装配点裁定）。
+     *
+     * <p><b>null = 无成本透明</b>（无价格表 / 无钱包 / enabled=false / 装配点未填充）→
+     * 消费方退化语义：costOf 恒 0（参与排序不改变声明序）、budgetCovers 恒 true
+     * （缺价不 fail、透明度缺席，D1）。default 实现 = null（既有实现
+     * DefaultSelectionStrategy/RuleBasedSelectionStrategy/测试 stub 零改动零回归）。</p>
+     */
+    default CostHealthView costViewOf(ModelClassCandidate candidate) {
+        return null;
+    }
+
+    /**
+     * cost 视图值对象（R3 形状）。不可变；字段语义见 {@link #costViewOf}。
+     */
+    final class CostHealthView {
+        private final Long costCreditEstimate;
+        private final Long walletRemainingCredit;
+
+        public CostHealthView(Long costCreditEstimate, Long walletRemainingCredit) {
+            this.costCreditEstimate = costCreditEstimate;
+            this.walletRemainingCredit = walletRemainingCredit;
+        }
+
+        /** 该候选单次请求预估 credit；无价格表 → null */
+        public Long getCostCreditEstimate() {
+            return costCreditEstimate;
+        }
+
+        /** 钱包当前周期剩余 credit；无钱包/limit null（不限）→ null */
+        public Long getWalletRemainingCredit() {
+            return walletRemainingCredit;
+        }
+    }
 }
