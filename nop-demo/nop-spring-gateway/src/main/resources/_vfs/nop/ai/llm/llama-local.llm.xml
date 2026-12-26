@@ -1,10 +1,23 @@
 <llm x:schema="/nop/schema/ai/llm.xdef" xmlns:x="/nop/schema/xdsl.xdef"
      x:extends="default.llm.xml">
 
+    <!-- plan 2674 WI6 E-2.7：provider 级 concurrencyLimit=1（E-2.7 钉死断言专用部署形态，
+         E-2.7 收尾还原——见测试记录 §5.6）。主账号与 <accounts> 账号均回退本值。 -->
+
     <!-- plan 2671 WI3 G-2 实测：本机 llama-server（OpenAI 兼容）provider。
          主账号 apiKey 经配置变量 nop.ai.llm.llama-local.api-key 注入（llama-server
          不校验 key，占位值即可）。 -->
-    <baseUrl>http://127.0.0.1:8092</baseUrl>
+    <!-- plan 2674 WI6 E-2 矩阵：主后端 = 真实 llama-server（127.0.0.1:8096，
+         alias startlux-decision）。 -->
+    <baseUrl>http://127.0.0.1:8096</baseUrl>
     <chatUrl>/v1/chat/completions</chatUrl>
+
+    <!-- plan 2674 WI6 E-2.5/E-2.6/E-2.7：备用账号链（部署配置面，非产品代码）。
+         主账号在前 + <accounts> 有序账号链（candidate 无 accountRef 时展开为主账号 +
+         账号链）：备用账号 = OpenAI-compatible stub server（127.0.0.1:8097，per-account
+         baseUrl 覆盖）。候选 selection 按声明序：主账号 → standby。 -->
+    <accounts>
+        <account id="standby" apiKey="sk-wi6-standby" baseUrl="http://127.0.0.1:8097"/>
+    </accounts>
 
 </llm>

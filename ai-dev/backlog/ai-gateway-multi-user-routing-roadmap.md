@@ -30,7 +30,7 @@
 - **WI3** OpenAI 兼容入口：`/v1/chat/completions`（流式/非流式）+ `/v1/models`（AllowAll 缺省聚合，WI5 接入 entitlement 后按用户过滤）+ 统一 OpenAI error wire 出口（errorClassification→wire 映射）（⚠️ 阻塞门 G-2）（owner plan 2671，终态 deferred：实现全部落地 + opencode/dsh 流式实测 PASS，ZCode G-2 接入 blocked 保持 open）: `planned`
 - **WI4** `IGatewayTokenResolver` SPI：`VirtualKeyTokenResolver`（token 表：hash/scope/过期/配额）+ `KeycloakJwtTokenResolver`（JWKS 缓存验签 + claims 映射）替换 `AiAuthGatewayInterceptor` 静态白名单（⚠️ 阻塞门 G-3）: `done`
 - **WI5** 凭证与授权 SPI：`IUserModelCredentialResolver`（DB 表实现 + 外部发证接口适配器，user 维度优先、miss 回退平台默认 `IAiModelCredentialResolver` 保证零回归）+ `IUserModelEntitlement`（候选集过滤）+ failover 每 attempt 动态取凭据 + per-user 限额由虚拟 key 配额承担（`ConcurrencyRegistry` 键保持 `(provider, accountKey)` 账号级，见 03-multi-user-access-design.md §四.5）（⚠️ 阻塞门 G-4）: `done`（owner plan 2673，G-4 满足：双用户分账 E2E + 无绑定 403 零触达零 attempt + 单用户回退零回归钉子）
-- **WI6** 本地 LLM 实测中转验证（E-2～E-5）：本地 LLM 服务作后端，真实 agent 作前端，网关全链路实测（⚠️ 阻塞门 G-5，依赖 WI2/WI3/WI4/WI5）: `todo`
+- **WI6** 本地 LLM 实测中转验证（E-2～E-5）：本地 LLM 服务作后端，真实 agent 作前端，网关全链路实测（⚠️ 阻塞门 G-5，依赖 WI2/WI3/WI4/WI5；owner plan 2674：E-2 矩阵 6 行 PASS + E-2.2 网关面 live defect blocked，deferred 终态；E-2.7 配额/429 半行归 WI7（coordinator 裁定），E-2.2 修复补测后重判 G-5）: `todo`
 - **WI7** 用量/配额/管理面收口：per-user 用量记账（复用 `ChatUsage`）+ 请求审计日志（userId/model/backend account，凭据不落日志）+ 管理端 CRUD 页面（nop-ai-web）+ `docs-for-ai` owner doc 与部署说明更新: `todo`
 
 ## 现状基线（HEAD 已核实锚点）

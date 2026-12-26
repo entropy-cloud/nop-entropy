@@ -20,7 +20,17 @@
             <match path="/v1/**"/>
         </interceptor>
 
+        <!-- plan 2672 WI4 E-3：userPrincipal 证据日志（deployment-only），挂载在 auth 之后 -->
+        <interceptor id="wi4-e3-userprincipal-log" bean="wi4E3UserPrincipalLogInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+
         <interceptor id="wi3-ai-failover" bean="nopAiGatewayFailoverInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+
+        <!-- plan 2674 WI6 E-2：候选事实证据日志（deployment-only），挂载在 failover 之后 -->
+        <interceptor id="wi6-candidate-log" bean="wi6CandidateLogInterceptor">
             <match path="/v1/**"/>
         </interceptor>
 
@@ -38,7 +48,7 @@
             <match path="/v1/chat/completions" httpMethod="POST"/>
             <!-- wrapResponse=true：上游 wire 进 ApiResponse.data（OPENAI_ENTRY converter 依赖），
              避免InvokeProcessor 把上游 JSON 按 ApiResponse bean 属性展开（choices unknown-bean-prop） -->
-            <invoke url="${'http://127.0.0.1:8092' + '/v1/chat/completions'}" wrapResponse="true"/>
+            <invoke url="${'http://127.0.0.1:8096' + '/v1/chat/completions'}" wrapResponse="true"/>
             <streaming enabled="${svcCtx.request.data != null and svcCtx.request.data.stream == true}"
                        contentType="text/event-stream"
                        bufferEnabled="true" bufferSize="10" bufferTimeMs="1000"/>

@@ -1,7 +1,7 @@
 nop:
   ioc:
     app-beans:
-      files: /nop/main/beans/wi3-g2.beans.xml,/nop/main/beans/wi4-e3.beans.xml
+      files: /nop/main/beans/wi3-g2.beans.xml,/nop/main/beans/wi4-e3.beans.xml,/nop/main/beans/wi6-e2.beans.xml
   ai:
     # failover provider 链 primary 键（resolvePrimaryProvider 缺省解析）= 本机 llama-server
     service:
@@ -79,7 +79,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
 
 # 开发模式配置
 "%dev":

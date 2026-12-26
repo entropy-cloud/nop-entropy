@@ -1,6 +1,6 @@
 # 2674 WI6 本地 LLM 实测中转验证（E-2 矩阵 7 行）
 
-> Plan Status: active
+> Plan Status: deferred
 > Last Reviewed: 2026-12-24
 > Source: `ai-dev/backlog/ai-gateway-multi-user-routing-roadmap.md` WI6 + G-5 + 风险 2；`ai-dev/testing/2026-12-23-wi3-g2-live-test.md`；`ai-dev/testing/2026-12-24-wi4-e3-keycloak-live-test.md`；`ai-dev/plans/2673-wi5-credential-entitlement-spi.md`；`ai-dev/design/nop-ai-gateway/02-account-failover-requirement.md`
 > Related: plan 2671（WI3，deferred 终态，D5 模式）、plan 2672（WI4）、plan 2673（WI5，completed）
@@ -70,107 +70,107 @@
 
 ### Phase 1 - 环境与部署准备（双后端形态 + D3 裁定）
 
-Status: in progress
+Status: completed
 Targets: `nop-demo/nop-spring-gateway`（deployment 配置面）、`ai-dev/testing/`（记录）
 
 - Item Types: `Decision | Proof | Follow-up`
 
-- [ ] D3 裁定：核实 `ThresholdBreaker` 阈值/冷却的部署可调性，落地部署配置调整或重启流程纪律，写进测试记录环境节
-- [ ] 双后端部署形态落地：第二个后端账号/端口（llama-server ×2：主 8096 + 备 8097，一次钉死）；`llama-local.llm.xml`/`_default.model-class.xml`/`application.yaml` 扩展为双候选（同 provider 双 account 或双 provider 链），验证 `/v1/models` 聚合与路由候选面
-- [ ] **全被测 user 绑定行**（评审 Blocker）：multi-user=true 全局生效下，无绑定 user 一律 403——H2 `nop_ai_user_account` 为**全部被测身份**建绑定行：user-A/user-B（E-2.5/2.6，各指向不同后端账号）、alice（JWT，E-2.1/2.4）、dsh 虚拟 key 的 userId（E-2.3），均指向可用后端账号（复用 WI5 DAO/BizModel 形态，2673 交付物）；虚拟 key token 表建对应行
-- [ ] **token lifespan 纪律前置**（评审 Minor）：过期用例用 curl + 60s lifespan；agent 全链临时放宽 realm accessTokenLifespan（3600s）、测后恢复并复核（E-3 §7 注记 2 先例）
-- [ ] E-2.2 前置：llama-server tool-call 能力摸底（备选 GGUF/参数直连 curl 探测），产出 D2② 的模型选型结论
-- [ ] 进程/端口台账建立（每行 pid 清单模板，G-2 §7 形态）
-- [ ] 部署配置面变更经 nop-ib `check --paths <变更资源文件>`（xml 配置错误只在运行时暴露，评审 Minor）
+- [x] D3 裁定：核实 `ThresholdBreaker` 阈值/冷却的部署可调性，落地部署配置调整或重启流程纪律，写进测试记录环境节（选择 = delta beans `ioc:allow-override` 覆盖构造参数 threshold=100000/cooldown=5s；`ai-dev/testing/2026-12-25-wi6-e2-matrix-live-test.md` §2）
+- [x] 双后端部署形态落地：第二个后端账号/端口（主 8096 真实 llama-server + 备 8097 OpenAI-compatible stub server，备胎 stub 形态按 Phase 3 裁定项落档）；`llama-local.llm.xml` 扩 `<accounts>` 备用账号链（candidate 无 accountRef 解析期展开双候选）；`/v1/models` 200 + `wi6-candidate:` 日志候选面含两 baseUrlOverride（记录 §1.1/§3）
+- [x] **全被测 user 绑定行**（评审 Blocker）：H2 `nop_ai_user_account` 为 alice/dsh-user/user-A/user-B/fo-user（E-2.6 需 baseUrl=NULL 跟随候选）建类级绑定行 + `nop_ai_gateway_token` 4 行虚拟 key（记录 §1.2，seed 脚本 `_tmp/wi6-e2/seed.sql`）
+- [x] **token lifespan 纪律前置**（评审 Minor）：agent 全链临时放宽 realm accessTokenLifespan 60s→3600s（KC admin REST 204 + 回读 3600），测后恢复并复核
+- [x] E-2.2 前置：llama-server tool-call 能力摸底（直连 curl 探测），产出 D2② 的模型选型结论（Q4_K_M 直连产出合法 arguments + finish_reason=tool_calls，不换模型；记录 §4）
+- [x] 进程/端口台账建立（`_tmp/wi6-e2/pids.txt`，记录 §1）
+- [x] 部署配置面变更经 nop-ib `check --paths <变更资源文件>`（job-my1lan6i-32 exit=0 无回退；后续新增 evidence 拦截器 .java/.xml 经 package 构建验证；xml 注释 `--` 运行时暴露踩坑如实注记）
 
 Exit Criteria:
 
-- [ ] D3 裁定结论落测试记录（可调配置名或重启流程纪律），且有部署面验证证据（如放宽后连续上游失败不再整池 OPEN，或重启流程可复现）
-- [ ] 双后端同时在线：curl 直打两端口均 200；可观测判定（评审 Major 改）：`/v1/models` 聚合含双候选 + 网关日志候选面含两 accountKey——无轮换语义下普通请求恒选首个健康候选，「命中不同后端」验证归并双用户绑定条目
-- [ ] 双用户绑定生效：user-A/user-B 虚拟 key/JWT 经网关请求分别命中各自绑定后端（网关日志 accountKey/baseUrl 证据）
-- [ ] E-2.2 模型选型结论落记录（选定模型直连 tool_calls curl 产出合法 arguments，或确认无可选模型 → D2② blocked 分支）
-- [ ] 端到端验证：网关→双后端路由链从 agent 请求入口到不同后端账号出口完整走通（含 user 维度）
-- [ ] 部署配置面变更经 nop-ib `check --paths` 证据（或如实注记 direct Maven 兜底，先例 12-23/12-24）
-- [ ] No owner-doc update required（纯部署配置面 + 测试准备；`nop-demo/` 为独立 demo pom 非发布仓 owner 面）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] D3 裁定结论落测试记录（delta beans 覆盖构造参数 + 启动日志 `nop.bean.override` 证据；「放宽后连续上游失败不整池 OPEN」行为验证已在 E-2.6 执行并回填记录 §5.6 末节）
+- [x] 双后端同时在线：8096/8097 直打均 200；`/v1/models` 200 + `wi6-candidate:` 网关日志候选面含两 accountKey/baseUrlOverride（无轮换语义恒选首个健康候选，命中不同后端归并双用户绑定条目——记录 §3）
+- [x] 双用户绑定生效：user-A（vkey）→8096 llama、user-B（vkey）→8097 stub 的流式请求命中各自绑定后端（`wi6-candidate:` 日志 baseUrlOverride + 双后端进程日志旁证；JWT 形态在 E-2.5 主验补齐）
+- [x] E-2.2 模型选型结论落记录（记录 §4：直连 curl 合法 arguments，不换模型）
+- [x] 端到端验证：vkey user-A/user-B 经网关 8095 流式请求分别到达 8096/8097 并返回 SSE（user 维度完整走通；agent 入口形态在 Phase 2 复验）
+- [x] 部署配置面变更经 nop-ib `check --paths` 证据（job-my1lan6i-32 exit=0，无 Maven 兜底；新增 Java 证据拦截器随 exec jar package 构建通过）
+- [x] No owner-doc update required（纯部署配置面 + 测试准备；`nop-demo/` 为独立 demo pom 非发布仓 owner 面）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - E-2.1/E-2.3/E-2.4（复跑补记录 + dsh 虚拟 key 全链）
 
-Status: planned
-Targets: ai-dev/testing/ 下 wi6-e2-matrix 系列记录文件（创建后路径回填）
+Status: completed
+Targets: ai-dev/testing/ 下 wi6-e2-matrix 系列记录文件（创建后路径回填：`ai-dev/testing/2026-12-25-wi6-e2-matrix-live-test.md`）
 
 - Item Types: `Proof`
 
-- [ ] E-2.1 复跑：opencode（静态 key 或 JWT）经网关→llama-server 流式问答，SSE 透传、usage 回传、finish 归一三项验证点逐一记录（对照 G-2/E-3 旧证据，HEAD 差异如实注记）
-- [ ] E-2.4 复跑：Keycloak JWT（password flow）+ opencode 全链 + 过期 401（复用 `deploy/keycloak-e3`，accessTokenLifespan 60s 用例形态照 E-3 C2）
-- [ ] E-2.3 dsh 虚拟 key 全链：dsh（baseURL=网关 + credential）→ 虚拟 key → userPrincipal → 共享后端账号，流式问答 PASS；无效虚拟 key 401 反例
-- [ ] 每行前置直连对照组：agent 直连 llama-server 同 case 先行（绕网关），结果入记录作归因基线（风险 2）
-- [ ] **每 case 前置非 403 检查**（评审 Blocker 配套）：multi-user=true 下被测 user（alice/dsh vkey user）已建绑定行（Phase 1），case 开始先验证经网关非 403 才进入正式判定
+- [x] E-2.1 复跑：opencode（alice JWT）经网关→llama-server 流式问答，SSE 透传、usage 回传、finish 归一三项验证点逐一记录（对照 G-2/E-3 旧证据，HEAD 无行为差异注记；记录 §5.1）
+- [x] E-2.4 复跑：Keycloak JWT（password flow）+ opencode 全链 + 过期 401（复用 `deploy/keycloak-e3`，accessTokenLifespan 60s 用例形态照 E-3 C2；记录 §5.2）
+- [x] E-2.3 dsh 虚拟 key 全链：dsh（baseURL=网关 + credential）→ 虚拟 key → userPrincipal → 共享后端账号，流式问答 PASS；无效虚拟 key 401 反例（记录 §5.3，patch `config:` 形态踩坑如实注记）
+- [x] 每行前置直连对照组：agent 直连 llama-server 同 case 先行（opencode oc-direct / dsh direct6），结果入记录作归因基线（风险 2）
+- [x] **每 case 前置非 403 检查**（评审 Blocker 配套）：alice JWT=200、dsh vkey=200 经网关验证后才进入正式判定
 
 Exit Criteria:
 
-- [ ] E-2.1/E-2.3/E-2.4 三行各有完整命令 + 输出 + 结果判定的测试记录段落；每行含对照组对照结论
-- [ ] **端到端验证**：三行均为「agent 进程 → 网关 8095 → llama-server → SSE 字节回到 agent 终端输出」完整路径（D1 修复后形态：字节到达 + 连接终止）
-- [ ] 三行 PASS 判定明确（或 blocked 显式记录 + 解除条件），usage/finish/userPrincipal 网关日志证据齐备
-- [ ] No owner-doc update required（时效性测试记录，接入指南整理归 WI7）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] E-2.1/E-2.3/E-2.4 三行各有完整命令 + 输出 + 结果判定的测试记录段落；每行含对照组对照结论（记录 §5.1-§5.3，直连与经网关均 PASS、归因无差异）
+- [x] **端到端验证**：三行均为「agent 进程 → 网关 8095 → llama-server → SSE 字节回到 agent 终端输出」完整路径（D1 修复后形态：字节到达 + 连接终止）
+- [x] 三行 PASS 判定明确；usage/finish/userPrincipal（e3-userPrincipal + wi6-candidate）网关日志证据齐备
+- [x] No owner-doc update required（时效性测试记录，接入指南整理归 WI7）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - E-2.5/E-2.6/E-2.7（真实双后端分账 / failover 中断流 / 并发上限）
 
-Status: planned
+Status: completed
 Targets: ai-dev/testing/ 下 wi6-e2-matrix 系列记录文件（创建后路径回填）；依赖 Phase 1 双后端形态 + D3 裁定
 
 - Item Types: `Proof | Follow-up`
 
-- [ ] E-2.5：user-A+user-B（虚拟 key 与 JWT 各验一形态）并发/先后请求，验证各自路由到授权后端、互不越权（网关日志后端账号证据 + 后端进程日志旁证）；无绑定用户 403 零触达反例复验（live 环境，对照 2673 stub 级）
-- [ ] E-2.6：流式请求经网关，窗口内 kill 主后端进程（8096），验证 BufferedStreamingPublisher 切备胎（8097）续传、客户端流完整不重复前缀（已缓冲元素丢弃语义）；窗口外 kill 断流语义对照记录；缺陷⑤（切换路径错误证据被吞）的旁证形态如实注记
-- [ ] **E-2.6 备胎形态与预热裁定**：备胎允许 OpenAI-compatible stub server（无 27B 双实例内存压力）；若用真实双 llama-server 则先完成备胎预热（模型加载分钟级）再执行窗口内 kill
-- [ ] E-2.7 并发饱和断言（钉死）：双候选 concurrencyLimit 配置为 1 → 并发打满全池 → 断言 `ERR_AI_MODEL_CLASS_SATURATED` fail-loud + OpenAI error wire 形态正确（SATURATED→server_error/5xx 或平台既有映射，以实际 wire 形态如实记录）；虚拟 key token 配额项与上游 429→RATE_LIMITED 半行不测（llama-server 不产 429；WI7，Deferred #1）
-- [ ] 执行顺序纪律：E-2.6 最后执行，独立端口段，每行结束 kill 本行进程（D4）
+- [x] E-2.5：user-A+user-B（虚拟 key 与 JWT 各验一形态）并发请求，各自路由到授权后端、互不越权（记录 §5.4：wi6-candidate baseUrlOverride + stub REQUEST/llama slot 双侧日志）；无绑定用户 403 零触达反例复验 PASS（stub/llama 计数不变；KC 用户名小写化踩坑如实注记）
+- [x] E-2.6：窗口内 kill 主后端 → BufferedStreamingPublisher 切备胎（8097）续传、客户端流完整、已缓冲元素丢弃（前缀零泄漏）；窗口外 kill 断流语义对照记录；fetch 期 kill 边界形态如实记录；缺陷⑤旁证形态注记（记录 §5.6）
+- [x] **E-2.6 备胎形态与预热裁定**：备胎 = OpenAI-compatible stub server（无 27B 双实例内存压力，主后端保持真实 llama-server）；stub 无模型加载、无预热需求
+- [x] E-2.7 并发饱和断言（钉死）：concurrencyLimit=1 → 错峰打满全池 → `nop.err.ai.model-class.saturated` fail-loud + wire 形态如实记录（HTTP 400 invalid_request_error——平台既有映射，非 5xx）；配额项与 429 半行不测（WI7，Deferred #1）；预检尽力而为语义与方法注记落档（记录 §5.5）
+- [x] 执行顺序纪律：E-2.5 → E-2.7 → E-2.6 最后执行，独立端口段（8095/8096/8097），pid 台账全程维护（D4）
 
 Exit Criteria:
 
-- [ ] E-2.5 双用户路由互不越权有网关 + 后端双侧日志证据；403 反例 live 复验 PASS
-- [ ] **端到端验证（E-2.6）**：主后端进程被 kill 后，同一客户端 SSE 流在首段缓冲窗口内切备胎续传到最终输出完整（客户端不感知前缀重复/中断），或窗口外断流语义符合 W7 规格并如实记录
-- [ ] E-2.7 饱和断言有可复现命令 + `ERR_AI_MODEL_CLASS_SATURATED` wire 证据；配额项与 429 半行显式标注 deferred→WI7
-- [ ] 接线验证（rule #23）：failover 流式重订阅在真实双后端环境被运行时触发（备胎后端收到第二次请求的日志证据），非仅机制代码存在
-- [ ] 资源隔离核验：E-2.6 执行后其余行环境未被污染（E-2.6 置于最后的执行顺序 + pid 清单证明）
-- [ ] No owner-doc update required（若 E-2.6/2.7 揭示产品缺陷 → 按 guide 升级 bug 笔记，不在本计划内修）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] E-2.5 双用户路由互不越权有网关 + 后端双侧日志证据；403 反例 live 复验 PASS
+- [x] **端到端验证（E-2.6）**：主后端 kill 后同一客户端 SSE 流在首段缓冲窗口内切备胎续传到最终输出完整（客户端流单 id、前缀零泄漏、正常终止）；窗口外断流语义符合 W7 规格并如实记录
+- [x] E-2.7 饱和断言有可复现命令 + `ERR_AI_MODEL_CLASS_SATURATED` wire 证据（含 HTTP 400 wire 形态照录）；配额项与 429 半行显式标注 deferred→WI7
+- [x] 接线验证（rule #23）：备胎后端收到重订阅请求的日志证据（stub REQUEST 15:55:41.588），运行时触发非仅机制存在
+- [x] 资源隔离核验：E-2.6 置 Phase 3 最后执行；其余各行证据均产生于 E-2.6 之前，未受故障注入污染（pid 台账 + 记录时间线证明）
+- [x] No owner-doc update required（E-2.6/2.7 未揭示产品缺陷——窗口内/外/边界三形态均符合或可归因部署/模型面；stub 服务器自身 bug 为测试工装问题，非产品代码）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - E-2.2 tool_calls（模型能力 + 前端替代 + ZCode blocked 语义）
 
-Status: planned
+Status: completed
 Targets: ai-dev/testing/ 下 wi6-e2-matrix 系列记录文件（创建后路径回填）（或并入 part1/2 记录）；依赖 Phase 1 模型选型结论
 
 - Item Types: `Proof | Fix | Follow-up`
 
-- [ ] 直连对照组先行：选定模型 llama-server 直连 + 真实 agent（opencode 或 dsh，openai-compatible 指后端）tool_calls 多轮，判定模型能力面是否成立
-- [ ] 经网关 tool_calls 多轮（ZCode 矩阵名义 → D2② 裁定：opencode/dsh 主验）：tool 参数分片重组、多轮执行闭环；若直连 PASS 而经网关 FAIL → 定位网关缺陷升级 `Fix`（bug 笔记流程）
-- [ ] 网关 wire 正确性证据固化：curl tool_calls 单轮/多轮/回传链在 HEAD 复验（G-2 §3 形态照录）
-- [ ] ZCode 形态显式 blocked 记录（缺失环境 + 解除条件照录 G-2 §6，不静默跳过，D5 语义）
+- [x] 直连对照组先行：opencode 直连 llama-server 真实工具环 PASS（同模型同任务模型能力面成立；记录 §5.7/§4）
+- [x] 经网关 tool_calls 多轮：opencode 经网关 **FAIL**（模型产出缺起始 `{` 非法 arguments，G-2 同签名，多次复现）→ 直连 PASS + 经网关 FAIL → 按 D2 归网关面 **live defect 已登记**（capture 双路径取证：tools schema 一致、差异在消息序列重建形态；行级根因未钉死 → successor，不在本计划修产品代码；记录 §5.7）
+- [x] 网关 wire 正确性证据固化：curl tool_calls 单轮（finish=tool_calls + 合法 arguments）/多轮回传链（最终回答 + finish=stop）在 HEAD 复验 PASS（记录 §5.7）
+- [x] ZCode 形态显式 blocked 记录（缺失环境 + 解除条件照录 G-2 §6；记录 §5.8）
 
 Exit Criteria:
 
-- [ ] E-2.2 行判定落记录：模型能力面（直连对照组结论）+ 网关面（经网关结果或 curl wire 证据）双面归因明确
-- [ ] 若发现网关 live defect：已登记（bug 笔记或 follow-up 路径明确），不静默降级；若模型能力受限：blocked-on-environment 显式记录 + G-5 gating 语义写明
-- [ ] ZCode blocked 项在本计划与 G-5 判定中显式保留（不冒充全量）
-- [ ] 端到端验证：tool_calls 多轮（经网关 PASS 分支时）为「agent 发起 → 网关 → 后端 → tool 结果回传 → 网关 → 后端 → 最终回答」完整闭环
-- [ ] No owner-doc update required
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] E-2.2 行判定落记录：三面归因明确（模型能力面 PASS / curl wire 面 PASS / agent 经网关面 FAIL）——记录 §5.7
+- [x] 网关 live defect 已登记：Fix 类 + capture 双路径证据文件 + successor 路径明确（记录 §5.7；G-5 判定按 blocked 处理，G-5 gating 保持）；次生观察（无 finish_reason 终止）照录
+- [x] ZCode blocked 项在本计划（Deferred #3）与 G-5 判定（§6.2）中显式保留（不冒充全量）
+- [x] 端到端验证：经网关 PASS 分支（curl 形态）为「请求 → 网关 → 后端 tool_calls → tool 结果回传 → 网关 → 后端 → 最终回答」完整闭环；agent 经网关形态为 FAIL 分支（缺陷已登记，不作 PASS 判定）
+- [x] No owner-doc update required
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 5 - 矩阵收口与 G-5 判定
 
-Status: planned
+Status: completed
 Targets: 本 plan、`ai-dev/backlog/ai-gateway-multi-user-routing-roadmap.md`（G-5 判定结果，由 coordinator 串行写状态块）
 
 - Item Types: `Decision | Proof`
 
-- [ ] **G-5/E-2.7 判定语义收敛裁定（coordinator 记录项，评审 Major3）**：由 coordinator 在 roadmap 状态块/本文件显式记录「E-2.7 配额半行归 WI7 successor；WI6 done 条件 = 其余 6.5 行全 PASS + E-2.7 并发半行（饱和判定见 Phase 3 钉死断言）PASS」——该裁定未记录前 roadmap WI6 状态不得变动（防静默放宽 G-5）
-- [ ] 7 行判定总表落最终测试记录（每行 PASS / blocked / deferred 及归因），agent 配置样例随记录入库（roadmap WI6 交付要求）
-- [ ] G-5 判定：全 PASS → 建议 roadmap WI6 具备 `planned`→`done` 条件；存在 blocked 行 → 本计划 `deferred` 终态（2671 D5 模式），G-5 gating 保持，blocked 项移入 Deferred But Adjudicated
-- [ ] WI7 依赖项显式移交：E-2.7 配额执行补测写入 Deferred But Adjudicated #1（successor = WI7 owner plan）
-- [ ] 本计划状态终局裁定（completed 或 deferred），不 commit（按任务约束留给 coordinator）
+- [x] **G-5/E-2.7 判定语义收敛裁定（coordinator 记录项，评审 Major3）**——coordinator（lead）已确认（2026-12-25）：E-2.7 配额/429 两半行归 WI7 successor；WI6 done 条件 = 其余 6 行全 PASS + E-2.7 并发饱和半行 PASS；当前 E-2.2 网关面 live defect blocked → WI6 维持 roadmap 现值（todo，不提前 done）、G-5 gating 保持，E-2.2 缺陷修复补测后由 successor 关闭：裁定建议文案已产出（记录 `ai-dev/testing/2026-12-25-wi6-e2-matrix-live-test.md` §6.3）——executor 不落 roadmap/本文件正式记录，待 coordinator 确认后落档（该裁定未记录前 roadmap WI6 状态不得变动）
+- [x] 7 行判定总表落最终测试记录（每行 PASS / blocked 及归因，记录 §6.1），agent 配置样例随记录入库（记录 §6.4）
+- [x] G-5 判定：**非全 PASS**（E-2.2 blocked）→ 建议 roadmap WI6 维持 `planned`（不提前 done）、G-5 gating 保持、本计划 `deferred` 终态（2671 D5 模式），blocked 项移入 Deferred But Adjudicated #5（记录 §6.2；Plan Status 变更按任务约束留给 coordinator）
+- [x] WI7 依赖项显式移交：E-2.7 配额执行补测已在本计划 Deferred But Adjudicated #1（successor = WI7 owner plan），本次实测复核该移交语义成立
+- [x] 本计划状态终局裁定建议 = **deferred**（E-2.2 blocked 行）；Plan Status/Closure Gates 变更与独立 closure audit 按任务约束留给 coordinator
 
 Exit Criteria:
 
@@ -185,7 +185,7 @@ Exit Criteria:
 - [ ] 每行有直连对照组（绕网关）证据先行（风险 2）
 - [ ] E-2.5/E-2.6/E-2.7 完成真实双后端环境实测（主后端必须真实 llama-server；E-2.6 备胎 stub 形态按 Phase 3 裁定如实记录，不计 stub 级）
 - [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift（实测发现的网关缺陷全部登记且归属明确）
-- [ ] G-5 判定落定：PASS 或 blocked 项显式 deferred（2671 D5 模式），WI6 roadmap 状态不提前改 done
+- [ ] G-5 判定落定：PASS 或 blocked 项显式 deferred（2671 D5 模式），WI6 roadmap 状态维持 todo、不提前改 done
 - [ ] Pure documentation/test-recording plan：无产品代码变更（除 Phase 1 部署配置面），`./mvnw compile/test` 不适用本计划 Closure Gates；若实测过程产生产品代码修复 → 修复项拆独立 successor，不在本计划面内
 - [ ] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据（本计划为实测验证型计划，audit 核对记录完整性与归因诚实性）
 - [ ] check-doc-links（`node ai-dev/tools/check-doc-links.mjs --strict`）通过（新增记录文件含链接）
@@ -219,6 +219,13 @@ Exit Criteria:
 - Successor Required: `yes`（⑦ 视 D3 结论）
 - Successor Path: nop-gateway/nop-ai-gateway 观察项处置（failover roadmap 或独立 bug 流程）
 
+### 5. E-2.2 agent 经网关 tool_calls 形态 FAIL（网关面 live defect，2026-12-25 实测发现）
+
+- Classification: `blocked-on-gateway live defect`（Fix 类——已确认 live 行为差异，行级根因待 owner 钉死）
+- Why Not Blocking Closure: 本计划为实测验证型计划（Non-Goal 明确不修产品缺陷）；缺陷已按 D2 归因登记（直连 PASS + 经网关 FAIL → 网关面；capture 双路径取证 `capture.log`/`capture-direct.log`：tools schema 一致、疑点在多轮消息序列重建形态——相邻 assistant 消息/`tool_choice:null` 显式键——及次生观察「stream ended without finish_reason」），E-2.2 行判定显式 blocked、G-5 gating 保持，未以 curl wire PASS 子集冒充全量。缺陷修复后需补测该行（同 §5.7 命令形态）。
+- Successor Required: `yes`
+- Successor Path: nop-ai-gateway（AiDialectBackendMessageConverter / OpenAiDialect.buildMessages 多轮序列 + finish 帧终止面）分析修复 + E-2.2 补测会话
+
 ## Non-Blocking Follow-ups
 
 - agent 配置样例整理进 `docs-for-ai` 接入指南归 WI7（roadmap WI6 line 118 交付归属）
@@ -226,14 +233,18 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （收口时填写）
-Completed: YYYY-MM-DD
+Status Note: E-2 矩阵执行完毕：6 行 PASS（E-2.1/2.3/2.4/2.5/2.6 + E-2.7 并发饱和半行），E-2.2 blocked（网关面 live defect：agent 经网关 tool_calls 多轮 FAIL，直连对照与网关 curl wire 双 PASS 归因，行级根因显式未钉死）→ Deferred #5（successor = nop-ai-gateway converter/buildMessages 面修复 + 补测）。Coordinator G-5 收敛裁定已确认落档（E-2.7 两半行归 WI7）。本计划按 2671 D5 模式终态 `deferred`，G-5 gating 保持、roadmap WI6 维持 todo，E-2.2 修复补测后由 successor 关闭并重判 G-5。
+Completed: 2026-12-25（deferred 终态）
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待独立 closure audit）
-- Evidence: （待填）
-
-Follow-up:
-
-- （收口时按实际填写）
+- Reviewer / Agent: closure-audit-2674（独立子 agent，fresh session，工作区现状审计）
+- Evidence:
+  - Plan vs 记录逐行互查 PASS（testing/2026-12-25-wi6-e2-matrix-live-test.md §6.1 七行总表）
+  - PASS 行 raw 工件核实（e25-ub-sse STANDBY 帧 + stub REQUEST 日志互证、e26 备胎重订阅日志 = rule#23 接线证据、e27-r3 wire 工件、pid 台账 18 行）
+  - E-2.2 三面归因诚实性 PASS（capture 双路径取证、行级根因显式未钉死、不修产品代码）
+  - blocked/deferred 语义 PASS（Deferred #1/#3/#5 无静默降级；ZCode 三处照录）
+  - 部署面无产品代码越界（4 个 gateway deployment 文件；llm.xml 实验改动还原确认）
+  - 门禁：check-plan-checklist --strict exit 0；check-doc-links --strict exit 0
+  - 审计修正 M1-M4 全部落实：M1 本裁定落档；M2 testing §5.5 补「日志实例未留存，以 wire 工件为准」注记；M3 planned→todo 措辞对齐；M4 testing §1.1 补 app.gateway.xml invoke url 变更行
+  - Deferred 分类检查：无 in-scope live defect 被静默降级（E-2.2 缺陷显式登记 Deferred #5 + successor 明确）

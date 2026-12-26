@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- plan 2674 WI6 Phase 1 Decision D3（观察项⑦部署面裁定，不修产品缺省值）：
+         ai-gateway-defaults.beans.xml 的 nopFailoverCircuitBreaker 用 ThresholdBreaker
+         无参构造（缺省 failureThreshold=3 / cooldownMs=60s / probeTimeoutMs=90s），
+         单次上游失败序列即 OPEN 整池，直接威胁 E-2.5/E-2.6 多后端实测设计。
+         部署面覆盖：constructor-args 注入实测形态阈值——
+           failureThreshold=100000（实测矩阵期间不因故障注入 OPEN 整池），
+           cooldownMs=5000（若 OPEN 也快速进 HALF_OPEN probe 自愈），
+           probeTimeoutMs=90000（缺省不变）。
+         产品缺省值不改；重启网关进程仍为兜底纪律（D4）。
+         运行时验证：网关启动日志 nop.bean.override:id=nopFailoverCircuitBreaker。 -->
+    <bean id="nopFailoverCircuitBreaker"
+          class="io.nop.ai.core.reliability.ThresholdBreaker"
+          ioc:allow-override="true">
+        <constructor-arg index="0">
+            <value>100000</value>
+        </constructor-arg>
+        <constructor-arg index="1">
+            <value>5000</value>
+        </constructor-arg>
+        <constructor-arg index="2">
+            <value>90000</value>
+        </constructor-arg>
+    </bean>
+
+    <!-- plan 2674 WI6：deployment-only 证据拦截器（wi4-e3 先例形态）——把 failover
+         sinkCandidate 下沉的候选事实（accountKey 尾 4 位/baseUrl 覆盖/attempt）落日志。
+         挂载于 app.gateway.xml 拦截器链 failover 之后。 -->
+    <bean id="wi6CandidateLogInterceptor"
+          class="io.nop.spring.gateway.wi6.Wi6CandidateLogInterceptor"
+          ioc:type="io.nop.gateway.core.interceptor.IGatewayInterceptor"/>
+
+</beans>
