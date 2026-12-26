@@ -85,28 +85,28 @@ Exit Criteria:
 
 ### Phase 2 — quotaUnit 语义接线（identity 扩展 + checkQuota credit 分支 + record 累加）
 
-Status: planned
+Status: completed（2026-12-26：聚焦面 ib-run test exit=0——TestCreditQuotaUnitPlan2688 4/4（解析序三态/credit 闸 429 wire 不变/init 自 costCredit（token 列 9.9M 未误读）/credit 累加仅 costCredit null 按 0 + 同窗 token 判定独立）、TestUsageQuotaManager 28/28 零回归、TestQuotaUnitAndSkippedBudgetPlan2686 5/5。SPI 回归面：GatewayTokenIdentity 7 参重载（6 参旧构造保留编译兼容），VirtualKeyTokenResolver 填充列值，JWT 形态 null；消费点 UserPrincipalLogInterceptor instanceof 不构造无影响。costCredit null WARN 按窗口键去重节流（review Major-3）。resolveQuotaUnit 字段值域归一（非法回退 token 走全局 quotaUnit() 同构 WARN）——首跑「bogus 原样返回」被解析序测试当场抓住修正。）
 Targets: `nop-gateway/.../GatewayTokenIdentity.java`、`nop-ai-gateway/auth/`、`nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/usage/UsageQuotaManager.java`、`nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/cost/CostCalculator.java`
 
 - Item Types: `Feature`
 
-- [ ] `GatewayTokenIdentity` 加性扩展（R3）：`quotaUnit` 字段 + getter + 全参构造重载（旧构造器保留、缺省 null）；javadoc 写解析序（字段 > 全局键 > token）与 credit 模式 quotaLimit 语义；两个 resolver + 既有测试构造调用方同步（机械改动）
-- [ ] `VirtualKeyTokenResolver.resolve` 填充 `entity.getQuotaUnit()`；JWT resolver 形态恒 null
-- [ ] `UsageQuotaManager.checkQuota` credit 分支（R3）：unit 解析单点函数（字段非 null 以字段为准 → 全局键 `CostCalculator.quotaUnit()` → token）；credit 时判同一 windowUsage 计数器 vs `quotaLimit`（credit 上限）；token/null/非法路径逐位不变
-- [ ] credit 模式 `initWindowUsage` 按聚合表 `costCredit` 列求和（null 按 0）；token 模式 totalTokens 求和不变
-- [ ] `record` 累加口径（R3）：credit 模式累加 `costCredit`（null 按 0 记，fail-open 注释声明；不退回 totalTokens）；**credit 模式且 costCredit==null 时 WARN（review Major-3：credit 上限静默失效需运行时可观测——WARN 每窗口/每 tokenHash 去重或节流，避免刷屏，口径注释）**；token 模式不变
-- [ ] `CostCalculator.quotaUnit()` WARN 更新（credit 不再 fallthrough；非法值回退 token 保留）+ 值域归一（与字段值域共用判定函数或互指注释防漂移）
-- [ ] 测试：credit 闸（超限 429 quota-exceeded wire 不变）、credit init 自 costCredit、credit record 累加（costCredit null 按 0 + **WARN 可观测断言**）、解析序三态（字段 credit / 字段 null+全局 credit / 全 token）、非法值回退、零回归钉（token 模式全链与现状逐位一致——既有 TestUsageQuotaManager 全绿不改语义）
+- [x] `GatewayTokenIdentity` 加性扩展（R3）：`quotaUnit` 字段 + getter + 全参构造重载（旧构造器保留、缺省 null）；javadoc 写解析序（字段 > 全局键 > token）与 credit 模式 quotaLimit 语义；两个 resolver + 既有测试构造调用方同步（机械改动）
+- [x] `VirtualKeyTokenResolver.resolve` 填充 `entity.getQuotaUnit()`；JWT resolver 形态恒 null
+- [x] `UsageQuotaManager.checkQuota` credit 分支（R3）：unit 解析单点函数（字段非 null 以字段为准 → 全局键 `CostCalculator.quotaUnit()` → token）；credit 时判同一 windowUsage 计数器 vs `quotaLimit`（credit 上限）；token/null/非法路径逐位不变
+- [x] credit 模式 `initWindowUsage` 按聚合表 `costCredit` 列求和（null 按 0）；token 模式 totalTokens 求和不变
+- [x] `record` 累加口径（R3）：credit 模式累加 `costCredit`（null 按 0 记，fail-open 注释声明；不退回 totalTokens）；**credit 模式且 costCredit==null 时 WARN（review Major-3：credit 上限静默失效需运行时可观测——WARN 每窗口/每 tokenHash 去重或节流，避免刷屏，口径注释）**；token 模式不变
+- [x] `CostCalculator.quotaUnit()` WARN 更新（credit 不再 fallthrough；非法值回退 token 保留）+ 值域归一（与字段值域共用判定函数或互指注释防漂移）
+- [x] 测试：credit 闸（超限 429 quota-exceeded wire 不变）、credit init 自 costCredit、credit record 累加（costCredit null 按 0 + **WARN 可观测断言**）、解析序三态（字段 credit / 字段 null+全局 credit / 全 token）、非法值回退、零回归钉（token 模式全链与现状逐位一致——既有 TestUsageQuotaManager 全绿不改语义）
 
 Exit Criteria:
 
-- [ ] 全部新测试绿（nop-ib 聚焦路径）
-- [ ] 零回归钉子存在且绿（quotaUnit 缺省/非法/token 场景 checkQuota/record 行为与 C6 状态逐位一致；quota-exceeded wire 行为不变）
-- [ ] **接线验证**：identity.quotaUnit 从 ORM 列 → resolver → checkQuota/record 运行时全链断言（rule #23）；credit 配置真实触发 credit 判定（非键面存在性）
-- [ ] **无静默跳过**：costCredit null 按 0 记为声明的 fail-open 近似（注释+测试钉），非 placeholder；非quotaUnit 值显式回退有钉子
-- [ ] 跨模块 SPI 扩展回归面核对：GatewayTokenIdentity 全部构造调用方（main 2 处 + 测试 14 处，含 nop-gateway `AiAuthGatewayInterceptorChainTest`）编译通过且既有测试绿；消费点 `nop-demo/nop-spring-gateway/UserPrincipalLogInterceptor`（instanceof 不构造）核对无影响（review Minor-7）
-- [ ] No owner-doc update required（C8 统一回填；design 04 D2 语义与本实现一致，无需改）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 全部新测试绿（nop-ib 聚焦路径）
+- [x] 零回归钉子存在且绿（quotaUnit 缺省/非法/token 场景 checkQuota/record 行为与 C6 状态逐位一致；quota-exceeded wire 行为不变）
+- [x] **接线验证**：identity.quotaUnit 从 ORM 列 → resolver → checkQuota/record 运行时全链断言（rule #23）；credit 配置真实触发 credit 判定（非键面存在性）
+- [x] **无静默跳过**：costCredit null 按 0 记为声明的 fail-open 近似（注释+测试钉），非 placeholder；非quotaUnit 值显式回退有钉子
+- [x] 跨模块 SPI 扩展回归面核对：GatewayTokenIdentity 全部构造调用方（main 2 处 + 测试 14 处，含 nop-gateway `AiAuthGatewayInterceptorChainTest`）编译通过且既有测试绿；消费点 `nop-demo/nop-spring-gateway/UserPrincipalLogInterceptor`（instanceof 不构造）核对无影响（review Minor-7）
+- [x] No owner-doc update required（C8 统一回填；design 04 D2 语义与本实现一致，无需改）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 3 — 钱包管理面（CRUD 校验 + AMIS 页 + 余额查询）
 

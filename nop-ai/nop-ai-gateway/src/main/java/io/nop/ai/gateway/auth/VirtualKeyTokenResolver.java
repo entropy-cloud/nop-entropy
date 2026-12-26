@@ -87,7 +87,9 @@ public class VirtualKeyTokenResolver implements IGatewayTokenResolver {
                 expireTime == null ? null : expireTime.getTime(),
                 entity.getScope(), entity.getQuotaLimit(),
                 // D1b（plan 2675 WI7）：虚拟 key 形态 tokenHash 取库值（同算法 SHA-256 hex）
-                entity.getTokenHash());
+                entity.getTokenHash(),
+                // plan 2688 C7 R3：quotaUnit 字段填充（null = 回退全局键）
+                entity.getQuotaUnit());
     }
 
     private static NopException rejectTokenInvalid() {

@@ -25,6 +25,7 @@ public class GatewayTokenIdentity {
     private final String scope;
     private final Long quotaLimit;
     private final String tokenHash;
+    private final String quotaUnit;
 
     /**
      * @param userId     用户身份，非空（空身份按失败处理，不产生匿名用户）
@@ -46,12 +47,27 @@ public class GatewayTokenIdentity {
      */
     public GatewayTokenIdentity(String userId, List<String> roles, Long expireTime,
                                 String scope, Long quotaLimit, String tokenHash) {
+        this(userId, roles, expireTime, scope, quotaLimit, tokenHash, null);
+    }
+
+    /**
+     * plan 2688 C7 R3 全参构造（quotaUnit 加性扩展）：旧构造器保留编译兼容（quotaUnit
+     * 缺省 null）。解析序（javadoc 契约）：字段非 null 以字段为准 → null 回退全局键
+     * {@code nop.ai.gateway.cost.quota-unit} → token。credit 模式下 {@code quotaLimit}
+     * 语义 = credit 上限（窗口计数器累加 costCredit，非 token 数）。
+     *
+     * @param quotaUnit 配额计量单位（token/credit；null = 回退全局键；非法值执行侧回退 token）
+     */
+    public GatewayTokenIdentity(String userId, List<String> roles, Long expireTime,
+                                String scope, Long quotaLimit, String tokenHash,
+                                String quotaUnit) {
         this.userId = userId;
         this.roles = roles == null ? List.of() : List.copyOf(roles);
         this.expireTime = expireTime;
         this.scope = scope;
         this.quotaLimit = quotaLimit;
         this.tokenHash = tokenHash;
+        this.quotaUnit = quotaUnit;
     }
 
     public String getUserId() {
@@ -79,6 +95,14 @@ public class GatewayTokenIdentity {
      */
     public String getTokenHash() {
         return tokenHash;
+    }
+
+    /**
+     * plan 2688 C7 R3：配额计量单位（token/credit；null = 回退全局键）。
+     * credit 模式下 {@link #getQuotaLimit()} 语义 = credit 上限。
+     */
+    public String getQuotaUnit() {
+        return quotaUnit;
     }
 
     @Override

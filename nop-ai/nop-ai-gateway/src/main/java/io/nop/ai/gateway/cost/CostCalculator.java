@@ -261,8 +261,8 @@ public final class CostCalculator {
             return "token";
         }
         if ("credit".equals(v)) {
-            LOG.warn("nop.ai.gateway.cost.quota-unit=credit:credit-quota-window-not-in-c5,"
-                    + "fallthrough=token-gate (C7)");
+            // plan 2688 C7：credit 现已真实执行（UsageQuotaManager credit 分支），
+            // 不再 fallthrough WARN（2685/C5 时期的 WARN 声明随之失效移除）
             return "credit";
         }
         LOG.warn("nop.ai.gateway.cost-invalid-quota-unit:v={},fallback=token", v);

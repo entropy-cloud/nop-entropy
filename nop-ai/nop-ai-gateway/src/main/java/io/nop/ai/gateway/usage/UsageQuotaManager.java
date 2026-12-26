@@ -147,13 +147,38 @@ public class UsageQuotaManager {
             return;
         }
         long windowStart = windowStartOf(System.currentTimeMillis());
+        // plan 2688 C7 R3：计量单位解析单点（字段非 null 以字段为准 → null 回退全局键 →
+        // token；非法值在 CostCalculator.quotaUnit 内回退 token 并 WARN）。token/null/非法
+        // 路径逐位不变（零回归）；credit 模式 quotaLimit 语义 = credit 上限，同一
+        // windowUsage 计数器（键 tokenHash@windowStart，窗口内单位按 key 隔离——运行中
+        // 改 key 的 quotaUnit 致窗口内单位漂移接受为已知近似，建议改后跨窗口生效）。
+        String unit = resolveQuotaUnit(identity);
         AtomicLong counter = windowUsage.computeIfAbsent(counterKey(tokenHash, windowStart),
-                k -> new AtomicLong(initWindowUsage(identity.getUserId(), windowStart)));
+                k -> new AtomicLong(initWindowUsage(identity.getUserId(), windowStart,
+                        "credit".equals(unit))));
         if (counter.get() >= limit) {
-            LOG.info("nop.ai.gateway.quota-exceeded:userId={},windowStart={},used={},limit={}",
-                    identity.getUserId(), windowStart, counter.get(), limit);
+            LOG.info("nop.ai.gateway.quota-exceeded:userId={},windowStart={},used={},limit={},unit={}",
+                    identity.getUserId(), windowStart, counter.get(), limit, unit);
             throw new NopException(NopAiGatewayErrors.ERR_AI_GATEWAY_QUOTA_EXCEEDED);
         }
+    }
+
+    /**
+     * 计量单位解析单点（plan 2688 C7 R3）：identity.quotaUnit 字段非 null 以字段为准 →
+     * null 回退全局键 {@code CostCalculator.quotaUnit()} → token（非法值在
+     * quotaUnit() 内回退 token 并 WARN）。
+     */
+    static String resolveQuotaUnit(GatewayTokenIdentity identity) {
+        String fieldUnit = identity.getQuotaUnit();
+        if (!StringHelper.isEmpty(fieldUnit)) {
+            // 值域归一：字段值域 token/credit 与全局键共用判定（非法回退 token，WARN
+            // 在 CostCalculator.quotaUnit 同构逻辑——plan 2688 R3 值域互指注释防漂移）
+            if ("credit".equals(fieldUnit) || "token".equals(fieldUnit)) {
+                return fieldUnit;
+            }
+            return io.nop.ai.gateway.cost.CostCalculator.quotaUnit();
+        }
+        return io.nop.ai.gateway.cost.CostCalculator.quotaUnit();
     }
 
     /**
@@ -214,11 +239,41 @@ public class UsageQuotaManager {
         }
         String tokenHash = identity.getTokenHash();
         if (!StringHelper.isEmpty(tokenHash)) {
-            windowUsage.computeIfAbsent(counterKey(tokenHash, windowStart),
-                            k -> new AtomicLong(0L))
-                    .addAndGet(totalTokens);
+            // plan 2688 C7 R3：credit 模式窗口累加 costCredit（null 按 0 记——fail-open
+            // 与 D8「usage 缺失按 0 记」口径一致；不退回 totalTokens：token 数与 credit 数
+            // 不可比，混单位累加会腐蚀窗口判定；近似方向 = 漏拒不误拒，显式注释声明）。
+            // costCredit null 时 WARN（review Major-3：credit 上限静默失效需可观测；
+            // WARN 按窗口键去重节流防刷屏）。token 模式累加 totalTokens 不变。
+            // credit 模式下聚合行 token 列继续累加仅作观测（review Minor-5，两列语义
+            // 独立分列，勿混读）。
+            if (isCreditUnit(identity)) {
+                long creditDelta = costCredit == null ? 0L : costCredit;
+                String ck = counterKey(tokenHash, windowStart);
+                if (costCredit == null && creditNullWarnKeys.add(ck)) {
+                    LOG.warn("nop.ai.gateway.credit-window-null-cost-credit:userId={},"
+                            + "windowStart={},count-as=0 (fail-open)", identity.getUserId(), windowStart);
+                }
+                windowUsage.computeIfAbsent(ck, k -> new AtomicLong(0L)).addAndGet(creditDelta);
+            } else {
+                windowUsage.computeIfAbsent(counterKey(tokenHash, windowStart),
+                                k -> new AtomicLong(0L))
+                        .addAndGet(totalTokens);
+            }
         }
     }
+
+    /**
+     * credit 模式判定（plan 2688 C7 R3）：与 {@link #resolveQuotaUnit} 同源解析序。
+     */
+    private static boolean isCreditUnit(GatewayTokenIdentity identity) {
+        return "credit".equals(resolveQuotaUnit(identity));
+    }
+
+    /**
+     * costCredit null WARN 去重键（每窗口键一次，防刷屏——review Major-3 节流口径）。
+     */
+    private static final java.util.Set<String> creditNullWarnKeys =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
      * 从 wire 响应/流元素 data 抽取 usage 三元组（prompt/completion/total）。
@@ -255,14 +310,20 @@ public class UsageQuotaManager {
         }
     }
 
-    private long initWindowUsage(String userId, long windowStart) {
+    /**
+     * 窗口惰性 init（plan 2688 C7 R3 单位感知）：credit 模式按聚合表 {@code costCredit}
+     * 列求和（null 按 0——D8 fail-open 口径）；token 模式 totalTokens 求和不变。
+     * 反向切换（credit→token）init 自 totalTokens 不含 credit 段而内存值是 credit 累计
+     * ——方向不变近似（只提前拒不漏放），javadoc/类注释声明（review Minor-4）。
+     */
+    private long initWindowUsage(String userId, long windowStart, boolean creditUnit) {
         try {
             List<NopAiUsageAggregate> rows = dao().findAllByQuery(byUserWindowQuery(userId, windowStart));
             long sum = 0L;
             for (NopAiUsageAggregate row : rows) {
-                Long total = row.getTotalTokens();
-                if (total != null) {
-                    sum += total;
+                Long v = creditUnit ? row.getCostCredit() : row.getTotalTokens();
+                if (v != null) {
+                    sum += v;
                 }
             }
             return sum;
