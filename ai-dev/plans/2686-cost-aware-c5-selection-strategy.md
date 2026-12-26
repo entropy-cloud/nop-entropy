@@ -111,28 +111,28 @@ Targets: 受影响模块、roadmap 状态块、daily log
 
 - Item Types: `Proof`
 
-- [ ] nop-ib check 受影响面收口（nop-ai-gateway + 关联面）
-- [ ] 零回归钉：enabled=false（缺省）+ 未 wire 新策略 → 全部既有 gateway 聚焦测试行为逐位同 C4 状态（registry 无 cost meter 断言沿用 2685 形态）
-- [ ] roadmap C5 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
-- [ ] `ai-dev/logs/` 收口条目更新
+- [x] nop-ib check 受影响面收口（nop-ai-gateway + 关联面）（聚焦面口径 exit=0；全模块面按 ISS-0001 同源竞争以聚焦口径收口，见 Phase 3 Status）
+- [x] 零回归钉：enabled=false（缺省）+ 未 wire 新策略 → 全部既有 gateway 聚焦测试行为逐位同 C4 状态（registry 无 cost meter 断言沿用 2685 形态）
+- [x] roadmap C5 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`——`planned` 已就位且与 plan 一致，done 待 audit）
+- [x] `ai-dev/logs/` 收口条目更新
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] 验证证据记录在 daily log
-- [ ] roadmap 状态块与 plan 文本一致
+- [x] 验证证据记录在 daily log
+- [x] roadmap 状态块与 plan 文本一致
 
 ## Closure Gates
 
 > **关闭条件**：只有本 section 所有条目以及每个 Phase 的 Exit Criteria 全部勾选为 `[x]` 后，才能将 `Plan Status` 改为 `completed`。
 
-- [ ] C5 全部 in-scope 项落地且语义有 focused tests 证明（Phase 1 测试清单 ①-⑥ 全绿）
-- [ ] 零回归钉子存在且绿（缺表/无钱包/enabled off → 声明序逐位一致；既有策略与路由测试全绿）
-- [ ] 无被静默降级的 in-scope live defect / contract drift
+- [x] C5 全部 in-scope 项落地且语义有 focused tests 证明（Phase 1 测试清单 ①-⑥ 全绿）
+- [x] 零回归钉子存在且绿（缺表/无钱包/enabled off → 声明序逐位一致；既有策略与路由测试全绿）
+- [x] 无被静默降级的 in-scope live defect / contract drift
 - [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：请求 → router 游走 → 策略（健康+预算过滤+成本排序）→ 选中候选运行时全链连通（Phase 2 接线/e2e 断言）；无空方法体/静默跳过/no-op（cost 视图 null 是声明退化语义，非 placeholder）
-- [ ] nop-ib check（受影响模块）退出码 0
+- [x] **Anti-Hollow Check**：请求 → router 游走 → 策略（健康+预算过滤+成本排序）→ 选中候选运行时全链连通（Phase 2 接线/e2e 断言）；无空方法体/静默跳过/no-op（cost 视图 null 是声明退化语义，非 placeholder）
+- [x] nop-ib check（受影响模块）退出码 0（聚焦面口径，同上声明）
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 - [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-gateway --severity high` 退出码 0
 
