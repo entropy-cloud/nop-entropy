@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<!--
+[Cost-aware 定价配置面（plan 2682 Phase 1，设计 D1/D3/D10，
+ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md）]
+
+默认配置文件路径：/nop/ai/pricing/_default.pricing.xml（opt-in：无文件 = 无定价视图 = 零回归直通）。
+通过 llm.register-model.xml 的 xdsl-loader fileType="pricing.xml" 注册，可经
+ResourceComponentManager.loadComponentModel 加载，并随平台模型缓存 check-changed
+机制自动热更新（与 model-class.xml 同机制，无独立刷新通道）。
+
+定价层级：provider 级缺省价 + (provider, model) 覆盖价（与 llm.xdef 账号层级语义同构）。
+缺表直通语义（D1）：配置中未命中的 (provider, model) = 该候选无成本视图，
+不参与成本排序，行为等同现状，不 fail——计价缺失不构成不可用。
+
+时段 slot 节点定义复用同目录 pricing-slot.xdef（xdef:ref，同 xdef 内不允许重复 xdef:name）。
+时段 slot 语义（D3）：有序 list，请求时点命中决定成本倍率；区间含 begin 不含 end；
+days 缺省 = 全周；无命中 slot = multiplier 1.0。时区由调用方按
+nop.ai.gateway.cost.timezone 配置键折算后传入（D10）。
+
+字段语义：
+@name / @provider / @model   定价键；provider 必填，model 覆盖 provider 缺省
+@inputPrice / @outputPrice   每千 token（或 priceUnit 指定计价单位）输入/输出单价，必填
+@priceUnit                   可选计价单位名（缺省由消费方约定，本 xdef 只承载字符串）
+@begin / @end                HH:mm 时段区间（含 begin 不含 end），必填
+@days                        可选 csv 星期（如 Mon,Tue），缺省全周
+@multiplier                  该时段成本倍率（double，缺省 1.0）。xdef 只做结构校验，
+                             不做数值范围约束；负值等语义校验由 Phase 2 解析 helper
+                             加载时 fail-fast 统一兜底
+-->
+<aiPricing x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+           xmlns:xdef="/nop/schema/xdef.xdef"
+           xdef:name="AiPricingConfig" xdef:bean-package="io.nop.ai.core.model"
+>
+
+    <!--
+    [provider 级缺省价]
+
+    @provider 名引用 llm.xdef 的 provider 声明；未配置 model 级覆盖时整 provider 生效
+    -->
+    <providers xdef:body-type="list">
+        <provider name="!string" xdef:name="AiPricingProviderModel"
+                  inputPrice="!double" outputPrice="!double"
+                  priceUnit="string"
+        >
+
+            <!--
+            [时段倍率表（有序）]
+
+            @begin/@end  HH:mm 区间（含 begin 不含 end）
+            @days        可选 csv 星期，缺省全周
+            @multiplier  时段成本倍率
+            -->
+            <slots xdef:body-type="list">
+                <slot xdef:ref="pricing-slot.xdef"/>
+            </slots>
+
+        </provider>
+    </providers>
+
+    <!--
+    [(provider, model) 级覆盖价，字段与 provider 级同构，覆盖优先]
+    -->
+    <models xdef:body-type="list">
+        <model provider="!string" model="!string" xdef:name="AiPricingModelModel"
+               inputPrice="!double" outputPrice="!double"
+               priceUnit="string"
+        >
+
+            <slots xdef:body-type="list">
+                <slot xdef:ref="pricing-slot.xdef"/>
+            </slots>
+
+        </model>
+    </models>
+
+</aiPricing>

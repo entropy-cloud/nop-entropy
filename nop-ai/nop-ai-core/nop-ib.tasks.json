@@ -1,0 +1,23 @@
+[
+  {
+    "name": "nop-ai-core-precompile",
+    "trigger": "before-compile",
+    "inputs": [
+      "precompile/*.xgen",
+      "../../nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/ai/ai-pricing.xdef",
+      "../../nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/ai/pricing-slot.xdef"
+    ],
+    "outputs": [
+      "src/main/java/io/nop/ai/core/model/**"
+    ],
+    "exec": {
+      "type": "java",
+      "mainClass": "io.nop.codegen.task.CodeGenTask",
+      "arguments": [
+        ".",
+        "precompile"
+      ],
+      "classpathScope": "test"
+    }
+  }
+]

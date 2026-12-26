@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<!--
+[Cost-aware 计价时段 slot（plan 2682 Phase 1，设计 D3）]
+
+被 ai-pricing.xdef 的 provider 级与 model 级 slots 复用（xdef:ref，先例
+orm.xdef → entity.xdef / record-file.xdef → record-simple-field.xdef）。
+单独成文件是因为同一 xdef 文件内不允许重复 xdef:name（同节点类型被两处引用）。
+
+@begin/@end  HH:mm 时段区间（含 begin 不含 end），必填
+@days        可选 csv 星期（如 Mon,Tue），缺省全周
+@multiplier  该时段成本倍率（double，缺省 1.0）。xdef 只做结构校验，不做数值范围
+             约束；负值等语义校验由 Phase 2 解析 helper 加载时 fail-fast 统一兜底
+-->
+<slot x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+      xmlns:xdef="/nop/schema/xdef.xdef"
+      begin="!string" end="!string"
+      xdef:name="AiPricingSlotModel" xdef:bean-package="io.nop.ai.core.model"
+      days="csv-set"
+      multiplier="double"
+/>
+

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+合法 pricing.xml 测试 fixture（plan 2682 Phase 1）：
+provider 级缺省价 + slot 倍率；model 级覆盖价 + 带 days 的 slot。
+-->
+<aiPricing x:schema="/nop/schema/ai/ai-pricing.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <providers>
+        <provider name="test-provider" inputPrice="1.0" outputPrice="2.0" priceUnit="usd/1k-token">
+            <slots>
+                <slot begin="00:00" end="08:00" multiplier="0.5"/>
+            </slots>
+        </provider>
+    </providers>
+
+    <models>
+        <model provider="test-provider" model="test-model" inputPrice="3.0" outputPrice="4.0">
+            <slots>
+                <slot begin="22:00" end="23:00" days="Mon,Tue" multiplier="0.8"/>
+            </slots>
+        </model>
+    </models>
+
+</aiPricing>

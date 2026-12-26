@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+非法结构测试 fixture（plan 2682 Phase 1）：provider 缺必填属性 inputPrice，
+经 ai-pricing.xdef 校验必须失败且错误信息可读（指明缺失属性）。
+-->
+<aiPricing x:schema="/nop/schema/ai/ai-pricing.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <providers>
+        <provider name="bad-provider" outputPrice="2.0"/>
+    </providers>
+
+</aiPricing>
