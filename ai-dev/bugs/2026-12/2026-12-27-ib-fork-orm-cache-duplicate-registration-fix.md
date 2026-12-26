@@ -30,3 +30,4 @@ nop-ib junit fork 中（一个 JVM 跑多个测试类、且测试类手工 `new 
 
 - `nop-commons` `TestGlobalCacheRegistry`：register 替换+旧 clear、unregister 配对删除、unregisterAll 清条目不动内容（3 用例）。
 - 端到端验证：`ib-run test -pl :nop-ai-service --class TestNopAiBizModelEntityCrud,TestAiModelCredentialResolver` 修复前 22 例连锁红 → 修复后 exit=0；`-pl :nop-ai-service` 全模块 59/59（修复前 46 用例红 22）；gateway 聚焦面（TestUsageQuotaManager 28 / TestUsageQuotaChainE2E / TestCostAwareStreamingChainE2E / TestQuotaWalletManager）exit=0。
+- 后续清理（2026-12-27，commit 4339b06093）：框架修复根治后，7 处 `clearStaleOrmCache` 反射补丁（TestUsageQuotaManager/TestUsageQuotaChainE2E/TestCreditQuotaUnitPlan2688/TestQuotaWalletManager/TestCostAwareStreamingChainE2E/TestPrecheckWalletGatePlan2685/TestNopAiGatewayTokenGenerateAndReport）全部移除，7 类聚焦测试 exit=0 证明框架修复独立充分——反射补丁不再是必需的防御。

@@ -24,6 +24,7 @@ links:
 
 - 修复：`GlobalCacheRegistry` 重复注册改「替换 + WARN + 旧 cache clear」（原 dup 即抛致 init 级联）+ 新增 `unregisterAll()`；`NopIbTestEnvResetter.resetBefore` reinitialize 前显式清注册条目（仅测试重置路径）。Bug 笔记：`ai-dev/bugs/2026-12/2026-12-27-ib-fork-orm-cache-duplicate-registration-fix.md`。
 - 验证：`ib-run test -pl :nop-ai-service --class TestNopAiBizModelEntityCrud,TestAiModelCredentialResolver` 修复前 22 例连锁红 → exit=0；`-pl :nop-ai-service` 全模块 59/59（修复前 46 用例红 22）；nop-commons `TestGlobalCacheRegistry` 3 用例新语义钉；gateway 聚焦面（TestUsageQuotaManager 28 / TestUsageQuotaChainE2E / TestCostAwareStreamingChainE2E / TestQuotaWalletManager）exit=0。
+- 补充清理（2026-12-27，commit 4339b06093）：各测试类 7 处 clearStaleOrmCache 反射自保补丁全部移除，聚焦测试全绿证明框架修复独立充分（上层不再需要绕过）。
 - 遗留（watch-only）：`SessionFactoryImpl.close()` 对半初始化 bean 的 NPE 为二次烟（dup 消除后不再触发），未单独修；同型 makeCacheEntry+register 模式（data-auth-cache 等）受益于 register 语义修复，未逐一回归。
 
 ## 分诊备注（2026-12-26，coordinator）
