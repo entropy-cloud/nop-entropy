@@ -36,7 +36,7 @@ public class OpenAiGatewayErrorResponseMapper implements IGatewayErrorResponseMa
         }
         // plan 2675 WI7 D2：配额预检专用码分支（不经 ErrorClassification/status 启发式，
         // 同 2673 预检形态）——429 + insufficient_quota/insufficient_quota 固定 wire。
-        if (isQuotaExceeded(error)) {
+        if (isInsufficientQuotaWire(error)) {
             return OpenAiErrorWire.toWireResponse(ErrorClassification.QUOTA_EXCEEDED,
                     io.nop.ai.gateway.failover.FailoverConstants.HTTP_TOO_MANY_REQUESTS,
                     quotaMessage(defaultResponse, error), null);
@@ -63,12 +63,26 @@ public class OpenAiGatewayErrorResponseMapper implements IGatewayErrorResponseMa
      * 出口（OpenAiStreamFallbackErrorWire）复用同一判定。
      */
     public static boolean isQuotaExceeded(Throwable error) {
+        return isInsufficientQuotaWire(error);
+    }
+
+    /**
+     * plan 2685 C4：insufficient-quota wire 判定扩两码（语义命名裁定）——
+     * {@code nop.err.ai.gateway.quota-exceeded}（token 配额闸，plan 2675）与
+     * {@code nop.err.ai.gateway.credit-exceeded}（钱包信用闸，plan 2685）同出
+     * {@code 429 + type/code=insufficient_quota} wire（设计 D4 同 wire 形态裁定）。
+     * public static：流式首字节前 fallback 出口（OpenAiStreamFallbackErrorWire）复用
+     * 同一判定（零额外改动）。
+     */
+    public static boolean isInsufficientQuotaWire(Throwable error) {
         Throwable cause = error;
         while (cause != null) {
-            if (cause instanceof NopException
-                    && NopAiGatewayErrors.ERR_AI_GATEWAY_QUOTA_EXCEEDED.getErrorCode()
-                    .equals(((NopException) cause).getCode())) {
-                return true;
+            if (cause instanceof NopException) {
+                String code = ((NopException) cause).getCode();
+                if (NopAiGatewayErrors.ERR_AI_GATEWAY_QUOTA_EXCEEDED.getErrorCode().equals(code)
+                        || NopAiGatewayErrors.ERR_AI_GATEWAY_CREDIT_EXCEEDED.getErrorCode().equals(code)) {
+                    return true;
+                }
             }
             cause = cause.getCause() == cause ? null : cause.getCause();
         }

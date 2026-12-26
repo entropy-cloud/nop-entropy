@@ -96,4 +96,12 @@ public interface NopAiGatewayErrors {
      */
     ErrorCode ERR_AI_GATEWAY_QUOTA_EXCEEDED = define(429, "nop.err.ai.gateway.quota-exceeded",
             "Insufficient quota for this API key: window usage reached the configured limit");
+
+    /**
+     * plan 2685 C4（D4 双闸）：钱包闸预检拒绝（creditUsed + 预估 credit &gt; creditLimit，
+     * day/month 任一周期超限）→ 与 quota-exceeded 同款 429 wire
+     * （{@code type/code=insufficient_quota}，mapper 两出口复用）。
+     */
+    ErrorCode ERR_AI_GATEWAY_CREDIT_EXCEEDED = define(429, "nop.err.ai.gateway.credit-exceeded",
+            "Insufficient credit for this user: wallet usage would exceed the credit limit");
 }

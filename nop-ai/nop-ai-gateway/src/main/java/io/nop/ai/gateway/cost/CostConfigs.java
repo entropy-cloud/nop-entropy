@@ -26,4 +26,23 @@ public interface CostConfigs {
      */
     IConfigReference<String> CFG_AI_GATEWAY_COST_TIMEZONE =
             varRef(s_loc, "nop.ai.gateway.cost.timezone", String.class, null);
+
+    /**
+     * D5.1 预估输入 token 折算比：1 token ≈ 多少字符（messages 序列化后字符数 / 本值，
+     * ceil）。缺省 4。
+     */
+    IConfigReference<Integer> CFG_AI_GATEWAY_COST_ESTIMATE_CHARS_PER_TOKEN =
+            varRef(s_loc, "nop.ai.gateway.cost.estimate-chars-per-token", Integer.class, 4);
+
+    /**
+     * D5.1 预估输出 token 常数（选择粗判只需覆盖「明显不够付」）。缺省 1024。
+     */
+    IConfigReference<Integer> CFG_AI_GATEWAY_COST_ESTIMATE_OUTPUT_TOKENS =
+            varRef(s_loc, "nop.ai.gateway.cost.estimate-output-tokens", Integer.class, 1024);
+
+    /**
+     * 成本维度总开关（D10：缺省 false = 钱包闸不拦 + cost 指标全不打，逐位同现状零回归）。
+     */
+    IConfigReference<Boolean> CFG_AI_GATEWAY_COST_ENABLED =
+            varRef(s_loc, "nop.ai.gateway.cost.enabled", Boolean.class, false);
 }

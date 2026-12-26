@@ -1,6 +1,8 @@
 package io.nop.ai.gateway.cost;
 
 import io.nop.ai.core.model.AiPricingSlotModel;
+import io.nop.ai.core.model.ModelClassCandidate;
+import io.nop.api.core.config.AppConfig;
 import io.nop.ai.core.service.PricingConfigHelper;
 import io.nop.commons.util.StringHelper;
 import org.slf4j.Logger;
@@ -123,5 +125,91 @@ public final class CostCalculator {
      */
     public static double slotMultiplierOf(List<AiPricingSlotModel> slots, LocalDateTime time) {
         return PricingConfigHelper.resolveSlotMultiplier(slots, time);
+    }
+
+    // ===== plan 2685 C4 Phase 1：D5.1 预估成本粗判（钱包闸输入，单点函数）=====
+
+    /**
+     * 预估成本粗判（设计 D5.1，钱包闸输入；单点函数——预检与将来 C5 复用）：
+     * {@code estInTokens = ceil(messagesJsonLen / chars-per-token)}（messages 序列化后
+     * 字符数口径，JsonTool 紧凑序列化——gateway 内普遍先例）；
+     * {@code estOutTokens = estimate-output-tokens}（常数，粗判只需覆盖「明显不够付」）。
+     *
+     * <p><b>保守最大价裁定（review F3）</b>：逐候选<b>完整计算</b> estCredit（该候选自身
+     * inputPrice/outputPrice/slot 倍率，slot 时点 = 当前时刻 + 配置时区）取 max——
+     * 不采用「分别取最大单价」的错误口径。</p>
+     *
+     * <p><b>显式裁定（不吞异常/不静默）</b>：messages 非 List（入口 dialect 形态异常）、
+     * 序列化失败、chars-per-token 配置非法（≤0 回退缺省 4，WARN）→ 该候选估价按 0 输入
+     * tokens 处理（仅剩输出常数成本，保守方向仍拒绝明显不够付）；全部候选缺价格表 →
+     * 返回 <b>null</b> = 无成本视图 = 钱包闸直通（D1 口径一致）。</p>
+     *
+     * @param messages 入口请求 messages（OpenAI 入口 List&lt;Map&gt; 形态）
+     * @return 预估 credit（多候选保守 max）；无任何候选命中价格表 → null
+     */
+    public static Long estimateMaxCredit(Object messages, List<ModelClassCandidate> candidates) {
+        if (candidates == null || candidates.isEmpty()) {
+            return null;
+        }
+        long estInTokens = estimateInputTokens(messages);
+        long estOutTokens = estimateOutputTokens();
+        Long max = null;
+        LocalDateTime now = LocalDateTime.now(costTimeZone());
+        for (ModelClassCandidate candidate : candidates) {
+            PricingConfigHelper.ResolvedPricing pricing = PricingConfigHelper
+                    .resolvePricing(candidate.getProvider(), candidate.getModel());
+            if (pricing == null) {
+                continue; // 缺表候选不拦（D1 直通）
+            }
+            double multiplier = PricingConfigHelper.resolveSlotMultiplier(pricing.getSlots(), now);
+            double credit = (estInTokens * pricing.getInputPrice()
+                    + estOutTokens * pricing.getOutputPrice())
+                    / TOKENS_PER_UNIT * multiplier * costScale();
+            long rounded = Math.round(credit);
+            if (max == null || rounded > max) {
+                max = rounded;
+            }
+        }
+        return max;
+    }
+
+    static long estimateInputTokens(Object messages) {
+        if (messages == null) {
+            return 0L;
+        }
+        int charsPerToken = charsPerToken();
+        String json;
+        try {
+            json = io.nop.core.lang.json.JsonTool.serialize(messages, false);
+        } catch (Exception e) {
+            // 序列化失败显式裁定：按 0 输入 tokens 粗判（仅剩输出常数成本，保守方向
+            // 仍拒绝明显不够付），不吞异常上抛打断预检快路径
+            LOG.warn("nop.ai.gateway.cost-estimate-serialize-failed", e);
+            return 0L;
+        }
+        long len = json == null ? 0L : json.length();
+        return (len + charsPerToken - 1) / charsPerToken; // ceil
+    }
+
+    private static int charsPerToken() {
+        Integer v = AppConfig.getConfigProvider()
+                .getConfigValue(CostConfigs.CFG_AI_GATEWAY_COST_ESTIMATE_CHARS_PER_TOKEN.getName(),
+                        CostConfigs.CFG_AI_GATEWAY_COST_ESTIMATE_CHARS_PER_TOKEN.getDefaultValue());
+        if (v == null || v <= 0) {
+            LOG.warn("nop.ai.gateway.cost-invalid-chars-per-token:v={},fallback=4", v);
+            return 4;
+        }
+        return v;
+    }
+
+    private static long estimateOutputTokens() {
+        Integer v = AppConfig.getConfigProvider()
+                .getConfigValue(CostConfigs.CFG_AI_GATEWAY_COST_ESTIMATE_OUTPUT_TOKENS.getName(),
+                        CostConfigs.CFG_AI_GATEWAY_COST_ESTIMATE_OUTPUT_TOKENS.getDefaultValue());
+        if (v == null || v <= 0) {
+            LOG.warn("nop.ai.gateway.cost-invalid-estimate-output-tokens:v={},fallback=1024", v);
+            return 1024L;
+        }
+        return v;
     }
 }

@@ -49,23 +49,23 @@
 
 ### Phase 1 — 错误码、wire 复用与预估粗判
 
-Status: planned
+Status: completed（2026-12-26：TestCostEstimatePlan2685 8/8 PASS + TestQuotaErrorWirePlan2675 4/4 PASS（既有 quota wire 零回归）——ib-run test 聚焦路径 exit=0。估算期望值基裁定：以「JsonTool 同源序列化真实字符数 L」为 ground truth 独立算术推导（envelope 含 role/content 键，L > content 长度），公式逐项钉死。）
 Targets: `NopAiGatewayErrors`、`OpenAiGatewayErrorResponseMapper`、`CostConfigs`、预估函数
 
 - Item Types: `Feature`
 
-- [ ] `ERR_AI_GATEWAY_CREDIT_EXCEEDED = define(429, "nop.err.ai.gateway.credit-exceeded", ...)`（英文描述，ARG_USER_ID param 先例）
-- [ ] wire 判定扩两码（命名按语义裁定并注释；流式出口 `OpenAiStreamFallbackErrorWire` 复用确认零改动）
-- [ ] `CostConfigs` 增 `estimate-chars-per-token`（缺省 4）/ `estimate-output-tokens`（缺省 1024）；预估函数单点化（输入 messages + candidates + model，输出 estCredit 或 null；保守最大单价裁定 + 字符数口径注释）
-- [ ] 测试：错误码 wire 两出口（credit-exceeded → 429 insufficient_quota 同形态）、预估公式（含 ceil、缺表 null、多候选保守价）
+- [x] `ERR_AI_GATEWAY_CREDIT_EXCEEDED = define(429, "nop.err.ai.gateway.credit-exceeded", ...)`（英文描述，ARG_USER_ID param 先例）
+- [x] wire 判定扩两码（命名按语义裁定并注释；流式出口 `OpenAiStreamFallbackErrorWire` 复用确认零改动）
+- [x] `CostConfigs` 增 `estimate-chars-per-token`（缺省 4）/ `estimate-output-tokens`（缺省 1024）；预估函数单点化（输入 messages + candidates + model，输出 estCredit 或 null；保守最大单价裁定 + 字符数口径注释）
+- [x] 测试：错误码 wire 两出口（credit-exceeded → 429 insufficient_quota 同形态）、预估公式（含 ceil、缺表 null、多候选保守价）
 
 Exit Criteria:
 
-- [ ] 新测试全绿（nop-ib 聚焦路径）
-- [ ] 既有 quota wire 测试零回归（quota-exceeded wire 行为不变）
-- [ ] **无静默跳过**：预估输入异常（messages 非 List 等）显式裁定（回退 0 粗判或直通，注释声明），不吞异常
-- [ ] No owner-doc update required（C8 统一回填）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 新测试全绿（nop-ib 聚焦路径）
+- [x] 既有 quota wire 测试零回归（quota-exceeded wire 行为不变）
+- [x] **无静默跳过**：预估输入异常（messages 非 List 等）显式裁定（回退 0 粗判或直通，注释声明），不吞异常
+- [x] No owner-doc update required（C8 统一回填）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 — 钱包闸串联与指标族
 

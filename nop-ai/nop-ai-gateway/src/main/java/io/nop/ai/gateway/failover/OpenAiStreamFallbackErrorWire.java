@@ -44,7 +44,7 @@ public final class OpenAiStreamFallbackErrorWire {
     public static ApiResponse<?> mapPreFirstByteError(Throwable error, IGatewayContext context) {
         // plan 2675 WI7 D2：配额预检专用码分支（不经 ErrorClassification 启发式，同 mapper
         // 非流式出口）——429 + insufficient_quota/insufficient_quota 固定 wire。
-        if (OpenAiGatewayErrorResponseMapper.isQuotaExceeded(error)) {
+        if (OpenAiGatewayErrorResponseMapper.isInsufficientQuotaWire(error)) {
             return OpenAiErrorWire.toWireResponse(ErrorClassification.QUOTA_EXCEEDED,
                     HTTP_TOO_MANY_REQUESTS,
                     error != null && error.getMessage() != null && !error.getMessage().isEmpty()
