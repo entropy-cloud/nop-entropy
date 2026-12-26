@@ -96,12 +96,13 @@ Exit Criteria:
 
 ### Phase 3 — 回归验证与 roadmap 推进
 
-Status: planned
+Status: in progress（2026-12-26：聚焦面收口证据齐备——dao 6/6、gateway wallet 8/8 + usage 28/28 + IoC 5/5、roadmap C3 已为 `planned`（与 plan 文本一致）；全模块 check 受共享 fork 系统性问题阻断：orm-interceptor-cache / data-auth-cache duplicate-registration 连锁波及 actuator/cli/auth-service/task-app 等本 plan 未触碰模块（job-117，compile 全绿 success=true），叠加同工作树其他 agent 并行未提交改动（nop-code/*、vfs-index 等），无法归因亦无法在本 plan 内修复——升级 coordinator 处理；roadmap C3 → `done` 待独立 closure audit。）
+
 Targets: 受影响模块、roadmap 状态块、daily log
 
 - Item Types: `Proof`
 
-- [ ] nop-ib check 受影响面收口（nop-ai-dao/api/meta/web + gateway）
+- [ ] nop-ib check 受影响面收口（nop-ai-dao/api/meta/web + gateway）（聚焦面绿、全模块面被共享 fork 系统性问题阻断——见 Phase 3 Status）
 - [ ] roadmap C3 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
 - [ ] `ai-dev/logs/` 收口条目更新
 
