@@ -77,6 +77,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFLICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -392,13 +393,15 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testViewHandlersAreNotDdlSqlCreatorBackedAndStayTransitional() {
+    void testViewHandlersAreDdlSqlCreatorBackedAfterWi15Phase3() {
         for (String type : List.of(ChangeTypes.CREATE_VIEW, ChangeTypes.DROP_VIEW)) {
             DdlRendering rendering = engine.getHandlerRegistry().get(type).getDdlRendering();
             assertTrue(rendering.isApplicable(), type);
-            assertTrue(rendering.isTransitional(),
-                    type + ": ddl.xlib has no view tag, so it must stay in the WI15 ratchet");
-            assertNotNull(rendering.getTargetTag(), type);
+            // WI15 plan 2677 Phase 3: the view shell DDL is rendered through the
+            // nop-orm input-model entries (xlib CreateView/DropView tags)
+            assertFalse(rendering.isTransitional(),
+                    type + ": the view shell is xlib-rendered after WI15 Phase 3");
+            assertNull(rendering.getTargetTag(), type);
         }
     }
 

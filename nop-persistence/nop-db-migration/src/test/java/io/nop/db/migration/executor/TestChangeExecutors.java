@@ -516,8 +516,12 @@ public class TestChangeExecutors {
         change.setRemark("table comment");
 
         List<String> mysqlStatements = executor.buildCreateTableStatements(change, DialectManager.instance().getDialect("mysql"));
-        assertTrue(mysqlStatements.size() == 1 && mysqlStatements.get(0).contains("COMMENT 'table comment'"),
-            "mysql supports the inline table COMMENT clause");
+        // WI15 Phase 3: the table remark goes through the AddComment template,
+        // whose mysql override is the separate ALTER TABLE ... COMMENT statement
+        assertEquals(2, mysqlStatements.size(),
+            "mysql emits the remark as a separate ALTER TABLE COMMENT statement");
+        assertTrue(mysqlStatements.get(1).contains("COMMENT 'table comment'"),
+            "mysql comment statement shape: " + mysqlStatements.get(1));
 
         for (String dialectName : new String[]{"postgresql", "oracle", "h2"}) {
             List<String> statements = executor.buildCreateTableStatements(change, DialectManager.instance().getDialect(dialectName));
@@ -543,7 +547,7 @@ public class TestChangeExecutors {
 
         List<String> postgres = executor.buildAlterColumnSqls(change, DialectManager.instance().getDialect("postgresql"));
         assertEquals(2, postgres.size(), "postgres splits type and nullability into two statements: " + postgres);
-        assertTrue(postgres.get(0).contains("ALTER COLUMN name TYPE VARCHAR(100)"), postgres.get(0));
+        assertTrue(postgres.get(0).contains("alter column name type VARCHAR(100)"), postgres.get(0));
         assertTrue(postgres.get(1).contains("SET NOT NULL"), postgres.get(1));
 
         List<String> h2 = executor.buildAlterColumnSqls(change, dialect);
@@ -552,15 +556,20 @@ public class TestChangeExecutors {
             "h2 uses SET DATA TYPE, not the PostgreSQL-only TYPE keyword: " + h2.get(0));
 
         String mysql = String.join(";", executor.buildAlterColumnSqls(change, DialectManager.instance().getDialect("mysql")));
-        assertTrue(mysql.contains("MODIFY COLUMN name VARCHAR(100) NOT NULL"),
+        // identifiers go through dialect.normalizeColumnName (xlib single dialect fact),
+        // so the assertion is case-insensitive on names
+        assertTrue(mysql.toLowerCase().replaceAll(" +", " ")
+                        .contains("modify column name varchar(100) not null"),
             "mysql uses MODIFY COLUMN with the full definition: " + mysql);
 
         String oracle = String.join(";", executor.buildAlterColumnSqls(change, DialectManager.instance().getDialect("oracle")));
-        assertTrue(oracle.contains("MODIFY (name VARCHAR2(100) NOT NULL)"),
+        assertTrue(oracle.toLowerCase().replaceAll(" +", " ")
+                        .contains("modify ( name varchar2(100) not null )"),
             "oracle uses MODIFY (...): " + oracle);
 
         String mssql = String.join(";", executor.buildAlterColumnSqls(change, DialectManager.instance().getDialect("mssql")));
-        assertTrue(mssql.contains("ALTER COLUMN name VARCHAR(100) NOT NULL"),
+        assertTrue(mssql.toLowerCase().replaceAll(" +", " ")
+                        .contains("alter column name varchar(100) not null"),
             "mssql uses ALTER COLUMN with the full definition: " + mssql);
     }
 
@@ -592,7 +601,7 @@ public class TestChangeExecutors {
         change.setTableName("t_drop_idx");
 
         String mysql = executor.buildDropIndexSql(change, DialectManager.instance().getDialect("mysql"));
-        assertTrue(mysql.contains("ON t_drop_idx"), "mysql requires ON table: " + mysql);
+        assertTrue(mysql.contains("on t_drop_idx"), "mysql requires ON table: " + mysql);
 
         for (String dialectName : new String[]{"postgresql", "oracle", "h2", "mssql"}) {
             String sql = executor.buildDropIndexSql(change, DialectManager.instance().getDialect(dialectName));
@@ -614,11 +623,11 @@ public class TestChangeExecutors {
         change.setColumns(java.util.Collections.singletonList(col));
 
         String oracle = executor.buildAddColumnSql(change, col, DialectManager.instance().getDialect("oracle"));
-        assertTrue(oracle.contains(" ADD (") && !oracle.contains("ADD COLUMN"),
+        assertTrue(oracle.contains("add (") && !oracle.toLowerCase().contains("add column"),
             "oracle does not accept the ADD COLUMN keyword: " + oracle);
 
         String h2 = executor.buildAddColumnSql(change, col, dialect);
-        assertTrue(h2.contains(" ADD COLUMN "), "h2 uses ADD COLUMN: " + h2);
+        assertTrue(h2.contains(" add ") && h2.contains("VARCHAR(100)"), "h2 add column shape: " + h2);
     }
 
     // ---- table-level constraints regression ----
@@ -664,11 +673,16 @@ public class TestChangeExecutors {
         change.setForeignKey(fk);
 
         String sql = executor.buildCreateTableSql(change, dialect);
-        assertTrue(sql.contains("PRIMARY KEY (id, tenant)"),
+        assertTrue(sql.toLowerCase().contains("primary key (id,tenant)"),
             "composite primary key must be emitted, but was: " + sql);
-        assertTrue(sql.contains("CONSTRAINT uk_t_constraints_email UNIQUE (email)"), sql);
-        assertTrue(sql.contains("FOREIGN KEY (tenant) REFERENCES t_ref (code)"), sql);
-        assertTrue(sql.contains("ON DELETE CASCADE"), sql);
+        assertTrue(sql.toLowerCase().contains("constraint uk_t_constraints_email unique (email)"), sql);
+        // WI15 Phase 3: the table-level foreign key is emitted as a separate
+        // named ALTER CONSTRAINT statement (xlib AddForeignKey)
+        List<String> statements = executor.buildCreateTableStatements(change, dialect);
+        String fkSql = statements.stream().filter(s -> s.contains("foreign key")).findFirst().orElse("");
+        assertTrue(fkSql.toLowerCase().contains("foreign key (tenant) references"), fkSql);
+        assertTrue(fkSql.toLowerCase().contains("references t_ref (code)"), fkSql);
+        assertTrue(fkSql.contains("ON DELETE CASCADE"), fkSql);
     }
 
     @Test

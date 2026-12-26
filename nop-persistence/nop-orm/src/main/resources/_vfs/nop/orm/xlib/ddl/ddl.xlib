@@ -61,24 +61,33 @@
 <source>
                 <c:unit><![CDATA[CREATE TABLE ${dialect.normalizeTableName(shardTableName ?? table.tableName)}(
  ]]></c:unit>
-                <c:for var="col" items="${table.columns}">
+                <c:for var="col" items="${table.columns}" index="colIndex">
+                    <c:if test="${colIndex > 0}">
+                        <c:unit><![CDATA[,
+ ]]></c:unit>
+                    </c:if>
                     <c:unit><![CDATA[ ${     dialect.normalizeColumnName(col.code)} ]]></c:unit>
                     <thisLib:ColSqlType/>
+                    <thisLib:ColAutoIncrementDef/>
                     <thisLib:DefaultValue/>
                     <thisLib:ColNullDef/>  <!-- oracle要求 default 0 not null这种顺序，缺省值要放到not null的前面-->
                     <thisLib:ColCommentDef/>
-                    <c:unit><![CDATA[,
- ]]></c:unit>
                 </c:for>
-                <thisLib:TableUniqueConstraints/>
+                <thisLib:TableUniqueConstraints hasBody="${table.columns.size() > 0}"/>
                 <c:script>
                     const useTenantPk = table.useTenant and table.getColumnByCode('NOP_TENANT_ID',true) != null and
                     !table.globalUniqueId
                     const tenantPk = useTenantPk ? 'NOP_TENANT_ID,' : ''
                 </c:script>
-                <c:unit><![CDATA[ constraint PK_${shardTableName ?? table.tableName} primary key (${tenantPk}${
-                table.compositePk ? table.idProp.columns.map(col=>dialect.normalizeColumnName(col.code)).join(',') : dialect.normalizeColumnName(table.idProp.code)})
+                <c:if test="${table.idProp.columns.size() > 0}">
+                    <c:if test="${table.columns.size() > 0 or (table.uniqueKeys ?? []).size() > 0}">
+                        <c:unit><![CDATA[,
+ ]]></c:unit>
+                    </c:if>
+                    <c:unit><![CDATA[ constraint PK_${shardTableName ?? table.tableName} primary key (${tenantPk}${
+                    table.compositePk ? table.idProp.columns.map(col=>dialect.normalizeColumnName(col.code)).join(',') : dialect.normalizeColumnName(table.idProp.code)})
 ]]></c:unit>
+                </c:if>
                 <c:unit>)</c:unit><thisLib:TableCollation/>
             </source>
         </CreateTable>
@@ -89,17 +98,24 @@
                         <attr name="shardTableName" type="String" optional="true">
                 <description>plan 2320分片N表展开：显式物理表名。未传(null)时回退模型表名，输出与既有行为一致</description>
             </attr>
+            <attr name="hasBody" type="Boolean" optional="true">
+                <description>WI15 plan 2677 Phase 3：CreateTable 列定义是否已输出（逗号前缀需要）。未传时按 false 处理，输出与既有行为一致</description>
+            </attr>
 <source>
+                <c:script>let ukCount = 0;</c:script>
                 <c:for var="uniqueKey" items="${table.uniqueKeys}">
                     <c:if test="${uniqueKey.constraint}">
+                        <c:script>ukCount = ukCount + 1;</c:script>
+                        <c:if test="${(hasBody ?? false) or ukCount > 1}">
+                            <c:unit><![CDATA[,
+ ]]></c:unit>
+                        </c:if>
                         <thisLib:UniqueKeyColumns uniqueKey="${uniqueKey}" table="${table}" dialect="${dialect}" xpl:return="columns"/>
                         <c:unit><![CDATA[ constraint ${uniqueKey.constraint} unique (${
                         columns.join(',')})]]></c:unit>
 
                         <thisLib:UniqueKeyComment uniqueKey="${uniqueKey}" xpl:return="uniqueComment"/>
                         <c:if test="${uniqueComment}"><![CDATA[    COMMENT ${dialect.getStringLiteral(uniqueComment)}]]></c:if>
-                        <c:unit><![CDATA[,
- ]]></c:unit>
                     </c:if>
                 </c:for>
             </source>
@@ -367,6 +383,7 @@
                 <!-- oracle 不允许add column，只支持add-->
                 <c:unit>alter table ${dialect.normalizeTableName(shardTableName ?? col.ownerEntityModel.tableName)} add ${dialect.normalizeColumnName(col.code)} </c:unit>
                 <thisLib:ColSqlType/>
+                <thisLib:ColAutoIncrementDef/>
                 <thisLib:DefaultValue allNullable="${false}"/>
                 <thisLib:ColNullDef allNullable="${false}"/>
                 <thisLib:ColCommentDef/>
@@ -404,7 +421,7 @@
             </source>
         </ModifyColumn>
 
-        <RenameColumn>
+        <RenameColumn outputMode="text">
             <attr name="tableName" type="String"/>
             <attr name="colName" type="String"/>
             <attr name="newName" type="String"/>
@@ -476,5 +493,126 @@
                 <c:unit><![CDATA[drop index ${dialect.escapeSQLName(index.name)} on ${dialect.normalizeTableName(shardTableName ?? table.tableName)} ]]></c:unit>
             </source>
         </DropIndex>
+
+        <!--
+          WI15 plan 2677 Phase 2（D4）：缺失标签补全。基础文件只定义通用形态；
+          方言差异（OR REPLACE / 内联 COMMENT / CASCADE 等）在 ddl_{dialect}.xlib 表达。
+          H2 基础形态经 TestDdlSqlCreator 实测执行；其余方言标 [未实测]（多库结论纪律，
+          真库矩阵归 WI17），绝不渲染空语句。
+        -->
+
+        <!-- 视图外壳 DDL：视图体必须是已编译/已校验的 SQL 文本参数（EQL 编译归 WI18）。
+             基础形态 CREATE VIEW ... AS <body>。 -->
+        <CreateView outputMode="text">
+            <attr name="view" type="io.nop.orm.ddl.model.DdlViewDef"/>
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <source>
+                <c:unit>create view ${dialect.normalizeTableName(view.viewName)} as ${view.body}</c:unit>
+            </source>
+        </CreateView>
+
+        <!-- 基础形态 DROP VIEW [IF EXISTS]；不支持 IF EXISTS 的方言在 ddl_{dialect}.xlib 覆盖。 -->
+        <DropView outputMode="text">
+            <attr name="viewName" type="String"/>
+            <attr name="ifExists" type="Boolean" optional="true"/>
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <source>
+                <c:unit>drop view ${ifExists ? 'if exists ' : ''}${dialect.normalizeTableName(viewName)}</c:unit>
+            </source>
+        </DropView>
+
+        <!-- 序列 DDL 经 IDialect 序列方法渲染（设计 03 §二 允许面），不手写序列语法；
+             方言未声明 supportSequence 时类型化失败（ERR_SQL_FEATURE_NOT_SUPPORTED），
+             绝不渲染猜测 SQL。 -->
+        <CreateSequence outputMode="text">
+            <attr name="sequence" type="io.nop.orm.ddl.model.DdlSequenceDef"/>
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <source>
+                <c:script>
+                    import io.nop.api.core.exceptions.NopException;
+                    import io.nop.dao.DaoErrors;
+                    if (!dialect.isSupportSequence())
+                        throw new NopException(DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED)
+                            .param(DaoErrors.ARG_SQL_TEXT, "createSequence");
+                    let createSql = dialect.getCreateSequenceSql(dialect.normalizeTableName(sequence.sequenceName),
+                        sequence.startWith ?? 1, sequence.increment ?? 1);
+                </c:script>
+                <c:unit>${createSql}</c:unit>
+            </source>
+        </CreateSequence>
+
+        <DropSequence outputMode="text">
+            <attr name="sequenceName" type="String"/>
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <source>
+                <c:script>
+                    import io.nop.api.core.exceptions.NopException;
+                    import io.nop.dao.DaoErrors;
+                    if (!dialect.isSupportSequence())
+                        throw new NopException(DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED)
+                            .param(DaoErrors.ARG_SQL_TEXT, "dropSequence");
+                    let dropSql = dialect.getDropSequenceSql(dialect.normalizeTableName(sequenceName));
+                </c:script>
+                <c:unit>${dropSql}</c:unit>
+            </source>
+        </DropSequence>
+
+        <!-- 基础形态 ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY ... REFERENCES ...；
+             引用关系用逻辑表名/列名（02 §4.1），渲染时经 normalize*。 -->
+        <AddForeignKey outputMode="text">
+            <attr name="table" type="io.nop.orm.ddl.model.DdlTableDef"/>
+            <attr name="foreignKey" type="io.nop.orm.ddl.model.DdlForeignKeyDef"/>
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <attr name="shardTableName" type="String" optional="true">
+                <description>plan 2320分片N表展开：显式物理表名。未传(null)时回退模型表名，输出与既有行为一致</description>
+            </attr>
+            <source>
+                <c:script>
+                    let tableName = shardTableName ?? table.tableName;
+                    let columns = foreignKey.columnNames.map(col => dialect.normalizeColumnName(col));
+                    let refColumns = foreignKey.refColumnNames.map(col => dialect.normalizeColumnName(col));
+                </c:script>
+                <c:unit><![CDATA[alter table ${dialect.normalizeTableName(tableName)} add constraint ${foreignKey.name} foreign key (${columns.join(',')}) references ${dialect.normalizeTableName(foreignKey.refTableName)} (${refColumns.join(',')})${foreignKey.onDelete ? ' ON DELETE ' + foreignKey.onDelete : ''}${foreignKey.onUpdate ? ' ON UPDATE ' + foreignKey.onUpdate : ''}]]></c:unit>
+            </source>
+        </AddForeignKey>
+
+        <!-- 基础形态 ALTER TABLE ... DROP CONSTRAINT ...；方言差异（CASCADE 等）在
+             ddl_{dialect}.xlib 表达。 -->
+        <DropForeignKey outputMode="text">
+            <attr name="table" type="io.nop.orm.ddl.model.DdlTableDef"/>
+            <attr name="constraintName" type="String"/>
+            <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
+            <attr name="shardTableName" type="String" optional="true">
+                <description>plan 2320分片N表展开：显式物理表名。未传(null)时回退模型表名，输出与既有行为一致</description>
+            </attr>
+            <source>
+                <c:unit><![CDATA[alter table ${dialect.normalizeTableName(shardTableName ?? table.tableName)} drop constraint ${constraintName}]]></c:unit>
+            </source>
+        </DropForeignKey>
+
+        <!-- WI15 plan 2677 Phase 3：自增列子句。基础形态不定义可移植语法，方言在
+             ddl_{dialect}.xlib 覆盖 AutoIncrementClause（取代迁移侧 DdlSyntax 的
+             名字族 autoIncrement 分支）。方言未覆盖时类型化失败，绝不渲染猜测 SQL。 -->
+        <ColAutoIncrementDef outputMode="text">
+            <attr name="col" implicit="true"/>
+            <attr name="dialect" implicit="true"/>
+            <source>
+                <c:if test="${col.autoIncrement}">
+                    <thisLib:AutoIncrementClause/>
+                </c:if>
+            </source>
+        </ColAutoIncrementDef>
+
+        <AutoIncrementClause outputMode="text">
+            <attr name="dialect" implicit="true"/>
+            <source>
+                <c:script>
+                    import io.nop.api.core.exceptions.NopException;
+                    import io.nop.dao.DaoErrors;
+                    throw new NopException(DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED)
+                        .param(DaoErrors.ARG_SQL_TEXT, "autoIncrement");
+                </c:script>
+            </source>
+        </AutoIncrementClause>
     </tags>
 </lib>

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 
 <lib x:schema="/nop/schema/xlib.xdef" x:extends="ddl.xlib" xmlns:x="/nop/schema/xdsl.xdef">
-
+    <tags>
+        <!-- WI15 plan 2677 Phase 3：mariadb 自增列子句（与 mysql 家族一致）。 -->
+        <AutoIncrementClause>
+            <source>
+                <c:unit><![CDATA[ AUTO_INCREMENT]]></c:unit>
+            </source>
+        </AutoIncrementClause>
+    </tags>
 </lib>

@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 
 <lib x:schema="/nop/schema/xlib.xdef" x:extends="ddl.xlib" xmlns:x="/nop/schema/xdsl.xdef">
+    <tags>
+        <!-- WI15 plan 2677 Phase 3：mssql 自增列子句。 -->
+        <AutoIncrementClause>
+            <source>
+                <c:unit><![CDATA[ IDENTITY(1,1)]]></c:unit>
+            </source>
+        </AutoIncrementClause>
 
+        <!-- WI15 plan 2677 Phase 3：mssql 的 DROP INDEX 按索引名单独解析（与迁移
+             侧既有语义一致）。 -->
+        <DropIndex>
+            <source>
+                <c:unit>drop index ${dialect.escapeSQLName(index.name)}</c:unit>
+            </source>
+        </DropIndex>
+
+        <!-- WI15 plan 2677 Phase 3：mssql 改列用 alter column 形态替换整列定义。 -->
+        <ColModifyClause>
+            <source>
+                <c:unit><![CDATA[ alter column ]]></c:unit>
+            </source>
+        </ColModifyClause>
+    </tags>
 </lib>

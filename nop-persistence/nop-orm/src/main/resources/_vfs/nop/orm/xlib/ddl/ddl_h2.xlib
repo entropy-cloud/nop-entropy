@@ -25,5 +25,63 @@
                 <c:unit><![CDATA[ alter column ]]></c:unit>
             </source>
         </ColModifyClause>
+
+        <!-- WI15 plan 2677 Phase 3：H2 自增列子句（与迁移侧既有 AUTO_INCREMENT 语义一致）。 -->
+        <AutoIncrementClause>
+            <source>
+                <c:unit><![CDATA[ AUTO_INCREMENT]]></c:unit>
+            </source>
+        </AutoIncrementClause>
+
+        <!-- WI15 plan 2677 Phase 3：H2 的 DROP INDEX 按索引名单独解析，不接受
+             MySQL 的 ON TABLE 子句（迁移 DropIndex 语义；基础模板是 MySQL 形态）。 -->
+        <DropIndex>
+            <source>
+                <c:unit>drop index ${dialect.escapeSQLName(index.name)}</c:unit>
+            </source>
+        </DropIndex>
+
+        <!-- WI15 plan 2677 Phase 3：H2 的 ALTER COLUMN 不接受「TYPE + SET NOT NULL」
+             链式子句，按变更面拆分多条语句（迁移 alterColumn 语义）。col 为新列
+             状态，oldCol 为旧列状态；仅渲染发生变化的方面。 -->
+        <ModifyColumn outputMode="text">
+            <attr name="col" implicit="true"/>
+            <attr name="oldCol" implicit="true"/>
+            <attr name="dialect" implicit="true"/>
+            <source>
+                <c:script><![CDATA[
+                    let t = dialect.normalizeTableName(shardTableName ?? col.ownerEntityModel.tableName);
+                    let c = dialect.normalizeColumnName(col.code);
+                    let stmts = [];
+                    let typeChanged = col.stdSqlType != oldCol.stdSqlType
+                        or col.precision != oldCol.precision or col.scale != oldCol.scale;
+                    if (typeChanged) {
+                        stmts.add('alter table ' + t + ' alter column ' + c + ' SET DATA TYPE '
+                            + dialect.stdToNativeSqlType(col.stdSqlType, col.precision, col.scale));
+                    }
+                    if (col.mandatory != oldCol.mandatory) {
+                        stmts.add('alter table ' + t + ' alter column ' + c
+                            + (col.mandatory ? ' SET NOT NULL' : ' DROP NOT NULL'));
+                    }
+                    if (col.defaultValue != oldCol.defaultValue and col.defaultValue != null) {
+                        let def = col.defaultValue;
+                        let isFunction = def instanceof String and dialect.getFunction(def) != null;
+                        let literal = isFunction ? def : dialect.getValueLiteral(col.normalizedDefaultValue);
+                        stmts.add('alter table ' + t + ' alter column ' + c + ' SET DEFAULT ' + literal);
+                    }
+                    // WI15 plan 2677 Phase 4 修正（lead 裁定 a）：comment 变更经独立
+                    // COMMENT ON 语句表达（与迁移侧 addComment 独立语句同语义），
+                    // 不再静默丢弃；注释优先级与基础 ColumnComment 一致
+                    // （displayName || comment）。
+                    let newComment = col.displayName || col.comment;
+                    let oldComment = oldCol.displayName || oldCol.comment;
+                    if (newComment != oldComment and newComment != null) {
+                        stmts.add('COMMENT ON COLUMN ' + t + '.' + c + ' IS '
+                            + dialect.getStringLiteral(newComment));
+                    }
+                ]]></c:script>
+                <c:unit>${stmts.join(';\n')}</c:unit>
+            </source>
+        </ModifyColumn>
     </tags>
 </lib>

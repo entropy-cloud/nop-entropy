@@ -526,6 +526,72 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         assertTrue(loadable.contains("h2"), "h2 must be loadable: " + loadable);
     }
 
+    /**
+     * WI15 plan 2677 Phase 3 exit: a full migration chain over exactly the eleven
+     * structural change types executes end to end on H2 through the rewired
+     * xlib-backed handlers, with a correct ledger terminal state.
+     */
+    @Test
+    public void testFullStructuralChainExecutesEndToEndWithLedger() {
+        CreateTableChange createTable = createTable("e2e-ct", "e2e_chain");
+        ColumnDefinition nameCol = new ColumnDefinition();
+        nameCol.setName("name");
+        nameCol.setType(StdSqlType.VARCHAR);
+        nameCol.setSize(50);
+        nameCol.setNullable(true);
+        createTable.setColumns(java.util.Arrays.asList(
+                createTable("seed", "seed_unused").getColumns().get(0), nameCol));
+
+        AddColumnChange addColumn = addColumn("e2e-ac", "e2e_chain", "email");
+        AlterColumnChange alterColumn = new AlterColumnChange();
+        alterColumn.setId("e2e-alt");
+        alterColumn.setType(ChangeTypes.ALTER_COLUMN);
+        alterColumn.setTableName("e2e_chain");
+        alterColumn.setColumnName("name");
+        alterColumn.setNewType(StdSqlType.VARCHAR);
+        alterColumn.setNewSize(100);
+        alterColumn.setNewNullable(false);
+        CreateIndexChange createIndex = new CreateIndexChange();
+        createIndex.setId("e2e-ci");
+        createIndex.setType(ChangeTypes.CREATE_INDEX);
+        createIndex.setName("idx_e2e_chain_name");
+        createIndex.setTableName("e2e_chain");
+        createIndex.setColumnNames(new java.util.LinkedHashSet<>(List.of("name")));
+        CreateViewChange createView = new CreateViewChange();
+        createView.setId("e2e-cv");
+        createView.setType(ChangeTypes.CREATE_VIEW);
+        createView.setName("e2e_chain_v");
+        createView.setSelectSql("SELECT id FROM e2e_chain");
+        DropViewChange dropView = new DropViewChange();
+        dropView.setId("e2e-dv");
+        dropView.setType(ChangeTypes.DROP_VIEW);
+        dropView.setName("e2e_chain_v");
+        RenameColumnChange renameColumn = renameColumn("e2e-rc", "e2e_chain", "name", "full_name");
+        DropColumnChange dropColumn = dropColumn("e2e-dc", "e2e_chain", "email");
+        DropIndexChange dropIndex = new DropIndexChange();
+        dropIndex.setId("e2e-di");
+        dropIndex.setType(ChangeTypes.DROP_INDEX);
+        dropIndex.setName("idx_e2e_chain_name");
+        dropIndex.setTableName("e2e_chain");
+        RenameTableChange renameTable = renameTable("e2e-rt", "e2e_chain", "e2e_chain_new");
+        DropTableChange dropTable = dropTable("e2e-dt", "e2e_chain_new");
+
+        MigrationContext context = baseContext(createTable, addColumn, alterColumn, createIndex,
+                createView, dropView, renameColumn, dropColumn, dropIndex, renameTable, dropTable);
+        MigrationResult result = engine.migrate(context);
+
+        assertEquals(1, result.getRecords().size(), "the migration version executed");
+        assertTrue(result.getRecords().get(0).isSuccess(),
+                "the chain failed: " + result.getRecords().get(0).getErrorMessage());
+        assertEquals(LedgerStates.SUCCEEDED, historyState(), "the ledger reaches SUCCEEDED");
+        assertEquals(11L, changeCount(LedgerStates.SUCCEEDED), "every change is recorded as SUCCEEDED");
+        // terminal structural state: the whole chain collapsed (table dropped)
+        assertEquals("0", singleValue("SELECT count(*) FROM information_schema.tables "
+                + "WHERE table_name = 'E2E_CHAIN_NEW'"), "the dropped table is gone");
+        assertEquals("0", singleValue("SELECT count(*) FROM information_schema.views "
+                + "WHERE table_name = 'E2E_CHAIN_V'"), "the dropped view is gone");
+    }
+
     private static Set<String> dialectNames() {
         Set<String> names = new TreeSet<>();
         io.nop.core.resource.IFile dialectDir = io.nop.core.resource.VirtualFileSystem.instance()

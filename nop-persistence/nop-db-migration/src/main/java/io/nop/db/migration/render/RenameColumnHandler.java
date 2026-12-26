@@ -21,6 +21,7 @@ import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.RenderOutcome;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.RenameColumnChange;
+import io.nop.orm.ddl.DdlSqlCreator;
 import io.nop.commons.util.StringHelper;
 
 import java.util.List;
@@ -40,15 +41,16 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_RENAME_COLU
  * dialect whose CHANGE syntax needs the complete column type (not carried by
  * the change model), and mssql uses sp_rename. Unsupported or unknown dialects
  * fail closed with a structured error instead of silently rewriting the change
- * semantics. The DDL text is still the migrated legacy construction: WI15 owns
- * the {@code RenameColumn} template.</p>
+ * semantics. WI15 plan 2677 Phase 3: the DDL text comes exclusively from the
+ * nop-orm {@link DdlSqlCreator} (xlib {@code RenameColumn} tag) via
+ * {@link MigrationDdlAdapter}.</p>
  */
 public class RenameColumnHandler implements IMigrationChangeHandler {
     public static final String CAPABILITY = "renameColumn";
 
     /**
      * Exact dialect names that support {@code ALTER TABLE ... RENAME COLUMN}.
-     * Deliberately a standalone exact-name set: DdlSyntax's MySQL family also
+     * Deliberately a standalone exact-name set: the MySQL family also
      * contains mysql5.7, which must be rejected here.
      */
     public static final Set<String> SUPPORTED_DIALECTS = Set.of(
@@ -71,7 +73,7 @@ public class RenameColumnHandler implements IMigrationChangeHandler {
 
     @Override
     public DdlRendering getDdlRendering() {
-        return DdlRendering.transitional("RenameColumn");
+        return DdlRendering.ddlSqlCreator();
     }
 
     @Override
@@ -121,9 +123,8 @@ public class RenameColumnHandler implements IMigrationChangeHandler {
 
     public static String buildRenameColumnSql(RenameColumnChange change, IDialect dialect) {
         checkDialectSupported(dialect, change);
-        return "ALTER TABLE " + dialect.escapeSQLName(change.getTableName())
-                + " RENAME COLUMN " + dialect.escapeSQLName(change.getColumnName())
-                + " TO " + dialect.escapeSQLName(change.getNewColumnName());
+        String[] pair = MigrationDdlAdapter.renameColumnPairOf(change);
+        return DdlSqlCreator.forDialect(dialect).renameColumn(pair[0], pair[1], pair[2]);
     }
 
     public static void checkDialectSupported(IDialect dialect, RenameColumnChange change) {

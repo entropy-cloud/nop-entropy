@@ -23,6 +23,7 @@ import io.nop.db.migration.api.RenderOutcome;
 import io.nop.db.migration.core.EqlSupport;
 import io.nop.db.migration.model.CreateViewChange;
 import io.nop.db.migration.model.DbChangeModel;
+import io.nop.orm.ddl.DdlSqlCreator;
 
 import java.util.List;
 
@@ -38,10 +39,14 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_VIEW_BODY_C
  * <p>A view declares exactly one body: {@code <body>} is EQL and is validated
  * (single SELECT) but not executable before WI18; {@code <selectSql>} is the
  * legacy SQL text and is rendered. Neither or both is a typed conflict. The DDL
- * text is still the migrated legacy construction: {@code ddl.xlib} has no
- * {@code CreateView} tag yet (WI15).</p>
+ * shell tags now exist: base {@code ddl.xlib} provides {@code CreateView}/
+ * {@code DropView} since WI15 plan 2677 Phase 2; Phase 3 rewired this handler
+ * to the nop-orm input-model entry ({@link DdlSqlCreator#createView}) via
+ * {@link MigrationDdlAdapter}.</p>
  */
 public class CreateViewHandler implements IMigrationChangeHandler {
+
+    public static final String CAPABILITY = "createView";
 
     @Override
     public String getChangeType() {
@@ -60,7 +65,7 @@ public class CreateViewHandler implements IMigrationChangeHandler {
 
     @Override
     public DdlRendering getDdlRendering() {
-        return DdlRendering.transitional("CreateView");
+        return DdlRendering.ddlSqlCreator();
     }
 
     @Override
@@ -83,7 +88,16 @@ public class CreateViewHandler implements IMigrationChangeHandler {
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         CreateViewChange view = (CreateViewChange) change;
-        String sql = buildCreateViewSql(view, context.getDialect(), context);
+        String sql;
+        try {
+            sql = buildCreateViewSql(view, context.getDialect(), context);
+        } catch (NopException e) {
+            e = RenderSupport.unwrapTemplateError(e);
+            if (io.nop.dao.DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode().equals(e.getErrorCode())) {
+                throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
+            }
+            throw e;
+        }
         return RenderOutcome.of(List.of(RenderSupport.ddl(context, change, DdlKind.CREATE_VIEW, sql, null)));
     }
 
@@ -104,6 +118,8 @@ public class CreateViewHandler implements IMigrationChangeHandler {
     /**
      * The legacy SQL view statement. An EQL body is a typed "content not
      * available" failure: it is never emitted as raw SQL.
+     * WI15 Phase 3：视图外壳 DDL 唯一来源是 {@link DdlSqlCreator#createView}
+     * （基础 {@code CreateView} 标签）。
      */
     public static String buildCreateViewSql(CreateViewChange change, IDialect dialect,
                                             MigrationRenderContext context) {
@@ -120,8 +136,7 @@ public class CreateViewHandler implements IMigrationChangeHandler {
             throw new NopException(ERR_DB_MIGRATION_VIEW_BODY_CONFLICT)
                     .param(ARG_CHANGE_ID, change.getId());
         }
-        return "CREATE VIEW " + dialect.escapeSQLName(change.getName())
-                + " AS " + change.getSelectSql();
+        return DdlSqlCreator.forDialect(dialect).createView(MigrationDdlAdapter.viewDefOf(change));
     }
 
     @Override

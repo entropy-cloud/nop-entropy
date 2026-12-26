@@ -257,6 +257,16 @@ class TestDialectNameBranchBoundary {
                 "dialect capability decision by exact name; 00-vision.md A2 requires capability bits; "
                         + "WI16 replaces it",
                 renameColumn));
+
+        Map<String, Set<String>> alterColumn = new LinkedHashMap<>();
+        alterColumn.put("field:FULL_DEFINITION_DIALECT_PREFIXES", Set.of(
+                "literal:mariadb", "literal:mssql", "literal:mysql", "literal:oracle"));
+        alterColumn.put("isFullDefinitionDialect", Set.of("call:dialect.getName()"));
+        map.put("render/AlterColumnHandler.java", new DebtEntry("WI16",
+                "F3 (plan 2677 Phase 3) residual family dispatch: the full-definition alterColumn "
+                        + "behavior check runs pre-render by exact-name prefixes; plan D7 registers "
+                        + "it as WI16 input (dialect capability bit)",
+                alterColumn));
         return map;
     }
 

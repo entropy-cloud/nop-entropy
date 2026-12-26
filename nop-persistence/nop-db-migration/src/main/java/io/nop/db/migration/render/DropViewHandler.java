@@ -7,6 +7,8 @@
  */
 package io.nop.db.migration.render;
 
+import io.nop.api.core.exceptions.NopException;
+import io.nop.dao.DaoErrors;
 import io.nop.commons.util.StringHelper;
 import io.nop.dao.dialect.IDialect;
 import io.nop.db.migration.api.ChangeDeclarations;
@@ -21,14 +23,18 @@ import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.RenderOutcome;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DropViewChange;
+import io.nop.orm.ddl.DdlSqlCreator;
 
 import java.util.List;
 
 /**
- * Native {@code dropView} handler. The DDL text is still the migrated legacy
- * construction: {@code ddl.xlib} has no {@code DropView} tag yet (WI15).
+ * Native {@code dropView} handler. WI15 plan 2677 Phase 3: the DDL text comes
+ * exclusively from the nop-orm {@link DdlSqlCreator} (xlib {@code DropView}
+ * tag) via {@link MigrationDdlAdapter}; no hand-written SQL here.
  */
 public class DropViewHandler implements IMigrationChangeHandler {
+
+    public static final String CAPABILITY = "dropView";
 
     @Override
     public String getChangeType() {
@@ -47,7 +53,7 @@ public class DropViewHandler implements IMigrationChangeHandler {
 
     @Override
     public DdlRendering getDdlRendering() {
-        return DdlRendering.transitional("DropView");
+        return DdlRendering.ddlSqlCreator();
     }
 
     @Override
@@ -60,8 +66,17 @@ public class DropViewHandler implements IMigrationChangeHandler {
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         DropViewChange dropView = (DropViewChange) change;
-        return RenderOutcome.of(List.of(RenderSupport.ddl(context, change, DdlKind.DROP_VIEW,
-                buildDropViewSql(dropView, context.getDialect()), null)));
+        String sql;
+        try {
+            sql = buildDropViewSql(dropView, context.getDialect());
+        } catch (NopException e) {
+            e = RenderSupport.unwrapTemplateError(e);
+            if (DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode().equals(e.getErrorCode())) {
+                throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
+            }
+            throw e;
+        }
+        return RenderOutcome.of(List.of(RenderSupport.ddl(context, change, DdlKind.DROP_VIEW, sql, null)));
     }
 
     /**
@@ -78,7 +93,8 @@ public class DropViewHandler implements IMigrationChangeHandler {
     }
 
     public static String buildDropViewSql(DropViewChange change, IDialect dialect) {
-        return "DROP VIEW " + dialect.escapeSQLName(change.getName());
+        return DdlSqlCreator.forDialect(dialect).dropView(
+                MigrationDdlAdapter.dropViewNameOf(change), false);
     }
 
     @Override

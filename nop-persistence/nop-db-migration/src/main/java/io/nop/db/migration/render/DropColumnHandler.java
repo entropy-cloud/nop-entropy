@@ -7,6 +7,8 @@
  */
 package io.nop.db.migration.render;
 
+import io.nop.api.core.exceptions.NopException;
+import io.nop.dao.DaoErrors;
 import io.nop.commons.util.StringHelper;
 import io.nop.dao.dialect.IDialect;
 import io.nop.db.migration.api.ChangeDeclarations;
@@ -21,14 +23,19 @@ import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.RenderOutcome;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DropColumnChange;
+import io.nop.orm.ddl.DdlSqlCreator;
+import io.nop.orm.ddl.model.DdlTableDef;
 
 import java.util.List;
 
 /**
- * Native {@code dropColumn} handler. The DDL text is still the migrated legacy
- * construction: WI15 owns the {@code DropColumn} template.
+ * Native {@code dropColumn} handler. WI15 plan 2677 Phase 3: the DDL text comes
+ * exclusively from the nop-orm {@link DdlSqlCreator} (input-model entry, xlib
+ * templates) via {@link MigrationDdlAdapter}; no hand-written SQL here.
  */
 public class DropColumnHandler implements IMigrationChangeHandler {
+
+    public static final String CAPABILITY = "dropColumn";
 
     @Override
     public String getChangeType() {
@@ -47,7 +54,7 @@ public class DropColumnHandler implements IMigrationChangeHandler {
 
     @Override
     public DdlRendering getDdlRendering() {
-        return DdlRendering.transitional("DropColumn");
+        return DdlRendering.ddlSqlCreator();
     }
 
     @Override
@@ -64,8 +71,17 @@ public class DropColumnHandler implements IMigrationChangeHandler {
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         DropColumnChange dropColumn = (DropColumnChange) change;
-        return RenderOutcome.of(List.of(RenderSupport.ddl(context, change, DdlKind.DROP_COLUMN,
-                buildDropColumnSql(dropColumn, context.getDialect()), null)));
+        String sql;
+        try {
+            sql = buildDropColumnSql(dropColumn, context.getDialect());
+        } catch (NopException e) {
+            e = RenderSupport.unwrapTemplateError(e);
+            if (DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode().equals(e.getErrorCode())) {
+                throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
+            }
+            throw e;
+        }
+        return RenderOutcome.of(List.of(RenderSupport.ddl(context, change, DdlKind.DROP_COLUMN, sql, null)));
     }
 
     /**
@@ -84,8 +100,9 @@ public class DropColumnHandler implements IMigrationChangeHandler {
     }
 
     public static String buildDropColumnSql(DropColumnChange change, IDialect dialect) {
-        return "ALTER TABLE " + dialect.escapeSQLName(change.getTableName())
-                + " DROP COLUMN " + dialect.escapeSQLName(change.getColumnName());
+        DdlTableDef table = MigrationDdlAdapter.tableRefOf(change.getTableName());
+        return DdlSqlCreator.forDialect(dialect).dropColumn(table,
+                MigrationDdlAdapter.dropColumnOf(change, table));
     }
 
     @Override

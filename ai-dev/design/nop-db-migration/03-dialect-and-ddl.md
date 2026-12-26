@@ -93,15 +93,17 @@ flowchart LR
 
 **确定性**：适配层必须定义全部集合的规范顺序——列按声明顺序（列顺序是建表语义），索引/唯一键/外键按逻辑名排序，索引列按声明顺序。渲染两次必须字节相等，并有测试门禁；否则“同一模型在不同机器得到同一计划”不成立。
 
+**元数据契约（WI15 D3，lead 已裁定 2026-12-24）**：结构变更所需的全部列属性（nullable/default/precision/scale/comment/PK/自增）来自**声明面**——迁移变更模型自带（02 §4.1）或 `IEntityModel` 声明；最小输入模型是这些方面的唯一载体。运行期活库反推（`IJdbcTemplate.getTableMeta` → `IDataFieldMeta`，位于 `nop-kernel/nop-dataset`）的能力边界维持 WI11 结论：只有字段名/类型/计算列，**不可恢复方面（nullable/default/precision/scale/comment/PK）保持显式类型化不可用**，before-image 结构捕获不得伪造这些方面。本 WI 不扩展 nop-dao 元数据 API、不引入 `ISchemaMetaProvider`；diff SPI 与 `generate` 归 WI19 plan-first，届时以 `OrmDbDiffer` 为主要消费方重新核实能力缺口。最小输入模型落在 `io.nop.orm.ddl.model`（`DdlTableDef`/`DdlColumnDef`/`DdlUniqueKeyDef`/`DdlForeignKeyDef`/`DdlIndexDef`/`DdlViewDef`/`DdlSequenceDef`），是 nop-orm 内部的渲染输入契约（纯数据、非新 SPI），全部 `DdlSqlCreator` 公开入口收敛到「输入模型 → xlib 标签」单一形态，旧 `IEntityModel`/`IColumnModel` 签名保留为兼容重载（内部适配后委托）。
+
 ### 4.3 模板标签
 
-`ddl.xlib` 需要覆盖迁移的全部结构变更。已确认缺失的标签至少包括：
+`ddl.xlib` 已覆盖迁移的全部结构变更（WI15 plan 2677 Phase 2 落地，H2 实测执行；其余方言为基础通用形态或类型化不支持，标 `[未实测]`，真库矩阵归 WI17）：
 
-- `CreateView` / `DropView`（视图体作为 EQL 编译后的 SQL 参数传入）
-- `RenameTable`
-- `CreateSequence` / `DropSequence`
-- `AddForeignKey` / `DropForeignKey`
-- `AddUniqueKey`（存在）/ `DropUniqueKey`（存在）
+- `CreateView` / `DropView`（视图体作为编译后的 SQL 文本参数传入；基础形态 `CREATE VIEW ... AS` / `DROP VIEW [IF EXISTS]`）
+- `RenameTable`（基础模板类型化不支持；`ddl_h2.xlib` 实测覆盖，`ddl_h2gis.xlib` 经继承获得同一覆盖）
+- `CreateSequence` / `DropSequence`（经 `IDialect` 序列方法渲染；`supportSequence=false` 的方言，如 mysql，类型化失败）
+- `AddForeignKey` / `DropForeignKey`（基础形态 `ALTER TABLE ... ADD/DROP CONSTRAINT ... FOREIGN KEY ... REFERENCES ...`）
+- `AddUniqueKey` / `DropUniqueKey`（已存在，与 `createTable` 内联唯一键共用同一 xlib 方言事实源，一致性金样 `testUniqueKeyInlineAndStandaloneConsistency`）
 
 标签中的方言差异（例如 `ALTER TABLE ... RENAME COLUMN` vs `ALTER TABLE ... CHANGE COLUMN`）只在 `ddl_{dialect}.xlib` 中表达；基础 `ddl.xlib` 定义通用形态。
 

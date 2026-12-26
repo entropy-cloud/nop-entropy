@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<!--
+  WI15 plan 2677 Phase 3：mysql5.7 方言此前没有 ddl_xlib 文件（render 层经 DdlSyntax
+  名字族分支渲染）。重接线后 DDL 唯一来源是 ddl_xlib，因此本文件继承 mysql 覆盖，
+  保证 mysql5.7 的建表/加列/改列/索引面不退化为类型化不支持。
+-->
+<lib x:schema="/nop/schema/xlib.xdef" x:extends="ddl_mysql.xlib" xmlns:x="/nop/schema/xdsl.xdef">
+    <tags>
+    </tags>
+</lib>

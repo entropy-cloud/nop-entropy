@@ -32,7 +32,7 @@
     "type": "remove"
   },
   {
-    "ddl": "alter table DEV_APP  alter column  ID VARCHAR(32) NOT NULL  COMMENT '主键' ",
+    "ddl": "COMMENT ON COLUMN DEV_APP.ID IS '主键'",
     "querySpace": "default",
     "target": "ID",
     "targetTable": "dev_app",
@@ -40,7 +40,7 @@
     "type": "update"
   },
   {
-    "ddl": "alter table DEV_APP  alter column  CREATED_AT TIMESTAMP NOT NULL  default CURRENT_TIMESTAMP  COMMENT '创建时间' ",
+    "ddl": "alter table DEV_APP alter column CREATED_AT SET DEFAULT CURRENT_TIMESTAMP",
     "querySpace": "default",
     "target": "CREATED_AT",
     "targetTable": "dev_app",
@@ -48,7 +48,7 @@
     "type": "update"
   },
   {
-    "ddl": "alter table DEV_APP  alter column  DISPLAY_NAME VARCHAR(100) NOT NULL  COMMENT '名称' ",
+    "ddl": "COMMENT ON COLUMN DEV_APP.DISPLAY_NAME IS '名称'",
     "querySpace": "default",
     "target": "DISPLAY_NAME",
     "targetTable": "dev_app",
@@ -56,7 +56,7 @@
     "type": "update"
   },
   {
-    "ddl": "alter table DEV_APP  alter column  VERSION VARCHAR(50) NOT NULL  default '1.0.0'  COMMENT '版本号' ",
+    "ddl": "alter table DEV_APP alter column VERSION SET DEFAULT '1.0.0'",
     "querySpace": "default",
     "target": "VERSION",
     "targetTable": "dev_app",
@@ -96,7 +96,7 @@
     "type": "remove"
   },
   {
-    "ddl": "alter table DEV_APP_DICT  alter column  DESCRIPTION VARCHAR(500)   COMMENT '说明' ",
+    "ddl": "alter table DEV_APP_DICT alter column DESCRIPTION SET DATA TYPE VARCHAR(500)",
     "querySpace": "default",
     "target": "DESCRIPTION",
     "targetTable": "dev_app_dict",

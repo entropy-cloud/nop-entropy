@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -47,9 +48,9 @@ class TestChangeDeclarations {
     private static final Map<String, ChangeDeclarations> EXPECTED = expected();
 
     /**
-     * Transitional DDL rendering: change type → WI15 target {@code ddl.xlib} tag.
-     * {@code renameTable} is absent because it already goes through
-     * {@code DdlSqlCreator}.
+     * Transitional DDL rendering ratchet. WI15 plan 2677 Phase 3 rewired every
+     * structural handler to the nop-orm input-model entries, so the ratchet has
+     * shrunk to empty (it may only shrink; it must never grow again).
      */
     private static final Map<String, String> TRANSITIONAL_DDL = transitionalDdl();
 
@@ -96,7 +97,9 @@ class TestChangeDeclarations {
         assertEquals(new TreeMap<>(TRANSITIONAL_DDL), actual,
                 "the transitional DDL rendering set is a ratchet pinned to the plan list: "
                         + "adding or removing an entry must fail until WI15 delivers the tag");
-        assertFalse(actual.isEmpty(), "this phase ends with a non-empty set handed over to WI15");
+        assertTrue(actual.isEmpty(),
+                "WI15 plan 2677 Phase 3 rewired every structural handler to DdlSqlCreator:"
+                        + " the ratchet is closed");
     }
 
     @Test
@@ -157,16 +160,26 @@ class TestChangeDeclarations {
     }
 
     @Test
-    void testRenameTableIsTheOnlyDdlSqlCreatorBackedType() {
+    void testEveryStructuralDdlTypeIsDdlSqlCreatorBacked() {
         MigrationHandlerRegistry registry = new MigrationEngine().getHandlerRegistry();
 
+        Set<String> structuralDdl = Set.of(
+                ChangeTypes.CREATE_TABLE, ChangeTypes.DROP_TABLE, ChangeTypes.RENAME_TABLE,
+                ChangeTypes.RENAME_COLUMN, ChangeTypes.ADD_COLUMN, ChangeTypes.DROP_COLUMN,
+                ChangeTypes.ALTER_COLUMN, ChangeTypes.CREATE_INDEX, ChangeTypes.DROP_INDEX,
+                ChangeTypes.CREATE_VIEW, ChangeTypes.DROP_VIEW);
         for (String changeType : ChangeTypes.ALL) {
             DdlRendering rendering = registry.get(changeType).getDdlRendering();
             if (rendering.isApplicable() && !rendering.isTransitional()) {
-                assertEquals(ChangeTypes.RENAME_TABLE, changeType,
-                        "only renameTable has a DdlSqlCreator entry in this work item");
+                assertTrue(structuralDdl.contains(changeType),
+                        "only structural DDL changes are DdlSqlCreator-backed: " + changeType);
                 assertNull(rendering.getTargetTag());
             }
+        }
+        for (String changeType : structuralDdl) {
+            DdlRendering rendering = registry.get(changeType).getDdlRendering();
+            assertTrue(rendering.isApplicable() && !rendering.isTransitional(),
+                    "structural DDL change must be DdlSqlCreator-backed: " + changeType);
         }
     }
 
@@ -232,18 +245,7 @@ class TestChangeDeclarations {
     }
 
     private static Map<String, String> transitionalDdl() {
-        Map<String, String> map = new LinkedHashMap<>();
-        map.put(ChangeTypes.CREATE_TABLE, "CreateTable");
-        map.put(ChangeTypes.DROP_TABLE, "DropTable");
-        map.put(ChangeTypes.RENAME_COLUMN, "RenameColumn");
-        map.put(ChangeTypes.ADD_COLUMN, "AddColumn");
-        map.put(ChangeTypes.DROP_COLUMN, "DropColumn");
-        map.put(ChangeTypes.ALTER_COLUMN, "ModifyColumn");
-        map.put(ChangeTypes.CREATE_INDEX, "AddIndex");
-        map.put(ChangeTypes.DROP_INDEX, "DropIndex");
-        map.put(ChangeTypes.CREATE_VIEW, "CreateView");
-        map.put(ChangeTypes.DROP_VIEW, "DropView");
-        return map;
+        return new LinkedHashMap<>();
     }
 
     private static ChangeDeclarations declaration(GuardKind guardKind, ReplayClass replayClass,

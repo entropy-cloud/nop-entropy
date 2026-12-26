@@ -10,6 +10,7 @@ package io.nop.db.migration.render;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.type.StdSqlType;
 import io.nop.commons.util.StringHelper;
+import io.nop.dao.DaoErrors;
 import io.nop.dao.dialect.IDialect;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.ChangeTypes;
@@ -22,10 +23,12 @@ import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.RenderOutcome;
-import io.nop.db.migration.executor.DdlSyntax;
 import io.nop.db.migration.model.AddColumnChange;
 import io.nop.db.migration.model.ColumnDefinition;
 import io.nop.db.migration.model.DbChangeModel;
+import io.nop.orm.ddl.DdlSqlCreator;
+import io.nop.orm.ddl.model.DdlColumnDef;
+import io.nop.orm.ddl.model.DdlTableDef;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,9 +39,13 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EMPTY_STATE
 
 /**
  * Native {@code addColumn} handler: one statement per column plus the
- * dialect-specific comment statement.
+ * dialect-specific comment statement. WI15 plan 2677 Phase 3: the DDL text
+ * comes exclusively from the nop-orm {@link DdlSqlCreator} (input-model entry,
+ * xlib templates) via {@link MigrationDdlAdapter}; no hand-written SQL here.
  */
 public class AddColumnHandler implements IMigrationChangeHandler {
+
+    public static final String CAPABILITY = "addColumn";
 
     @Override
     public String getChangeType() {
@@ -57,7 +64,7 @@ public class AddColumnHandler implements IMigrationChangeHandler {
 
     @Override
     public DdlRendering getDdlRendering() {
-        return DdlRendering.transitional("AddColumn");
+        return DdlRendering.ddlSqlCreator();
     }
 
     @Override
@@ -74,13 +81,22 @@ public class AddColumnHandler implements IMigrationChangeHandler {
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         AddColumnChange addColumn = (AddColumnChange) change;
+        DdlSqlCreator creator = DdlSqlCreator.forDialect(context.getDialect());
         List<MigrationStatement> statements = new ArrayList<>();
-        for (ColumnDefinition column : addColumn.getColumns()) {
-            for (String sql : buildAddColumnSqls(addColumn, column, context.getDialect())) {
-                if (StringHelper.isNotBlank(sql)) {
-                    statements.add(RenderSupport.ddl(context, change, DdlKind.ADD_COLUMN, sql, null));
+        try {
+            for (ColumnDefinition column : addColumn.getColumns()) {
+                for (String sql : buildAddColumnSqls(addColumn, column, context.getDialect())) {
+                    if (StringHelper.isNotBlank(sql)) {
+                        statements.add(RenderSupport.ddl(context, change, DdlKind.ADD_COLUMN, sql, null));
+                    }
                 }
             }
+        } catch (NopException e) {
+            e = RenderSupport.unwrapTemplateError(e);
+            if (DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode().equals(e.getErrorCode())) {
+                throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
+            }
+            throw e;
         }
         if (statements.isEmpty()) {
             throw new NopException(ERR_DB_MIGRATION_EMPTY_STATEMENT)
@@ -116,44 +132,22 @@ public class AddColumnHandler implements IMigrationChangeHandler {
 
     /**
      * The ADD COLUMN statement plus, on dialects without inline COMMENT
-     * support, the separate COMMENT ON COLUMN statement.
+     * support, the separate COMMENT ON COLUMN statement. WI15 Phase 3：DDL 文本
+     * 唯一来源是 {@link DdlSqlCreator}（输入模型 → xlib）。
      */
     public static List<String> buildAddColumnSqls(AddColumnChange change, ColumnDefinition column,
                                                   IDialect dialect) {
+        DdlSqlCreator creator = DdlSqlCreator.forDialect(dialect);
+        DdlTableDef table = MigrationDdlAdapter.tableWithColumnOf(change.getTableName(), column);
         List<String> statements = new ArrayList<>();
-        statements.add(buildAddColumnSql(change, column, dialect));
-        statements.addAll(DdlSyntax.buildColumnCommentSql(dialect, change.getTableName(),
-                column.getName(), column.getRemark()));
+        statements.add(creator.addColumn(table, table.getColumns().get(0)));
+        statements.addAll(MigrationDdlAdapter.splitStatements(creator.addComment(table)));
         return statements;
     }
 
     public static String buildAddColumnSql(AddColumnChange change, ColumnDefinition column, IDialect dialect) {
-        StringBuilder sb = new StringBuilder();
-
-        sb.append("ALTER TABLE ")
-                .append(dialect.escapeSQLName(change.getTableName()))
-                .append(DdlSyntax.addColumnPrefix(dialect))
-                .append(dialect.escapeSQLName(column.getName()))
-                .append(" ")
-                .append(buildColumnType(column, dialect));
-
-        if (!column.isNullable()) {
-            sb.append(" NOT NULL");
-        }
-        if (column.isAutoIncrement()) {
-            sb.append(DdlSyntax.autoIncrementClause(dialect));
-        }
-        String defaultLiteral = DdlSyntax.renderDefaultValue(column, dialect, change.getTableName());
-        if (defaultLiteral != null) {
-            sb.append(" DEFAULT ").append(defaultLiteral);
-        }
-        if (StringHelper.isNotBlank(column.getRemark()) && DdlSyntax.supportsInlineComment(dialect)) {
-            sb.append(" COMMENT '").append(DdlSyntax.escapeComment(column.getRemark())).append("'");
-        }
-
-        sb.append(DdlSyntax.addColumnSuffix(dialect));
-
-        return sb.toString();
+        DdlTableDef table = MigrationDdlAdapter.tableWithColumnOf(change.getTableName(), column);
+        return DdlSqlCreator.forDialect(dialect).addColumn(table, table.getColumns().get(0));
     }
 
     public static String buildColumnType(ColumnDefinition column, IDialect dialect) {

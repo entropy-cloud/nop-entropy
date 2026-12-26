@@ -2,6 +2,13 @@
 
 <lib x:schema="/nop/schema/xlib.xdef" x:extends="ddl.xlib" xmlns:x="/nop/schema/xdsl.xdef" >
     <tags>
+        <!-- WI15 plan 2677 Phase 3：mysql 自增列子句（取代迁移侧 DdlSyntax 名字族分支）。 -->
+        <AutoIncrementClause>
+            <source>
+                <c:unit><![CDATA[ AUTO_INCREMENT]]></c:unit>
+            </source>
+        </AutoIncrementClause>
+
         <AddComment>
             <source>
                 <thisLib:TableComment table="${table}" xpl:return="tableComment"/>
@@ -48,7 +55,11 @@
         <ColCommentDef>
             <source>
                 <thisLib:ColumnComment col="${col}" xpl:return="colComment"/>
-                <c:unit><![CDATA[   COMMENT ${dialect.getStringLiteral(colComment)}]]></c:unit>
+                <!-- WI15 plan 2677 Phase 3：无注释列不渲染 COMMENT 子句（此前
+                     displayName/comment 均为 null 时会渲染出 COMMENT 'null'）。 -->
+                <c:if test="${colComment}">
+                    <c:unit><![CDATA[   COMMENT ${dialect.getStringLiteral(colComment)}]]></c:unit>
+                </c:if>
             </source>
         </ColCommentDef>
 

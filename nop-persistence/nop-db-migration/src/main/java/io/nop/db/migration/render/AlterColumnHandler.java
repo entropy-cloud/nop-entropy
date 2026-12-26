@@ -8,8 +8,8 @@
 package io.nop.db.migration.render;
 
 import io.nop.api.core.exceptions.NopException;
-import io.nop.commons.type.StdSqlType;
 import io.nop.commons.util.StringHelper;
+import io.nop.dao.DaoErrors;
 import io.nop.dao.dialect.IDialect;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.ChangeTypes;
@@ -20,11 +20,14 @@ import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.RenderOutcome;
-import io.nop.db.migration.executor.DdlSyntax;
 import io.nop.db.migration.model.AlterColumnChange;
 import io.nop.db.migration.model.DbChangeModel;
+import io.nop.orm.ddl.DdlSqlCreator;
+import io.nop.orm.ddl.model.DdlColumnDef;
 
 import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Set;
 import java.util.List;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
@@ -35,11 +38,21 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EMPTY_STATE
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTION_FAILED;
 
 /**
- * Native {@code alterColumn} handler. The DDL text is still the migrated legacy
- * construction: WI15 owns the {@code ModifyColumn} template.
+ * Native {@code alterColumn} handler. WI15 plan 2677 Phase 3: the DDL text comes
+ * exclusively from the nop-orm {@link DdlSqlCreator} (input-model entry, xlib
+ * {@code ModifyColumn} templates) via {@link MigrationDdlAdapter}; the
+ * full-definition-dialect behavior check (F3) runs as a typed pre-check here.
  */
 public class AlterColumnHandler implements IMigrationChangeHandler {
     public static final String CAPABILITY = "alterColumn";
+
+    /**
+     * F3/WI16 登记项：整列定义（full column definition）改列形态的方言精确前缀
+     * 集合（MODIFY/ALTER COLUMN 替换整列定义，nullability/default 变更必须携带
+     * 新类型）。这是模板无法封装的 pre-render 行为分流，按 D7 登记 WI16 输入
+     * （能力位显式化），本 Phase 以精确名集合表达（RenameColumnHandler 先例）。
+     */
+    static final Set<String> FULL_DEFINITION_DIALECT_PREFIXES = Set.of("mysql", "mariadb", "oracle", "mssql");
 
     @Override
     public String getChangeType() {
@@ -58,7 +71,7 @@ public class AlterColumnHandler implements IMigrationChangeHandler {
 
     @Override
     public DdlRendering getDdlRendering() {
-        return DdlRendering.transitional("ModifyColumn");
+        return DdlRendering.ddlSqlCreator();
     }
 
     @Override
@@ -86,7 +99,9 @@ public class AlterColumnHandler implements IMigrationChangeHandler {
         try {
             sqls = buildAlterColumnSqls(alterColumn, context.getDialect());
         } catch (NopException e) {
-            if (ERR_DB_MIGRATION_EXECUTION_FAILED.getErrorCode().equals(e.getErrorCode())) {
+            e = RenderSupport.unwrapTemplateError(e);
+            if (ERR_DB_MIGRATION_EXECUTION_FAILED.getErrorCode().equals(e.getErrorCode())
+                    || DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode().equals(e.getErrorCode())) {
                 throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
             }
             throw e;
@@ -111,87 +126,53 @@ public class AlterColumnHandler implements IMigrationChangeHandler {
     }
 
     /**
-     * One statement per action: PostgreSQL/H2 do not accept chained
-     * "TYPE x SET NOT NULL" in a single ALTER COLUMN clause, and MySQL needs a
-     * single MODIFY COLUMN statement with the full definition.
+     * WI15 Phase 3：F3 前置行为校验（整列定义方言：改 nullability/default 必须
+     * 带新类型）+ 适配器 → {@link DdlSqlCreator#modifyColumn}（xlib ModifyColumn
+     * 标签；PostgreSQL/H2 的按变更面拆分由方言模板表达）。
      */
     public static List<String> buildAlterColumnSqls(AlterColumnChange change, IDialect dialect) {
-        String tableName = dialect.escapeSQLName(change.getTableName());
-        String columnName = dialect.escapeSQLName(change.getColumnName());
-
-        String typeSql = null;
-        StdSqlType newType = change.getNewType();
-        if (newType != null) {
-            Integer size = change.getNewSize();
-            int precision = size != null && size > 0 ? size : -1;
-            Integer digits = change.getNewDecimalDigits();
-            int scale = digits != null && digits > 0 ? digits : -1;
-            typeSql = dialect.stdToNativeSqlType(newType, precision, scale).toString();
-        }
         Boolean newNullable = change.getNewNullable();
-        String newDefault = DdlSyntax.renderNewDefaultValue(change, dialect);
-
-        List<String> statements = new ArrayList<>();
-        switch (DdlSyntax.family(dialect)) {
-            case DdlSyntax.FAMILY_MYSQL:
-            case DdlSyntax.FAMILY_ORACLE:
-            case DdlSyntax.FAMILY_MSSQL:
-                // MODIFY (Oracle) / MODIFY COLUMN (MySQL) / ALTER COLUMN (MSSQL)
-                // replace the whole column definition, so the new type is
-                // required to also change nullability or the default value
-                if (typeSql == null && (newNullable != null || StringHelper.isNotBlank(newDefault))) {
-                    throw new NopException(ERR_DB_MIGRATION_EXECUTION_FAILED)
-                            .param(ARG_TABLE_NAME, change.getTableName())
-                            .param(ARG_COLUMN_NAME,
-                                    change.getColumnName() + ": newType is required on this dialect to alter"
-                                            + " nullability or default value");
-                }
-                statements.add("ALTER TABLE " + tableName
-                        + modifyColumnClause(dialect, columnName, typeSql, newNullable, newDefault));
-                return statements;
-            default:
-                // PostgreSQL/H2 standard form: one ALTER COLUMN action per statement
-                if (typeSql != null) {
-                    statements.add("ALTER TABLE " + tableName + " ALTER COLUMN " + columnName
-                            + (DdlSyntax.family(dialect) == DdlSyntax.FAMILY_H2 ? " SET DATA TYPE " : " TYPE ")
-                            + typeSql);
-                }
-                if (newNullable != null) {
-                    statements.add("ALTER TABLE " + tableName + " ALTER COLUMN " + columnName
-                            + (newNullable ? " DROP NOT NULL" : " SET NOT NULL"));
-                }
-                if (StringHelper.isNotBlank(newDefault)) {
-                    statements.add("ALTER TABLE " + tableName + " ALTER COLUMN " + columnName
-                            + " SET DEFAULT " + newDefault);
-                }
-                return statements;
+        // F3 前置校验（适配器渲染之前）：整列定义方言改 nullability/default 必须带新类型
+        if (isFullDefinitionDialect(dialect) && change.getNewType() == null
+                && (newNullable != null || hasNewDefault(change))) {
+            throw new NopException(ERR_DB_MIGRATION_EXECUTION_FAILED)
+                    .param(ARG_TABLE_NAME, change.getTableName())
+                    .param(ARG_COLUMN_NAME,
+                            change.getColumnName() + ": newType is required on this dialect to alter"
+                                    + " nullability or default value");
         }
+
+        DdlColumnDef[] pair = MigrationDdlAdapter.alterColumnPairOf(change);
+        String sql = DdlSqlCreator.forDialect(dialect)
+                .modifyColumn(pair[0].getOwnerEntityModel(), pair[0], pair[1]);
+        return MigrationDdlAdapter.splitStatements(sql);
     }
 
-    private static String modifyColumnClause(IDialect dialect, String columnName, String typeSql,
-                                             Boolean newNullable, String newDefault) {
-        StringBuilder sb = new StringBuilder();
-        String family = DdlSyntax.family(dialect);
-        if (family == DdlSyntax.FAMILY_ORACLE) {
-            sb.append(" MODIFY (").append(columnName);
-        } else if (family == DdlSyntax.FAMILY_MSSQL) {
-            sb.append(" ALTER COLUMN ").append(columnName);
-        } else {
-            sb.append(" MODIFY COLUMN ").append(columnName);
+    /**
+     * 旧缺省值声明（legacy 裸字符串或类型化字面量）是否存在。
+     */
+    static boolean hasNewDefault(AlterColumnChange change) {
+        return StringHelper.isNotBlank(change.getNewDefaultValue())
+                || change.getNewDefaultString() != null || change.getNewDefaultNumeric() != null
+                || change.getNewDefaultBoolean() != null || change.getNewDefaultDate() != null
+                || change.getNewDefaultDateTime() != null;
+    }
+
+    /**
+     * 整列定义改列形态的方言判定（WI16 输入：未来以能力位显式声明）。
+     */
+    static boolean isFullDefinitionDialect(IDialect dialect) {
+        String name = dialect == null ? null : dialect.getName();
+        if (name == null) {
+            return false;
         }
-        if (typeSql != null) {
-            sb.append(" ").append(typeSql);
+        String lower = name.toLowerCase(Locale.ROOT);
+        for (String prefix : FULL_DEFINITION_DIALECT_PREFIXES) {
+            if (lower.startsWith(prefix)) {
+                return true;
+            }
         }
-        if (newNullable != null) {
-            sb.append(newNullable ? " NULL" : " NOT NULL");
-        }
-        if (StringHelper.isNotBlank(newDefault)) {
-            sb.append(" DEFAULT ").append(newDefault);
-        }
-        if (family == DdlSyntax.FAMILY_ORACLE) {
-            sb.append(")");
-        }
-        return sb.toString();
+        return false;
     }
 
     @Override

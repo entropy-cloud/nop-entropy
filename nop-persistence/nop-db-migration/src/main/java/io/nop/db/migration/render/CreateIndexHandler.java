@@ -7,6 +7,8 @@
  */
 package io.nop.db.migration.render;
 
+import io.nop.api.core.exceptions.NopException;
+import io.nop.dao.DaoErrors;
 import io.nop.commons.util.StringHelper;
 import io.nop.dao.dialect.IDialect;
 import io.nop.db.migration.api.ChangeDeclarations;
@@ -21,14 +23,18 @@ import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.RenderOutcome;
 import io.nop.db.migration.model.CreateIndexChange;
 import io.nop.db.migration.model.DbChangeModel;
+import io.nop.orm.ddl.DdlSqlCreator;
 
 import java.util.List;
 
 /**
- * Native {@code createIndex} handler. The DDL text is still the migrated
- * legacy construction: WI15 owns the {@code AddIndex} template.
+ * Native {@code createIndex} handler. WI15 plan 2677
+ * Phase 3: the DDL text comes exclusively from the nop-orm {@link DdlSqlCreator}
+ * (input-model entry, xlib templates) via {@link MigrationDdlAdapter}.
  */
 public class CreateIndexHandler implements IMigrationChangeHandler {
+
+    public static final String CAPABILITY = "createIndex";
 
     @Override
     public String getChangeType() {
@@ -47,7 +53,7 @@ public class CreateIndexHandler implements IMigrationChangeHandler {
 
     @Override
     public DdlRendering getDdlRendering() {
-        return DdlRendering.transitional("AddIndex");
+        return DdlRendering.ddlSqlCreator();
     }
 
     @Override
@@ -67,8 +73,17 @@ public class CreateIndexHandler implements IMigrationChangeHandler {
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         CreateIndexChange createIndex = (CreateIndexChange) change;
-        return RenderOutcome.of(List.of(RenderSupport.ddl(context, change, DdlKind.CREATE_INDEX,
-                buildCreateIndexSql(createIndex, context.getDialect()), null)));
+        String sql;
+        try {
+            sql = buildCreateIndexSql(createIndex, context.getDialect());
+        } catch (NopException e) {
+            e = RenderSupport.unwrapTemplateError(e);
+            if (DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode().equals(e.getErrorCode())) {
+                throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
+            }
+            throw e;
+        }
+        return RenderOutcome.of(List.of(RenderSupport.ddl(context, change, DdlKind.CREATE_INDEX, sql, null)));
     }
 
     /**
@@ -88,24 +103,8 @@ public class CreateIndexHandler implements IMigrationChangeHandler {
     }
 
     public static String buildCreateIndexSql(CreateIndexChange change, IDialect dialect) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(change.isUnique() ? "CREATE UNIQUE INDEX " : "CREATE INDEX ");
-        sb.append(dialect.escapeSQLName(change.getName()));
-        sb.append(" ON ");
-        sb.append(dialect.escapeSQLName(change.getTableName()));
-        sb.append(" (");
-        boolean first = true;
-        if (change.getColumnNames() != null) {
-            for (String columnName : change.getColumnNames()) {
-                if (!first) {
-                    sb.append(", ");
-                }
-                first = false;
-                sb.append(dialect.escapeSQLName(columnName));
-            }
-        }
-        sb.append(")");
-        return sb.toString();
+        return DdlSqlCreator.forDialect(dialect).addIndex(MigrationDdlAdapter.tableRefOf(change.getTableName()),
+                MigrationDdlAdapter.indexDefOf(change));
     }
 
     @Override

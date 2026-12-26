@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 
-<lib x:schema="/nop/schema/xlib.xdef" x:extends="ddl_postgresql.xlib" xmlns:x="/nop/schema/xdsl.xdef">
-
+<lib x:schema="/nop/schema/xlib.xdef" x:extends="ddl.xlib" xmlns:x="/nop/schema/xdsl.xdef">
+    <tags>
+        <!-- WI15 plan 2677 Phase 3：duckdb 的 DROP INDEX 按索引名单独解析（基础
+             模板是 MySQL 的 ON TABLE 形态）。 -->
+        <DropIndex>
+            <source>
+                <c:unit>drop index ${dialect.escapeSQLName(index.name)}</c:unit>
+            </source>
+        </DropIndex>
+    </tags>
 </lib>

@@ -43,7 +43,7 @@
 - **WI12** 前置条件 v2（嵌套、`onFail` 四值、`MARK_RAN`、`eqlCheck`、未知类型响亮失败）: `done`
 - **WI13** `validate` / `info` / `baseline` / out-of-order / `repair` / fake: `done`
 - **WI14** `plan` / dry-run / SQL 预览 / JSON 输出（与执行共用渲染器）: `done`
-- **WI15** nop-orm DDL 输入模型 + 迁移模型适配 + 缺失 xlib 标签（视图/改名/序列/外键/唯一键）: `todo`
+- **WI15** nop-orm DDL 输入模型 + 迁移模型适配 + 缺失 xlib 标签（视图/改名/序列/外键/唯一键）: `done`
 - **WI16** 方言能力面清理：消灭名字分支、补齐能力位、不支持能力响亮失败: `todo`
 - **WI17** 多库验证：渲染金样 + 能力一致性 + docker 真库矩阵 + CI: `todo`
 - **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、ORM 执行路径（`eqlCheck` 由 WI12 交付，本 WI 共享同一 EQL seam）: `todo`

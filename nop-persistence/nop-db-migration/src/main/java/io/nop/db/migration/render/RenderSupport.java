@@ -15,6 +15,7 @@ import io.nop.db.migration.api.DdlStatement;
 import io.nop.db.migration.api.DmlStatement;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.model.DbChangeModel;
+import io.nop.xlang.XLangErrors;
 
 import java.util.List;
 
@@ -55,6 +56,20 @@ final class RenderSupport {
                 .param(ARG_CAPABILITY, capability)
                 .param(ARG_CHANGE_ID, context.getChangeId())
                 .param(ARG_VERSION, context.getVersion());
+    }
+
+    /**
+     * XPL wraps non-bizFatal exceptions from tag evaluation as
+     * {@code ERR_EXEC_INVOKE_METHOD_FAIL}; the typed dialect error thrown inside a
+     * template (e.g. {@code std-data-type-not-supported}) must stay the surface
+     * error, so the wrapper is unwrapped here.
+     */
+    static NopException unwrapTemplateError(NopException e) {
+        if (XLangErrors.ERR_EXEC_INVOKE_METHOD_FAIL.getErrorCode().equals(e.getErrorCode())
+                && e.getCause() instanceof NopException) {
+            return (NopException) e.getCause();
+        }
+        return e;
     }
 
     static DdlStatement ddl(MigrationRenderContext context, DbChangeModel change, DdlKind ddlKind,

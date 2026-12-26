@@ -13,7 +13,6 @@ import io.nop.commons.util.StringHelper;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dataset.IDataFieldMeta;
 import io.nop.dataset.IDataSetMeta;
-import io.nop.db.migration.ForeignKeyAction;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.api.DdlKind;
@@ -25,13 +24,13 @@ import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.RenderOutcome;
-import io.nop.db.migration.executor.DdlSyntax;
 import io.nop.db.migration.model.ColumnDefinition;
 import io.nop.db.migration.model.CreateTableChange;
 import io.nop.db.migration.model.DbChangeModel;
-import io.nop.db.migration.model.ForeignKeyConstraint;
-import io.nop.db.migration.model.PrimaryKeyConstraint;
-import io.nop.db.migration.model.UniqueConstraint;
+import io.nop.dao.DaoErrors;
+import io.nop.orm.ddl.DdlSqlCreator;
+import io.nop.orm.ddl.model.DdlForeignKeyDef;
+import io.nop.orm.ddl.model.DdlTableDef;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,9 +43,13 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EMPTY_STATE
 
 /**
  * Native {@code createTable} handler: the CREATE TABLE statement plus the
- * dialect-specific comment statements.
+ * dialect-specific comment statements. WI15 plan 2677 Phase 3: the DDL text
+ * comes exclusively from the nop-orm {@link DdlSqlCreator} (input-model entry,
+ * xlib templates) via {@link MigrationDdlAdapter}; no hand-written SQL here.
  */
 public class CreateTableHandler implements IMigrationChangeHandler {
+
+    public static final String CAPABILITY = "createTable";
 
     @Override
     public String getChangeType() {
@@ -65,7 +68,7 @@ public class CreateTableHandler implements IMigrationChangeHandler {
 
     @Override
     public DdlRendering getDdlRendering() {
-        return DdlRendering.transitional("CreateTable");
+        return DdlRendering.ddlSqlCreator();
     }
 
     @Override
@@ -82,8 +85,18 @@ public class CreateTableHandler implements IMigrationChangeHandler {
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         CreateTableChange createTable = (CreateTableChange) change;
-        List<MigrationStatement> statements = new ArrayList<>();
-        for (String sql : buildCreateTableStatements(createTable, context.getDialect())) {
+        List<String> sqls;
+        try {
+            sqls = buildCreateTableStatements(createTable, context.getDialect());
+        } catch (NopException e) {
+            e = RenderSupport.unwrapTemplateError(e);
+            if (DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode().equals(e.getErrorCode())) {
+                throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
+            }
+            throw e;
+        }
+        List<MigrationStatement> statements = new ArrayList<>(sqls.size());
+        for (String sql : sqls) {
             if (StringHelper.isNotBlank(sql)) {
                 statements.add(RenderSupport.ddl(context, change, DdlKind.CREATE_TABLE, sql, null));
             }
@@ -167,155 +180,25 @@ public class CreateTableHandler implements IMigrationChangeHandler {
     /**
      * The CREATE TABLE statement plus, on dialects without inline COMMENT
      * support (PostgreSQL/H2/Oracle), the separate COMMENT ON statement.
+     * WI15 Phase 3：DDL 文本唯一来源是 {@link DdlSqlCreator}（输入模型 → xlib）；
+     * 注释语句经 AddComment 标签并按语句拆分。
      */
     public static List<String> buildCreateTableStatements(CreateTableChange change, IDialect dialect) {
+        DdlSqlCreator creator = DdlSqlCreator.forDialect(dialect);
+        DdlTableDef table = MigrationDdlAdapter.tableDefOf(change);
         List<String> statements = new ArrayList<>();
-        statements.add(buildCreateTableSql(change, dialect));
-        statements.addAll(DdlSyntax.buildTableCommentSql(dialect, change.getName(), change.getRemark()));
+        statements.add(creator.createTable(table));
+        // 表级外键：xlib 建表标签按 ORM 语义不渲染外键，迁移侧以独立 ALTER 语句表达
+        //（旧实现为 CREATE TABLE 内联；约束语义一致，形态为命名 ALTER CONSTRAINT）。
+        for (DdlForeignKeyDef foreignKey : table.getForeignKeys()) {
+            statements.add(creator.addForeignKey(table, foreignKey));
+        }
+        statements.addAll(MigrationDdlAdapter.splitStatements(creator.addComment(table)));
         return statements;
     }
 
     public static String buildCreateTableSql(CreateTableChange change, IDialect dialect) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("CREATE TABLE ");
-        sb.append(dialect.escapeSQLName(change.getName()));
-        sb.append(" (\n");
-
-        boolean first = true;
-        if (change.getColumns() != null) {
-            for (ColumnDefinition column : change.getColumns()) {
-                if (!first) {
-                    sb.append(",\n");
-                }
-                first = false;
-                sb.append("  ");
-                sb.append(dialect.escapeSQLName(column.getName()));
-                sb.append(" ");
-                sb.append(buildColumnType(column, dialect));
-
-                if (column.isPrimaryKey()) {
-                    sb.append(" PRIMARY KEY");
-                }
-                if (!column.isNullable()) {
-                    sb.append(" NOT NULL");
-                }
-                if (column.isAutoIncrement()) {
-                    sb.append(DdlSyntax.autoIncrementClause(dialect));
-                }
-                String defaultLiteral = DdlSyntax.renderDefaultValue(column, dialect, change.getName());
-                if (defaultLiteral != null) {
-                    sb.append(" DEFAULT ").append(defaultLiteral);
-                }
-            }
-        }
-
-        // Table-level constraints: composite primary keys / unique constraints /
-        // foreign keys can only be expressed here (column-level primaryKey
-        // covers single-column keys only)
-        String constraintSql = buildConstraintSql(change, dialect);
-        if (!constraintSql.isEmpty()) {
-            if (!first) {
-                sb.append(",\n");
-            }
-            sb.append(constraintSql);
-        }
-
-        sb.append("\n)");
-
-        if (StringHelper.isNotBlank(change.getRemark()) && DdlSyntax.supportsInlineComment(dialect)) {
-            sb.append(" COMMENT '").append(DdlSyntax.escapeComment(change.getRemark())).append("'");
-        }
-
-        return sb.toString();
-    }
-
-    private static String buildConstraintSql(CreateTableChange change, IDialect dialect) {
-        StringBuilder sb = new StringBuilder();
-
-        PrimaryKeyConstraint primaryKey = change.getPrimaryKey();
-        if (primaryKey != null && primaryKey.getColumnNames() != null && !primaryKey.getColumnNames().isEmpty()) {
-            if (sb.length() > 0) {
-                sb.append(",\n  ");
-            }
-            sb.append("  ");
-            if (StringHelper.isNotBlank(primaryKey.getName())) {
-                sb.append("CONSTRAINT ").append(dialect.escapeSQLName(primaryKey.getName())).append(" ");
-            }
-            sb.append("PRIMARY KEY (").append(escapeNameList(dialect, primaryKey.getColumnNames())).append(")");
-        }
-
-        UniqueConstraint unique = change.getUniqueConstraint();
-        if (unique != null && unique.getColumnNames() != null && !unique.getColumnNames().isEmpty()) {
-            if (sb.length() > 0) {
-                sb.append(",\n  ");
-            }
-            sb.append("  ");
-            if (StringHelper.isNotBlank(unique.getName())) {
-                sb.append("CONSTRAINT ").append(dialect.escapeSQLName(unique.getName())).append(" ");
-            }
-            sb.append("UNIQUE (").append(escapeNameList(dialect, unique.getColumnNames())).append(")");
-        }
-
-        ForeignKeyConstraint foreignKey = change.getForeignKey();
-        if (foreignKey != null && foreignKey.getColumnNames() != null && !foreignKey.getColumnNames().isEmpty()) {
-            if (sb.length() > 0) {
-                sb.append(",\n  ");
-            }
-            sb.append("  ");
-            if (StringHelper.isNotBlank(foreignKey.getName())) {
-                sb.append("CONSTRAINT ").append(dialect.escapeSQLName(foreignKey.getName())).append(" ");
-            }
-            sb.append("FOREIGN KEY (").append(escapeNameList(dialect, foreignKey.getColumnNames())).append(")")
-                    .append(" REFERENCES ");
-
-            String refSchema = foreignKey.getRefSchemaName();
-            if (StringHelper.isNotBlank(refSchema)) {
-                sb.append(dialect.escapeSQLName(refSchema)).append(".");
-            }
-            sb.append(dialect.escapeSQLName(foreignKey.getRefTableName()));
-            sb.append(" (").append(escapeNameList(dialect, foreignKey.getRefColumnNames())).append(")");
-
-            String onDelete = foreignActionSql(foreignKey.getOnDelete());
-            if (onDelete != null) {
-                sb.append(" ON DELETE ").append(onDelete);
-            }
-            String onUpdate = foreignActionSql(foreignKey.getOnUpdate());
-            if (onUpdate != null) {
-                sb.append(" ON UPDATE ").append(onUpdate);
-            }
-        }
-
-        return sb.toString();
-    }
-
-    private static String escapeNameList(IDialect dialect, Iterable<String> columnNames) {
-        StringBuilder sb = new StringBuilder();
-        boolean first = true;
-        for (String columnName : columnNames) {
-            if (!first) {
-                sb.append(", ");
-            }
-            first = false;
-            sb.append(dialect.escapeSQLName(columnName));
-        }
-        return sb.toString();
-    }
-
-    private static String foreignActionSql(ForeignKeyAction action) {
-        if (action == null) {
-            return null;
-        }
-        switch (action) {
-            case CASCADE:
-                return "CASCADE";
-            case SET_NULL:
-                return "SET NULL";
-            case RESTRICT:
-                return "RESTRICT";
-            case NO_ACTION:
-            default:
-                return "NO ACTION";
-        }
+        return DdlSqlCreator.forDialect(dialect).createTable(MigrationDdlAdapter.tableDefOf(change));
     }
 
     public static String buildColumnType(ColumnDefinition column, IDialect dialect) {
