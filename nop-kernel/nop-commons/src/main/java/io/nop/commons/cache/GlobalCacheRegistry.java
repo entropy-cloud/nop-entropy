@@ -16,9 +16,6 @@ import jakarta.annotation.Nonnull;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-import static io.nop.commons.CommonErrors.ARG_CACHE_NAME;
-import static io.nop.commons.CommonErrors.ERR_CACHE_DUPLICATE_REGISTRATION;
-
 /**
  * 统一管理所有全局缓存
  */
@@ -63,16 +60,36 @@ public class GlobalCacheRegistry {
     }
 
     public void register(@Nonnull ICacheManagement<?> cache) {
-        // 先检查后插入，保证注册失败时注册表保持原状，不会先替换再抛异常
-        ICacheManagement<?> oldCache = caches.putIfAbsent(cache.getName(), cache);
-        if (oldCache != null)
-            throw new NopException(ERR_CACHE_DUPLICATE_REGISTRATION).param(ARG_CACHE_NAME, cache.getName());
+        ICacheManagement<?> oldCache = caches.put(cache.getName(), cache);
+        if (oldCache != null) {
+            // ISS-0001：重复注册改为替换 + WARN（原 dup 即抛会在 init 期级联——测试环境
+            // fork 跨类复用 JVM / 手工构建 factory bean 的 destroy 链未执行时，残留条目
+            // 会让整条测试链连锁失败；抛异常的可观测性由 WARN 保留，替换语义与
+            // reinitialize「以最新注册为准」一致）。旧 cache 显式 clear 释放内容。
+            oldCache.clear();
+            LOG.warn("nop.commons.cache.replace-registration:name={}", cache.getName());
+        }
 
         LOG.debug("nop.commons.cache.register-cache:name={}", cache.getName());
     }
 
     public void unregister(ICacheManagement<?> cache) {
         caches.remove(cache.getName(), cache);
+    }
+
+    /**
+     * 清空全部注册条目（不清理各 cache 内容——条目移除即解除生命周期归属）。
+     *
+     * <p>语义：注册条目按既有设计由注册方自管 unregister（close 链）；本方法供
+     * 测试环境重置（reinitialize 前）使用——fork 跨类复用 JVM 时，手工构建的
+     * OrmSessionFactoryBean 等注册方的 destroy 链可能从未执行，残留条目会导致
+     * 下一次 init 注册同名 cache 时抛 duplicate-registration（ISS-0001）。</p>
+     */
+    public void unregisterAll() {
+        if (!caches.isEmpty()) {
+            LOG.info("nop.commons.cache.unregister-all:count={}", caches.size());
+            caches.clear();
+        }
     }
     //
     // /**

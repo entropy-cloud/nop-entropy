@@ -1,5 +1,6 @@
 package io.nop.autotest.core;
 
+import io.nop.commons.cache.GlobalCacheRegistry;
 import io.nop.core.initialize.CoreInitialization;
 
 /**
@@ -15,6 +16,11 @@ import io.nop.core.initialize.CoreInitialization;
 public class NopIbTestEnvResetter {
 
     public static void resetBefore(String testClass) {
+        // ISS-0001：fork 跨类复用 JVM 时，手工构建的 OrmSessionFactoryBean 等全局 cache
+        // 注册方的 destroy 链可能从未执行，残留注册条目会使下一次 init 抛
+        // duplicate-registration。reinitialize 只 clearAllCache（清内容）从不清条目，
+        // 故此处显式清空注册表——仅测试重置路径使用，不影响产品语义。
+        GlobalCacheRegistry.instance().unregisterAll();
         if (!CoreInitialization.isInitialized()) {
             CoreInitialization.reinitialize();
         }
