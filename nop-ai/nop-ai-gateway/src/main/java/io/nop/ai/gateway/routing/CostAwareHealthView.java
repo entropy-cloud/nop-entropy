@@ -19,10 +19,11 @@ import io.nop.ai.gateway.wallet.QuotaWalletManager;
  * {@code healthOf} 与 {@code allowCall} 两方法——allowCall 承载 OPEN→HALF_OPEN
  * 惰性迁移与 probe 槽占用（plan 2509 裁定⑦(b)），只覆写 healthOf 会静默丢状态迁移。</p>
  *
- * <p><b>退化（R3/R6）</b>：enabled=false（CostMetricsImpl.costEnabled 守卫）或钱包未装配
- * → 视图恒 null → 策略退化声明序、registry 无 cost meter。adapter 构造点无
- * IGatewayContext → userId=null：价格排序仍生效、预算过滤退化直通（无用户键无钱包行）
- * ——语义可接受并声明。</p>
+ * <p><b>退化（R3/R6；守卫语义按 plan 2687 R2 放宽）</b>：enabled=false（CostMetricsImpl.costEnabled
+ * 守卫）→ 视图恒 null → 策略退化声明序、registry 无 cost meter；钱包未装配 → 视图仍返回
+ * （est/slotMultiplier/slotTag 有值，仅 walletRemainingCredit=null）——价格排序生效、预算维度
+ * 透明。adapter 构造点无 IGatewayContext → userId=null：同无钱包形态（价格排序生效、预算
+ * 过滤退化直通）——语义可接受并声明。</p>
  */
 public class CostAwareHealthView implements IModelClassHealth {
 

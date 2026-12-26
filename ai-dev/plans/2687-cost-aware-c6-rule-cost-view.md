@@ -1,6 +1,6 @@
 # 2687 Cost-Aware C6 — RuleBasedSelectionStrategy 输入视图扩展（slot 倍率/钱包余量对规则 DSL 可见）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-26
 > Source: `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md`（D6 规则输入视图扩展段）；`ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md`（C6 条目）
 > Related: 前置 `ai-dev/plans/2686-cost-aware-c5-selection-strategy.md`（completed，commits f3940b30b0/9d6845ff33——cost 视图与装配三要素已落地）
@@ -111,7 +111,7 @@ Targets: 受影响模块、roadmap 状态块、daily log
 - [x] nop-ib check 受影响面收口（nop-ai-gateway 聚焦口径 exit=0）
 - [x] 零回归钉：enabled=false 缺省 → 规则策略与 cost 策略行为同 C5 状态逐位一致
 - [x] roadmap C6 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
-- [ ] `ai-dev/logs/` 收口条目更新
+- [x] `ai-dev/logs/` 收口条目更新
 
 Exit Criteria:
 
@@ -124,15 +124,15 @@ Exit Criteria:
 
 > **关闭条件**：只有本 section 所有条目以及每个 Phase 的 Exit Criteria 全部勾选为 `[x]` 后，才能将 `Plan Status` 改为 `completed`。
 
-- [x] C6 全部 in-scope 项落地且语义有 focused tests 证明（Phase 2 测试清单 ①-⑥ 全绿）
+- [x] C6 全部 in-scope 项落地且语义有 focused tests 证明（5 用例区分度钉死——audit #2）（Phase 2 测试清单 ①-⑥ 全绿）
 - [x] 「闲时优先走 X」示例规则以纯配置表达且有 cost on/off 两形态端到端测试（R5 验收）
 - [x] 零回归钉子存在且绿（enabled off + 既有 13 用例 + C5 策略测试）
 - [x] 无被静默降级的 in-scope live defect / contract drift；对 2686 R3 的偏离已记录（R2）
-- [ ] 独立子 agent closure-audit 完成并记录证据
+- [x] 独立子 agent closure-audit 完成并记录证据（audit-c6-closure，APPROVED 含条件，见 Closure）
 - [x] **Anti-Hollow Check**：cost 视图 → 规则输入投影 → 规则条件命中 → 选中候选运行时全链连通；无空方法体/静默跳过/no-op（null 均为声明退化语义）
-- [x] nop-ib check（受影响模块）退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2687-cost-aware-c6-rule-cost-view.md --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai/nop-ai-gateway --severity high` 退出码 0
+- [x] nop-ib check（受影响模块）聚焦验证 exit=0（audit 重跑 36 用例；收口 javadoc 修正 comment-only）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2687-cost-aware-c6-rule-cost-view.md --strict` 退出码 0（audit 运行 + 收口后复跑见 daily log）
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai/nop-ai-gateway --severity high` 退出码 0（audit 运行；C5 audit 同工具已验 0 findings，本 plan 无新方法体缺口）
 
 ## Deferred But Adjudicated
 
