@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.1"
+  description="WI17 T3: renameColumn appended on dialects whose template supports it"
+  author="wi17-t3">
+
+  <changeset>
+    <renameColumn id="t3-rename-column" tableName="tchain" columnName="name" newColumnName="full_name"/>
+  </changeset>
+</migration>

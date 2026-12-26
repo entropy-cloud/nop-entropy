@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="3.0.0"
+  description="WI17 T3: fixture table for the destructive dropColumn rollback rejection probe"
+  author="wi17-t3">
+
+  <changeset>
+    <createTable id="t3-ir-create-table" name="tchain_ir">
+      <columns>
+        <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+        <column name="email" type="VARCHAR" size="50" nullable="true"/>
+      </columns>
+    </createTable>
+  </changeset>
+</migration>

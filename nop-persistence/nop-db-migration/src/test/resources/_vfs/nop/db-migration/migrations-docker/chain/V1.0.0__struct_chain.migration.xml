@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.0"
+  description="WI17 T3: the six structural changes that keep tchain alive for the later versions"
+  author="wi17-t3">
+
+  <changeset>
+    <createTable id="t3-create-table" name="tchain">
+      <columns>
+        <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+        <column name="name" type="VARCHAR" size="50" nullable="true"/>
+      </columns>
+    </createTable>
+    <addColumn id="t3-add-column" tableName="tchain">
+      <columns>
+        <column name="email" type="VARCHAR" size="80" nullable="true"/>
+      </columns>
+    </addColumn>
+    <alterColumn id="t3-alter-column" tableName="tchain" columnName="name" newType="VARCHAR" newSize="100" newNullable="false"/>
+    <createIndex id="t3-create-index" name="idx_tchain_name" tableName="tchain" unique="false" columnNames="name"/>
+    <createView id="t3-create-view" name="tchain_v">
+      <selectSql>SELECT id, name FROM tchain</selectSql>
+    </createView>
+    <dropView id="t3-drop-view" name="tchain_v"/>
+  </changeset>
+</migration>

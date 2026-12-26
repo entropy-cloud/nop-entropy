@@ -36,7 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code dialect.xdef} 声明 ↔ 生成模型 ↔ 各 {@code dialect.xml} 显式取值 ↔ {@code IDialect} 访问器。
  *
  * <p>纪律：缺省 false、只有显式 true 才算支持；隐式提交方言（MySQL 族、Oracle 族、H2 族）
- * 永不 true。当前所有生产方言均为 false（真库翻转证据尚未取得）。
+ * 永不 true。mssql 经 T3 真库双路径五判据取证翻转为 true（plan 2679 Phase 4，2026-12-25）；
+ * postgresql 判据 2 未成立（守卫存在性探针在 unit 事务内 abort pg 事务），维持 false。
  */
 public class TestDialectDdlTransactionCapability {
 
@@ -58,10 +59,12 @@ public class TestDialectDdlTransactionCapability {
 
     static {
         for (String name : new String[]{"db2", "default", "dm", "duckdb", "es", "h2", "h2gis",
-                "mariadb", "mssql", "mysql", "mysql5.7", "oracle", "oracle-reverse",
+                "mariadb", "mysql", "mysql5.7", "oracle", "oracle-reverse",
                 "postgis", "postgresql", "tdengine"}) {
             EXPECTED.put(name, Boolean.FALSE);
         }
+        // Plan 2679 WI17 Phase 4：mssql 五判据全过后翻转为 true（T3 实测 2026-12-25）
+        EXPECTED.put("mssql", Boolean.TRUE);
     }
 
     @BeforeAll

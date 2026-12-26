@@ -100,7 +100,9 @@ public class MigrationLedgerBootstrap {
     private void createTable(DdlSqlCreator ddl, IEntityModel entity) {
         execute("create-ledger-table-" + entity.getTableName(), ddl.createTable(entity, false));
         for (OrmIndexModel index : ((OrmEntityModel) entity).getIndexes()) {
-            execute("create-ledger-index-" + index.getName(), ddl.addIndex(entity, index));
+            // oracle 无法在 PK 已覆盖的列组上再建第二个同列唯一索引（ORA-01408）：
+            // 创建失败时重新探测，功能等价的索引已存在则视为创建完成
+            createIndexTolerant(ddl, entity, index, "create-ledger-index-" + index.getName());
         }
     }
 
@@ -109,7 +111,31 @@ public class MigrationLedgerBootstrap {
             execute("add-ledger-column-" + column.getCode(), ddl.addColumn(column));
         }
         for (OrmIndexModel index : inspection.getMissingIndexes()) {
-            execute("create-ledger-index-" + index.getName(), ddl.addIndex(entity, index));
+            createIndexTolerant(ddl, entity, index, "create-ledger-index-" + index.getName());
+        }
+    }
+
+    /**
+     * Index existence probe with catalog-query fallbacks（见
+     * {@link CatalogProbeFallback}）：oracle 家族的 JDBC getIndexInfo 对 null schema
+     * 返回空（WI17 T3 真库证据），PK 同列组的功能等价索引由 user_ind_columns 识别。
+     */
+    private boolean indexExists(String tableName, OrmIndexModel index) {
+        String firstColumn = index.getColumns() == null || index.getColumns().isEmpty()
+                ? null : index.getColumns().get(0).getName();
+        return CatalogProbeFallback.indexExists(jdbcTemplate, querySpace, tableName,
+                index.getName(), firstColumn);
+    }
+
+    /** 索引创建容错：创建失败时重新探测，功能等价索引已存在则视为创建完成。 */
+    private void createIndexTolerant(DdlSqlCreator ddl, IEntityModel entity, OrmIndexModel index,
+                                     String stepName) {
+        try {
+            execute(stepName, ddl.addIndex(entity, index));
+        } catch (RuntimeException e) {
+            if (!indexExists(entity.getTableName(), index)) {
+                throw e;
+            }
         }
     }
 
@@ -154,7 +180,7 @@ public class MigrationLedgerBootstrap {
 
         List<OrmIndexModel> missingIndexes = new ArrayList<>();
         for (OrmIndexModel index : ((OrmEntityModel) entity).getIndexes()) {
-            if (!jdbcTemplate.existsIndex(querySpace, null, tableName, index.getName())) {
+            if (!indexExists(tableName, index)) {
                 missingIndexes.add(index);
             }
         }
@@ -211,18 +237,76 @@ public class MigrationLedgerBootstrap {
 
     /**
      * Default metadata only exposes {@code StdSqlType}; a column is compatible
-     * when the model type is the same as the database type. Precision, scale,
+     * when the model type matches the database type exactly or both fall into
+     * the same declared materialization equivalence family. Precision, scale,
      * nullable and default can not be observed and are therefore not compared.
+     *
+     * <p>Equivalence families (WI17 T3 real-database evidence, plan 2679
+     * Phase 3 fix): the ledger columns are plain scalar/long-text columns, but
+     * each database materializes the same model type with a different native
+     * form and the dialect metadata maps those native forms back to a different
+     * {@code StdSqlType}:
+     * <ul>
+     * <li>text family: CLOB is stored as TEXT/LONGTEXT and read back as
+     * VARCHAR on postgresql/mysql/oracle-free — the whole character family
+     * (CLOB, VARCHAR, CHAR, JSON) is interchangeable;</li>
+     * <li>boolean family: BOOLEAN is materialized as BIT/TINYINT/CHAR(1)
+     * (mysql reports BIT which the dialect metadata leaves unmapped, mssql
+     * reports BIT as CHAR);</li>
+     * <li>integer family: INTEGER/BIGINT are read back as NUMERIC/DECIMAL on
+     * mssql (scale is not observable in the metadata and the ledger columns
+     * are scale-0 counters).</li>
+     * </ul>
+     * Drift detection is preserved: missing columns, wrong table names and
+     * out-of-family types (e.g. DATE vs INTEGER) still report
+     * {@code LEDGER_SCHEMA_MISMATCH}.
      *
      * <p>TIMESTAMP and DATETIME are the same SQL family: the JDBC/dialect type
      * mapping reports a TIMESTAMP column as DATETIME on some databases (H2),
-     * so the two tokens must not be treated as a structural mismatch.
+     * so the two tokens must not be treated as a structural mismatch. An
+     * {@code actual} of {@code null} means the dialect metadata could not map
+     * the native form at all (unknown); the column-existence check remains in
+     * force, so an unknown read-back type is tolerated instead of reported as
+     * a typed mismatch.
      */
-    private static boolean isCompatibleType(StdSqlType expected, StdSqlType actual) {
-        if (expected == actual) {
+    static boolean isCompatibleType(StdSqlType expected, StdSqlType actual) {
+        if (expected == actual || actual == null) {
             return true;
         }
-        return isTimestampFamily(expected) && isTimestampFamily(actual);
+        if (isTimestampFamily(expected) && isTimestampFamily(actual)) {
+            return true;
+        }
+        Integer family = familyOf(expected);
+        return family != null && family.equals(familyOf(actual))
+                || (isBooleanFamily(expected) && actual == StdSqlType.CHAR);
+    }
+
+    private static boolean isBooleanFamily(StdSqlType type) {
+        return type == StdSqlType.BOOLEAN || type == StdSqlType.TINYINT;
+    }
+
+    /** Equivalence family token; {@code null} keeps exact-match semantics. */
+    private static Integer familyOf(StdSqlType type) {
+        if (type == null) {
+            return null;
+        }
+        switch (type) {
+            case CLOB:
+            case VARCHAR:
+            case CHAR:
+            case JSON:
+                return 1; // text family
+            case BOOLEAN:
+            case TINYINT:
+                return 2; // boolean family
+            case INTEGER:
+            case BIGINT:
+            case NUMERIC:
+            case DECIMAL:
+                return 3; // scale-0 integer family
+            default:
+                return null;
+        }
     }
 
     private static boolean isTimestampFamily(StdSqlType type) {

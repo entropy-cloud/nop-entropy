@@ -1,0 +1,7 @@
+-- dialect: postgis [未实测]
+-- change: dropColumn
+-- frozen golden (WI17 T1); regenerate only with -Dnop.dbmigration.golden.update=true
+TYPED_ERROR
+errorCode=nop.err.core.component.parse-missing-resource
+param.resource=UnknownResource[/nop/orm/xlib/ddl/ddl_postgis.xlib]
+param.resourcePath=/nop/orm/xlib/ddl/ddl_postgis.xlib

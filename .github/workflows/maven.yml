@@ -50,6 +50,88 @@ jobs:
     - name: Check nop-stream invariant gates (mjs scanner)
       run: node ai-dev/tools/check-nop-stream-invariants.mjs
 
+  # WI17 T1/T2（plan 2679 D7）：db-migration 渲染金样矩阵 + 全能力位一致性矩阵。
+  # 必跑（每个 PR/push），无 docker 依赖；CI 直接 mvn，不依赖 nop-ib 服务。
+  # 先 install 上游模块（跳过测试），再单模块跑全部测试，surefire 报告面即 db-migration。
+  db-migration-multi-db-fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up JDK 25
+      uses: actions/setup-java@v5
+      with:
+        java-version: '25'
+        distribution: 'temurin'
+        cache: maven
+    - name: Install db-migration upstream modules (skip tests)
+      run: mvn -B install -DskipTests -pl nop-persistence/nop-db-migration -am --file pom.xml
+    - name: Run db-migration tests (T1 golden matrix + T2 capability matrix, default excludes docker tag)
+      run: mvn -B test -pl nop-persistence/nop-db-migration --file pom.xml
+    - name: Assert T1/T2 tests actually executed
+      run: |
+        dir=nop-persistence/nop-db-migration/target/surefire-reports
+        total=$(awk -F'"' '/<testsuite /{for(i=1;i<NF;i++) if($i~/ tests=$/){v+=$(i+1)}} END{print v+0}' "$dir"/*.xml)
+        echo "db-migration tests executed: $total"
+        if [ "$total" -le 0 ]; then
+          echo "::error::db-migration surefire executed 0 tests (misconfigured exclusions?)"
+          exit 1
+        fi
+
+  # WI17 T3（plan 2679 D7）：docker 真库四方言矩阵（mysql/postgresql/oracle-free/mssql）。
+  # 失败即红：无 continue-on-error、无 job 级容忍；容器失败 = 测试失败。
+  # 双属性启用 @Tag("db-migration-docker")（D4）：同时清空 excluded-groups，
+  # 避免 groups/excludedGroups 同 tag 互斥造成全部被排除的静默假绿。
+  # 时长预算 ≤30 分钟；预案（审查发现 8，超预算时按序启用）：
+  # (a) 按方言拆矩阵 job 并行；(b) 已预收敛 forkCount=1（容器型测试类不并行抢容器资源）；
+  # (c) 用 actions/cache 缓存 /var/lib/docker 镜像层降低四镜像拉取耗时（ubuntu-latest 直连 docker.io，通常无需）。
+  db-migration-multi-db-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up JDK 25
+      uses: actions/setup-java@v5
+      with:
+        java-version: '25'
+        distribution: 'temurin'
+        cache: maven
+    - name: Install db-migration upstream modules (skip tests)
+      run: mvn -B install -DskipTests -pl nop-persistence/nop-db-migration -am --file pom.xml
+    - name: Run T3 docker real-db matrix (mysql / postgresql / oracle-free / mssql)
+      run: mvn -B test -pl nop-persistence/nop-db-migration --file pom.xml
+           -Dnop.test.docker.groups=db-migration-docker
+           '-Dnop.test.docker.excluded-groups='
+           -DforkCount=1
+    - name: Assert T3 docker tests actually executed (surefire count > 0)
+      run: |
+        dir=nop-persistence/nop-db-migration/target/surefire-reports
+        total=0; failed=0; errors=0; skipped=0; classes=0
+        for f in "$dir"/TEST-io.nop.db.migration.docker.*.xml; do
+          [ -e "$f" ] || { echo "::error::no T3 docker surefire reports (tag gating misconfigured?)"; exit 1; }
+          read a b c d <<< "$(awk -F'"' '/<testsuite /{
+            for(i=1;i<NF;i++){ v=$(i+1)
+              if($i~/ tests=$/) t=v; if($i~/ failures=$/) x=v
+              if($i~/ errors=$/) e=v; if($i~/ skipped=$/) s=v } }
+            END{print t+0, x+0, e+0, s+0}' "$f")"
+          total=$((total+a)); failed=$((failed+b)); errors=$((errors+c)); skipped=$((skipped+d)); classes=$((classes+1))
+        done
+        echo "T3 docker classes: $classes, tests: $total, failures: $failed, errors: $errors, skipped: $skipped"
+        if [ "$total" -le 0 ]; then
+          echo "::error::T3 docker matrix executed 0 tests — attribute gating produced a silent green"
+          exit 1
+        fi
+        if [ "$skipped" -ne 0 ] || [ "$failed" -ne 0 ] || [ "$errors" -ne 0 ]; then
+          echo "::error::T3 docker matrix had failures/skips inside docker-enabled run"
+          exit 1
+        fi
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: t3-docker-surefire-reports
+        path: nop-persistence/nop-db-migration/target/surefire-reports/
+        retention-days: 14
+
   # nop-ai 不变式门禁 ④⑤（ToolExecutor 安全边界声明 / fix-commit real-diff）。
   # 门禁①②③（JUnit/ArchUnit）随 mvn test 自动执行；本 job 负责 mjs 门禁。
   # fetch-depth: 0 必须保留——门禁⑤ 扫描 PR 内 fix(nop-ai) commit，shallow clone 会让扫描静默为空。

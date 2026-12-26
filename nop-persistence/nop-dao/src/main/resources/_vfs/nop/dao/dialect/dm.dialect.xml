@@ -64,7 +64,8 @@
         </errorCode>
     </errorCodes>
     <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false [未实测，保守缺省]——
-         真库取证后翻转，归 WI17。 -->
+         plan 2679 WI17 D8 裁决（2026-12-25）：无 docker 矩阵、无取证渠道，裁决为不翻转；
+         翻转需后续真库证据渠道，successor 归 WI22。 -->
 
     <features alterColumnRequiresFullDefinition="false" supportSequence="true" supportReturningForUpdate="true" supportDdlTransaction="false"/>
 

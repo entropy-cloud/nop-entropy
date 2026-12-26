@@ -45,13 +45,13 @@
 | 能力位 | 为什么必须由引擎分流 | 缺省 |
 |---|---|---|
 | `supportDdlTransaction` | 决定失败时是回滚事务还是进入检查点/补偿协议 | `false` |
-| `alterColumnRequiresFullDefinition` | 整列定义改列 pre-check：true = 改 nullability/default 必须携带新类型，缺 newType 在计划阶段响亮失败（消费点 `AlterColumnHandler`，WI16 Phase 2 起取代名字前缀集合） | `false`（true 面：mysql 族/oracle 族/mssql [文档]；false 面：h2 族 [H2 实测]、postgres 族/duckdb [文档]、db2/dm/es/tdengine [未实测，翻转归 WI17]） |
+| `alterColumnRequiresFullDefinition` | 整列定义改列 pre-check：true = 改 nullability/default 必须携带新类型，缺 newType 在计划阶段响亮失败（消费点 `AlterColumnHandler`，WI16 Phase 2 起取代名字前缀集合） | `false`（true 面：mysql 族 [文档]、oracle 族 [文档]、mssql [T3 实测 2026-12-25]；false 面：h2 族 [H2 实测]、postgres 族 [T3 实测 2026-12-25]/duckdb [文档]、db2/dm/es/tdengine [未实测，保守缺省——plan 2679 裁决为不翻转（无取证渠道），successor 归 WI22]） |
 | `supportIfExists`（若模板无法封装） | 账本/守卫对象的引导建表与删除 | `false` |
 | `supportAlterColumn` | 不支持时在计划阶段拒绝，而不是生成错误 DDL | 按模板可达性 |
 
 其余差异（注释内联还是 `COMMENT ON`、自增形态、`ALTER COLUMN` 语法、索引删除是否带表名）优先由 `ddl_*.xlib` 模板封装；只有确实需要 Java 行为分支时才新增能力位。新增能力位必须同步 `dialect.xdef`、官方生成器重生成的 `_gen`、以及各 `dialect.xml` 的显式取值（不得依赖 null→false 的隐式默认来表达“支持”）。
 
-**`supportDdlTransaction` 的取值纪律**：该能力位已在 `dialect.xdef` 的 `<features>` 声明，accessor 为 `IDialect.isSupportDdlTransaction()`（未配置/片段归一为 `false`，不存在 null→true）。语义严格限定为「该方言的 DDL 可以在显式事务中回滚」，不得复用已软弃用的 `supportTransaction`（后者是未接线的旧位，true 只表示“普通事务”）。`geo-support` / `window-expr-support` 是组合片段，不写该属性；其余每个可加载的方言文件（含 `default` 合并基线）都显式写值，不靠继承。当前全部生产方言为 `false`：没有任何方言取得真库上的 DDL 回滚证据。H2 族的 DDL 是隐式提交的（事务内建表后 `rollback`，表仍存在），MySQL 族与 Oracle 族同理，因此这些方言永不为 `true`，也不得作为「DDL 失败零残留」的证据。翻转判据见 §八。
+**`supportDdlTransaction` 的取值纪律**：该能力位已在 `dialect.xdef` 的 `<features>` 声明，accessor 为 `IDialect.isSupportDdlTransaction()`（未配置/片段归一为 `false`，不存在 null→true）。语义严格限定为「该方言的 DDL 可以在显式事务中回滚」，不得复用已软弃用的 `supportTransaction`（后者是未接线的旧位，true 只表示“普通事务”）。`geo-support` / `window-expr-support` 是组合片段，不写该属性；其余每个可加载的方言文件（含 `default` 合并基线）都显式写值，不靠继承。当前取值以本档 §八取值表为准（`mssql` = `true`，其余全部生产方言为 `false`）：`mssql` 是唯一取得真库 DDL 回滚证据的方言（plan 2679 Phase 4 五判据全过）。H2 族的 DDL 是隐式提交的（事务内建表后 `rollback`，表仍存在），MySQL 族与 Oracle 族同理，因此这些方言永不为 `true`，也不得作为「DDL 失败零残留」的证据。翻转判据见 §八。
 
 ## 四、DDL 渲染管线
 
@@ -98,7 +98,7 @@ flowchart LR
 
 ### 4.3 模板标签
 
-`ddl.xlib` 已覆盖迁移的全部结构变更（WI15 plan 2677 Phase 2 落地，H2 实测执行；其余方言为基础通用形态或类型化不支持，标 `[未实测]`，真库矩阵归 WI17）：
+`ddl.xlib` 已覆盖迁移的全部结构变更（WI15 plan 2677 Phase 2 落地，H2 实测执行）。T1 渲染金样矩阵（plan 2679 Phase 1，11 变更 × 15 方言 = 165 格点）已把全部方言输出冻结：`mysql`/`postgresql`/`mssql`/`oracle`（经 `gvenzl/oracle-free` 容器）在 T3 真库矩阵实测（`mssql` 的 DropIndex 模板据实测修正为 `drop index ... on ...`）；`h2gis`/`mysql5.7` 继承 `h2`/`mysql` 覆盖面；`duckdb`/`db2`/`dm`/`es`/`tdengine` 维持基础通用形态或类型化不支持，标 `[未实测]`：
 
 - `CreateView` / `DropView`（视图体作为编译后的 SQL 文本参数传入；基础形态 `CREATE VIEW ... AS` / `DROP VIEW [IF EXISTS]`）
 - `RenameTable`（基础模板类型化不支持；`ddl_h2.xlib` 实测覆盖，`ddl_h2gis.xlib` 经继承获得同一覆盖）
@@ -170,8 +170,8 @@ flowchart LR
 |---|---|---|
 | T1 渲染金样 | 每种变更 × 每个可加载方言：断言渲染出预期 SQL，或断言类型化的“不支持”错误；不允许空语句 | 每次构建，无需容器 |
 | T2 能力一致性 | 枚举 `DialectFeatures` 与 `IDialect.isSupport*`，断言渲染器使用的每个能力都在方言模型中有显式取值 | 每次构建 |
-| T3 真库集成 | H2 全路径；MySQL / PostgreSQL / Oracle / SQL Server（按可用镜像）跑 migrate / rollback / validate / repair / 并发 / 崩溃恢复 | docker 门控（沿用 nop-dao 的 `jdbc:tc:` + `nop.test.docker.enabled` 惯例） |
-| T4 CI | T1/T2 必跑；T3 在 docker 可用的 CI job 跑并保留日志 | CI 配置 |
+| T3 真库集成 | H2 全路径（默认必跑面）；MySQL / PostgreSQL / Oracle（`gvenzl/oracle-free`）/ SQL Server 跑 migrate / rollback / validate / 能力位探针（并发 / 崩溃恢复归 WI22） | docker 门控：`@Tag("db-migration-docker")` + surefire 属性间接（`-Dnop.test.docker.groups=db-migration-docker -Dnop.test.docker.excluded-groups=`，见 nop-db-migration pom 与 CI job；默认构建排除该 tag） |
+| T4 CI | T1/T2 必跑；T3 在 docker job（ubuntu-latest，≤30 分钟预算）跑并保留日志；docker job 的 surefire 计数断言保证 T3 实际执行数 > 0 | CI 配置（`.github/workflows/maven.yml`：`db-migration-multi-db-fast` / `db-migration-multi-db-real`） |
 
 多库结论纪律：T3 未覆盖的方言，文档与 `info` 只能标 `[未实测]`，不得写成已支持。
 
@@ -194,11 +194,15 @@ flowchart LR
 | `h2`、`h2gis` | `false` | H2 的 DDL 隐式提交：**不可回滚**，永不翻转 |
 | `mysql`、`mysql5.7`、`mariadb` | `false` | MySQL 族 DDL 隐式提交：**不可回滚**，永不翻转 |
 | `oracle`、`oracle-reverse` | `false` | Oracle 族 DDL 隐式提交：**不可回滚**，永不翻转 |
-| `postgresql`、`postgis`、`mssql`、`duckdb`、`db2`、`dm`、`es`、`tdengine` | `false` | 真库 DDL 回滚证据未取得 `[未实测]`；保持 false，不得写成支持 |
+| `mssql` | `true` | [T3 真库双路径实测 2026-12-25，plan 2679 Phase 4]：SQL Server DDL 在显式事务中可回滚（MS Learn）；mssql 2022 容器真库上两类失败注入（DDL 语句失败、账本结果写失败）零残留 + 检查点路径 DIRTY/RUNNING 可检测、不盲重放，五判据全过后翻转 |
+| `postgresql`、`postgis`、`duckdb` | `false` | postgresql [T3 双路径实测 2026-12-25]：判据 2 未成立——true 路径上 createTable 守卫的存在性探针（`existsTable` 错误探测形态）在 REQUIRES_NEW unit 事务内 42P01 使 pg 事务 aborted，DDL 失败于注入点之前，零残留证据为空洞；翻转前置条件是存在性探针的事务安全化（successor）。postgis 无独立取证、duckdb 未进矩阵，维持 `[未实测]` |
+| `db2`、`dm`、`es`、`tdengine` | `false` | 无 docker 矩阵安排，无取证渠道：裁决为不翻转 `[未实测]`（plan 2679 D6/D8）；翻转需后续真库证据渠道，successor 归 WI22 |
 | `default` | `false` | 合并基线；子方言逐文件显式取值，不靠继承 |
 | `geo-support`、`window-expr-support` | 不声明 | mixin 片段；写值会污染全部子方言 |
 
-没有任何生产方言为 `true`：本档不声明任何方言支持 DDL 事务。`true` 路径的机制证据只在测试中通过显式能力位覆盖 + 可事务化的 DML 取得；隐式提交方言的 DDL 永远不能作为事务性证据。
+生产方言的 `true` 取值只属于取得真库双路径零残留证据的方言（当前仅 `mssql`，[T3 实测 2026-12-25]）。在未取得真库翻转前，`true` 路径的机制证据只在测试中通过显式能力位覆盖 + 可事务化的 DML 取得；隐式提交方言的 DDL 永远不能作为事务性证据。
+
+**证据外延披露（多库结论纪律）**：本档全部 `[T3 实测]` 标注的取证容器均为公开社区镜像，与生产部署版存在证据外延差异——Oracle 经 `gvenzl/oracle-free`（社区免费版，非 Oracle 官方发行；版本系与 EE 特性、分区/Diagnostic Pack 等特性面与生产 Oracle 不一致），SQL Server 经 `mcr.microsoft.com/mssql/server:2022-latest` 容器镜像（与生产许可版在 Edition 特性面、版本升级上仍有差异）。因此 `[T3 实测]` ≠ 生产环境已验证：按实际部署版本评估特性面后才可外推结论；能力位取值变更仍须按五判据在生产可比渠道重新取证。
 
 **真库验证交接**（方言翻转不在本档声明范围内）：
 

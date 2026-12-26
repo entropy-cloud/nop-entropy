@@ -13,7 +13,10 @@
              侧既有语义一致）。 -->
         <DropIndex>
             <source>
-                <c:unit>drop index ${dialect.escapeSQLName(index.name)}</c:unit>
+                <!-- WI17 T3（plan 2679 Phase 3 修正项）：SQL Server 语法要求 DROP INDEX
+                     带 ON 表名（裸 drop index <name> 报 SQL Server 错误 159），与基础
+                     模板对齐。 -->
+                <c:unit><![CDATA[drop index ${dialect.escapeSQLName(index.name)} on ${dialect.normalizeTableName(shardTableName ?? table.tableName)} ]]></c:unit>
             </source>
         </DropIndex>
 

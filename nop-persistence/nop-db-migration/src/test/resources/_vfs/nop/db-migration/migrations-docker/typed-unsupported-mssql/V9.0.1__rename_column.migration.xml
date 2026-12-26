@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="9.0.1"
+  description="WI17 T3 (mssql only): renameColumn is typed-unsupported on mssql (T1 golden .err grid)"
+  author="wi17-t3">
+
+  <changeset>
+    <createTable id="t3-probe-rc-create" name="tchain_probe">
+      <columns>
+        <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+        <column name="name" type="VARCHAR" size="50" nullable="true"/>
+      </columns>
+    </createTable>
+    <renameColumn id="t3-probe-rc" tableName="tchain_probe" columnName="name" newColumnName="full_name"/>
+  </changeset>
+</migration>

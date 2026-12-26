@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="9.0.0"
+  description="WI17 T3: renameTable is typed-unsupported on every docker dialect (T1 golden .err grid)"
+  author="wi17-t3">
+
+  <changeset>
+    <createTable id="t3-probe-create" name="tchain_probe_old">
+      <columns>
+        <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+      </columns>
+    </createTable>
+    <renameTable id="t3-probe-rt" oldTableName="tchain_probe_old" newTableName="tchain_probe_new"/>
+  </changeset>
+</migration>

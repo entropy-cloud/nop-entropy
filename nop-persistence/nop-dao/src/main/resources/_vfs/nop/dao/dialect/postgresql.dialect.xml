@@ -94,6 +94,10 @@
     <!-- Plan 2380 Phase 2：supportUpsert/ReturningFor{Insert,Delete} = true。[文档] PG 15
          INSERT ... ON CONFLICT (conflict_target) DO UPDATE SET + INSERT/UPDATE/DELETE ... RETURNING。
          postgis/duckdb 沿继承链取同值（duckdb 因自带 <features> 需显式覆盖，见其文件）。 -->
+    <!-- supportDdlTransaction=false：[T3 双路径实测 2026-12-25] 判据 2 未成立——true 路径上
+         createTable 守卫的存在性探针（existsTable 错误探测形态）在 REQUIRES_NEW unit 事务内
+         42P01 使 pg 事务 aborted，DDL 失败于注入点之前，零残留证据为空洞（翻转前置条件：
+         存在性探针事务安全化，successor）；官方文档 DDL 可回滚本身不构成翻转证据。 -->
     <!-- supportDdlTransaction=false：取得真库上 DDL 回滚证据前不得置 true（翻转判据见 owner doc）。 -->
     <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false [文档]——
          ALTER COLUMN ... SET/DROP NOT NULL、SET/DROP DEFAULT 为独立子句，可按面变更。 -->

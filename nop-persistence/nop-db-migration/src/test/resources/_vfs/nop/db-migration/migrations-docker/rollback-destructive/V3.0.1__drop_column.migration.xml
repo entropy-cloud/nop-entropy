@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="3.0.1"
+  description="WI17 T3: dropColumn rollback is typed-rejected even with the destructive opt-in (the before-image structure is not readable from real-DB metadata)"
+  author="wi17-t3">
+
+  <changeset>
+    <dropColumn id="t3-ir-drop-column" tableName="tchain_ir" columnName="email"/>
+  </changeset>
+</migration>

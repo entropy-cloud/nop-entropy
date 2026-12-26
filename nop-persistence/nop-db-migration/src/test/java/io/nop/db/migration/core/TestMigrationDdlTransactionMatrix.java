@@ -76,6 +76,16 @@ class TestMigrationDdlTransactionMatrix extends AbstractMigrationTestCase {
     private static final Set<String> IMPLICIT_COMMIT_FAMILY = new LinkedHashSet<>(Arrays.asList(
             "h2", "h2gis", "mysql", "mysql5.7", "mariadb", "oracle", "oracle-reverse"));
 
+    /**
+     * The adjudicated production evidence table (plan 2679 Phase 4, 2026-12-25): mssql passed
+     * all five flip criteria on a real SQL Server 2022 container (transactional-DDL rollback
+     * with both failure injections leaves zero residue; the checkpoint path keeps DIRTY/RUNNING
+     * detectable and never replays blindly). postgresql failed criterion 2: the create-table
+     * existence guard's error-based probe aborts a pg REQUIRES_NEW unit transaction, so no DDL
+     * rollback evidence exists there yet. Implicit-commit families can never be true.
+     */
+    private static final Set<String> ADJUDICATED_TRUE = Set.of("mssql");
+
     private MigrationEngine engine;
     private MigrationLedgerStore ledger;
 
@@ -177,11 +187,11 @@ class TestMigrationDdlTransactionMatrix extends AbstractMigrationTestCase {
     }
 
     // ------------------------------------------------------------------
-    // capability values: every production dialect explicit false
+    // capability values: explicit per the adjudicated evidence table (mssql=true, rest false)
     // ------------------------------------------------------------------
 
     @Test
-    void testAllProductionDialectsDeclareFalseAndImplicitCommitFamiliesSayNotRollbackable() {
+    void testProductionDialectsDeclareTheAdjudicatedValueAndImplicitCommitFamiliesSayNotRollbackable() {
         Map<String, IResource> resources = dialectResources();
         assertEquals(16 + MIXIN_FRAGMENTS.size(), resources.size(),
                 "dialect resource set changed: " + resources.keySet());
@@ -201,9 +211,11 @@ class TestMigrationDdlTransactionMatrix extends AbstractMigrationTestCase {
             assertNotNull(features, name + " must declare <features>");
             assertTrue(features.hasAttr(PROP),
                     name + " must explicitly declare " + PROP + " (never inherit or default to true)");
-            assertEquals("false", features.attrText(PROP),
-                    name + " must be false: no dialect has real-database DDL rollback evidence "
-                            + "and the implicit-commit families can never be true");
+            String expected = ADJUDICATED_TRUE.contains(name) ? "true" : "false";
+            assertEquals(expected, features.attrText(PROP),
+                    name + " must match the adjudicated evidence table: a true value requires "
+                            + "real-database two-path zero-residue evidence (implicit-commit "
+                            + "families can never be true)");
         }
 
         for (String name : IMPLICIT_COMMIT_FAMILY) {

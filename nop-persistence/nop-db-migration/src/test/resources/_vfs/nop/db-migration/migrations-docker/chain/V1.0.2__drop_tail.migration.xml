@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="1.0.2"
+  description="WI17 T3: the tail drops run after the dialect-specific rename version"
+  author="wi17-t3">
+
+  <changeset>
+    <dropColumn id="t3-drop-column" tableName="tchain" columnName="email"/>
+    <dropIndex id="t3-drop-index" name="idx_tchain_name" tableName="tchain"/>
+    <dropTable id="t3-drop-table" name="tchain"/>
+  </changeset>
+</migration>

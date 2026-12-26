@@ -8,6 +8,7 @@
 package io.nop.db.migration.api;
 
 import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.db.migration.ledger.CatalogProbeFallback;
 import io.nop.dataset.IDataSetMeta;
 
 import java.util.Objects;
@@ -61,15 +62,25 @@ public final class GuardEvaluationContext {
     }
 
     public boolean existsColumn(String schemaName, String tableName, String columnName) {
-        return jdbcTemplate.existsColumn(querySpace, schemaName, tableName, columnName);
+        // 目录探测兜底见 CatalogProbeFallback（oracle 家族 JDBC 元数据回读漏报存在的列）
+        return jdbcTemplate.existsColumn(querySpace, schemaName, tableName, columnName)
+                || io.nop.db.migration.ledger.CatalogProbeFallback.columnExists(jdbcTemplate, querySpace, tableName, columnName);
     }
 
     public boolean existsIndex(String schemaName, String tableName, String indexName) {
-        return jdbcTemplate.existsIndex(querySpace, schemaName, tableName, indexName);
+        return io.nop.db.migration.ledger.CatalogProbeFallback.indexExists(jdbcTemplate, querySpace, tableName, indexName, null);
+    }
+
+    /** dropIndex 守卫携带索引列，目录探测可按列组识别功能等价索引。 */
+    public boolean existsIndex(String schemaName, String tableName, String indexName,
+                               String firstIndexedColumn) {
+        return io.nop.db.migration.ledger.CatalogProbeFallback.indexExists(jdbcTemplate, querySpace, tableName, indexName,
+                firstIndexedColumn);
     }
 
     public boolean existsView(String schemaName, String viewName) {
-        return jdbcTemplate.existsView(querySpace, schemaName, viewName);
+        return jdbcTemplate.existsView(querySpace, schemaName, viewName)
+                || io.nop.db.migration.ledger.CatalogProbeFallback.viewExists(jdbcTemplate, querySpace, viewName);
     }
 
     public IDataSetMeta getTableMeta(String tableName) {

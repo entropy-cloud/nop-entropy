@@ -12,6 +12,15 @@
 
     <artifactId>nop-db-migration</artifactId>
 
+    <!-- WI17 T3（D4）：docker 门控矩阵的 surefire 属性间接。
+         默认：groups 空（不筛选）、excludedGroups=db-migration-docker（本地默认排除，零 docker 依赖）。
+         docker job 设 -Dnop.test.docker.groups=db-migration-docker -Dnop.test.docker.excluded-groups=
+         同时清空排除，避免 groups/excludedGroups 同 tag 互斥造成全部被排除的静默假绿。 -->
+    <properties>
+        <nop.test.docker.groups/>
+        <nop.test.docker.excluded-groups>db-migration-docker</nop.test.docker.excluded-groups>
+    </properties>
+
     <dependencies>
 
         <dependency>
@@ -54,6 +63,58 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- WI17 T3 docker 真库矩阵（testcontainers 独立模块口径，版本经 nop-dependencies
+             的 testcontainers-bom 单点管理；oracle-free 是独立模块，非 nop-dao 的 oracle-xe）。
+             四镜像统一口径（plan 2679 D3）：mysql 官方、postgres 官方、gvenzl/oracle-free、
+             mcr mssql 2022-latest；版本锁定在各测试类常量中。 -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mssqlserver</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-oracle-free</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- 容器数据库的 JDBC 驱动（版本经 nop-dependencies 管理，与 nop-dao 先例一致） -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.oracle.database.jdbc</groupId>
+            <artifactId>ojdbc11</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.microsoft.sqlserver</groupId>
+            <artifactId>mssql-jdbc</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- Zero-bare-JDBC gate: TestCheckstyleIllegalImport runs the Checkstyle
              library against src/main/java with the module-local rule file. Pinned
              explicitly so the gate does not drift with the repository's
@@ -90,6 +151,15 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
+            </plugin>
+            <!-- WI17 T3（D4）：tag 门控走属性间接，默认排除 docker 矩阵测试类 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <groups>${nop.test.docker.groups}</groups>
+                    <excludedGroups>${nop.test.docker.excluded-groups}</excludedGroups>
+                </configuration>
             </plugin>
         </plugins>
     </build>

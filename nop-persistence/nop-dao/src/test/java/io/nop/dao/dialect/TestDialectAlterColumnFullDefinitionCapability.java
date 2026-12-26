@@ -185,4 +185,85 @@ public class TestDialectAlterColumnFullDefinitionCapability {
         assertFalse(Boolean.TRUE.equals(features.getAlterColumnRequiresFullDefinition()),
                 "null capability must never behave as true");
     }
+
+    // ------------------------------------------------------------------
+    // WI17 plan 2679 Phase 2：T2 清单新能力位的原文层显式取值锁定
+    // （清单见 nop-db-migration TestDialectCapabilityConsistency#CAPABILITY_LIST，
+    //   保持「XML 原文层 + 合并模型层」双层证据结构）
+    // ------------------------------------------------------------------
+
+    /**
+     * {@code supportDdlTransaction}：15 生产方言 + default 合并基线的原文全部显式取值
+     * （隐式提交族永不翻转；mssql=true 为 T3 真库五判据裁定，postgresql=false 判据 2 未成立，
+     * plan 2679 Phase 4）。mixin 片段不得声明。
+     */
+    static final Map<String, Boolean> DDL_TXN_EXPECTED = new LinkedHashMap<>();
+
+    static {
+        for (String name : new String[]{"db2", "default", "dm", "duckdb", "es", "h2", "h2gis",
+                "mariadb", "mysql", "mysql5.7", "oracle", "oracle-reverse",
+                "postgis", "postgresql", "tdengine"}) {
+            DDL_TXN_EXPECTED.put(name, Boolean.FALSE);
+        }
+        DDL_TXN_EXPECTED.put("mssql", Boolean.TRUE);
+    }
+
+    @Test
+    public void testRawXmlExplicitDdlTransactionValues() {
+        Map<String, XNode> nodes = rawDialectNodes();
+        for (String name : DDL_TXN_EXPECTED.keySet()) {
+            XNode features = nodes.get(name).childByTag("features");
+            assertNotNull(features, name + " must declare <features>");
+            assertTrue(features.hasAttr("supportDdlTransaction"),
+                    name + " must explicitly declare supportDdlTransaction");
+            assertEquals(DDL_TXN_EXPECTED.get(name).toString(), features.attrText("supportDdlTransaction"),
+                    name + " supportDdlTransaction must equal the adjudicated T3 matrix");
+        }
+        // mysql5.7 裁定为 alterColumn 继承，但 supportDdlTransaction 原文显式声明 false
+        XNode mysql57Features = nodes.get("mysql5.7").childByTag("features");
+        assertNotNull(mysql57Features, "mysql5.7 must declare <features>");
+        assertEquals(Boolean.FALSE.toString(), mysql57Features.attrText("supportDdlTransaction"),
+                "mysql5.7 supportDdlTransaction must be explicitly false");
+        for (String mixin : MIXIN_FRAGMENTS) {
+            XNode features = nodes.get(mixin).childByTag("features");
+            if (features != null) {
+                assertFalse(features.hasAttr("supportDdlTransaction"),
+                        mixin + " is a mixin fragment: it must not declare supportDdlTransaction");
+            }
+        }
+    }
+
+    /**
+     * {@code supportSequence}：显式声明文件（10 个，含 default 基线与 mysql5.7 显式 false）
+     * 原文取值与 T2 矩阵一致；裁定继承的 6 个文件原文必须确实没有该属性。
+     */
+    @Test
+    public void testRawXmlExplicitSequenceValues() {
+        Map<String, Boolean> expectedSequence = new LinkedHashMap<>();
+        for (String name : new String[]{"dm", "h2", "mariadb", "mssql", "oracle", "postgresql"}) {
+            expectedSequence.put(name, Boolean.TRUE);
+        }
+        for (String name : new String[]{"default", "mysql", "mysql5.7", "tdengine"}) {
+            expectedSequence.put(name, Boolean.FALSE);
+        }
+        Set<String> inherited = Set.of("db2", "duckdb", "es", "h2gis", "oracle-reverse", "postgis");
+
+        Map<String, XNode> nodes = rawDialectNodes();
+        assertEquals(EXPECTED.keySet().size() + 1, expectedSequence.size() + inherited.size(),
+                "sequence declaration-form table must cover all 15 production dialects + default");
+        for (Map.Entry<String, Boolean> entry : expectedSequence.entrySet()) {
+            XNode features = nodes.get(entry.getKey()).childByTag("features");
+            assertNotNull(features, entry.getKey() + " must declare <features>");
+            assertTrue(features.hasAttr("supportSequence"),
+                    entry.getKey() + " must explicitly declare supportSequence");
+            assertEquals(entry.getValue().toString(), features.attrText("supportSequence"),
+                    entry.getKey() + " explicit supportSequence must equal the T2 matrix");
+        }
+        for (String name : inherited) {
+            XNode features = nodes.get(name).childByTag("features");
+            assertNotNull(features, name + " must declare <features>");
+            assertFalse(features.hasAttr("supportSequence"),
+                    name + " is adjudicated to inherit supportSequence: it must not re-declare");
+        }
+    }
 }

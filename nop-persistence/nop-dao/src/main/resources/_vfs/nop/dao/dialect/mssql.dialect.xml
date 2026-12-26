@@ -105,9 +105,13 @@
          确认 ROLLUP/CUBE；GROUPING ( <column_expression> ) 单参（多列用 GROUPING_ID，不注册）。 -->
     <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=true [文档]——MSSQL ALTER COLUMN
          必须重申数据类型（整列定义语义）。 -->
+    <!-- Plan 2679 WI17 Phase 4: supportDdlTransaction=true [T3 实测 2026-12-25]——SQL Server DDL
+         在显式事务中可回滚（MS Learn）；mssql 2022 容器真库双路径取证通过五判据（事务路径两类
+         失败注入零残留 + 检查点路径 DIRTY/Running 可检测 + 不盲重放），postgresql 的同位翻转
+         因守卫存在性探针在事务内 abort pg 事务而未获证据（见 plan 2679 Phase 4 执行记录）。 -->
     <features alterColumnRequiresFullDefinition="true" supportSequence="true" supportOutputForUpdate="true"
               supportRollup="true" supportCube="true"
-              supportValuesTableSource="true" supportDdlTransaction="false"/>
+              supportValuesTableSource="true" supportDdlTransaction="true"/>
 
     <sqls escapeSlash="false">
         <createSequence>
@@ -315,6 +319,11 @@
         <sqlDataType name="TEXT" stdSqlType="VARCHAR" allowPrecision="false"/>
         <sqlDataType name="IMAGE" stdSqlType="VARBINARY" allowPrecision="false"/>
         <sqlDataType name="JSON" code="NVARCHAR(MAX)" stdSqlType="JSON"/>
+        <!-- WI17 T3（plan 2679 Phase 3 修正项）：ledger v2 模型的 error_message 列声明为
+             CLOB，mssql 上由 NVARCHAR(MAX) 承接（元数据回读 NVARCHAR→VARCHAR，由
+             ledger 类型等价类容差覆盖）；此前缺该映射导致 stdToNativeSqlType(CLOB)
+             类型化失败，账本表无法在 mssql 上创建。 -->
+        <sqlDataType name="CLOB" code="NVARCHAR(MAX)" stdSqlType="CLOB" allowPrecision="false"/>
         <!-- WI9a: MSSQL 原生类型为 uniqueidentifier（learn.microsoft.com T-SQL 数据类型），
              std 键名 UUID、code 渲染 UNIQUEIDENTIFIER -->
         <sqlDataType name="UUID" code="UNIQUEIDENTIFIER" stdSqlType="UUID"/>

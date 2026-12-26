@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+  version="2.0.0"
+  description="WI17 T3: fully reversible changes (createTable -> dropTable, addColumn -> dropColumn)"
+  author="wi17-t3">
+
+  <changeset>
+    <createTable id="t3-rb-create-table" name="tchain_rb">
+      <columns>
+        <column name="id" type="INTEGER" primaryKey="true" nullable="false"/>
+      </columns>
+    </createTable>
+    <addColumn id="t3-rb-add-column" tableName="tchain_rb">
+      <columns>
+        <column name="email" type="VARCHAR" size="50" nullable="true"/>
+      </columns>
+    </addColumn>
+  </changeset>
+</migration>
