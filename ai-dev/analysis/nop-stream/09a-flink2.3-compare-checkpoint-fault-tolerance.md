@@ -9,7 +9,7 @@
 
 - 本系列 03 号文档（`03-checkpoint-comparison.md`）对照的是 Flink 1.20 时代布局且早于 Stage 43/45/47 多轮演进。本文按 Flink 2.3.0（2.x 布局）重做 checkpoint 与容错维度的结构性对比，并纳入 nop-stream R4 轮 30+ 缺陷修复后的 HEAD 现状。
 - 校准基线：`ai-dev/design/nop-stream/00-vision.md`（嵌入式/中小规模、最小控制面、single-in-flight 为有记录决策 + §六裁决"unaligned 不构成协议变更"、Non-Goal：不复制 Flink Runtime 结构）；`checkpoint-design.md`（§2 epoch 协议、§2.11 unaligned、§8 恢复、§13 容错契约）与 `failover-design.md`（Stage 27 NO-GO → Stage 44 go + 5 successor 已交付）。
-- 已确认缺陷不重复立项，只引现状：R4（`ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/`，125 项）中与本子系统直接相关的 ST-01（PendingCheckpoint abort future）、REG-01（no-mat 内部边丢失窗口 fail-fast）、CC-01/02/03（恢复并发/回放缝隙/孤儿任务）、AR-01（keyBy 路由双轨）**均已修复**；R4-04 的 monitor 持 RPC fan-out、R5-ST 系列 open 项按 R4 归档引用不重复报。本文报告的是**对比视野下的结构性结论**。
+- 已确认缺陷不重复立项，只引现状：R4（`ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4`，125 项）中与本子系统直接相关的 ST-01（PendingCheckpoint abort future）、REG-01（no-mat 内部边丢失窗口 fail-fast）、CC-01/02/03（恢复并发/回放缝隙/孤儿任务）、AR-01（keyBy 路由双轨）**均已修复**；R4-04 的 monitor 持 RPC fan-out、R5-ST 系列 open 项按 R4 归档引用不重复报。本文报告的是**对比视野下的结构性结论**。
 - Flink 2.3.0 关键布局事实（源码核验）：barrier handler 自 flink-streaming-java 并入 `flink-runtime`（`streaming/runtime/io/checkpointing/`）；`CheckpointRequestDecider`/`CheckpointScheduling` 承担触发排队与节流；`InflightDataRescalingDescriptor` + `MappingBasedRepartitioner` 使 **unaligned checkpoint 可跨并行度恢复**（channel state 与 output subpartition state 均重分布）；`CheckpointOptions.AlignmentType` 四态（AT_LEAST_ONCE/ALIGNED/UNALIGNED/FORCED_ALIGNED）；savepoint 类型恒为 `alignedNoTimeout` 且 `unaligned()` 对 savepoint `checkArgument` 拒绝。
 
 ## 0. 机制对照表

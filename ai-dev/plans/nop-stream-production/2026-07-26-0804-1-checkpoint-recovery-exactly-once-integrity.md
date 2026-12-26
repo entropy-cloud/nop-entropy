@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-07-26
-> Source: `ai-dev/audits/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md` (P0-2, P0-3, P0-5, P0-6, P0-7, P0-8, P1-4, P1-5, P1-9, P1-10, P1-11); `ai-dev/design/nop-stream/checkpoint-design.md` §3.2/§3.4/§3.7/§6.3/§6.4/§8; `ai-dev/design/nop-stream/failover-design.md` §2.2; `ai-dev/design/nop-stream/mailbox-design.md` §3.5
+> Source: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md` (P0-2, P0-3, P0-5, P0-6, P0-7, P0-8, P1-4, P1-5, P1-9, P1-10, P1-11); `ai-dev/design/nop-stream/checkpoint-design.md` §3.2/§3.4/§3.7/§6.3/§6.4/§8; `ai-dev/design/nop-stream/failover-design.md` §2.2; `ai-dev/design/nop-stream/mailbox-design.md` §3.5
 > Mission: nop-stream-production
 > Related: Stage 29 plan `2026-07-26-1000-1-serializer-fingerprint-schema-compat.md` (draft — builds the SerializerFingerprint system; P0-5 tests validate its recovery-compat contract); Plan {2} `2026-07-26-0804-2-parallel-execution-cep-correctness.md`; Plan {3} `2026-07-26-0804-3-api-type-doc-contract.md`
 

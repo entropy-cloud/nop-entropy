@@ -63,7 +63,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`（domain evidence rows，manifest 域 a/d/g 范围内的 coordinator/cluster/rpc/taskmanager/execution/transport source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`（domain evidence rows，manifest 域 a/d/g 范围内的 coordinator/cluster/rpc/taskmanager/execution/transport source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - 支持/拒绝能力矩阵文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -79,7 +79,7 @@
 ### Phase 1 - Control-Plane RPC Entry-to-Effect Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`
 
 - Item Types: `Proof`
 
@@ -102,7 +102,7 @@ Exit Criteria:
 ### Phase 2 - Fencing Epoch Stale-Rejection & Leader Election Transition Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -127,7 +127,7 @@ Exit Criteria:
 ### Phase 3 - G32 Failover-Safe Rebuild, Concurrent Recovery Serialization & Zombie Task Fencing Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`
 
 - Item Types: `Proof`
 
@@ -147,7 +147,7 @@ Exit Criteria:
 ### Phase 4 - T2 Lane Defects, Historical Finding Revalidation & Cross-JVM Boundary Disposition
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`
 
 - Item Types: `Decision | Proof`
 

@@ -22,7 +22,7 @@
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.8-integration-periphery-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.8-<序号>`）+ 驳回台账（正文）+ 裁决。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.8-integration-periphery-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.8-<序号>`）+ 驳回台账（正文）+ 裁决。
 - 维度 01：集成层模块归属与依赖方向（spring/quarkus 对 core-framework 的宿主集成面；network/integration 的边界——network 是 HTTP/MQ 基建还是业务网关；runner/autotest/demo 定位）；依赖方向倒置甄别（集成组被内核依赖=红旗）。
 - 维度 02：EmptyMain 双入口裁定（EmptyMain 是什么/谁用/与 NopCli 的关系——占位即 P3 登记）；demo/autotest 基建定位（demo 102 main 是模板还是活代码）；漏网模块归属裁定（nop-entropy-e2e → 建议归属独立 e2e 审计域或并入 4.2；根 scripts/ → 归属 runner 域）；巨型文件/watch 登记。
 - index 登记 + 独立 closure audit + roadmap 1.8 翻 done。

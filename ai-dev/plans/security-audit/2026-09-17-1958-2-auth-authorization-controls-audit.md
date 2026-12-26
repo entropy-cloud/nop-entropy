@@ -6,8 +6,8 @@
 > Work Item: 2. 认证授权审计 (`nop-auth`, `nop-biz-auth-core`)
 > Source: `ai-dev/backlog/security-audit-roadmap.md` (item 2, stages AUTH-01..AUTH-06)
 > Related: `ai-dev/plans/security-audit/2026-09-17-0831-1-core-framework-security-controls-audit.md`
-> (dependency gate), `ai-dev/plans/328-security-hardening-remediation-planning.md`,
-> `ai-dev/plans/333-auth-browser-boundary.md` (completed hardening, re-verified here),
+> (dependency gate), `ai-dev/archived/plans/2026-08/328-security-hardening-remediation-planning.md`,
+> `ai-dev/archived/plans/2026-08/333-auth-browser-boundary.md` (completed hardening, re-verified here),
 > `docs-for-ai/02-core-guides/auth-and-permissions.md`,
 > `docs-for-ai/03-modules/nop-auth.md`
 
@@ -57,7 +57,7 @@ Verified against live repo on 2026-09-17:
   new findings (record as pointers only): W14 design §七 deferred items
   (`ai-dev/design/nop-auth/02-mfa-phase2-design.md` 7.1-7.7), W8 store batch
   cleanup trigger, watch-only items in
-  `ai-dev/audits/2026-08/2026-08-18-1244-deep-audit-nop-auth/adjudication.md`.
+  `ai-dev/archived/audits/2026-08/2026-08/2026-08-18-1244-deep-audit-nop-auth/adjudication.md`.
 - Scope boundary: `AuthHttpServerFilter`, `AuthFilterConfig` and
   `LoginServiceImpl` live in `nop-biz-auth-core` / `nop-auth-service`; GraphQL
   engine auth checking is roadmap item 4 (API-02), tenant isolation is item 1
@@ -86,7 +86,7 @@ Verified against live repo on 2026-09-17:
   MFA SPI wiring, `JWKPublicKeyLocator` key resolution, redirect/state
   handling, hollow-scan watch item `generateVerifyCode`
   (`OAuthLoginServiceImpl.java:230-235`) re-verification.
-- Produce `ai-dev/audits/security-audit/` reports for AUTH-01..AUTH-06 with
+- Produce `ai-dev/archived/audits/2026-10/security-audit` reports for AUTH-01..AUTH-06 with
   severity-classified findings (CRITICAL/HIGH/MEDIUM/LOW), each with source
   anchor, rationale, remediation suggestion.
 
@@ -109,7 +109,7 @@ Verified against live repo on 2026-09-17:
 - Modules: `nop-auth/` (nop-auth-service, nop-auth-sso, nop-auth-dao,
   nop-auth-web, nop-oauth, nop-auth-api), `nop-service-framework/nop-biz-auth-core/`,
   `nop-service-framework/nop-biz-auth-api/`.
-- `ai-dev/audits/security-audit/` report files for AUTH-01..AUTH-06.
+- `ai-dev/archived/audits/2026-10/security-audit` report files for AUTH-01..AUTH-06.
 - Audit evidence collection: targeted greps (Java + `_vfs` DSL resources such
   as `auth-service.beans.xml`, dicts, xmeta), QA static analysis runs,
   focused reading of control classes, and runs of existing auth test suites.
@@ -134,7 +134,7 @@ Verified against live repo on 2026-09-17:
   assumption. Do not commit unless explicitly requested.
 - Before collecting evidence, read `ai-dev/audits/README.md` and the owner
   documents in Related completely. Reports use the mission output directory
-  `ai-dev/audits/security-audit/`; each report includes a summary and both
+  `ai-dev/archived/audits/2026-10/security-audit`; each report includes a summary and both
   CRITICAL/HIGH/MEDIUM/LOW and P0/P1/P2/P3 severity labels respectively.
 - Each report records revision, reviewed configuration, exact commands, exit
   codes, test counts and skipped suites, scope exclusions, coverage matrix,
@@ -242,7 +242,7 @@ Exit Criteria:
 ### Phase 2 - Control-Effectiveness Review And Findings (AUTH-01..AUTH-06)
 
 Status: completed
-Targets: `ai-dev/audits/security-audit/` reports
+Targets: `ai-dev/archived/audits/2026-10/security-audit` reports
 
 - Item Types: `Proof | Decision | Follow-up`
 
@@ -285,7 +285,7 @@ Targets: `ai-dev/audits/security-audit/` reports
   controls; map each implemented surface to a review outcome or explicit
   unsupported/coverage-gap disposition, without treating SSO-client review as
   coverage of the OAuth server.
-- [x] Write one report per deliverable under `ai-dev/audits/security-audit/`
+- [x] Write one report per deliverable under `ai-dev/archived/audits/2026-10/security-audit`
   (naming pattern: `{date}-auth-audit-AUTH-0N` where N=1..6), each with:
   scope, method, findings table (ID, severity, source anchor, description,
   remediation suggestion), and explicit "no finding" statements where
@@ -298,7 +298,7 @@ Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [x] Six reports exist under `ai-dev/audits/security-audit/` (one per
+- [x] Six reports exist under `ai-dev/archived/audits/2026-10/security-audit` (one per
   AUTH-01..AUTH-06), each with findings table and repo-resolvable anchors.
 - [x] Every Phase 1 inventory entry appears in exactly one report
   classification; no control path left unclassified.
@@ -342,7 +342,7 @@ Targets: `ai-dev/backlog/security-audit-roadmap.md`, this plan
   prepare its closure handoff; do not mark it done in this phase or change
   other item statuses. The final closure pass owns the done transition.
 - [x] Ensure report files are self-contained (no `_tmp/`-only evidence; copy
-  needed scratch data into `ai-dev/audits/security-audit/` reports) so item 9
+  needed scratch data into `ai-dev/archived/audits/2026-10/security-audit` reports) so item 9
   consolidation can consume them.
 
 Exit Criteria:
@@ -355,7 +355,7 @@ Exit Criteria:
   statuses; the post-audit `done` transition remains a Closure Gate, avoiding
   a cycle between Phase 3 completion and independent closure audit.
 - [x] All audit evidence referenced by reports lives in durable repository
-  `ai-dev/audits/security-audit/` files, not solely in `_tmp/`; report publication
+  `ai-dev/archived/audits/2026-10/security-audit` files, not solely in `_tmp/`; report publication
   does not authorize a git commit.
 - [x] No owner-doc update required (adjudication changes no supported runtime
   behavior); roadmap status block is the only dynamic state touched.

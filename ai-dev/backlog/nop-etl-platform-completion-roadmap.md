@@ -54,8 +54,8 @@
 12. **exp 仅 CLI**：`ExportDbTool.java:69`/`ImportDbTool.java:72`；唯一生产依赖是 `nop-runner/nop-cli-core/pom.xml:103`。
 13. **backfill 缺口**：nop-task/nop-job 无按区间回填；仅 nop-stream 有测试级 RECALCULATE（对照 Airflow backfill）。
 14. **metrics 未接线**：`BatchTaskMetricsImpl` 实现存在（`BatchTaskMetricsImpl.java:21`）但需用户手工 `context.setMetrics`；无自动挂载。
-15. **文档漂移已立案**：`docs-for-ai/03-modules/nop-batch.md:191-202,237` 对 batch×job 集成描述与 live 不符（审计立案 P2-5.1-004，`ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/5.1-docs-consistency-audit.md:73,222-243`）。
-16. **既有裁定**：`NopBatchTaskState` 三件套删除已有审计裁定 G7-07-01（`ai-dev/audits/2026-09/.../07-job-task-batch-retry-tcc.md`）；DB 源行级续传已由用户 2026-10-18 撤回（状态驱动任务重跑天然过滤）。
+15. **文档漂移已立案**：`docs-for-ai/03-modules/nop-batch.md:191-202,237` 对 batch×job 集成描述与 live 不符（审计立案 P2-5.1-004，`ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/5.1-docs-consistency-audit.md:73,222-243`）。
+16. **既有裁定**：`NopBatchTaskState` 三件套删除已有审计裁定 G7-07-01（`ai-dev/archived/audits/2026-09/2026-09/.../07-job-task-batch-retry-tcc.md`）；DB 源行级续传已由用户 2026-10-18 撤回（状态驱动任务重跑天然过滤）。
 17. **本地 vs 分布式路径分裂**：`.job.yaml` → `LocalJobScheduler`（内存态、重启丢失）；分布式 → `NopJobSchedule` + coordinator；`beanMethod` executorKind 不在 dict `test/rpc/rpcPoll`（`nop-job.orm.xml:39-43`）。集群级 kill/resume 需落 DB 路径。
 
 ## Work Item Status

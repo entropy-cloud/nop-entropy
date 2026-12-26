@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-07
 > Draft Review: independent sub-agent review passed (no Blockers; 1 Major upsert-approach + Minors addressed; verdict YES). Session ses_036116ff3ffe081vHnTZrpQuCa.
-> Source: `ai-dev/audits/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md` (P1 incremental restore fail-fast gap, P1 incremental persist ref-count leak, P1 JdbcCheckpointStorage PostgreSQL upsert); `ai-dev/audits/nop-stream-production/2026-08-02-2107-open-audit-nop-stream-production.md` (AR-1 [P1] CEP SharedBufferAccessor stack desync)
+> Source: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md` (P1 incremental restore fail-fast gap, P1 incremental persist ref-count leak, P1 JdbcCheckpointStorage PostgreSQL upsert); `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-open-audit-nop-stream-production.md` (AR-1 [P1] CEP SharedBufferAccessor stack desync)
 > Related: Execution order `{2}` of 3 — depends on Plan {1}（恢复路径竞态修复后，checkpoint/state 正确性才能在稳定 recovery 下验证）。
 
 ## Purpose

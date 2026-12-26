@@ -71,7 +71,7 @@ Targets: `ai-dev/design/nop-metadata/`（17 篇设计文档）+ `nop-metadata/` 
 - [x] 执行设计文档 drift 审计：以 `01-architecture-baseline.md` 为权威基线，逐篇核对 17 篇设计文档的架构决策/模块边界/接口契约与 live 代码一致性（`design-doc-audit-prompt.md` 流程）；**特别核对 MR1 Follow-up 登记项**：`02-dto-module-restructure-decision.md:73` + `api-dto-spec.md:213` 的 `io.nop.metadata.core.dto` 陈旧引用（预期 drift，确认后归属 MR3 修复）
 - [x] 历史对照：MA1-MA4 报告已登记的文档相关 finding（如 MA4.5 版权头/命名、MA3.1 假 javadoc）与本阶段发现的交叉核对，避免重复登记
 - [x] 每条 drift 记录：精确 file:line + 期望修正 + P 级 + 修复归属（MR3 / MR2 同源 / 非阻塞）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1600-arm-MA5.1-nop-metadata-design-drift.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1600-arm-MA5.1-nop-metadata-design-drift.md`
 
 Exit Criteria:
 
@@ -94,7 +94,7 @@ Targets: `docs-for-ai/03-modules/nop-metadata.md` + `docs-for-ai/01-repo-map/mod
 - [x] 执行维度 18 审计（文档-代码一致性）：逐节核对 `docs-for-ai/03-modules/nop-metadata.md` 描述的功能/API/模块边界/命令与 live 代码一致（模块清单、实体数、BizModel 数、GraphQL 面、构建命令）；`module-groups.md` 中 nop-metadata 相关段落与 MA1.1/MA1.2 报告结论一致
 - [x] 历史对照：MA1-MA4 审计揭示的事实性变化（如 xmeta 位置不可达 P2-MA3-01、topic 改名、DTO 迁移）在 docs-for-ai 中是否有陈旧陈述
 - [x] 每条 drift 记录：精确 file:line + 期望修正 + P 级 + 修复归属（MR3）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1605-arm-MA5.2-nop-metadata-doc-consistency.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1605-arm-MA5.2-nop-metadata-doc-consistency.md`
 
 Exit Criteria:
 
@@ -115,7 +115,7 @@ Targets: nop-metadata 8 子模块 + 跨模块命名面
 
 - [x] 执行维度 19 审计（命名与术语一致性）：跨模块同概念同一名称、`*Service`/`*BizModel`/`*DTO`/`*Entity` 命名规范遵循（与 MA4.5 报告 P2-MA4-501 `*Service` 违规 2 处核对——命名违规代码修复归 MR2，本阶段只审计），topic 命名（`nop_meta_*`）、i18n displayName 术语、错误码术语（NopMetadataErrors）一致性
 - [x] 每条不一致记录：精确位置 + 建议名称 + P 级 + 归属（代码改名归 MR2/MR3，纯文档术语归 MR3）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1610-arm-MA5.3-nop-metadata-naming.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1610-arm-MA5.3-nop-metadata-naming.md`
 
 Exit Criteria:
 
@@ -137,7 +137,7 @@ Targets: nop-sys/nop-auth/nop-wf/nop-code 依赖面 + dict 跨模块引用 + que
 
 - [x] 执行跨模块依赖契约审计（`cross-module-dependency-audit-prompt.md`）：nop-metadata 对 nop-sys/nop-auth/nop-wf/nop-code 的依赖使用是否符合各自模块契约（dict 引用、querySpace 名、权限/角色约定、工作流集成面）；**预置依赖面现状：nop-sys/nop-code 零依赖（标 N/A）、nop-auth 仅 app pom 运行时依赖（源码无类型引用，仅 MetaManifestBuilder.java:137 Javadoc 示例字符串）、nop-wf 为唯一 compile 级契约面——核对面收敛到 nop-wf + dict/querySpace 实际引用**；复用 MA1.1 依赖图报告与 MA1.2 模块边界报告结论，只做契约一致性核对
 - [x] 跨模块契约 drift 记录：精确位置 + 期望修正 + P 级 + 归属（代码契约修复归 MR2/MR3，文档陈述归 MR3）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1615-arm-MA5.4-nop-metadata-cross-module.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1615-arm-MA5.4-nop-metadata-cross-module.md`
 
 Exit Criteria:
 

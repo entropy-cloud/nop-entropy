@@ -12,7 +12,7 @@
 - 约束：
   - `ai-dev/plans/2341-full-code-review-4.3-giant-files-audit.md:7` 已登记历史裁定「TextScanner 1558（1.4 保留）」，本次不推翻该结论，只补充接口层证据和增量建议。
   - `TextScanner` 位于公共模块 `nop-commons`，仓外也可能被使用，不能做破坏性删除/改名。
-  - `ai-dev/plans/344-nop-json-parser-writer-fast-path.md` 的 JMH 实测表明：在 JSON 树解析中词法层可优化面合计 <10%，因此「为了性能重写」缺乏收益证据。
+  - `ai-dev/archived/plans/2026-08/344-nop-json-parser-writer-fast-path.md` 的 JMH 实测表明：在 JSON 树解析中词法层可优化面合计 <10%，因此「为了性能重写」缺乏收益证据。
 
 ## 现状画像
 
@@ -160,8 +160,8 @@
 - `nop-kernel/nop-commons/src/main/java/io/nop/commons/text/tokenizer/TextScanner.java`
 - `nop-kernel/nop-commons/src/test/java/io/nop/commons/text/TestTextScanner.java`
 - `nop-kernel/nop-commons/src/main/java/io/nop/commons/io/stream/ICharReader.java`
-- `ai-dev/plans/344-nop-json-parser-writer-fast-path.md`（JMH 基线与快路径收益）
+- `ai-dev/archived/plans/2026-08/344-nop-json-parser-writer-fast-path.md`（JMH 基线与快路径收益）
 - `ai-dev/plans/345-xpath-xtransform-hardening.md:303`（ANTLR 替换否决）
 - `ai-dev/plans/2341-full-code-review-4.3-giant-files-audit.md:7`（TextScanner 1.4 保留裁定）
 - `ai-dev/analysis/2026-09/2026-09-05-nop-format-deep-bug-hunt.md:56,73`（E2 与 U+FFFF 根因）
-- `ai-dev/audits/check2/nop-commons.md:132,157`（`MutableString` 与 `getReusableBuffer` 的暴露风险）
+- `ai-dev/archived/audits/2026-09/check2/nop-commons.md:132,157`（`MutableString` 与 `getReusableBuffer` 的暴露风险）

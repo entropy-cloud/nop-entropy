@@ -5,9 +5,9 @@
 > Mission: security-audit
 > Work Item: 1. 核心框架安全审计 (`nop-core-framework`, `nop-persistence`, `nop-kernel`)
 > Source: `ai-dev/backlog/security-audit-roadmap.md` (item 1, stages CORE-01..CORE-05)
-> Related: `ai-dev/plans/328-security-hardening-remediation-planning.md`,
-> `ai-dev/plans/334-encrypted-value-format.md`,
-> `ai-dev/plans/345-xpath-xtransform-hardening.md`,
+> Related: `ai-dev/archived/plans/2026-08/328-security-hardening-remediation-planning.md`,
+> `ai-dev/archived/plans/2026-08/334-encrypted-value-format.md`,
+> `ai-dev/archived/plans/2026-08/345-xpath-xtransform-hardening.md`,
 > `ai-dev/plans/344-check-audit-p1-p2-p3-remediation.md`,
 > `docs-for-ai/02-core-guides/auth-and-permissions.md`,
 > `docs-for-ai/02-core-guides/tenant-model.md`,
@@ -103,7 +103,7 @@ adversarial draft review:
 - CORE-05: Verify tenant-isolation enforcement on every documented entry point,
   including the `runWithoutTenantId()` call sites (each must be justified and
   scoped) and native-SQL usage that bypasses compile-time tenant filters.
-- Produce `ai-dev/audits/security-audit/` reports for all five deliverables
+- Produce `ai-dev/archived/audits/2026-10/security-audit` reports for all five deliverables
   with severity-classified findings (CRITICAL/HIGH/MEDIUM/LOW), each with
   source anchor, rationale, and remediation suggestion, ready for roadmap
   item 9 consolidation.
@@ -133,7 +133,7 @@ adversarial draft review:
   `nop-kernel/` (nop-core resource/VFS layers consumed by the above; XLang
   codegen only insofar as generated-code security output is affected, see
   cross-cutting concerns in the roadmap).
-- `ai-dev/audits/security-audit/` report files for CORE-01..CORE-05.
+- `ai-dev/archived/audits/2026-10/security-audit` report files for CORE-01..CORE-05.
 - Audit evidence collection: targeted greps (Java + XLang DSL resources),
   static analysis runs, focused reading of control classes and their test
   coverage, and run of existing ORM/IoC/plugin test suites to confirm controls
@@ -226,7 +226,7 @@ Exit Criteria:
 ### Phase 2 - Control-Effectiveness Review And Findings (CORE-01..CORE-05)
 
 Status: completed
-Targets: `ai-dev/audits/security-audit/` reports
+Targets: `ai-dev/archived/audits/2026-10/security-audit` reports
 
 - Item Types: `Proof | Decision | Follow-up`
 
@@ -257,7 +257,7 @@ Targets: `ai-dev/audits/security-audit/` reports
   error paths fail closed; confirm native-SQL consumers within scope either
   include tenant predicates or are documented as deliberately unfiltered with
   an approved rationale.
-- [x] Write one report per deliverable under `ai-dev/audits/security-audit/`
+- [x] Write one report per deliverable under `ai-dev/archived/audits/2026-10/security-audit`
   (naming pattern: `{date}-core-audit-CORE-0N` where N=1..5), each with:
   scope, method, findings table (ID, severity CRITICAL/HIGH/MEDIUM/LOW, source
   anchor, description, remediation suggestion), and explicit "no finding"
@@ -271,7 +271,7 @@ Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [x] Five reports exist under `ai-dev/audits/security-audit/` (one per
+- [x] Five reports exist under `ai-dev/archived/audits/2026-10/security-audit` (one per
   CORE-01..CORE-05), each containing a findings table with severities and
   source anchors resolvable to live files.
 - [x] Every Phase 1 native-SQL / `runWithoutTenantId` site appears in exactly
@@ -324,7 +324,7 @@ Exit Criteria:
   `done` after closure audit) and no other item statuses changed by this
   plan.
 - [x] All audit evidence referenced by the reports lives in
-  `ai-dev/audits/security-audit/` (committed files), not solely in `_tmp/`.
+  `ai-dev/archived/audits/2026-10/security-audit` (committed files), not solely in `_tmp/`.
 - [x] No owner-doc update required (adjudication changes no supported
   runtime behavior); roadmap status block is the only dynamic state touched.
 - [x] `ai-dev/logs/` entry updated.

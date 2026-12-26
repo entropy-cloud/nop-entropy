@@ -92,14 +92,14 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（与起草审查不同 task）：核验接线链路五环 live 代码、测试证据、D10 生效注记、零越权；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi38-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit（与起草审查不同 task）：核验接线链路五环 live 代码、测试证据、D10 生效注记、零越权；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi38-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI38 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)` 字符——首版括注含嵌套全角括号被 BULLET_RE 静默丢弃致分母 17，即时修正并重跑解析器）；重跑解析器核对 items 18 milestones 4
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0，`node ai-dev/tools/scan-hollow-implementations.mjs --module nop-stream --severity high` 退出码 0
 
 Exit Criteria:
 
 - [x] roadmap WI38 行同步，解析器实测 items 18 milestones 4 wi38 done
-- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/audits/nop-stream-sql-enhancement/wi38-closure-audit.md
+- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi38-closure-audit.md
 - [x] check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0；scan-hollow high 退出码 0
 - [x] ai-dev/logs/2026/10-08.md 收口记录与 plan 状态一致
 
@@ -131,7 +131,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查 agent_1443da31 均不同 task）：agent_825b8c7a-3c93-48ac-b0fd-d26214550c16
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi38-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi38-closure-audit.md
 - Evidence:
   - Exit Criteria 逐条 PASS：接线五环 live 代码逐环行号核对（IWindowOperatorFactory :261-340 / WindowedStreamImpl :235-242+四 call-site / WindowOperatorFactoryImpl :356-448+:479 / AdvancedTransforms :229-232+门 :255-261 / WindowOperatorBuilder :110-112→WindowOperator :198/:492）；三层测试 21 例断言实质；钉码更新与双层门保持；D10 文档三处同步；gate-inventory 登记后完备性门 11/11；回归日志 BUILD SUCCESS（138/1336/103/91）；git diff 零越权
   - Anti-Hollow PASS：每环有直接运行时钉码（非类型存在）；生产 factory 实现唯一且覆写第四代；无空方法体/静默跳过；scan-hollow --severity high 退出码 0

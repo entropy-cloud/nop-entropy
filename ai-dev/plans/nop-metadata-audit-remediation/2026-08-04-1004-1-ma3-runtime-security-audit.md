@@ -17,7 +17,7 @@
 经 2026-08-04 live repo 核对（引用均与 roadmap 一致，已二次确认文件与计数）：
 
 - roadmap MA3 四行（3.1-3.4）状态为 `todo`；MA1/MA2 已 completed（MA1 发现 1 P1 = P1-MA1-001 归 MR1；MA2 无 P1，3 P2 新增归 MR1/MR2 裁决）
-- 对照源：`ai-dev/audits/arm-unclosed-findings-nop-metadata.md`（M0.3 清单，轮次限定 ID 为权威）+ `arm-index-nop-metadata.md`（MA1/MA2 报告已登记）
+- 对照源：`ai-dev/archived/audits/2026-08/arm-unclosed-findings-nop-metadata.md`（M0.3 清单，轮次限定 ID 为权威）+ `arm-index-nop-metadata.md`（MA1/MA2 报告已登记）
 - **xbiz 规模（live）**：`find nop-metadata -name "*.xbiz" -not -path "*/target/*"` = **78 个**（service `_vfs/nop/metadata/model/NopMeta*/` 下成对：`_NopMeta*.xbiz` 生成物 + `NopMeta*.xbiz` 手写保留层）——07-23 审计从未覆盖 xbiz（盲区，MA3.1 主对象）
 - **xwf（live）**：3 个（`metaDataContractApproval` / `qualityBreachApproval` / `tagLabelConfirmApproval`，均为 `v1.xwf`）；xmeta 79 个（含 NopMetaSearch.xmeta——其 P1-MA1-001 陈旧类引用已归 MR1，MA3 不重复处理）
 - 待 MA3 复核的历史登记项：
@@ -75,7 +75,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/resources/_vfs/`（xbiz 78 
 - [x] **生成物边界规则（AGENTS.md Hard Stop）**：`_NopMeta*.xbiz`、`_app.orm.xml` 等生成文件发现缺陷时，发现归属必须回指源模型（orm.xml / 保留层 / 生成模板），不得把生成文件缺陷记为手写层缺陷
 - [x] 运行 `find nop-metadata \( -name "*.xbiz" -o -name "*.xwf" -o -name "*.xmeta" \) -not -path "*/target/*"` 获取 XDSL 文件清单基线（78 xbiz / 3 xwf / 79 xmeta，排除 target/；注意 `-o` 需括号分组，否则排除只作用于最后一支）
 - [x] 历史对照：维度 10 历史来源——07-20-1554 `10-xdsl-xlang.md` 已审计 xbiz（结论"保留层 xbiz 为空壳，无自定义 action 声明" + 1 项 minor: xmlns:ioc），**本计划表述修正：07-23 从未审计 xbiz（盲区），07-20 仅有空壳级结论，MA3.1 做全量深化而非首次审计**；M0.3 清单无维度 10 条目，不对不存在的条目虚构核对记录
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1136-arm-MA3.1-nop-metadata-xdsl.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1136-arm-MA3.1-nop-metadata-xdsl.md`
 
 Exit Criteria:
 
@@ -99,7 +99,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/servic
 - [x] 复核 `2026-07-23-0714#维度11-04`（computeQualityScore 绕过 xmeta insertable 验证）：live 核对实际保存路径（`QualityResultWriter.java:50` 的 `resultDao.saveEntity(row)`，computeQualityScore 经执行器链到达）与 xmeta insertable 定义，给出复核结论（open 则维持 MR2 归属）
 - [x] 复核 `2026-07-21-2039#维度07-03`（queryAggregation 11 参数未用 @RequestBean）：live 核对签名；**引用 MA1.3 已有 live 复核结论**（arm-index P2 行备注：本审计已复核确认仍 open），确认 MR2 归属登记
 - [x] 历史对照：以 M0.3 未闭包清单中维度 11/12 相关条目逐一核对——维度 11 条目 `11-02/11-03/11-04`（11-02/11-03 为 P3 已裁定 watch-only/deferred，仅确认状态不回审；11-04 见上）、维度 12 实际条目为 `2026-07-19-1118#维度12-01`（FieldSelectionBean 未完全下推，P3，仅确认状态归 MA6 复核）；07-23 未审计维度 12，无对应条目；不对不存在的条目虚构核对记录
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1156-arm-MA3.2-nop-metadata-graphql.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1156-arm-MA3.2-nop-metadata-graphql.md`
 
 Exit Criteria:
 
@@ -120,7 +120,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/servic
 - [x] **webhook allowlist 回归核对（roadmap MA3.3 明确项）**：live 核对 `CheckpointActionDispatcher` webhook host allowlist 实现与 `TestCheckpointActionDispatcherWebhookSsrf` 断言一致（回归验证；SSRF 深挖与 allowlist 扩充归 MA7.6）
 - [x] 复核 `2026-07-20-1554#MISSING-AUTH`（自定义 @BizMutation 缺细粒度 @Auth）：live 核对 `nop-metadata-web/src/main/resources/_vfs/nop/metadata/auth/` action-auth 配置（生成基线 + 保留层 + app 级）与粗粒度兜底现状，给出复核结论（维持 watch-only 或升级）
 - [x] 历史对照：维度 13 历史来源——07-20-1554 `13-security-permission.md` 条目与 07-21 安全相关条目（MISSING-AUTH 为 M0.3 唯一安全面 P1 登记）；**07-23 从未审计维度 13**，无对应条目；不对不存在的条目虚构核对记录
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1204-arm-MA3.3-nop-metadata-security.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1204-arm-MA3.3-nop-metadata-security.md`
 
 Exit Criteria:
 
@@ -141,7 +141,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/servic
 - [x] 复核 `2026-07-20-1554#post-commit-SEMANTIC`（dispatchActions post-commit = runWithoutTransaction 同步）：live 核对 CheckpointActionDispatcher javadoc 与实现（调用方 NopMetaQualityCheckpointBizModel），给出复核结论（维持 watch-only 或升级）
 - [x] 初步复核 `2026-07-20-1554#RACE`（upsertExternalTable 读-写竞态）：live 核对唯一键（UK 体系 35+ 键）与 upsert 路径（NopMetaDataSourceBizModel.java:435），记录初步结论（终局定论归 MA6.6）
 - [x] 历史对照：M0.3 清单**无维度 14 条目**（仅上述 2 个命名 ID 登记项，已在执行项中覆盖）；07-20-1554 `14-async-transaction.md` 为正向确认来源（核对引用），不对不存在的条目虚构核对记录
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1212-arm-MA3.4-nop-metadata-async-txn.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1212-arm-MA3.4-nop-metadata-async-txn.md`
 
 Exit Criteria:
 

@@ -3,7 +3,7 @@
 **日期**：2026-10-04
 **范围**：`nop-persistence/nop-orm`（`LoadedOrmModel.compileSql` 方法体 + `ILoadedOrmModel` javadoc）、`nop-persistence/nop-orm-eql`（预期零改动的契约复核）
 **状态**：active
-**来源**：`ai-dev/plans/21-eql-wi4-ast-transformer-wiring.md` Phase 0；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI4 节（v7.2）；plan 审查确认的 6 项 Minor 在本文一并吸收（见 §六）
+**来源**：`ai-dev/archived/plans/2026-10/21-eql-wi4-ast-transformer-wiring.md` Phase 0；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI4 节（v7.2）；plan 审查确认的 6 项 Minor 在本文一并吸收（见 §六）
 **授权**：零签名改动裁定 ⇒ 不触发 roadmap 门控矩阵 WI4 行的 plan-first 门（该门触发条件 = 6 组签名点之一需要改动；§一逐文件记录"不动"判定）
 
 ---
@@ -72,7 +72,7 @@
 
 ## 五、复核 WI0 基线未回退
 
-- `ai-dev/audits/eql-wi0/eql-corpus-baseline.md` 存在，棘轮区间标记完好（`EQL-CORPUS-BASELINE-BODY-START/END`）。
+- `ai-dev/archived/audits/2026-10/eql-wi0/eql-corpus-baseline.md` 存在，棘轮区间标记完好（`EQL-CORPUS-BASELINE-BODY-START/END`）。
 - 测试 `nop-persistence/nop-orm-eql/src/test/java/io/nop/orm/eql/parse/TestEqlCorpusBaseline.java` 存在可跑（Phase 2 以 1/1 为 BC 判据之一）。
 
 ## 六、plan 审查 6 项 Minor 的吸收记录

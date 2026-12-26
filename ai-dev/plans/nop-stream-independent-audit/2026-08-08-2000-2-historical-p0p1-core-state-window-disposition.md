@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-08
-> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 19); `ai-dev/audits/nop-stream-independent-audit/finding-corpus.md` (Shard 19, frozen); `ai-dev/audits/nop-stream-independent-audit/evidence-schema.md` (frozen, incl. Stage 18 Supplement); live repo HEAD
+> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 19); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/finding-corpus.md` (Shard 19, frozen); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/evidence-schema.md` (frozen, incl. Stage 18 Supplement); live repo HEAD
 > Mission: nop-stream-independent-audit
 > Work Item: 19. Historical P0/P1 checkpoint/state/window finding disposition
 > Related: Execution order `{2}` of 3 in this batch. **Hard dep on Stage 18 整体**（roadmap deps: 4,9,10,11,18）— Stage 18 须为 `done`（含 Phase 1 disposition validator 基础设施 + Phase 2/3 Shard 18 裁决）后本计划才可执行 Phase 2 的 recurrent 交叉核对（M7-2-P1-6 ↔ M8-2-P1-10）。Stage 18 提供的 `disposition` validator 子命令、`@@DISPOSITION` 格式、5-value 词表、`roadmap-stage-<N>` sentinel 机制均为本计划的前置依赖。Stages 4/9/10/11 = done。
@@ -44,7 +44,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-19-hist-p0p1-core-state-window-disposition.md`（16 条 `@@DISPOSITION` 块 + header 统计）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-19-hist-p0p1-core-state-window-disposition.md`（16 条 `@@DISPOSITION` 块 + header 统计）。
 
 ### Out Of Scope
 
@@ -57,7 +57,7 @@
 ### Phase 1 - P0 finding 裁决（5 条）
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-19-hist-p0p1-core-state-window-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-19-hist-p0p1-core-state-window-disposition.md`
 
 - Item Types: `Proof`
 
@@ -76,7 +76,7 @@ Exit Criteria:
 ### Phase 2 - P1 finding 裁决（11 条）与全 shard 收口
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-19-hist-p0p1-core-state-window-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-19-hist-p0p1-core-state-window-disposition.md`
 
 - Item Types: `Proof`
 

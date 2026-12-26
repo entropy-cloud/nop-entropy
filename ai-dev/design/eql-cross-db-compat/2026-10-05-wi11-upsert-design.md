@@ -2,7 +2,7 @@
 
 > Status: active（审查记录见 §8；Blocker 清零、发现同轮闭环）
 > Date: 2026-10-05
-> Plan: `ai-dev/plans/29-eql-wi11-dao-upsert-primitive.md`
+> Plan: `ai-dev/archived/plans/2026-10/29-eql-wi11-dao-upsert-primitive.md`
 > Phase 0 裁定: `2026-10-05-wi11-phase0-adjudications.md`（本文档与其零矛盾；语义点终裁以裁定文档为准）
 > 纪律：本文只写**语义、职责与使用契约**（Minimum Rules #14）；精确类名/方法签名/参数类型以落地源码为唯一事实。章节中的"静态面/执行面/策略"是职责称谓，不是签名。
 

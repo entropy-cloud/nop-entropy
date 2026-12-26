@@ -21,7 +21,7 @@
 ## C. MA-05 反向钉条款（修复捆绑测试改写）
 
 - [ ] C1 若触发条款激活并立项修复：3.2-MA-05（shell EOF 队列）修复**必须同 diff 改写反向钉-1**（`ShellIOTest:294-300` 队满 close 钉），不得绕过（cra-index P2-G56 行条款原文）。
-- [ ] C2 同型义务核查：4.1 反向钉#2/#4（MA-08/C1-008，P3 本体未入批）按 4.1 裁定「与同文件 P2 工单同 PR 顺带」触及时同 diff 改写；评审时对照 `ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §四.2 表逐行核对义务面。
+- [ ] C2 同型义务核查：4.1 反向钉#2/#4（MA-08/C1-008，P3 本体未入批）按 4.1 裁定「与同文件 P2 工单同 PR 顺带」触及时同 diff 改写；评审时对照 `ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §四.2 表逐行核对义务面。
 - [ ] C3 修复 PR 不得弱化既有回归钉（2.4-C1-016 唯一真并发钉、3.3 failover 面、R02 三范式钉等）——修复不得弱化钉为通用纪律，违者评审直接打回。
 
 ## D. CL-011 FileWatcher.stop footgun（禁 watcher.stop() 统一）

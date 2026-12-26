@@ -50,7 +50,7 @@
 
 - `CodeIndexService.triggerIncrementalIndex` 与 `indexFile` 两条写路径：变更文件调用解析 + 依赖方边快照/恢复；解析语义与全量流共享同一实现（不复制两份精确/模糊匹配逻辑）。
 - 集成测试（nop-code-service）+ 必要的 core 层单测。
-- owner docs：`ai-dev/design/nop-code/01-architecture-baseline.md` §6.2、`ai-dev/audits/nop-code/nop-code-feature-gap-matrix.md`、roadmap 状态区。
+- owner docs：`ai-dev/design/nop-code/01-architecture-baseline.md` §6.2、`ai-dev/archived/audits/2026-09/nop-code/nop-code-feature-gap-matrix.md`、roadmap 状态区。
 - 遗留补登记：roadmap N3.2 行回写 done、plan 12 独立 closure audit 补录（见 Phase 3）。
 
 ### Out Of Scope
@@ -123,7 +123,7 @@ Exit Criteria:
 ### Phase 3 - 收口与 roadmap/owner docs 同步（G5 + 遗留补登记）
 
 Status: completed
-Targets: roadmap 状态区、`ai-dev/audits/nop-code/nop-code-feature-gap-matrix.md`、`ai-dev/design/nop-code/01-architecture-baseline.md` §6.2、plan 12、`ai-dev/logs/`
+Targets: roadmap 状态区、`ai-dev/archived/audits/2026-09/nop-code/nop-code-feature-gap-matrix.md`、`ai-dev/design/nop-code/01-architecture-baseline.md` §6.2、plan 12、`ai-dev/logs/`
 
 - Item Types: `Fix | Proof`
 

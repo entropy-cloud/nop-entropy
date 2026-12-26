@@ -290,5 +290,5 @@ Nop 侧事实（已核验，路径均相对仓库根）：
   - `nop-dev-tools/nop-xlang-debugger/src/main/java/io/nop/xlang/debugger/initialize/XLangDebuggerInitializer.java`
   - `nop-kernel/nop-core/src/main/java/io/nop/core/lang/eval/EvalExprProvider.java`
   - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/backend/EvalBackendRouter.java`
-- 相关文档：`ai-dev/audits/check/dev-tools.md`（调试器模块既有审计）、`ai-dev/design/xlang-truffle/00-vision.md`（一期明确不做 debugger 的边界）、`docs-for-ai/02-core-guides/debugging-and-diagnostics.md`（DevDoc/DevTool，非调试器）、`docs-for-ai/01-repo-map/module-groups.md`（注意：模块表尚无 `nop-dev-tools/` 条目）
+- 相关文档：`ai-dev/archived/audits/2026-08/check/dev-tools.md`（调试器模块既有审计）、`ai-dev/design/xlang-truffle/00-vision.md`（一期明确不做 debugger 的边界）、`docs-for-ai/02-core-guides/debugging-and-diagnostics.md`（DevDoc/DevTool，非调试器）、`docs-for-ai/01-repo-map/module-groups.md`（注意：模块表尚无 `nop-dev-tools/` 条目）
 - 历史相关分析：`ai-dev/analysis/2026-09/2026-09-07-tree-sitter-runtime-architecture.md`

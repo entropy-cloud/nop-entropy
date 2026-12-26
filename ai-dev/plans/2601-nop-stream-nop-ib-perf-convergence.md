@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-12-03
 > Draft Review: 独立子 agent 对抗性审查（含想象性分析）——3 Major（PF-05 预裁定、Phase 3 基准纪律、Phase 4 重打包门）+ 7 Minor 全部折入；全部代码锚点与等价性主张（C9-008/PF-02/PF-03）经 live code 实核确认成立
-> Source: R6 审计 `ai-dev/audits/2026-10/2026-10-06-0522-deep-audit-nop-stream-quality-r6/08-performance.md`（PF-01..06，复核保留）+ C9 审计 `ai-dev/audits/2026-10/2026-10-14-0130-deep-audit-nop-stream-core-runtime-concurrency/C9-concurrent-perf.md`（C9-001/003/004/006/007/008/009，复核保留）+ Wave7 收敛 `ai-dev/analysis/2026-11-16-wave7-experiment-verdicts.md`（nop-ib exit-2 重试 follow-up）
+> Source: R6 审计 `ai-dev/archived/audits/2026-10/2026-10/2026-10-06-0522-deep-audit-nop-stream-quality-r6/08-performance.md`（PF-01..06，复核保留）+ C9 审计 `ai-dev/archived/audits/2026-10/2026-10/2026-10-14-0130-deep-audit-nop-stream-core-runtime-concurrency/C9-concurrent-perf.md`（C9-001/003/004/006/007/008/009，复核保留）+ Wave7 收敛 `ai-dev/analysis/2026-11-16-wave7-experiment-verdicts.md`（nop-ib exit-2 重试 follow-up）
 > Related: 360（R1 收敛，completed）、2279（R2 收敛，completed）——本计划延续同一停止判据与方法论
 
 ## Purpose

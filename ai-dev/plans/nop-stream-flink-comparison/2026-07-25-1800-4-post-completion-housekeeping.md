@@ -5,7 +5,7 @@
 > Mission: nop-stream-flink-comparison
 > Work Item: follow-up backlog
 > Last Reviewed: 2026-07-25
-> Source: `ai-dev/backlog/nop-stream-flink-comparison-roadmap.md` Follow-up Backlog (P2 items); `ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md`; `ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-open-audit-nop-stream-flink-comparison.md`
+> Source: `ai-dev/backlog/nop-stream-flink-comparison-roadmap.md` Follow-up Backlog (P2 items); `ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md`; `ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-open-audit-nop-stream-flink-comparison.md`
 > Related: All completed implementation plans (9-12b, watermark, cep-state)
 
 ## Purpose

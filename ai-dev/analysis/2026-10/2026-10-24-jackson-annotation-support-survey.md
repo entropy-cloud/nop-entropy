@@ -11,7 +11,7 @@
 - Nop 的 JSON 序列化/反序列化默认不经过 Jackson databind，而是走自研反射模型：`JsonTool` → `DefaultJsonTool` → `JsonSerializer` / `BeanTool` → `BeanModel`。
 - 但 `nop-core` 的 `BeanModelBuilder` 已经主动识别一部分 `com.fasterxml.jackson.annotation.*` 注解，把它们编译进 `BeanModel` 元数据。
 - 因此“是否支持某个 Jackson 注解”等价于：**该注解是否在 `BeanModelBuilder` 中被读取，并在 `JsonSerializer`（写）和 `BeanCopier`（读）中被兑现**。
-- 依赖面为零成本：`jackson-annotations` 已由 `nop-kernel/nop-api-core/pom.xml:39-42` 以 compile scope 引入，`nop-core` 通过 `nop-api-core` 传递获得；Jackson 3 迁移计划也明确 annotations 继续留在 Jackson-2 坐标线（`ai-dev/plans/2439-wi7-jackson3-migration.md`）。
+- 依赖面为零成本：`jackson-annotations` 已由 `nop-kernel/nop-api-core/pom.xml:39-42` 以 compile scope 引入，`nop-core` 通过 `nop-api-core` 传递获得；Jackson 3 迁移计划也明确 annotations 继续留在 Jackson-2 坐标线（`ai-dev/archived/plans/2026-10/2439-wi7-jackson3-migration.md`）。
 - 反射模型按类缓存（`ReflectionManager`），注解只在建模时读取一次，补注解不引入运行时解析开销。
 
 ## Analysis
@@ -137,4 +137,4 @@
 - `nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/windowing/windows/GlobalWindow.java`
 - `nop-credential/nop-credential-service/src/main/java/io/nop/credential/service/oauth/OAuthTokenResponse.java`
 - `docs-for-ai/02-core-guides/dto-json-and-message-beans.md`
-- `ai-dev/plans/2439-wi7-jackson3-migration.md`
+- `ai-dev/archived/plans/2026-10/2439-wi7-jackson3-migration.md`

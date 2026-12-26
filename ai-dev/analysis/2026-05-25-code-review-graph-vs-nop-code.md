@@ -750,7 +750,7 @@ String fileEntityId = indexId + "_" + Math.abs(file.getFilePath().hashCode());
 - nop-code 查询 API 设计：`ai-dev/design/nop-code/code-index-query-api-design.md`
 - nop-code 语义边设计：`ai-dev/design/nop-code/semantic-edge-design.md`
 - nop-code 多语言设计：`ai-dev/design/nop-code/language-agnostic-code-index-design.md`
-- nop-code 完成计划：`ai-dev/plans/06-nop-code-feature-completion-plan.md`
-- nop-code GraphQL 服务计划：`ai-dev/plans/07-nop-code-graphql-service-plan.md`
+- nop-code 完成计划：`ai-dev/archived/plans/2026-05/06-nop-code-feature-completion-plan.md`
+- nop-code GraphQL 服务计划：`ai-dev/archived/plans/2026-05/07-nop-code-graphql-service-plan.md`
 - Nop GraphQL API 指南：`docs-for-ai/02-core-guides/api-and-graphql.md`
 - Nop 服务层指南：`docs-for-ai/02-core-guides/service-layer.md`

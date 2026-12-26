@@ -1,7 +1,7 @@
 # nop-xlang 包级分层治理设计（三档）
 
 **日期**：2026-10-09
-**来源**：full-code-review 1.2 审计 P1-1.2-001（`ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.2-xlang-structure-pipeline-audit.md`）；修复工作项 R1.1（plan 2364）
+**来源**：full-code-review 1.2 审计 P1-1.2-001（`ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.2-xlang-structure-pipeline-audit.md`）；修复工作项 R1.1（plan 2364）
 **范围**：`nop-kernel/nop-xlang` 包级依赖结构；不涉及任何执行语义变更
 **状态**：active
 

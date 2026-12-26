@@ -96,7 +96,7 @@ Targets: plan 与 roadmap
 - Item Types: `Proof`
 
 - [x] roadmap 三处同步（M1/M2）：WI8b 行内完成判定措辞按 builder 级收敛改写 + Cross-Cutting 4 WI8b 条目注记「实际未触 stream.xdef，构造期收敛（理由 a/b/c）」；D13 行、contract §3.2、landing-decision §4.1 补 delta 裁定注记；module-groups.md 计数 10→11
-- [x] 独立子 agent closure audit（不同 task_id）：核验解析器公共契约、schemas 声明面由 build 链消费（build 成功用例为证，规则 #23）、fail-fast 首错即抛、coders 保持、模块骨架入库与构建、roadmap 三处同步；证据落 ai-dev/audits/nop-stream-sql/wi8b-closure-audit.md 与 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：核验解析器公共契约、schemas 声明面由 build 链消费（build 成功用例为证，规则 #23）、fail-fast 首错即抛、coders 保持、模块骨架入库与构建、roadmap 三处同步；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi8b-closure-audit.md 与 plan Closure 段
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-stream/nop-stream-flow --severity high` 退出码 0（新模块 nop-stream-sql 本阶段 hollow-by-design，scan 覆盖自 WI17 起算——注记）
 - [x] audit 通过后 roadmap WI8b `todo` → `done`（括注单层非嵌套、内容无任何圆括号字符；首轮 done 行嵌套全角圆括号被静默丢弃——items 30，重写后复核 31+7）；解析器核对 31 + 7（于仓库根执行）
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
@@ -145,7 +145,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi8b-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi8b-closure-audit.md
 - Evidence:
   - 消费者接线（规则 #23）：build() → resolveSchemas 代码链实证 + build 成功用例
   - TestStreamSchemaConsumer 5/5 + FailFast 7/7 实测绿；解析器公共契约（public final、不可变、无状态入口）确认

@@ -119,7 +119,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：首轮 FAIL（2 Major：EQL 通道 round-trip 断言缺失、三单位双态字面未满足）→ 补 testEqlChannelRoundTrip 与 testWindowFrameRangeOffGroupsOnGate（顺带修 bound 打印双空格缺陷与 4 Minor）→ 复核 PASS；证据落 ai-dev/audits/nop-stream-sql/wi2-closure-audit.md 与 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：首轮 FAIL（2 Major：EQL 通道 round-trip 断言缺失、三单位双态字面未满足）→ 补 testEqlChannelRoundTrip 与 testWindowFrameRangeOffGroupsOnGate（顺带修 bound 打印双空格缺陷与 4 Minor）→ 复核 PASS；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi2-closure-audit.md 与 plan Closure 段
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-persistence/nop-orm-eql --severity high` 与 `--module nop-persistence/nop-dao --severity high` 均退出码 0（执行与 audit 双重复核）
 - [x] audit 通过后 roadmap WI2 `todo` → `done`（括注单层非嵌套、内容无任何圆括号字符）；解析器翻转后实测 items 31 milestones 7
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0
@@ -160,7 +160,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi2-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi2-closure-audit.md
 - Evidence:
   - 首轮审计：机制本体全部 PASS（双通道测试 24/24 实测、能力门读码确认非空壳、生成管线零触碰、92 回归绿、scan-hollow 0）；FAIL 仅 2 Major 测试缺口
   - 补强：testEqlChannelRoundTrip（EQL 通道 toSqlString 断言）+ testWindowFrameRangeOffGroupsOnGate（RANGE 关/GROUPS 开，双态矩阵闭合）+ bound 打印双空格修正 + 4 Minor

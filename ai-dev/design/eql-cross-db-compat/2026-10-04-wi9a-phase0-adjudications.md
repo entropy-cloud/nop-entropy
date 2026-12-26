@@ -1,7 +1,7 @@
 # EQL 跨数据库兼容性：WI9a Phase 0 前置裁定
 
 **日期**：2026-10-04
-**范围**：`ai-dev/plans/25-eql-wi9a-cast-type-aliases.md`（plan Status: active）Phase 0 的 8 项裁定；涉及 `nop-kernel/nop-commons`（`StdSqlType`）、`nop-persistence/nop-dao`（方言 XML `<sqlDataType>` 新增条目）、`nop-persistence/nop-orm-eql`（`nop-persistence/nop-orm-eql/model/antlr/BaseRule.g4` 的 `dataTypeName_` 收窄）
+**范围**：`ai-dev/archived/plans/2026-10/25-eql-wi9a-cast-type-aliases.md`（plan Status: active）Phase 0 的 8 项裁定；涉及 `nop-kernel/nop-commons`（`StdSqlType`）、`nop-persistence/nop-dao`（方言 XML `<sqlDataType>` 新增条目）、`nop-persistence/nop-orm-eql`（`nop-persistence/nop-orm-eql/model/antlr/BaseRule.g4` 的 `dataTypeName_` 收窄）
 **状态**：active —— 全部 8 项已裁定；代码未动（本 Phase 纯裁定，零产品代码变更）
 **授权模式**：同 G-3 模式（`ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md` §裁决人注记）——平台负责人（用户）经 2026-10-04 对 WI9a plan 的执行指令授权、AI 基于证据链代拟、**人可推翻**；推翻时按本文件各裁定项的"回滚方式"撤销，并在本目录追加修订裁决。其中 UUID 形态涉及 `nop-kernel/nop-commons` 模型层变更，属「AI Must Ask Before」同级的 ask-first 项，**不得以 plan-first 之名替代询问**——其授权即本注记所述的执行指令授权，见 §四。
 
@@ -33,7 +33,7 @@
 
 ### 2.1 可加载方言清单（对 plan"db2 为 stub"表述的修订）
 
-WI0 快照（`ai-dev/audits/eql-wi0/dialect-capability-matrix.json`）+ 门禁实测：**18 个 dialect XML，15 个可加载**——`db2`、`dm`、`duckdb`、`es`（伪方言，单列不入矩阵）、`h2`、`h2gis`、`mariadb`、`mssql`、`mysql`、`mysql5.7`、`oracle`、`oracle-reverse`、`postgis`、`postgresql`、`tdengine`；不可加载 3 个：`default`（缺 mandatory 子节点）、`geo-support`、`window-expr-support`（mixin）。
+WI0 快照（`ai-dev/archived/audits/2026-10/eql-wi0/dialect-capability-matrix.json`）+ 门禁实测：**18 个 dialect XML，15 个可加载**——`db2`、`dm`、`duckdb`、`es`（伪方言，单列不入矩阵）、`h2`、`h2gis`、`mariadb`、`mssql`、`mysql`、`mysql5.7`、`oracle`、`oracle-reverse`、`postgis`、`postgresql`、`tdengine`；不可加载 3 个：`default`（缺 mandatory 子节点）、`geo-support`、`window-expr-support`（mixin）。
 
 **修订**：plan 起草时"db2 为 stub、不可实例化、不入矩阵"的表述**已过时**——WI3 第 12 项已补 `db2.dialect.xml` 的 `driverClassName`/`jdbcUrlPattern` mandatory 子节点，db2 现在可加载（快照 `db2 → loadable: True`）。对本 plan 的影响：
 - 测试载体**仍不使用 db2**（其 `<sqlDataTypes>` 缺失、无保留字表，且 DB2 无一手文档按红线不入覆盖率口径）；"不支持"负向载体改用**手工最小方言**（WI2 先例）与**真实方言未映射者**（mssql-TEXT、mysql/oracle-UUID）。

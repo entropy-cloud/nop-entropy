@@ -3,7 +3,7 @@
 > Plan Status: active
 > Last Reviewed: 2026-10-23
 > Source: 用户需求（2026-10-23）：nop-entropy 整体去除 amis 相关文档，docs-for-ai 只保留 flux 框架文档；view.xml 只保留 flux 支持部分；单独一个文档说明 amis 相关文件已 deprecated、使用需引入 legacy jar
-> Related: `ai-dev/plans/288-docs-restructure-frontend-flux-amis.md`（上一轮 flux/amis 双轨文档重组）
+> Related: `ai-dev/archived/plans/2026-07/288-docs-restructure-frontend-flux-amis.md`（上一轮 flux/amis 双轨文档重组）
 
 ## Purpose
 

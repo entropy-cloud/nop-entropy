@@ -70,7 +70,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（fresh session）；证据落 ai-dev/audits/nop-stream-sql/wi18-closure-audit.md
+- [x] 独立子 agent closure audit（fresh session）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi18-closure-audit.md
 - [x] audit 通过后 roadmap WI18 `todo` → `done`；解析器断言 items=31/milestones=7/WI18=done
 - [x] Plan Status → `completed`；check-plan-checklist --strict 0；check-doc-links --strict 0
 
@@ -99,7 +99,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent 三轮（fresh session，相互非同一 session）
-- Evidence: ai-dev/audits/nop-stream-sql/wi18-closure-audit.md——一审 FAIL（MAJ-1+3 Minor）→修复→二审 FAIL（MIN-2 静默未改）→修复→三轮点核 PASS（与 §4a 形态列逐项相符、doc-links 0、check-plan-checklist 0）
+- Evidence: ai-dev/archived/audits/2026-10/nop-stream-sql/wi18-closure-audit.md——一审 FAIL（MAJ-1+3 Minor）→修复→二审 FAIL（MIN-2 静默未改）→修复→三轮点核 PASS（与 §4a 形态列逐项相符、doc-links 0、check-plan-checklist 0）
 
 Follow-up:
 

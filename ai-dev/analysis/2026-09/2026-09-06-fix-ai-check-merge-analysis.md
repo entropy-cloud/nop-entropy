@@ -64,7 +64,7 @@
 
 **E. chore** —— i18n 聚合再生（合并后应重新生成而非手工合并）。
 
-不合并的代价：master 侧 `ai-dev/audits/check2/*.md` 报告描述的 19 个单元 P0~P3 发现中，修复只存在于分支；nop-auth 登录原子性等安全修复悬空；plan346 状态与事实脱节；分叉随 master 每日前进持续放大（已 6 天）。
+不合并的代价：master 侧 `ai-dev/archived/audits/2026-09/check2*.md` 报告描述的 19 个单元 P0~P3 发现中，修复只存在于分支；nop-auth 登录原子性等安全修复悬空；plan346 状态与事实脱节；分叉随 master 每日前进持续放大（已 6 天）。
 
 ### 4. 合并冲突面（`git merge-tree --write-tree master fix-ai-check` 实测）
 
@@ -132,8 +132,8 @@ Java 冲突按风险分层：
 ## References
 
 - `ai-dev/logs/2026/08-23.md` —— 首次合并（`7348fbc6a5`）7 处冲突裁决 + 分支 rebase 对齐的先例记录
-- `ai-dev/plans/346-check2-audit-p0-p3-remediation.md` —— master 副本 `active` vs 分支副本 `completed`
-- `ai-dev/plans/349-nop-task-analysis-remediation.md` + `ai-dev/analysis/2026-09/2026-09-05-nop-task-module-analysis.md` —— master 侧 nop-task 平行战役
+- `ai-dev/archived/plans/2026-08/346-check2-audit-p0-p3-remediation.md` —— master 副本 `active` vs 分支副本 `completed`
+- `ai-dev/archived/plans/2026-09/349-nop-task-analysis-remediation.md` + `ai-dev/analysis/2026-09/2026-09-05-nop-task-module-analysis.md` —— master 侧 nop-task 平行战役
 - `ai-dev/logs/2026/08-28.md`（分支侧）—— plan346 收口与 27608/0/0 全量测试证据
 - 复现命令：
   - `git merge-base master fix-ai-check`；`git rev-list --count master..fix-ai-check` / `fix-ai-check..master`

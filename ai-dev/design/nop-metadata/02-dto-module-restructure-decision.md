@@ -2,7 +2,7 @@
 
 > Status: active
 > Date: 2026-07-21
-> Source: `ai-dev/plans/311-nop-metadata-dto-module-restructure.md` Phase 1
+> Source: `ai-dev/archived/plans/2026-07/311-nop-metadata-dto-module-restructure.md` Phase 1
 
 ## Problem
 

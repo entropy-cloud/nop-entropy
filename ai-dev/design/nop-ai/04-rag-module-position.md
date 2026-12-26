@@ -1,7 +1,7 @@
 # nop-ai-rag 模块定位（通用 SPI 实现落点）
 
 **范围**：`nop-ai/nop-ai-rag`（通用 SPI 实现落点模块；产品面 RAG 管线已废弃，边界权威见 `./05-kb-boundary-and-deprecation.md`）
-**相关裁定**：P3-MA3-003（MA3.1 审计，第九批承接）、P1-MA5-003（SPI 扩展点契约，MV 裁定）、`ai-dev/plans/2026-08-01-0206-2-arm-p2-tools-structure-residual.md` Phase 3
+**相关裁定**：P3-MA3-003（MA3.1 审计，第九批承接）、P1-MA5-003（SPI 扩展点契约，MV 裁定）、`ai-dev/archived/plans/2026-08/2026-08-01-0206-2-arm-p2-tools-structure-residual.md` Phase 3
 
 ---
 
@@ -37,9 +37,9 @@
 ## 五、与已有设计的关系
 
 - **边界权威**：`./05-kb-boundary-and-deprecation.md` 是 KB 产品归属与废弃的唯一权威；本档只陈述通用 SPI 落点与登记事实，不定义产品边界。
-- 上游：P3-MA3-003 审计记录（`ai-dev/audits/2026-07-31-0753-arm-MA3.1-nop-ai-cross-module-deps.md`）。
-- 相关：P1-MA5-003 SPI 裁定（`ai-dev/audits/arm-index.md` §P1 可追溯性矩阵）。
-- 追踪：`ai-dev/audits/arm-index.md` §P3 追踪（第九批）P3-MA3-003 行。
+- 上游：P3-MA3-003 审计记录（`ai-dev/archived/audits/2026-07/2026-07-31-0753-arm-MA3.1-nop-ai-cross-module-deps.md`）。
+- 相关：P1-MA5-003 SPI 裁定（`ai-dev/archived/audits/2026-08/arm-index.md` §P1 可追溯性矩阵）。
+- 追踪：`ai-dev/archived/audits/2026-08/arm-index.md` §P3 追踪（第九批）P3-MA3-003 行。
 
 ## 六、nop-ai-core `api/` 零消费者死面裁定（P2 round-4）
 

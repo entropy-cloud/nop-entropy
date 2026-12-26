@@ -357,7 +357,7 @@ for (int attempt = 0; attempt < 5; attempt++) {
 
 ### 4.1 activeFireCount 是否需要维护（Issue 11 / AR-65）
 
-**背景**：来自 AR-65 对抗性审查（`ai-dev/audits/2026-06-04-adversarial-review-nop-job-r8/01-open-findings.md:350-371`）。
+**背景**：来自 AR-65 对抗性审查（`ai-dev/archived/audits/2026-06/2026-06-04-adversarial-review-nop-job-r8/01-open-findings.md:350-371`）。
 
 **现状**：`NopJobSchedule` 维护 5 个计数器：
 
@@ -566,7 +566,7 @@ audit 第 11 点最后提到："明确有问题的，则需要代码中有一定
 ## References
 
 - 输入：`ai-dev/inputs/nop-job-audit.md`
-- AR-65：`ai-dev/audits/2026-06-04-adversarial-review-nop-job-r8/01-open-findings.md:350-371`
+- AR-65：`ai-dev/archived/audits/2026-06/2026-06-04-adversarial-review-nop-job-r8/01-open-findings.md:350-371`
 - 架构基线：`ai-dev/design/nop-job/01-architecture-baseline.md:321-342`
 - 内存累积教训：`ai-dev/lessons/01-batch-memory-accumulation.md`
 - 状态常量：`nop-job/nop-job-core/src/main/java/io/nop/job/core/_NopJobCoreConstants.java:34-104`

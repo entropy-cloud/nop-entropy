@@ -1,9 +1,9 @@
 # nop-stream R5 波次 successor 登记（plan 368 收口移交）
 
-> Source: `ai-dev/plans/368-nop-stream-audit-r5-defects-governance.md` 裁定总表（successor=yes 项）
+> Source: `ai-dev/archived/plans/2026-09/368-nop-stream-audit-r5-defects-governance.md` 裁定总表（successor=yes 项）
 > Date: 2026-09-30
 
-以下为 plan 368 收口时裁定"需后续归属"的事项，按建议波次分组。各项的发现细节、证据与审计原文见 `ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/` 对应报告编号。
+以下为 plan 368 收口时裁定"需后续归属"的事项，按建议波次分组。各项的发现细节、证据与审计原文见 `ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4` 对应报告编号。
 
 ## 状态序列化专项
 
@@ -17,7 +17,7 @@
 
 ## HA / fencing 专项
 
-- **CC-07** ~~deployTask 传输失败后任务无 liveness 记录的永久 benefit-of-the-doubt 豁免~~（部署宽限期；plan 368 Phase 3 已收敛两个更大 wedge 入口）——**已由 plan 369 收口**（`ai-dev/plans/369-nop-stream-r6-flink-compare-fixes.md` Phase 4：JobCoordinator 部署宽限期 + detectFailures 挂点 + deploy 传输失败记录点，可注入时钟；测试 `TestJobCoordinatorDeployGracePeriod`）。
+- **CC-07** ~~deployTask 传输失败后任务无 liveness 记录的永久 benefit-of-the-doubt 豁免~~（部署宽限期；plan 368 Phase 3 已收敛两个更大 wedge 入口）——**已由 plan 369 收口**（`ai-dev/archived/plans/2026-09/369-nop-stream-r6-flink-compare-fixes.md` Phase 4：JobCoordinator 部署宽限期 + detectFailures 挂点 + deploy 传输失败记录点，可注入时钟；测试 `TestJobCoordinatorDeployGracePeriod`）。
 - **CC-15** ~~JdbcLeaderElector tryBecomeLeader 硬编码 epoch=1（租约行丢失后 fencing 回卷）~~——**已由 plan 369 收口**（plan 369 Phase 4：独立于租约行的持久 epoch 计数行 `<leaseTable>_epoch_counter`，事务内 read-and-increment + CAS，永不清理；测试 `TestJdbcLeaderElectorEpochMonotonicity`）。
 - **CC-05 后续**（关联）TaskProgress DTO 携带 fencingEpoch 的契约扩展（短期 attemptNumber 过滤已由 plan 368 Phase 3 落地）。
 

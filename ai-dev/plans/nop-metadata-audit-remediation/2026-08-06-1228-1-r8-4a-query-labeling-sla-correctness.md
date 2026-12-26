@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-08-06
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR8（R8.4a 查询/标注/契约正确性组）
-> Source: `ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-20、AR-21、AR-22）、`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段 R8.4 行 + R8.0 裁决记录）、`ai-dev/audits/arm-index-nop-metadata.md`（R8.0 裁决记录表）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-20、AR-21、AR-22）、`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段 R8.4 行 + R8.0 裁决记录）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（R8.0 裁决记录表）
 > Related: 执行顺序 `{1}` of 2（R8.4a 与 R8.4b 无共享代码文件——两份 plan 的收口 Phase 均更新 roadmap R8.4 行 / arm-index §P2，顺序执行下无冲突）；启动门禁：R8.0 done（已满足）。
 
 ## Purpose
@@ -70,7 +70,7 @@
 - `TestMetaJoinCrossDbMergeNullSemantics.java`（re-adjudication 更新）
 - `TestMetadataPropagationUnit.java`（隔离测试按裁定更新）
 - `docs-for-ai/03-modules/nop-metadata.md`（若复核发现相关表述漂移则同步）
-- `ai-dev/audits/arm-index-nop-metadata.md` §P2 + roadmap MR8 段 R8.4 行（R8.4a 子项终态）
+- `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` §P2 + roadmap MR8 段 R8.4 行（R8.4a 子项终态）
 
 ### Out Of Scope
 

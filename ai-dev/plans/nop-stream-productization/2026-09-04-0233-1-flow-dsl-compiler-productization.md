@@ -4,7 +4,7 @@
 > Mission: nop-stream-productization
 > Work Item: item 29
 > Last Reviewed: 2026-09-04
-> Source: roadmap `ai-dev/backlog/nop-stream-productization-roadmap.md` item 29（来源 item 11 审计报告 `ai-dev/analysis/2026-09/2026-09-01-nop-stream-rocksdb-flow-fraud-example-audit.md` §2.5/§3.2）；审计记录 `ai-dev/audits/2026-08-13-0805-open-audit-nop-stream-invariant-loop.md` AR-14
+> Source: roadmap `ai-dev/backlog/nop-stream-productization-roadmap.md` item 29（来源 item 11 审计报告 `ai-dev/analysis/2026-09/2026-09-01-nop-stream-rocksdb-flow-fraud-example-audit.md` §2.5/§3.2）；审计记录 `ai-dev/archived/audits/2026-08/2026-08-13-0805-open-audit-nop-stream-invariant-loop.md` AR-14
 > Related: `ai-dev/plans/nop-stream-productization/2026-09-01-1457-3-rocksdb-flow-fraud-example-audit.md`（FL-1/FL-2 过渡修复的来源 plan）
 
 ## Purpose

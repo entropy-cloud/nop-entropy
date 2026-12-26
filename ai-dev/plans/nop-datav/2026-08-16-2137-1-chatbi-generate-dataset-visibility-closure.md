@@ -5,7 +5,7 @@
 > Execution Order: 1 of 1（本批仅 1 份 remediation plan：本轮唯一 open audit 的唯一 P0）
 > Last Reviewed: 2026-08-16
 > Draft Review: 两轮独立子 agent 对抗性审查（含想象性分析）达成共识（R1: 1 Major + 4 Minor 全部修复；R2: 修复逐项验证到位、无 Blocker/新增 Major，结论「可以转 active」），残余 2 个文案级 Minor 已按 R2 建议修正
-> Source: `ai-dev/audits/nop-datav/2026-08-16-0719-open-audit-nop-datav.md` §AR-1 `[P0]`（ChatBI 生成工具绕过 P1-03 数据集可见性边界）
+> Source: `ai-dev/archived/audits/2026-08/nop-datav/2026-08-16-0719-open-audit-nop-datav.md` §AR-1 `[P0]`（ChatBI 生成工具绕过 P1-03 数据集可见性边界）
 > Related: `ai-dev/plans/nop-datav/2026-08-15-2146-1-panel-subentity-auth-rbac-closure.md`（P1-03 可见性接线先例，已 completed 2026-08-16）；`ai-dev/design/nop-datav/permission-sharing-design.md` §D4；`ai-dev/design/nop-datav/ai-design.md` §6
 
 ## Purpose

@@ -1,7 +1,7 @@
 # EQL 跨数据库兼容性：WI7 Phase 0 前置裁定
 
 **日期**：2026-10-04
-**范围**：`ai-dev/plans/26-eql-wi7-pagination-and-nulls.md`（plan Status: active）Phase 0 的四项裁定 + COLLATE ledger 二选一 + 约束 4 两类用例清单 + EC ⑤ 满足形态登记；涉及 `nop-persistence/nop-orm-eql`（`nop-persistence/nop-orm-eql/model/antlr/DMLStatement.g4` 的 `sqlLimit`、`nop-persistence/nop-orm-eql/model/antlr/BaseRule.g4` 的 `sqlOrderByItem`/`unreservedWord_`、`EqlASTBuildVisitor`、`AstToSqlGenerator`）与 `nop-persistence/nop-dao`（`IDialect`/`DialectImpl` 的 `isSupportNullsFirst()` accessor）
+**范围**：`ai-dev/archived/plans/2026-10/26-eql-wi7-pagination-and-nulls.md`（plan Status: active）Phase 0 的四项裁定 + COLLATE ledger 二选一 + 约束 4 两类用例清单 + EC ⑤ 满足形态登记；涉及 `nop-persistence/nop-orm-eql`（`nop-persistence/nop-orm-eql/model/antlr/DMLStatement.g4` 的 `sqlLimit`、`nop-persistence/nop-orm-eql/model/antlr/BaseRule.g4` 的 `sqlOrderByItem`/`unreservedWord_`、`EqlASTBuildVisitor`、`AstToSqlGenerator`）与 `nop-persistence/nop-dao`（`IDialect`/`DialectImpl` 的 `isSupportNullsFirst()` accessor）
 **状态**：active —— 全部裁定项已裁定；代码未动（本 Phase 纯裁定，零产品代码变更）
 **授权模式**：同 G-3/WI9a 模式（`ai-dev/design/eql-cross-db-compat/2026-10-03-wi0-gate-adjudications.md` §裁决人注记）——平台负责人经 2026-10-04 对 WI7 plan 的执行指令授权、AI 基于证据链代拟、人可推翻；推翻时按各裁定项的"翻案条件"撤销并在本目录追加修订裁决。
 

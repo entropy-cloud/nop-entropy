@@ -2,7 +2,7 @@
 
 > Status: draft
 > Last Reviewed: 2026-11-12
-> Source: `ai-dev/audits/2026-10/2026-10-22-1400-deep-audit-nop-tools-parallel-concurrency/`（merge-adjudication §二 W-01/W-03/W-05/W-14 + §四#2/#3 家族判定；C10-test-protection §二 P2-01..04；live 取证 fresh-session @ 2026-11-12，分支 concurrency-audit-remediation）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-22-1400-deep-audit-nop-tools-parallel-concurrency`（merge-adjudication §二 W-01/W-03/W-05/W-14 + §四#2/#3 家族判定；C10-test-protection §二 P2-01..04；live 取证 fresh-session @ 2026-11-12，分支 concurrency-audit-remediation）
 > 批次: roadmap 8.70 行（R4-30，G85 四工单：6.1-W-01、W-03、W-05、W-14）；批次约束 `ai-dev/audits/cra-index.md:470`（P2-G85 行：先红后绿 P2-01/02/03；W-03=R27 双机实测复现；W-14 对照 collectJar 正确形态 BG-5；C10 缺保护 P2-01~04 随本体验收前置）
 
 ## 〇、Live 取证（2026-11-12 逐条核对）

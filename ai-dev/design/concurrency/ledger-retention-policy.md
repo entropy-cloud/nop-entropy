@@ -1,7 +1,7 @@
 # R01 F4 无界账本族级保留策略（ledger retention policy）
 
 > Status: active
-> 族级纪律 SSOT = family-clustering R01 行（`ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/family-clustering.md` §二.1：「保留期/TTL/行数上限+成功即清理；族级纪律=上限+逐出+fail-fast 包络声明」）；4.5 口径出处 = `ai-dev/audits/2026-10/2026-10-21-1444-deep-audit-nop-search-runner-autotest-concurrency/merge-adjudication.md`（F4 无界账本家族族级修复纪律）；成员发现事实源 = 本文档 Current Baseline 六成员表（行号以源码 live 回读值为准）
+> 族级纪律 SSOT = family-clustering R01 行（`ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/family-clustering.md` §二.1：「保留期/TTL/行数上限+成功即清理；族级纪律=上限+逐出+fail-fast 包络声明」）；4.5 口径出处 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-1444-deep-audit-nop-search-runner-autotest-concurrency/merge-adjudication.md`（F4 无界账本家族族级修复纪律）；成员发现事实源 = 本文档 Current Baseline 六成员表（行号以源码 live 回读值为准）
 > 实现锚（分批落地）：nop-retry `RetryRecordStoreImpl`/`RetryEngineImpl`；nop-batch `nop-batch-dao` 清理组件；nop-auth 六族 store + `NopAuthConfigs`；nop-metadata 六表清理载体；nop-duckdb `DuckDbEngine` close 桥接；nop-sys `SysDaoResourceLockManager`/`OrmEntityChangeLogInterceptor` 邻接清理载体
 > 传导先例：[pool-facility-hardening.md](pool-facility-hardening.md) §3.1.3（多模块工单同口径传导表范式）
 

@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-07-26
-> Source: `ai-dev/audits/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md` (P1-1, P1-2, P1-3, P1-6, P1-7, P1-8, P1-15, P1-16, P1-17, P1-18, P1-19); `ai-dev/audits/nop-stream-production/2026-07-25-1948-open-audit-nop-stream-production.md` (AR-2); `ai-dev/design/nop-stream/core-design.md` §1.2/§2.3/§2.4; `ai-dev/design/nop-stream/README.md`; `docs-for-ai/INDEX.md`; `docs-for-ai/04-reference/source-anchors.md`
+> Source: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md` (P1-1, P1-2, P1-3, P1-6, P1-7, P1-8, P1-15, P1-16, P1-17, P1-18, P1-19); `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-open-audit-nop-stream-production.md` (AR-2); `ai-dev/design/nop-stream/core-design.md` §1.2/§2.3/§2.4; `ai-dev/design/nop-stream/README.md`; `docs-for-ai/INDEX.md`; `docs-for-ai/04-reference/source-anchors.md`
 > Mission: nop-stream-production
 > Related: Plan {1} `2026-07-26-0804-1-checkpoint-recovery-exactly-once-integrity.md`；Plan {2} `2026-07-26-0804-2-parallel-execution-cep-correctness.md`
 

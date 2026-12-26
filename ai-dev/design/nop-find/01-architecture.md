@@ -2,7 +2,7 @@
 
 **日期**：2026-10-10
 **范围**：`nop-find/` 模块组、`nop-runner/nop-cli-core`（`CliFindCommand`）
-**状态**：定稿（对应计划 `ai-dev/plans/2379-nop-find-tool.md`）
+**状态**：定稿（对应计划 `ai-dev/archived/plans/2026-10/2379-nop-find-tool.md`）
 **灵感来源**：zcode `workspaceFileSearch` 模块（三级打分 + top-K 二分插入，经数十万候选规模实测；外部仓库，非本仓库路径）
 
 ---

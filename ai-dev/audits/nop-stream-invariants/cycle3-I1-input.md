@@ -1,7 +1,7 @@
 # Cycle 3 / I1 输入统计（生产 wiring 存在性门禁结果，唯一落点）
 
 > Status: active（Cycle 3 / I1 收口输入，2026-08-13 实测）
-> Source: plan `ai-dev/plans/2026-08-13-0805-1-nop-stream-invariants-cycle3-I1-wiring-existence-gates.md`；surefire 报告 + mjs 工具输出
+> Source: plan `ai-dev/archived/plans/2026-08/2026-08-13-0805-1-nop-stream-invariants-cycle3-I1-wiring-existence-gates.md`；surefire 报告 + mjs 工具输出
 > Note: 本文件是 Cycle 3 门禁统计的**唯一落点**，供 Cycle 3 / I2 消费；`cycle1-I6-input.md` / `cycle2-I1-input.md` 已被消费，不回写不追加。
 
 ## 门禁总数（JUnit 门禁 11 个测试类，112 tests，0 failures）

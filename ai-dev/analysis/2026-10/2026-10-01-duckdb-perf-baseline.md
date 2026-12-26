@@ -2,7 +2,7 @@
 
 > Status: baseline record（只立基线不设竞速指标）
 > Date: 2026-10-01
-> Plan: `ai-dev/plans/2289-duckdb-wi7-perf-baseline.md`
+> Plan: `ai-dev/archived/plans/2026-10/2289-duckdb-wi7-perf-baseline.md`
 > Reproduce: `./mvnw test -pl nop-duckdb -Dtest=TestDuckDbPerfBaseline`（前置：上游模块已 install；若加 `-am` 须同时加 `-Dsurefire.failIfNoSpecifiedTests=false`，否则上游模块因测试过滤无匹配而失败）
 
 ## 数据集与语义
@@ -39,4 +39,4 @@
 ## 关联
 
 - 数据面与执行层 API：`nop-duckdb`（docs-for-ai 收口归 WI9）
-- 单写者与外存语义：plan `ai-dev/plans/2286-duckdb-wi4-single-writer-and-resume.md`（64MB 过紧 / 128MB 溢出档 / 20M 行外存链实测）
+- 单写者与外存语义：plan `ai-dev/archived/plans/2026-10/2286-duckdb-wi4-single-writer-and-resume.md`（64MB 过紧 / 128MB 溢出档 / 20M 行外存链实测）

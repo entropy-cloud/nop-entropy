@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-06
 > Draft Review: R1 `ses_02c114f21ffewc1HT0ipT6ItL5`（1 Blocker：反例 `name='DELETE'` 与 tokenizer 不剥离字符串字面量的既有语义矛盾（javadoc :323-324 + `testUnionInsideStringLiteralBlockedFailClosed` 钉死）→ 反例改用无黑名单词形态、退出标准改为明确接受"关键字样字面量过度拦截 = 已文档化 fail-closed"；1 Major：H2 文件族缺 CSVREAD → 已补；4 Minor：R6.1 出处改为 `2026-08-05-2157-1`（原误引 0105-1 为 R6.4）、对齐范围扩为 KEYWORD_BLACKLIST 全量条目（含 RENAME/LOCK/UNLOCK）、grep 改 `rg -n`/`grep -rnE`、CTE-DML/FILE_READ 用例走 `judge()` 公开入口先例）。R2 `ses_02c05e700ffeHVZ7egbUCDitoU`（可执行，0 Blocker；1 Major：checkstyle 门禁在根 pom 仅存于 `-Pqa` profile → 已按 R6.1 惯例改 "checkstyle N/A"；4 Minor：javadoc :326-328 MERGE/REPLACE 未来时表述同步、INTO/OUTFILE/DUMPFILE 由既有序列覆盖的"对齐"措辞收敛、两个强制工具门禁入 Closure Gates、Phase 2 grep 扩至 DML/TCL 词——已并入）。consensus 达成。
-> Source: `ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-04/AR-05）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-04/AR-05）
 > Related: 执行顺序 `{2}` of 3 — `{1}`（SSRF host 归一化）、`{3}`（查询/质量/导入正确性）无依赖关系，独立执行
 > Mission: nop-metadata-audit-remediation
 

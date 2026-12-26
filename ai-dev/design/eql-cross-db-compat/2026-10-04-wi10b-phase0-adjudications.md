@@ -1,7 +1,7 @@
 # WI10b Phase 0 裁定 — IN 列表门禁落点 + BUG-13 死标志三档终裁
 
 > Date: 2026-10-04
-> Plan: `ai-dev/plans/23-eql-wi10b-in-list-gate-and-dead-flags.md` Phase 0（纯裁定，不改产品代码）
+> Plan: `ai-dev/archived/plans/2026-10/23-eql-wi10b-in-list-gate-and-dead-flags.md` Phase 0（纯裁定，不改产品代码）
 > Source: roadmap `ai-dev/backlog/eql-cross-db-compat-roadmap.md`「WI10a / WI10b」节 + BUG-13 三档表 + Cross-Cutting；定稿设计 `ai-dev/design/eql-cross-db-compat/2026-10-03-wi10a-in-list-length-policy.md`（active）；live 代码锚点于 2026-10-04 在分支 `feat/eql-cross-db-compat`（WI1-WI5 全部收口后）逐文件复核
 > 锚点约定：file:line 为 2026-10-04 实测值；符号定位优先于行号。
 
@@ -11,10 +11,10 @@
 
 | Plan | Plan Status | 核验证据 |
 |---|---|---|
-| `ai-dev/plans/03-eql-wi1-class-a-defects.md`（WI1） | **completed** ✅ | 文件头 `Plan Status: completed`（Last Reviewed 2026-10-03）；closure audit 证据在其 Closure 段 |
-| `ai-dev/plans/19-eql-wi2-class-b-defects.md`（WI2） | **completed** ✅ | 同上（2026-10-03） |
-| `ai-dev/plans/20-eql-wi3-dialect-config-fixes.md`（WI3） | **completed** ✅ | 同上（2026-10-03） |
-| `ai-dev/plans/21-eql-wi4-ast-transformer-wiring.md`（WI4） | **completed** ✅ | 同上（2026-10-04） |
+| `ai-dev/archived/plans/2026-10/03-eql-wi1-class-a-defects.md`（WI1） | **completed** ✅ | 文件头 `Plan Status: completed`（Last Reviewed 2026-10-03）；closure audit 证据在其 Closure 段 |
+| `ai-dev/archived/plans/2026-10/19-eql-wi2-class-b-defects.md`（WI2） | **completed** ✅ | 同上（2026-10-03） |
+| `ai-dev/archived/plans/2026-10/20-eql-wi3-dialect-config-fixes.md`（WI3） | **completed** ✅ | 同上（2026-10-03） |
+| `ai-dev/archived/plans/2026-10/21-eql-wi4-ast-transformer-wiring.md`（WI4） | **completed** ✅ | 同上（2026-10-04） |
 
 **结论：四份前置 plan 全部 `completed`，开工门满足，Phase 1 放行。** roadmap 侧 WI1-WI5 亦全部 `done`（2026-10-04 实测 Work Item Status）。
 

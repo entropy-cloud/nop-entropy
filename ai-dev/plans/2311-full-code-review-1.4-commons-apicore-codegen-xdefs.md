@@ -22,7 +22,7 @@
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.4-kernel-utils-codegen-xdefs-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.4-<序号>`）+ 驳回台账（正文）+ 裁决。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.4-kernel-utils-codegen-xdefs-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.4-<序号>`）+ 驳回台账（正文）+ 裁决。
 - 维度 02（commons/api-core）：工具巨类解剖（StringHelper 4932/ConvertHelper 1531：职责块/内聚/拆分-保留-monitor 裁定）、包级职责漂移、>1500 清单与 500–1500 watch。
 - 维度 05（codegen/xdefs）：模板链完整性——162 模板的消费点（哪些模板从未被引用=死模板）、模板↔全仓 `_` 生成物对应抽样、xdef 114 schema 一致性（schema 间 x:extends/引用闭合、命名/域名规范、无主 schema）；CodeGenTask 生成链入口连通。
 - 维度 17（四模块抽样）：import 分组规范（AGENTS.md 约定 io.nop→三方→java）、命名/注释规范、错误处理面（CodeGenErrors/api-core 错误码使用一致性——浅层，全仓面归 4.1）。

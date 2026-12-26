@@ -5,7 +5,7 @@
 > Draft Review: R1 `ses_02d141f8bffeF02U18a0ZWB79I`（0 Blocker / 3 Major / 5 Minor——M1 测试目标错置（TestAggregationHelper 非测试类，3 参构造器 JUnit 拒跑）→ 已改新建专用类/复用 TestMixedSameDbJoinAggregationProcessor + Mockito；M2 判别性 fixture 窄窗口（full-load :164 先于 parseDeltaModel :180，XML 语法错在 full 阶段即抛）→ 已加 fixture 规格 + errorCode 判别器；M3 P2-09 失败路径（wfName 硬编码 xmeta、mock 无先例）→ 已改 invalid-status 确定性真实失败 + CREATE 语义不落库断言；m4-m8 基线措辞/LOG 约定/ERR_AGGR_EXEC_FAILED 候选/口径 caveat/子串断言已修）。R2 `ses_02d054415ffeIn9ajFMeoHkC0S`（M1/M3/m4-m8 PASS；M2 判别器有效但 fixture 需补"base 无实体"前置约束——已补：base 含实体时 merge 阶段即抛 ERR_XDSL_MULTIPLE_NODE_HAS_SAME_UNIQUE_ATTR_VALUE，窄窗口仅在 base 无 `<entities>` 时成立 + 错误码括注修正 + 预期可能先红一次的注记；附 3 Minor 已修：TestAggregation* 复用数 3、save 行号 :176、ERR_AGGR_EXEC_FAILED 定义/使用位置）。consensus 达成。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR6（R6.4）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.4 行 + Follow-up Backlog P2-06/07/09）、`ai-dev/audits/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.4 行 + Follow-up Backlog P2-06/07/09）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
 > Related: 执行顺序 `{1}` of 3 — 本 plan 先行；R6.5（`{2}`）、R6.6（`{3}`，P2-03 死码清理需在本 plan 落地后重新核验死码清单）随后。与 R6.1/R6.2/R6.3 文件域不重叠（quality/field、connection、NopMetaDataSourceBizModel/NopMetaTableBizModel）。
 
 ## Purpose
@@ -138,7 +138,7 @@ Exit Criteria:
 ### Phase 4 - 收口（arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Proof`
 

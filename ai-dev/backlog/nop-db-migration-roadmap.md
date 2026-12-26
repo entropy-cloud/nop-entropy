@@ -3,7 +3,7 @@
 > **后继路线**：目标架构 v2 的当前路线见 [nop-db-migration-v2-roadmap.md](nop-db-migration-v2-roadmap.md)。本文件保留为 v1 完善路线的过程记录，不再作为当前排期来源。
 
 > **来源调研**：`ai-dev/analysis/2026-10/2026-10-12-flyway-liquibase-vs-nop-db-migration-source-analysis.md`（flyway 13.10.0 / liquibase ≈5.0.x 源码级三方对比 + 12 维度缺口矩阵）
-> **来源审计**：`ai-dev/audits/check/db-migration.md`（2026-08-19）+ **`ai-dev/audits/check2/db-migration.md`（2026-08-23，16 条）**
+> **来源审计**：`ai-dev/archived/audits/2026-08/check/db-migration.md`（2026-08-19）+ **`ai-dev/archived/audits/2026-09/check2/db-migration.md`（2026-08-23，16 条）**
 > **Last updated**：2026-10-18（v6 增补 WI14 fake 迁移标记：`migrate --fake` / `rollback --fake`；adoption 增强，不入 M1/M2 分母）
 > **审查方式**：多轮独立子 agent 交叉审查（Round 1 三路：A 代码事实 / B 结构可执行性 / C 复用真实性与覆盖完整性；Round 2 三路：D/E/F 同角度分维；Round 3 两路：G 修复验收 + H 盲审；Round 4 终局确认 J），逐轮收敛后修订至 **v4**；Round 4 提出的 8 处措辞级订正已在 **v5** 落地，Round 5 终局确认判 `consensus-reached`。
 >
@@ -119,7 +119,7 @@
 | 事务 | **0** 事务代码 |
 | ✅ **已由 `fb3f860729`（2026-08-24）落地** | xdef 解析 CCE（19 个 `_gen` 类重生成）· **checksum 覆盖变更内容 + `migrate()` 内比对 + `isValidateChecksum` 默认 true（`MigrationEngine.java:164-185`、`MigrationContext.java:27`）** · **`R__` 按 checksum 变化重跑** · **5 个 precondition checker 接入并在执行前评估（`:101-107`/`:245`）** · `ignore`/`failOnError`/`contexts`/`labels`/`runOn==NEVER` 接线 · 未知 change type 响亮 `ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE` · `recordMigration` UPDATE-or-INSERT · `DbMigrationErrors` 12 常量规范形态 · `DdlSyntax` 族助手（AUTO_INCREMENT 三形态 / 内联 COMMENT vs `COMMENT ON` / `ALTER COLUMN` 分族）· DEFAULT 裸拼接补校验 |
 | **余量（本路线图范围）** | 无 dry-run / baseline / fake / repair / clearChecksums / out-of-order / `info()` 输出 · 无锁无事务无入口 · **3 个 checker 仍查 `INFORMATION_SCHEMA`**（`TableExistsChecker:40`、`ColumnExistsChecker:41`、`ForeignKeyExistsChecker:41`；`IndexExistsChecker` 已改 `DatabaseMetaData`）· **未知 precondition 仍静默 `continue`**（`MigrationEngine.java:281-283`）· **`DEFAULT` 4 处裸拼待字面量化**（`CreateTableExecutor:100-101`、`AddColumnExecutor:103-104`、`AlterColumnExecutor:114`/`:138`；**校验缺口 0**——四处均由 `DdlSyntax.checkDefaultValue` 覆盖，`AlterColumnExecutor:80` 为统一入口；缺的是 `IDialect.getBooleanValueLiteral`/`getDateTimeLiteral` 字面量化）· `DdlSyntax` 按 `getName().toLowerCase()` 硬编码 6 族而非查 `DialectModel.features`（`:49-71`）· `dialect.xdef`↔`_gen` 漂移 7 个能力位 · **`executeMark`（xdef:438）无执行器且 `type=null` 走静默 `return`（`MigrationEngine.java:294-297`）** · 历史表双定义（手写 8 列 `version` PK vs `app.orm.xml` `id` PK 含 `error_message`）· 扫描单层 + 单后缀 · 仅 H2、无 CI job |
-| 审计遗留计数（v2 更正） | 2026-08-19 审计：P0×1（已修）/ P1×8 / P2×11 / P3×2。其中明确"暂缓/需立项"= **P1 3 项**（xdef 契约接线、dbtool 无并发互斥、DDL 方言余项）+ **P2 3 项**（历史表双定义、checksum 弱校验、全库发现 N+1）+ 1 项部分暂缓（DEFAULT 字面量化）。**2026-08-23 check2 的 16 条已于 `fb3f860729` 全部修复**（`ai-dev/audits/check2/db-migration.md`） |
+| 审计遗留计数（v2 更正） | 2026-08-19 审计：P0×1（已修）/ P1×8 / P2×11 / P3×2。其中明确"暂缓/需立项"= **P1 3 项**（xdef 契约接线、dbtool 无并发互斥、DDL 方言余项）+ **P2 3 项**（历史表双定义、checksum 弱校验、全库发现 N+1）+ 1 项部分暂缓（DEFAULT 字面量化）。**2026-08-23 check2 的 16 条已于 `fb3f860729` 全部修复**（`ai-dev/archived/audits/2026-09/check2/db-migration.md`） |
 | 差异化能力状态 | `OrmDbDiffer` diff 已能产出 DDL（供 `DataBaseUpgrader` 直接执行），但**没有"落成版本化变更文件"的通路** → WI12a/WI12b |
 
 ## 排序原则

@@ -78,7 +78,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：五轮轨迹——首轮 FAIL（B-1 判别空洞、B-2 恒真析取）、复审 FAIL（plan 缺 Deferred 节、B-2 未修 + javadoc 失实）、第三轮（B-2 机制修复成立，剩余文本清账）、第四轮（日志标题误标一行）、第五轮 PASS；证据落 ai-dev/audits/nop-stream-sql/wi7-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：五轮轨迹——首轮 FAIL（B-1 判别空洞、B-2 恒真析取）、复审 FAIL（plan 缺 Deferred 节、B-2 未修 + javadoc 失实）、第三轮（B-2 机制修复成立，剩余文本清账）、第四轮（日志标题误标一行）、第五轮 PASS；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi7-closure-audit.md
 - [x] audit 通过后 roadmap WI7 `todo` → `done`（括注单层一对）+ M2 里程碑翻转；`parseRoadmapMarkdown` 复核 31 工作项 + 7 里程碑、20 done、里程碑 3 done、无静默丢弃
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 
@@ -117,7 +117,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，五轮独立实读实跑）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi7-closure-audit.md（五轮轨迹，最终 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi7-closure-audit.md（五轮轨迹，最终 PASS）
 - Evidence:
   - 四类隔离 6/6 绿；runtime 全量 1196 零退化（多轮独立复跑）
   - 判别性：水位 min（max 下双断言失败）、self-join（塌边 6→3 失败）、§八 6（manifest 绑定 + RESTORE_PROBE + sink.isEmpty 三断言）

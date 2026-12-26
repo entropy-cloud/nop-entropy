@@ -1,7 +1,7 @@
 # Delegation Bounds
 
 > Status: active design doc
-> Source: plan 278 (AR-05), `ai-dev/plans/278-nop-ai-agent-engine-resource-lifecycle-recovery-delegation-bounds.md`
+> Source: plan 278 (AR-05), `ai-dev/archived/plans/2026-06/278-nop-ai-agent-engine-resource-lifecycle-recovery-delegation-bounds.md`
 
 ## Decision
 

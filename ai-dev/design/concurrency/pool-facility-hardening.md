@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-10-24（plan 2497 Phase 1a 产出；评审修订 agent_91cae018 落盘（B-1/M-1/m-1/m-2）；增量复核 agent_e8485aca 通过进入实现）
-> Source: plan 2497（`ai-dev/plans/2497-cra-phase8.3-r1-02-pool-facility.md`）Phase 1 裁定①–⑥；发现事实源 = C4-round2 §① 28 消费方分类终表 + §② 池参数纪律矩阵（`ai-dev/audits/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency/C4-round2.md`，引用按 plan Baseline 勘误 4 终裁修正口径）+ plan Current Baseline 五成员 live 回读
+> Source: plan 2497（`ai-dev/archived/plans/2026-10/2497-cra-phase8.3-r1-02-pool-facility.md`）Phase 1 裁定①–⑥；发现事实源 = C4-round2 §① 28 消费方分类终表 + §② 池参数纪律矩阵（`ai-dev/archived/audits/2026-10/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency/C4-round2.md`，引用按 plan Baseline 勘误 4 终裁修正口径）+ plan Current Baseline 五成员 live 回读
 > 实现锚：`nop-kernel/nop-commons/src/main/java/io/nop/commons/concurrent/executor/`（GlobalExecutors / ExecutorHelper / DefaultThreadPoolExecutor / DefaultScheduledExecutor）+ `nop-kernel/nop-commons/src/main/java/io/nop/commons/CommonConfigs.java`
 
 ## 一、设计结论

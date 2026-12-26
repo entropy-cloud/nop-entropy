@@ -57,7 +57,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`（domain evidence rows，manifest 域 `e`（4 connector 模块 main java）+ 域 `a`（public types，含 `TwoPhaseCommitSinkFunction` base）+ 域 `g`（test lane）范围内的 JDBC/file sink 2PC + CDC source offset + external-system 限制）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`（domain evidence rows，manifest 域 `e`（4 connector 模块 main java）+ 域 `a`（public types，含 `TwoPhaseCommitSinkFunction` base）+ 域 `g`（test lane）范围内的 JDBC/file sink 2PC + CDC source offset + external-system 限制）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - JDBC/file/CDC external-effect 支持/拒绝矩阵文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -74,7 +74,7 @@
 ### Phase 1 - JDBC Two-Phase-Commit Sink External-Effect Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`
 
 - Item Types: `Proof`
 
@@ -97,7 +97,7 @@ Exit Criteria:
 ### Phase 2 - File Two-Phase-Commit Sink External-Effect Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`
 
 - Item Types: `Proof`
 
@@ -120,7 +120,7 @@ Exit Criteria:
 ### Phase 3 - CDC Source Offset Restore, Backend Limitation & Historical P0 Revalidation Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -187,7 +187,7 @@ Completed: 2026-08-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: opencode executor (glm-5.2) — EXECUTE round；独立 closure-audit 由 dev-loop 后续 CLOSURE_VERIFY 步骤执行
-- Evidence: `ai-dev/audits/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`（16 @@EVIDENCE rows，inventory_id EVID-S16-001~016 全局唯一）；`node ai-dev/tools/check-nop-stream-audit-manifest.mjs evidence --strict` → [PASS] exit 0；`node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` exit 0；green test run（TestJdbcTwoPhaseCommitSinkSkeleton=19, TestJdbcTwoPhaseCommitSinkDeep=13, TestFileTwoPhaseCommitSink=12, TestFileSourceCheckpointRestore=3, TestDebeziumCdcCheckpoint=7, TestDebeziumCdcSourceFunction=10, TestTwoPhaseCommitSinkFunction=M7-2-P0-2 restoreFromEpoch 覆盖, TestConnectorConsistencyCapability=tier-label 覆盖）。disposition 分布：14 e2e-proved、1 residual-risk（CDC fail-fast non-Map 缺 rejection 测试 → Stage 17 successor）、1 blocked（external-system T5/T6）。Anti-Hollow 自检（a）positive_proof 实跑测试名非 metadata-only ✓（b）runtime_wiring=wired 经接线验证 ✓（c）external-system blocked 无静默放行 ✓（d）exactly-once 标签裁定无虚标 ✓（e）CDC offset round-trip 路径连通 ✓。
+- Evidence: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-16-jdbc-file-cdc-connector.evidence.md`（16 @@EVIDENCE rows，inventory_id EVID-S16-001~016 全局唯一）；`node ai-dev/tools/check-nop-stream-audit-manifest.mjs evidence --strict` → [PASS] exit 0；`node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` exit 0；green test run（TestJdbcTwoPhaseCommitSinkSkeleton=19, TestJdbcTwoPhaseCommitSinkDeep=13, TestFileTwoPhaseCommitSink=12, TestFileSourceCheckpointRestore=3, TestDebeziumCdcCheckpoint=7, TestDebeziumCdcSourceFunction=10, TestTwoPhaseCommitSinkFunction=M7-2-P0-2 restoreFromEpoch 覆盖, TestConnectorConsistencyCapability=tier-label 覆盖）。disposition 分布：14 e2e-proved、1 residual-risk（CDC fail-fast non-Map 缺 rejection 测试 → Stage 17 successor）、1 blocked（external-system T5/T6）。Anti-Hollow 自检（a）positive_proof 实跑测试名非 metadata-only ✓（b）runtime_wiring=wired 经接线验证 ✓（c）external-system blocked 无静默放行 ✓（d）exactly-once 标签裁定无虚标 ✓（e）CDC offset round-trip 路径连通 ✓。
 
 Follow-up:
 

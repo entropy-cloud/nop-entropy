@@ -51,7 +51,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`（domain evidence rows，manifest 域 a/b/g 范围）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件**——校验器 `check-nop-stream-audit-manifest.mjs` 的 `collectEvidenceRows()`（`:285-287`）用非递归 `readdirSync` 只扫 audit dir 直系 `*.evidence.md`；用其他路径/后缀会导致校验器读到 0 行、`evidence` 子命令空过（vacuous pass）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`（domain evidence rows，manifest 域 a/b/g 范围）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件**——校验器 `check-nop-stream-audit-manifest.mjs` 的 `collectEvidenceRows()`（`:285-287`）用非递归 `readdirSync` 只扫 audit dir 直系 `*.evidence.md`；用其他路径/后缀会导致校验器读到 0 行、`evidence` 子命令空过（vacuous pass）。
 - 等价性判据文档段（topology / stable identity / recovery inputs）——写入证据文件头部或 `evidence-schema.md` 增补（仅判据文本，不改字段/词表）。
 
 ### Out Of Scope
@@ -66,7 +66,7 @@
 ### Phase 1 - Java API Construction Surface Inventory & Source-to-Sink Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`
 
 - Item Types: `Proof`
 
@@ -86,7 +86,7 @@ Exit Criteria:
 ### Phase 2 - Graph/Plan Compilation & Operator Lifecycle Audit
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`
 
 - Item Types: `Proof`
 
@@ -103,7 +103,7 @@ Exit Criteria:
 ### Phase 3 - Fan-Out, Partition & Parallelism Audit
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`
 
 - Item Types: `Proof`
 
@@ -121,7 +121,7 @@ Exit Criteria:
 ### Phase 4 - Unsupported Forms Fail-Fast Audit & Equivalence Criteria Freeze
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`, 等价性判据段
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-6-java-api-graph-local.evidence.md`, 等价性判据段
 
 - Item Types: `Decision | Proof`
 

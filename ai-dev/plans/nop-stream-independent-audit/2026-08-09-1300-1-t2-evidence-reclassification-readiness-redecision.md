@@ -5,7 +5,7 @@
 > Draft Review: independent sub-agent adversarial review passed (2 rounds; round-1 found 1 Blocker [unjustified roadmap item-1 flip citing draft-review session as closure evidence] + 2 Majors [omitted residual rows EVID-S14-015/S13-021; stale matrix/narrative surface] + 1 Major [exactly-once wording overstatement] — all fixed; round-2 CONSENSUS REACHED, APPROVED, 0 Blockers / 0 Majors, 1 Minor [readiness report §3:73 theme narrative] addressed). Sessions ses_01a5090b4ffedZzaXrLlL6GjYB (round-1) + ses_01a482f8bffeVmgjzmpvArrkF5 (round-2).
 > Mission: nop-stream-independent-audit
 > Work Item: T2 capability-gap evidence reclassification + readiness re-decision (discharges the deferred successor-audit work recorded in plan `2026-08-09-1252-1-multi-jvm-capability-gap-remediation.md` Non-Blocking Follow-ups, and in Stage 23 readiness report §6 "Blockers to Blanket-Ready" item 2)
-> Source: `ai-dev/plans/nop-stream-independent-audit/2026-08-09-1252-1-multi-jvm-capability-gap-remediation.md` (completed; Closure Audit Evidence ses_01a5ee90cffeo3m9d1Yv6fP07X); `ai-dev/audits/nop-stream-independent-audit/stage-23-readiness-report.md` §2b + §6; `stage-13-control-plane-ha-fencing.evidence.md`; `stage-14-data-plane-multi-jvm-recovery.evidence.md`
+> Source: `ai-dev/plans/nop-stream-independent-audit/2026-08-09-1252-1-multi-jvm-capability-gap-remediation.md` (completed; Closure Audit Evidence ses_01a5ee90cffeo3m9d1Yv6fP07X); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-23-readiness-report.md` §2b + §6; `stage-13-control-plane-ha-fencing.evidence.md`; `stage-14-data-plane-multi-jvm-recovery.evidence.md`
 > Related: Successor to remediation plan `2026-08-09-1252-1` (code fix) and to readiness-decision plan `2026-08-09-1253-1` (frozen bounded decision). This plan is audit/doc-only: it consumes the now-proven T2 capability and re-derives the readiness decision.
 
 ## Purpose
@@ -87,9 +87,9 @@ Stage 13/14 中若干 `residual-risk` 行的 residual 理由直接引用了 §2b
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`（重分类 EVID-S13-015、EVID-S13-016；重评 EVID-S13-012/013/017/019/021；消除 §"叙述性表述的陈旧面" 中 stage-13 的 matrix C6/F6、lane-policy 头部、cross-reference notes、coverage gaps）。
-- `ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`（重分类 EVID-S14-013、EVID-S14-014；重评 EVID-S14-015/016/017/020/021；消除 stage-14 的 matrix M2/M3、lane-policy 头部、cross-reference notes、coverage gaps）。
-- `ai-dev/audits/nop-stream-independent-audit/stage-23-readiness-report.md`（重跑聚合计数 + §1 environment-class 子表 + §4 per-stage 算术 + 更新有界判定）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`（重分类 EVID-S13-015、EVID-S13-016；重评 EVID-S13-012/013/017/019/021；消除 §"叙述性表述的陈旧面" 中 stage-13 的 matrix C6/F6、lane-policy 头部、cross-reference notes、coverage gaps）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`（重分类 EVID-S14-013、EVID-S14-014；重评 EVID-S14-015/016/017/020/021；消除 stage-14 的 matrix M2/M3、lane-policy 头部、cross-reference notes、coverage gaps）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-23-readiness-report.md`（重跑聚合计数 + §1 environment-class 子表 + §4 per-stage 算术 + 更新有界判定）。
 - `ai-dev/backlog/nop-stream-independent-audit-roadmap.md`（★ 判定状态更新；**不改 item 1 状态**）。
 - 在 T2 lane 独立重跑两个 multi-JVM 测试，产出本审计自有的 fresh PASS 证据（不直接转述 remediation plan 的断言），并将 surefire 输出记录到本 plan `Closure` 段与对应 `ai-dev/logs/` 条目。
 
@@ -106,7 +106,7 @@ Stage 13/14 中若干 `residual-risk` 行的 residual 理由直接引用了 §2b
 ### Phase 1 - Reclassify the 4 §2b capability-gap evidence rows (blocked → e2e-proved)
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`（EVID-S13-015、EVID-S13-016）；`ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`（EVID-S14-013、EVID-S14-014）
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`（EVID-S13-015、EVID-S13-016）；`ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`（EVID-S14-013、EVID-S14-014）
 
 - Item Types: `Proof | Decision`
 
@@ -135,7 +135,7 @@ Exit Criteria:
 ### Phase 2 - Re-evaluate cross-JVM residual rows + reconcile stale narrative + re-run readiness gate + update readiness report
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`（EVID-S13-012/013/017/019/021 + matrix/narrative）；`ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`（EVID-S14-015/016/017/020/021 + matrix/narrative）；`ai-dev/audits/nop-stream-independent-audit/stage-23-readiness-report.md`；`ai-dev/backlog/nop-stream-independent-audit-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-13-control-plane-ha-fencing.evidence.md`（EVID-S13-012/013/017/019/021 + matrix/narrative）；`ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`（EVID-S14-015/016/017/020/021 + matrix/narrative）；`ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-23-readiness-report.md`；`ai-dev/backlog/nop-stream-independent-audit-roadmap.md`
 
 - Item Types: `Decision | Proof | Fix`
 

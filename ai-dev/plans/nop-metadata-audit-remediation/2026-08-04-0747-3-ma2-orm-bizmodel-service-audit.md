@@ -67,7 +67,7 @@ Targets: `nop-metadata/model/nop-metadata.orm.xml`
 
 - [x] 执行 orm-model-audit-prompt.md 审计 7 维度（类型/长度/字典/标准字段/关系/跨模块引用/命名）+ 补充清单（displayName 完整性、cascade-delete 头-行关系判定）
 - [x] 历史对照：以 M0.3 未闭包清单中维度 04 相关条目逐一核对（07-23 报告 04-001..007 + summary 独有 04-01/02/03；07-20-1554 维度 04 = 4 发现、07-20-1816 维度 04 = 11 发现）；已由 plan 09/17/18 修复的项记 fixed，不得重复报告
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-0935-arm-MA2.1-nop-metadata-orm-model.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-0935-arm-MA2.1-nop-metadata-orm-model.md`
 
 Exit Criteria:
 
@@ -87,7 +87,7 @@ Targets: `nop-metadata/model/` + `_gen/` 产物目录
 - [x] 执行维度 05 审计（生成管线完整性）：model→codegen→dao→meta→service→web 生成链路一致性回归（39:39:39:39）
 - [x] 运行 `find nop-metadata \( -name "_*.xml" -o -name "_*.java" \) -not -path "*/target/*"` 获取生成产物清单基线（注意 `-o` 需括号分组，否则排除只作用于 `_*.java` 分支；live 结果：127 命中中 43 个在 target/，剔除后 84）
 - [x] 历史对照：以 M0.3 未闭包清单中维度 05 条目核对，**以分维度报告 11 个 finding 为准**（summary"13"为错误口径，记录差异）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-0935-arm-MA2.2-nop-metadata-pipeline.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-0935-arm-MA2.2-nop-metadata-pipeline.md`
 
 Exit Criteria:
 
@@ -106,7 +106,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/java/`（`grep -rl "@BizMod
 
 - [x] 执行维度 07 审计（BizModel 规范遵循）：service main 全量 41 处 @BizModel 注解、继承、setEntityName、requireEntity 数据鉴权、delete 覆盖 @Name
 - [x] 历史对照：以 M0.3 未闭包清单中维度 07 条目核对（07-23 报告 07-001..008 + summary 独有 07-01 delete @Name / 07-02 requireEntity / 07-03 BeanContainer / 07-04 命名规范）；已由 plan 17 修复的项记 fixed
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-0935-arm-MA2.3-nop-metadata-bizmodel.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-0935-arm-MA2.3-nop-metadata-bizmodel.md`
 
 Exit Criteria:
 
@@ -125,7 +125,7 @@ Targets: `nop-metadata/*/src/main/resources/_vfs/**/*.beans.xml`
 
 - [x] 执行维度 08 审计（IoC 与 Bean 配置）：beans.xml 注入方式（无 private 字段注入扫描）、生成文件边界、CRUD 生成禁用意图复核
 - [x] 历史对照：以 M0.3 未闭包清单中维度 08 相关条目核对（07-20-1554 `08-ioc-beans.md` 的 08-01 xmlns:ioc 缺失 P2、07-21-2039 维度 08 正向确认 08-01..07）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-0935-arm-MA2.4-nop-metadata-ioc.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-0935-arm-MA2.4-nop-metadata-ioc.md`
 
 Exit Criteria:
 

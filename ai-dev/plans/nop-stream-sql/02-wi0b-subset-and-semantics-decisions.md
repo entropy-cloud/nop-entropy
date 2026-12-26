@@ -86,14 +86,14 @@ Targets: `ai-dev/backlog/nop-stream-sql-roadmap.md`
 
 - [x] 前置裁定表 D1/D4/D5/D6/D15 五行改「**已裁定 owner 2026-10-02**」+ 结论短句（D1 行保留 append-only/retract 否定性约束，短句含该约束 + 落档指针）；D3 行落档位置补记（裁定日期 2026-09-30 不变）
 - [x] Risks R1 行标注已关闭（D1=(a) 已裁）；re-scope 表 (a) 行标注生效分支、(b)/(c) 行标注未采纳；Q2 行补括注（归属已记 sql-subset-and-semantics.md，WI12 设计时处理）
-- [x] 独立子 agent closure audit（不同 task_id）：核验六条裁定与 roadmap 行、re-scope 表、WI0d 输入约束小节一致性 + 授权解释一致性；证据落 ai-dev/audits/nop-stream-sql/wi0b-closure-audit.md 与本 plan Closure 段（audit 首轮 FAIL：3 处 BROKEN_LINK error 属机械文本，修复后达成；实质内容全部 PASS）
+- [x] 独立子 agent closure audit（不同 task_id）：核验六条裁定与 roadmap 行、re-scope 表、WI0d 输入约束小节一致性 + 授权解释一致性；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0b-closure-audit.md 与本 plan Closure 段（audit 首轮 FAIL：3 处 BROKEN_LINK error 属机械文本，修复后达成；实质内容全部 PASS）
 - [x] audit 通过后 roadmap WI0b 状态行 `todo` → `done`（括注单层非嵌套、内部无右括号）；解析器核对 31 + 7：`node -e "import('./tools/mission-driver/src/roadmap-check.mjs').then(m=>{const r=m.parseRoadmapMarkdown(require('fs').readFileSync('ai-dev/backlog/nop-stream-sql-roadmap.md','utf8'));console.log('items',r.phases.filter(i=>!i.isMilestone).length,'milestones',r.phases.filter(i=>i.isMilestone).length)})"`（翻转后实测 items 31 milestones 7）
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0
 
 Exit Criteria:
 
 - [x] roadmap 六行 + R1 行 + re-scope 表标注 + Q2 括注 + WI0b 状态行全部同步；解析器命令实测输出 items 31 milestones 7
-- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/audits/nop-stream-sql/wi0b-closure-audit.md
+- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0b-closure-audit.md
 - [x] check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0（audit 指出的 3 error 及其余同类 12 处已全部修复，2026-10-02 实测退出码 0）
 - [x] ai-dev/logs/2026/10-02.md 收口记录与 roadmap、plan 三处一致
 
@@ -126,7 +126,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi0b-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0b-closure-audit.md
 - Evidence:
   - Phase 1 六条 checklist 与 Exit Criteria 逐条 PASS（audit 实测：落档要素齐全、D9-D12 输入约束三条在位、append-only 无误标）
   - 代码证据抽查全吻合（StreamRecord :38-48、WindowOperator :449 fail-fast、UPSERT_BY_KEY 零调用方、StreamReduceOperator :87-106、DMLStatement.g4 :131-150 行号、oracle.dialect.xml :184-186）

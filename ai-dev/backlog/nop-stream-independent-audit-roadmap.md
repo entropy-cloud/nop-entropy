@@ -1,7 +1,7 @@
 # nop-stream 独立深度审计路线图
 
 > Last updated: 2026-08-09 (Independent closure-audit of coordinator/runtime concurrency/recovery hardening completed: plan `2026-08-09-1330-1-coordinator-runtime-recovery-hardening-closure-audit.md` (fresh session, audit/doc-only) discharged the CLOSURE_VERIFY step deferred by production plan `2026-08-04-2300-1` and successor audit plans `2026-08-09-1252-1` / `2026-08-09-1300-1`. All four P0/P1 fixes verified in live repo + four regression tests non-vacuous + fresh run PASS + 3 E2E tests PASS; independent closure-audit evidence appended to production plan `Closure` section; M3 gate text contradiction resolved. Roadmap item 1 `planned` → `done`: the last remaining `planned` remediation item is now complete; all 23 work items done. Readiness verdict unchanged: bounded `ready only for ...`; §2a lane-blocked remains the only blocker class, out of audit scope.)
-> Sources: `ai-dev/analysis/2026-08/2026-08-06-nop-stream-audit-baseline-and-roadmap-analysis.md` (primary), `ai-dev/backlog/nop-stream-production-roadmap.md` (implementation ownership), `ai-dev/audits/nop-stream-production/2026-08-02-2107-*.md` (current confirmed findings)
+> Sources: `ai-dev/analysis/2026-08/2026-08-06-nop-stream-audit-baseline-and-roadmap-analysis.md` (primary), `ai-dev/backlog/nop-stream-production-roadmap.md` (implementation ownership), `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-*.md` (current confirmed findings)
 
 ## Purpose
 
@@ -37,7 +37,7 @@ Does not contain implementation details. Each `planned` stage is owned by its ex
 - 21. 历史 P2 core/state/window finding disposition: `done`
 - 22. 历史 P2 CEP/connector/runtime finding disposition: `done`
 - 23. 文档契约与 production-readiness 判定: `done`
-- ★ 独立 production-readiness 判定（4-23 均完成且无未归属 P0/P1 或 required lane blocked）: bounded — `ready only for enumerated e2e-proved capability/environment pairs`（132 e2e-proved rows；§2b capability-gap blocker class resolved 2026-08-09-1300-1；§2a 4 lane-blocked rows 仍为唯一 blocker 类，阻止 blanket-ready，详见 `ai-dev/audits/nop-stream-independent-audit/stage-23-readiness-report.md`）
+- ★ 独立 production-readiness 判定（4-23 均完成且无未归属 P0/P1 或 required lane blocked）: bounded — `ready only for enumerated e2e-proved capability/environment pairs`（132 e2e-proved rows；§2b capability-gap blocker class resolved 2026-08-09-1300-1；§2a 4 lane-blocked rows 仍为唯一 blocker 类，阻止 blanket-ready，详见 `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-23-readiness-report.md`）
 
 ## Status Values
 
@@ -515,11 +515,11 @@ graph TD
 
 ## Follow-up Backlog
 
-> P2/P3 findings from the 2026-08-09 independent audit round. These do **not** drive their own remediation plan (per the mission drafting gate: only P0/P1 warrant plans). Each item keeps its source audit path so it stays traceable. The P0/P1 findings (CONN-01, AR-1) from the same audits are remediated by plans `ai-dev/plans/2026-08-09-1253-1-nop-stream-2pc-sink-fail-fast-parallel-commit.md` and `2026-08-09-1253-2-nop-stream-single-channel-remote-read-liveness.md`.
+> P2/P3 findings from the 2026-08-09 independent audit round. These do **not** drive their own remediation plan (per the mission drafting gate: only P0/P1 warrant plans). Each item keeps its source audit path so it stays traceable. The P0/P1 findings (CONN-01, AR-1) from the same audits are remediated by plans `ai-dev/archived/plans/2026-08/2026-08-09-1253-1-nop-stream-2pc-sink-fail-fast-parallel-commit.md` and `2026-08-09-1253-2-nop-stream-single-channel-remote-read-liveness.md`.
 
 ### P2 — backlog triage
 
-- **CONN-02** — `BatchConsumerSinkFunction` declares `IDEMPOTENT` but provides no idempotency mechanism; in-memory buffer not checkpointed. Label over-claim on a connector used for consistency gating. Source: `ai-dev/audits/nop-stream-independent-audit/2026-08-09-1252-multi-audit-nop-stream-independent-audit.md` (CONN-02).
+- **CONN-02** — `BatchConsumerSinkFunction` declares `IDEMPOTENT` but provides no idempotency mechanism; in-memory buffer not checkpointed. Label over-claim on a connector used for consistency gating. Source: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/2026-08-09-1252-multi-audit-nop-stream-independent-audit.md` (CONN-02).
 - **CONN-03** — `BatchLoaderSourceFunction` implements `ReplayableSourceFunction` but `seek()`/offset are unused by `run()`; replay contract not honored. Source: same multi-audit (CONN-03).
 - **CONN-04** — `DebeziumCdcSourceFunction.source` is non-transient but holds a non-`Serializable` type; latent `NotSerializableException` on active-`run()` serialization. Source: same multi-audit (CONN-04).
 - **CONN-05** — `NopStreamOffsetBackingStore` uses a process-wide static registry keyed only by connector name; broken exactly-once for same-name concurrent consumers (unenforced parallelism=1 + unique-name assumption). Source: same multi-audit (CONN-05).
@@ -532,7 +532,7 @@ graph TD
 - **API-02** — Internal graph IR (`StreamGraph`, `JobGraph`, `Transformation`) lack `@Internal` while their generators are `@Internal`. Source: same multi-audit (API-02).
 - **TEST-01** — `testMergeTypeIncompatibilityThrowsException` never asserts the exception its name/Javadoc promise; reverting the fast-fail guard keeps the test green (illusory coverage). Source: same multi-audit (TEST-01).
 - **TEST-02** — `testTerminateDrainTriggersTerminalCheckpoint` / `testTerminateSuspendTriggersSavepoint` only assert `isRunning()==false`; never verify the `TERMINAL_SAVEPOINT` barrier (a sibling test proves the assertion is feasible). Source: same multi-audit (TEST-02).
-- **AR-02** — `WindowOperator.copyForSubtask()` silently drops `stateBackend` and `open()` silently falls back to `MemoryStateBackend` (no log); strictly worse than CEP-03 which at least warns. Source: `ai-dev/audits/nop-stream-independent-audit/2026-08-09-1252-open-audit-nop-stream-independent-audit.md` (AR-02).
+- **AR-02** — `WindowOperator.copyForSubtask()` silently drops `stateBackend` and `open()` silently falls back to `MemoryStateBackend` (no log); strictly worse than CEP-03 which at least warns. Source: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/2026-08-09-1252-open-audit-nop-stream-independent-audit.md` (AR-02).
 - **AR-03** — `JobCoordinator.start()` `else` branch syncs `recoveryGen` from the full pre-set `fencingEpoch` value, assuming the leaderEpoch component is 0 (non-HA); no assertion enforces it, so a future HA-mode caller corrupts `recoveryGen` and breaks `EPOCH_SCALE` separation. Source: same open-audit (AR-03).
 
 ### P3 — record only

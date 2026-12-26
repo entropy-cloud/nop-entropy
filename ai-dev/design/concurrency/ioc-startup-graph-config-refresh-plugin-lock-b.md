@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-09
-> Source: plan 2549（`ai-dev/plans/2549-cra-phase8.55-r4-15-ioc-config-plugin-b.md`）Phase 1；批次定义 = `ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二 :130 R4-15 行（17 finding ID / nop-core-framework / PA=框架核心 plan-first）；成员发现 = `ai-dev/audits/2026-10/2026-10-17-1725-deep-audit-nop-core-framework-concurrency/`
+> Source: plan 2549（`ai-dev/archived/plans/2026-11/2549-cra-phase8.55-r4-15-ioc-config-plugin-b.md`）Phase 1；批次定义 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二 :130 R4-15 行（17 finding ID / nop-core-framework / PA=框架核心 plan-first）；成员发现 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-17-1725-deep-audit-nop-core-framework-concurrency`
 > Protected Area 授权：全部站点在 `nop-core-framework/nop-ioc`、`nop-config`、`nop-plugin-manager` = AGENTS.md「框架核心引擎」= **plan-first**。授权载体 = 本文档 + 独立 draft review + 回归面清单。
 > 前置：R2-03（8.12/plan 2506）、R2-04（8.13/plan 2507）已 done——「P1 批先行、本批后置」已满足。
 > 传导先例：plan 2506 的 lifecycleLock 全迁移与 2506 C6-001 的 try 收窄+失败释放 classLoader（本批 C2-005 重构同段 lambda 时**不得回改**其释放语义，台账裁定 10）；plan 2507 的 per-BD ReentrantLock、start join、startFailed 幂等终态、ProducedBeanInstance waitQuietly 有界化（本批 C2-009/C4-009 在其上叠修，不得回退）。

@@ -3,7 +3,7 @@
 **日期**：2026-10-05
 **范围**：`nop-persistence/nop-orm`、`nop-persistence/nop-orm-eql`、`nop-persistence/nop-orm-model`（声明校验）
 **状态**：active
-**灵感来源**：ShardingSphere encrypt 三列模型（cipher/assistedQuery/likeQuery）的 nop 化；执行计划见 `ai-dev/plans/2318-orm-enc-assisted-query-columns.md`
+**灵感来源**：ShardingSphere encrypt 三列模型（cipher/assistedQuery/likeQuery）的 nop 化；执行计划见 `ai-dev/archived/plans/2026-10/2318-orm-enc-assisted-query-columns.md`
 
 ---
 

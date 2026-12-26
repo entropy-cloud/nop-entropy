@@ -65,7 +65,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：核验文档与 roadmap 既有裁定一致性、边界不被改写；证据落 ai-dev/audits/nop-stream-sql/wi8a-closure-audit.md 与 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：核验文档与 roadmap 既有裁定一致性、边界不被改写；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi8a-closure-audit.md 与 plan Closure 段
 - [x] audit 通过后 roadmap WI8a `todo` → `done`（括注单层非嵌套、内容无任何圆括号字符）；解析器核对 31 + 7（于仓库根执行）：`node -e "import('./tools/mission-driver/src/roadmap-check.mjs').then(m=>{const r=m.parseRoadmapMarkdown(require('fs').readFileSync('ai-dev/backlog/nop-stream-sql-roadmap.md','utf8'));console.log('items',r.phases.filter(i=>!i.isMilestone).length,'milestones',r.phases.filter(i=>i.isMilestone).length)})"`
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 
@@ -102,7 +102,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi8a-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi8a-closure-audit.md
 - Evidence:
   - 落档文档四节齐备；(b) 丢失面分化经 audit 三处源码证实（resolveBean 存在性/类型检查在 GlobalBeanFunctionResolver，ERR_STREAM_BEAN_NOT_FOUND/TYPE_MISMATCH）
   - audit 两项 Major（Phase 1 Status 滞留、D14 行同步无 checklist 承载）已在翻转批次内完成

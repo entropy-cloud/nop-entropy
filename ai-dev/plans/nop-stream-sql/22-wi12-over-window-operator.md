@@ -71,7 +71,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：四轮轨迹——首轮 FAIL（B-1 §十 违反、B-2 共享实例）→ Path A rework → 复审（B-1/B-2 关闭；R-1/R-2 发现）→ 第三轮（R-2 守卫声称未落地）→ 第四轮（代码项全关）→ 第五轮文本清账确认 → 第六轮 PASS；证据落 ai-dev/audits/nop-stream-sql/wi12-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：四轮轨迹——首轮 FAIL（B-1 §十 违反、B-2 共享实例）→ Path A rework → 复审（B-1/B-2 关闭；R-1/R-2 发现）→ 第三轮（R-2 守卫声称未落地）→ 第四轮（代码项全关）→ 第五轮文本清账确认 → 第六轮 PASS；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi12-closure-audit.md
 - [x] audit 通过后 roadmap WI12 `todo` → `done`（括注单层一对）；`parseRoadmapMarkdown` 复核 31 工作项 + 7 里程碑、22 done、无静默丢弃
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 
@@ -100,7 +100,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，四轮独立实读实跑）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi12-closure-audit.md（四轮轨迹，最终 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi12-closure-audit.md（四轮轨迹，最终 PASS）
 - Evidence:
   - PerKeyOrderedBuffer 六 API + 具名 Serializable comparator + 序列化往返单测
   - OverWindowOperator keyed MapState 持久化实读核验（open 自建 backend / 每元素 durable copy / snapshot 经 super 携带 keyed lineage）

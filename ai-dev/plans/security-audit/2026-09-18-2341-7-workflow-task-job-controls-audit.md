@@ -6,7 +6,7 @@
 > Work Item: 5. 工作流与任务引擎审计 (`nop-wf`, `nop-task`, `nop-job`)
 > Source: `ai-dev/backlog/security-audit-roadmap.md` (item 5, stages WF-01..WF-03)
 > Related: plans 1-4 (this mission), `docs-for-ai/02-core-guides/workflow-configuration.md`,
-> prior audits `ai-dev/audits/2026-05-18-adversarial-review-nop-job*`, `deep-audit-nop-job-full`
+> prior audits `ai-dev/archived/audits/2026-05/2026-05-18-adversarial-review-nop-job*`, `deep-audit-nop-job-full`
 > Naming: date-prefix per mission-subdirectory convention.
 
 ## Execution Rules And Evidence Contract
@@ -95,7 +95,7 @@ Exit Criteria:
 ### Phase 2 - Control-Effectiveness Review (WF-01..03)
 
 Status: completed
-Targets: `ai-dev/audits/security-audit/` reports
+Targets: `ai-dev/archived/audits/2026-10/security-audit` reports
 
 - Item Types: `Proof | Decision | Follow-up`
 

@@ -2,7 +2,7 @@
 
 > Status: draft
 > Last Reviewed: 2026-11-10
-> Source: plan 2553（`ai-dev/plans/2553-cra-phase8.59-r4-19-orm-slice-b.md`）Phase 1；批次定义 = batch-proposal.md §二 :134 R4-19 行；成员发现 = `ai-dev/audits/2026-10/2026-10-18-1521-deep-audit-nop-persistence-rw-concurrency/`
+> Source: plan 2553（`ai-dev/archived/plans/2026-11/2553-cra-phase8.59-r4-19-orm-slice-b.md`）Phase 1；批次定义 = batch-proposal.md §二 :134 R4-19 行；成员发现 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-18-1521-deep-audit-nop-persistence-rw-concurrency`
 > PA：**无**（15 项全 Java 层守卫/契约/上限，零 orm.xml 触碰）
 > 特殊约束：**C2-016 = C10-017 现状容忍钉**——修复前必须先改 `TestTransactionTemplate:326 testMultipleCommit`（无断言体、钉住双提交不抛现状）；C5-001/005（+C2-009 钉选配）受 **N4 真 H2 义务**（禁全 mock；挂靠 `AbstractJdbcTestCase`/`JdbcTestCase` 既有基建）；C2-009 补钉义务；C2-018=CL-200 与 C1-016 同批设计（volatile 已由 2552 落）。
 > 成员取证（fresh session @ 2026-11-10）：原样 12 + 部分覆盖 3（C2-007/2517②+2552B、C2-016/2552M、C4-002/2517⑤）+ 已修 0。

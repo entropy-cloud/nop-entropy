@@ -88,14 +88,14 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 - Item Types: `Proof`
 
 - [x] 前置裁定表 WI0a 行同步「已裁定 owner（委托链）2026-10-08」+ 结论短句 + 落档位置
-- [x] 独立子 agent closure audit（与起草审查不同 task）：核验两节裁定与 roadmap 行、survey 建议一致性、代码锚点抽查（audit 前置检查先行；「翻转后状态行复核」在下一项翻转完成回填证据）；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi0a-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit（与起草审查不同 task）：核验两节裁定与 roadmap 行、survey 建议一致性、代码锚点抽查（audit 前置检查先行；「翻转后状态行复核」在下一项翻转完成回填证据）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi0a-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI0a 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)` 字符），翻转后回看状态行完成 audit 复核子项；重跑解析器核对工作项 18 里程碑 4，命令：`node -e "import('file:///Users/abc/app/nop-entropy-wt/nop-entropy-stream-roadmap/tools/mission-driver/src/roadmap-check.mjs').then(m=>{const r=m.parseRoadmapMarkdown(require('fs').readFileSync('ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md','utf8'));const nonM=r.phases.filter(p=>!p.isMilestone);console.log('items',nonM.reduce((n,p)=>n+(p.items?p.items.length:0),0),'milestones',r.phases.length-nonM.length)})"`（在该仓根目录执行；返回形态以实际模块导出为准调整——实测 phases 即逐条目数组，items=非 isMilestone 条目数；实测输出 items 18 milestones 4 wi0a done）
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0
 
 Exit Criteria:
 
 - [x] roadmap WI0a 行 + 前置裁定表行同步，解析器实测 items 18 milestones 4
-- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/audits/nop-stream-sql-enhancement/wi0a-closure-audit.md
+- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi0a-closure-audit.md
 - [x] check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 - [x] ai-dev/logs/2026/10-08.md 收口记录与 plan 状态一致
 
@@ -126,7 +126,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查 R1 agent_37fb7796 / R2 agent_f2b54afc 均不同 task）：agent_3c4271e1-33c4-4662-bc74-afc93591ba25
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi0a-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi0a-closure-audit.md
 - Evidence:
   - Exit Criteria 逐条 PASS：design doc D10/D11 两节要素齐全（§3 :33-44、§2 :21-31）、头部修订链（:4/:5/:7）、D9/D12 零改动（git diff 仅 3 hunk）、roadmap 两行同步（:70/:79）、解析器 items 18 milestones 4 wi0a done、check-doc-links --strict 0
   - Closure Gates 逐条 PASS：锚点抽查全部精确命中（AdvancedTransforms :241-248/:233-238/:258-263、WindowOperator :492/:590-596/:1388-1400、WindowingStrategy :52/:60、stream.xdef :48-56）；Anti-Hollow 文档版通过（FU-8 零消费论据复核；无悬空断言；deferred 分类诚实）

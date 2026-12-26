@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-10
-> Source: `ai-dev/audits/2026-10/2026-10-19-0624-deep-audit-nop-persistence-peri-concurrency/`（MA-07/08/09/11 = merge-adjudication §族；C1-001/002/008、C3-010/011/012、C7-006/008/009 = 各维度文件）+ fresh-session 取证（2026-11-10，10 原样/3 部分覆盖）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-19-0624-deep-audit-nop-persistence-peri-concurrency`（MA-07/08/09/11 = merge-adjudication §族；C1-001/002/008、C3-010/011/012、C7-006/008/009 = 各维度文件）+ fresh-session 取证（2026-11-10，10 原样/3 部分覆盖）
 
 ## 一、设计结论（十四条裁定 A-N）
 

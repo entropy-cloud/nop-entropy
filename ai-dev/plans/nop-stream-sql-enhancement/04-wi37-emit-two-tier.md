@@ -94,14 +94,14 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（与起草审查不同 task）：核验 emit 链路贯通、两档语义判别、triggerId 边界保持、零越权；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi37-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit（与起草审查不同 task）：核验 emit 链路贯通、两档语义判别、triggerId 边界保持、零越权；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi37-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI37 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)` 字符——**禁嵌套全角括号**）；重跑解析器核对 items 18 milestones 4
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0，`node ai-dev/tools/scan-hollow-implementations.mjs --module nop-stream --severity high` 退出码 0
 
 Exit Criteria:
 
 - [x] roadmap WI37 行同步，解析器实测 items 18 milestones 4
-- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/audits/nop-stream-sql-enhancement/wi37-closure-audit.md
+- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi37-closure-audit.md
 - [x] check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0；scan-hollow high 退出码 0
 - [x] ai-dev/logs/2026/10-08.md 收口记录与 plan 状态一致
 
@@ -133,7 +133,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查 agent_18f92107/agent_d39b912a 均不同 task）：agent_e48657b7-01b3-4e3d-933c-a6204cd427ca
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi37-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi37-closure-audit.md
 - Evidence:
   - Exit Criteria 逐条 PASS：声明面/消费链/三路径拒绝门逐环行号核对；判别测试 +29 例断言实质（E2E 真实执行 multiset 精确）；D11 边界（triggerId 双层门/无注册表/WindowOperator 零改动）；F-1 修正合法性与四处落档一致；owner doc 三处与 live 一致；回归 BUILD SUCCESS（实测 core 1755/1s、flow 198、sql 100、runtime 1336/10s——M-4 修正后数字）
   - Anti-Hollow PASS：全链由 E2E env.execute()→sink 真实执行证明；非窗口路径显式拒绝无静默丢弃；scan-hollow --severity high 退出码 0

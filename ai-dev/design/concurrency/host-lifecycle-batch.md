@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-11
-> Source: `ai-dev/audits/2026-10/2026-10-21-1223-deep-audit-nop-host-concurrency/`（8 原样 + C1-003/C4-002 部分覆盖 fresh-session 取证 @ 2026-11-11；2498/2551/2524 锚点漂移已核）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-1223-deep-audit-nop-host-concurrency`（8 原样 + C1-003/C4-002 部分覆盖 fresh-session 取证 @ 2026-11-11；2498/2551/2524 锚点漂移已核）
 
 ## 〇、范围重划（R1 前置——2498/2551 结构性消除原始形态）
 

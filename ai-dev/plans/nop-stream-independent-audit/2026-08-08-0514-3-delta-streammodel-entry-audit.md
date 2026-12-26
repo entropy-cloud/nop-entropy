@@ -62,7 +62,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-8-delta-streammodel-entry.evidence.md`（domain evidence rows，manifest 域 b/c/f/g 范围内的 flow model/builder + `.stream.xml` fixture source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-8-delta-streammodel-entry.evidence.md`（domain evidence rows，manifest 域 b/c/f/g 范围内的 flow model/builder + `.stream.xml` fixture source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - 支持/拒绝矩阵文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -78,7 +78,7 @@
 ### Phase 1 - Delta Overlay Form Inventory & Transform-Level Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-8-delta-streammodel-entry.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-8-delta-streammodel-entry.evidence.md`
 
 - Item Types: `Proof`
 
@@ -100,7 +100,7 @@ Exit Criteria:
 ### Phase 2 - Fingerprint Sensitivity & Fail-Fast Under Delta Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-8-delta-streammodel-entry.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-8-delta-streammodel-entry.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -123,7 +123,7 @@ Exit Criteria:
 ### Phase 3 - Historical Finding Revalidation, Delta-vs-Non-Delta Equivalence & Coverage Gaps
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-8-delta-streammodel-entry.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-8-delta-streammodel-entry.evidence.md`
 
 - Item Types: `Proof | Decision`
 

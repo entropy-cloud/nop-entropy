@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-11
-> Source: `ai-dev/audits/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` — Dim08-01 [P1], Dim13-01 [P1]
+> Source: `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` — Dim08-01 [P1], Dim13-01 [P1]
 > Related: design `ai-dev/design/nop-datav/permission-sharing-design.md`（§34-49 / §207 / §222 / §223 / §227-228 / §370-377）
 
 ## Purpose
@@ -171,7 +171,7 @@ Closure Audit Evidence:
   - `TestNopDatavShareExportRbac` 8 用例（admin/user listShares 放行 + admin/user getExportTask 放行 + user Share/ExportTask findPage 拒绝 + admin Share findPage 放行 + getSharedDashboard 匿名放行回归）证明角色绑定经 `SiteCacheData.isPermitted` 运行时生效。
   - 生成物 `_NopDatavDashboardShare.xmeta` 未被手编；`_NopDatavDashboardShare.view.xml` 自动剥离 passwordHash 列由 codegen 触发，符合「编辑源模型非生成物」规则。
   - 角色矩阵与 owner-doc `permission-sharing-design.md` §49/§222/§223/§379 一致。
-  - `ai-dev/audits/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` 的 Remediation 行已标记 plan {1} done（audit 整体保持 planned，等 plan {2}/{3} 完成后由后续轮 closure）。
+  - `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` 的 Remediation 行已标记 plan {1} done（audit 整体保持 planned，等 plan {2}/{3} 完成后由后续轮 closure）。
 
 Follow-up:
 

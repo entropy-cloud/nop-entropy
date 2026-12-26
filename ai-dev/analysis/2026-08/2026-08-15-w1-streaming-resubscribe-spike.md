@@ -4,7 +4,7 @@
 > Date: 2026-08-15
 > Scope: nop-gateway 流式链路（StreamingProcessor/StreamingResponse/GatewayHttpFilter/IGatewayInterceptor）、nop-ai-core ChatServiceImpl.callStream、需求 Q2/Q5/Q7
 > Conclusion: 网关形态字节流层重订阅**可行但需最小 nop-gateway 通用改动**（机制 C 不可行、机制 B 只能降级终止、推荐机制 A 链内缓冲 + 通用重执行扩展点，零 nop-ai 依赖可保持）；本地形态重订阅 = 以新 ChatOptions 重调 `callStream`，可行，取消/背压边界已实证；Q2/Q5 已整理为待人工裁决决策点；需求文档假设未被推翻，无需修订
-> Source: `ai-dev/plans/2026-08-15-0604-1-w1-streaming-resubscribe-spike.md`（W1）、`ai-dev/backlog/nop-ai-gateway-failover-roadmap.md`、`ai-dev/design/nop-ai-gateway/02-account-failover-requirement.md`
+> Source: `ai-dev/archived/plans/2026-08/2026-08-15-0604-1-w1-streaming-resubscribe-spike.md`（W1）、`ai-dev/backlog/nop-ai-gateway-failover-roadmap.md`、`ai-dev/design/nop-ai-gateway/02-account-failover-requirement.md`
 
 ## Context
 
@@ -192,7 +192,7 @@
 
 ## References
 
-- `ai-dev/plans/2026-08-15-0604-1-w1-streaming-resubscribe-spike.md`（本 spike 计划）
+- `ai-dev/archived/plans/2026-08/2026-08-15-0604-1-w1-streaming-resubscribe-spike.md`（本 spike 计划）
 - `ai-dev/backlog/nop-ai-gateway-failover-roadmap.md`（W1/W6/W7 定义、前置决策行）
 - `ai-dev/design/nop-ai-gateway/02-account-failover-requirement.md`（§3.1/§3.2/§4.3/§五 Q2/Q5/Q7/§六）
 - `nop-service-framework/nop-gateway/src/main/java/io/nop/gateway/core/executor/StreamingProcessor.java`

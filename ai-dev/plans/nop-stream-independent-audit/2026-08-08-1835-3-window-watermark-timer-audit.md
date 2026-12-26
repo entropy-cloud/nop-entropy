@@ -67,7 +67,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`（domain evidence rows，manifest 域 a/g 范围内的 window/watermark/timer/pane source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`（domain evidence rows，manifest 域 a/g 范围内的 window/watermark/timer/pane source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - window assigner × trigger 矩阵 + dormant facility 分类文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -81,7 +81,7 @@
 ### Phase 1 - Window Assigner × Trigger Result Correctness Matrix Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`
 
 - Item Types: `Proof`
 
@@ -104,7 +104,7 @@ Exit Criteria:
 ### Phase 2 - Session Merge, AccumulationMode, Pane & Evictor Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -128,7 +128,7 @@ Exit Criteria:
 ### Phase 3 - Timer Checkpoint/Restore & Watermark Propagation Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`
 
 - Item Types: `Proof`
 
@@ -148,7 +148,7 @@ Exit Criteria:
 ### Phase 4 - Dormant Facility Classification, Design Drift & Historical Finding Revalidation
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-11-window-watermark-timer.evidence.md`
 
 - Item Types: `Decision | Proof`
 

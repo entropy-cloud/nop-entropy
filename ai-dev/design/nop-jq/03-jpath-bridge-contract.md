@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-09-28
-> Source: plan `ai-dev/plans/361-nop-jq-deadcode-and-jpath-fix.md`；模块坐标同步自 plan `ai-dev/plans/2280-nop-jpath-split-and-jq-move.md`
+> Source: plan `ai-dev/archived/plans/2026-09/361-nop-jq-deadcode-and-jpath-fix.md`；模块坐标同步自 plan `ai-dev/archived/plans/2026-09/2280-nop-jpath-split-and-jq-move.md`
 
 ## 契约
 

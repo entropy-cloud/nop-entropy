@@ -3,7 +3,7 @@
 > Plan Status: active
 > Last Reviewed: 2026-10-04
 > Source: nop-orm / EQL 能力盘点（2026-10-04）+ 两轮独立子 agent 对抗性审查（审查结论已并入 Current Baseline，逐条标注成立/证伪）
-> Related: `ai-dev/design/nop-orm-scope-and-non-goals.md`、`ai-dev/plans/2256-eql-arithmetic-precedence-fix.md`、`ai-dev/plans/2257-mfa-family-eql-migration.md`
+> Related: `ai-dev/design/nop-orm-scope-and-non-goals.md`、`ai-dev/archived/plans/2026-08/2256-eql-arithmetic-precedence-fix.md`、`ai-dev/archived/plans/2026-08/2257-mfa-family-eql-migration.md`
 > Draft Review: 经两轮独立审查（可执行性审查 + 逐条事实核查），本版为审查后重写；原 D1–D11 编号体系已废弃，改用 V 编号
 
 ## Purpose

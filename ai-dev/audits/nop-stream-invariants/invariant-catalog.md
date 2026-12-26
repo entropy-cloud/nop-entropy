@@ -2,8 +2,8 @@
 
 > Status: active baseline
 > Created: 2026-08-12
-> Source: `ai-dev/backlog/nop-stream-invariant-loop-roadmap.md` Work Item I0；21 轮审计证据（`ai-dev/audits/2026-05-31-adversarial-review-nop-stream-r8` ~ `r16` 等）
-> Plan: `ai-dev/plans/2026-08-12-1217-1-nop-stream-invariants-cycle1-I0-inventory-baseline.md`
+> Source: `ai-dev/backlog/nop-stream-invariant-loop-roadmap.md` Work Item I0；21 轮审计证据（`ai-dev/archived/audits/2026-05/2026-05-31-adversarial-review-nop-stream-r8` ~ `r16` 等）
+> Plan: `ai-dev/archived/plans/2026-08/2026-08-12-1217-1-nop-stream-invariants-cycle1-I0-inventory-baseline.md`
 > Consumption: I1（`2026-08-12-1217-2-...`）首批门禁以本目录为目标集来源与不变式定稿
 
 ---

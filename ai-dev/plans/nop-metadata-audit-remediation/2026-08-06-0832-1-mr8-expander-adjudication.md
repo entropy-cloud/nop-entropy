@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-08-06
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR8（R8.0 展开器）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（Follow-up Backlog AR-11~23 段）、`ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-11~23 P2 发现）、`ai-dev/audits/arm-index-nop-metadata.md`（§P2 追踪）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（Follow-up Backlog AR-11~23 段）、`ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-11~23 P2 发现）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2 追踪）
 > Related: 执行顺序 `{1}` — 启动门禁：MR7 全部行 done + roadmap header v26 收口（MR7 R7.3 2026-08-06 完成）；本 plan 为**裁决文档计划**（roadmap 规则 1 的显式豁免通道，沿 MR6 R6.0 先例：「P2 不驱动 remediation plan」经裁决器显式豁免——安全与正确性类提级为 P1 执行），产物 = 裁决记录 + roadmap MR8 段 + arm-index §P2 更新；后续 R8.x 修复 plan 在本 plan 完成后另行起草（Deps = R8.0 done）。
 
 ## Purpose
@@ -42,7 +42,7 @@
 ### Phase 1 - 提级候选 live 核实与裁决
 
 Status: completed
-Targets: `ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-11~16/18~22）+ 相关源码 + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段创建）
+Targets: `ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-11~16/18~22）+ 相关源码 + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段创建）
 
 - Item Types: `Decision | Proof`
 

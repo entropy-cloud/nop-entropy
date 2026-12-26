@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-08
-> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 20); `ai-dev/audits/nop-stream-independent-audit/finding-corpus.md` (Shard 20, frozen); `ai-dev/audits/nop-stream-independent-audit/evidence-schema.md` (frozen, incl. Stage 18 Supplement); live repo HEAD
+> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 20); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/finding-corpus.md` (Shard 20, frozen); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/evidence-schema.md` (frozen, incl. Stage 18 Supplement); live repo HEAD
 > Mission: nop-stream-independent-audit
 > Work Item: 20. Historical P0/P1 CEP/connector/runtime finding disposition
 > Related: Execution order `{3}` of 3 in this batch. **Hard dep on Stage 18 整体**（roadmap deps: 4,12,13,14,15,16,18）— Stage 18 须提供 `disposition` validator 子命令（`--shard`/`--strict`/`all` 接线 + `@@DISPOSITION` 格式 + 5-value 词表 + `roadmap-stage-<N>` sentinel）后本计划才可执行。Stages 4/12/13/14/15/16 = done。可与 Stage 19 并行（无相互依赖）。
@@ -49,7 +49,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-20-hist-p0p1-cep-connector-runtime-disposition.md`（15 条 `@@DISPOSITION` 块 + header 统计）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-20-hist-p0p1-cep-connector-runtime-disposition.md`（15 条 `@@DISPOSITION` 块 + header 统计）。
 
 ### Out Of Scope
 
@@ -62,7 +62,7 @@
 ### Phase 1 - P0 finding 裁决（3 条）
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-20-hist-p0p1-cep-connector-runtime-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-20-hist-p0p1-cep-connector-runtime-disposition.md`
 
 - Item Types: `Proof`
 
@@ -82,7 +82,7 @@ Exit Criteria:
 ### Phase 2 - P1 finding 裁决（8 条）
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-20-hist-p0p1-cep-connector-runtime-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-20-hist-p0p1-cep-connector-runtime-disposition.md`
 
 - Item Types: `Proof`
 
@@ -101,7 +101,7 @@ Exit Criteria:
 ### Phase 3 - AR finding 裁决（4 条 verified-fixed 确认）与全 shard 收口
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-20-hist-p0p1-cep-connector-runtime-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-20-hist-p0p1-cep-connector-runtime-disposition.md`
 
 - Item Types: `Proof`
 

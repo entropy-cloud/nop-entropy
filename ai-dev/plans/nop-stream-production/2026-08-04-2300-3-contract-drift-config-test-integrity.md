@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-07
 > Draft Review: independent sub-agent review passed (no Blockers; 2 Majors test-mock/container-strategy + Minors addressed; verdict YES). Session ses_036114ff9ffeJB69tHEx8arZB2.
-> Source: `ai-dev/audits/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md` (P0 TestTaskManagerDaemon vacuous; P1 IOperatorStateStore/KeyedStateStore/StateDescriptor SPI drift; P1 Operator State doc drift; P1 missing `_module` marker; P1 TestTaskExecutorDaemonThreads / TestSinkTransformation hollow tests)
+> Source: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md` (P0 TestTaskManagerDaemon vacuous; P1 IOperatorStateStore/KeyedStateStore/StateDescriptor SPI drift; P1 Operator State doc drift; P1 missing `_module` marker; P1 TestTaskExecutorDaemonThreads / TestSinkTransformation hollow tests)
 > Related: Execution order `{3}` of 3 — 最低风险，可与 {1}/{2} 并行推进；不阻塞其他 plan。
 
 ## Purpose

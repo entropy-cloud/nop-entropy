@@ -167,7 +167,7 @@ validate 由 `ValidatingVisitor` 实现，**固定 9 个桶**：invalidMD5Sums /
 
 ## 三、nop-db-migration 现状（对 live code 复核）
 
-以下结论全部在本轮重新核实，与 `ai-dev/audits/check/db-migration.md`（2026-08-19 审计、2026-08-22 处置）的遗留项一致。
+以下结论全部在本轮重新核实，与 `ai-dev/archived/audits/2026-08/check/db-migration.md`（2026-08-19 审计、2026-08-22 处置）的遗留项一致。
 
 | 事实 | 证据 |
 |---|---|
@@ -250,7 +250,7 @@ nop 侧另外两条 schema 演进路径（与 db-migration **互不知晓**）�
 
 ## 六、缺口清单（按优先级）
 
-> 与 `ai-dev/audits/check/db-migration.md` 的 P0/P1/P2 遗留项对齐；本清单在此基础上补入本轮源码对比新增的项。
+> 与 `ai-dev/archived/audits/2026-08/check/db-migration.md` 的 P0/P1/P2 遗留项对齐；本清单在此基础上补入本轮源码对比新增的项。
 
 ### P0 —— 不做则"根本不能用"
 
@@ -302,7 +302,7 @@ nop 侧另外两条 schema 演进路径（与 db-migration **互不知晓**）�
 - `nop-persistence/nop-dbtool/nop-dbtool-core/`（main 1,832 LOC）
 - `nop-persistence/nop-orm/src/main/java/io/nop/orm/initialize/DataBaseSchemaInitializer.java`
 - `nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/db-migration/migration.xdef`
-- `ai-dev/audits/check/db-migration.md`（2026-08-19 审计 + 2026-08-22 处置，本报告 P0/P1/P2 与其对齐）
+- `ai-dev/archived/audits/2026-08/check/db-migration.md`（2026-08-19 审计 + 2026-08-22 处置，本报告 P0/P1/P2 与其对齐）
 - `ai-dev/analysis/2026-10/coverage-baseline-wi4-2026-10-02.md`（nop-db-migration 覆盖率 79.24% 指令 / 59.46% 分支）
 - `ai-dev/analysis/2026-10/2026-10-05-shardingsphere-vs-nop-orm-gap-analysis.md`（同类三方对比的格式先例）
 

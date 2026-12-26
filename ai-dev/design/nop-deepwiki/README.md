@@ -23,7 +23,7 @@
 - 2026-09-25：skill 创建（v1：五阶段管线 + verify-claims 雏形）。
 - 2026-09-26：v3 内容质量升级（概念章规划/密度模板）+ v4 形态自适应（六分法/legacy 预处理）。
 - 2026-09-29：链接基准升级（git origin → blob 永久链接）+ nop-orm 10 页落地 + Sources 纯文本死链门禁修复；同日对标复验确立密度差距（代码块/mermaid）。
-- 2026-09-30：外部工具链机制盘点（8 项目源码级 + 269 仓扫描）收束为本目录 01 吸收设计；P0 实施载体为 `ai-dev/plans/367-nop-deepwiki-survey-absorption-and-density-upgrade.md`（active）。
+- 2026-09-30：外部工具链机制盘点（8 项目源码级 + 269 仓扫描）收束为本目录 01 吸收设计；P0 实施载体为 `ai-dev/archived/plans/2026-09/367-nop-deepwiki-survey-absorption-and-density-upgrade.md`（active）。
 - 2026-09-30：工具依赖收敛裁定——mermaid/jsdom 并入 `ai-dev/tools/` 既有 pnpm 根（该目录为仓库唯一 pnpm 根）；禁止引用项目外工具脚本路径，唯一例外为 mission driver 使用 AGE 模板。
 - 2026-09-30：二轮对标吸收（deepwiki.com 首页 + vite/fastapi 渲染页一手样本）——六项模板层决策落入 01（图题/推断标注/编号目录/API 面表/版本行/来源广度），同日落地 SKILL 模板与脚本；产品形态项维持 Deferred。
 - 2026-09-30：三轮采样（kubernetes/rust/tamagui）——五形态渲染页一手覆盖补齐；吸收 index 章轴改用 PLAN 所属章列（领域命名章）与 Key Code Entities 列表变体，其余观察均落入既有设计，收敛判定登记于 01。

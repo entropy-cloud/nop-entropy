@@ -2,7 +2,7 @@
 
 > Status: active design doc (plan 241 delivered)
 > Last Reviewed: 2026-06-18
-> Source: `ai-dev/plans/241-nop-ai-agent-async-team-task-orchestration.md`（L4-async-cross-process-orchestration, async half）
+> Source: `ai-dev/archived/plans/2026-06/241-nop-ai-agent-async-team-task-orchestration.md`（L4-async-cross-process-orchestration, async half）
 > Related: `nop-ai-agent-task-flow-integration.md`（plan 233 交付同步 `TeamTaskFlowOrchestrator`——本设计在其上新增 `executeAsync` 非阻塞入口）、`nop-ai-agent-orchestrator-auto-spawn.md`（plan 238 交付 `SpawnMemberAgentTaskStep`——本设计同步其保持同步切出 successor）、`nop-ai-agent-team-execute-flow.md`（plan 239 交付 `team-execute-flow` LLM 工具——本设计把其"包装 sync 结果为 completedFuture"接线为消费真实 `executeAsync`）、`nop-ai-agent-task-scheduler-daemon.md`（plan 236 交付 `TeamTaskSchedulerDaemon`——daemon 的 per-cycle async 派发为本计划 successor）
 
 ## 1. 范围与目的

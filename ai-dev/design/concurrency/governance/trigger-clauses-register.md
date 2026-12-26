@@ -1,7 +1,7 @@
 # 触发条款登记册（R-G 治理批产出物①）
 
-> Plan：`ai-dev/plans/2567-cra-phase8.74-r-g-governance.md`（roadmap 8.74 / batch R-G）
-> 批次定义：`ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §五
+> Plan：`ai-dev/archived/plans/2026-11/2567-cra-phase8.74-r-g-governance.md`（roadmap 8.74 / batch R-G）
+> 批次定义：`ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §五
 > 权威台账：`ai-dev/audits/cra-index.md`（P2 裁决台账行 = 各条款组唯一状态位；本登记册为汇总+指针，不复制条款全文，不重写裁定）
 > 落档日期：2026-11-12
 

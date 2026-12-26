@@ -35,7 +35,7 @@
 - 5 至 6 月审计集中暴露 checkpoint、窗口、CEP、connector、并发、错误处理和测试有效性问题；`ai-dev/plans/00-plan-authoring-and-execution-guide.md` 以此前 checkpoint 空壳为反例，明确要求端到端与接线验证。
 - 7 月 Flink 对标将差异汇总为 `G1-G68`/`D69-D73`，见 `ai-dev/analysis/nop-stream/08-gap-analysis.md`。该文档混入后续 closed/deferred 注记，不能单独作为 live baseline。
 - `ai-dev/backlog/nop-stream-production-roadmap.md` 记录了大量已完成 stage；其价值是 ownership 和历史证据，不足以替代独立复验。
-- 最新 production 审计 `ai-dev/audits/nop-stream-production/2026-08-02-2107-*.md` 在已完成 stage 之后仍发现恢复并发、checkpoint/state 持久化、CEP 和测试完整性问题，证明“completed plan”不是全模块 production-ready 结论。
+- 最新 production 审计 `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-*.md` 在已完成 stage 之后仍发现恢复并发、checkpoint/state 持久化、CEP 和测试完整性问题，证明“completed plan”不是全模块 production-ready 结论。
 
 ### Current Blocking Baseline
 
@@ -105,6 +105,6 @@
 - `ai-dev/analysis/nop-stream/02-nopstream-live-audit.md`
 - `ai-dev/analysis/nop-stream/08-gap-analysis.md`
 - `ai-dev/backlog/nop-stream-production-roadmap.md`
-- `ai-dev/audits/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md`
-- `ai-dev/audits/nop-stream-production/2026-08-02-2107-open-audit-nop-stream-production.md`
+- `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md`
+- `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-open-audit-nop-stream-production.md`
 - `ai-dev/plans/00-plan-authoring-and-execution-guide.md`

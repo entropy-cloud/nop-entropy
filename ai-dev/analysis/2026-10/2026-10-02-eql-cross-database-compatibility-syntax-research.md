@@ -90,7 +90,7 @@ v1 经 3 个独立子 agent 从 **代码事实**、**跨库支持矩阵**、**�
 | 3 | 未发现 `ESCAPE` 丢失 | **新增 P0**：`AstToEqlGenerator.visitSqlLikeExpr` 从不读 `getEscape()`；全仓仅 `EqlASTVisitor:540`、`EqlASTOptimizer:1451` 读。escape 子句在 H2/DB2/DM/Oracle（默认 escape 为 NULL）会静默改变结果 | 代码 + 实测 |
 | 4 | 未发现 `for update` 硬编码 | **新增**：`AstToEqlGenerator.java:458-461` 硬编码 `"for update"`，`AstToSqlGenerator` 无覆写，`IDialect.getForUpdateSql/getLockHintSql` 只被 `GenSqlHelper:196,202` 消费。DuckDB 已在 `duckdb.dialect.xml:38` 置空但 EQL 路径不读 | 代码 + 实测 |
 | 5 | §1.1 声称 `SELECT *` 可用 | **错**：`select * from t` 解析出 `selectAll=true` + `projections` 为空，`toSqlString()` 产出 **`select from t`**（非法 SQL）。**但执行路径正常** —— `EqlTransformVisitor.java:272-279` 在编译期把 `*` 展开成显式投影。危害面仅限 `toSqlString()` / `@dump parsed_eql` | 实测 + 代码 |
-| 6 | 建议新增 `IUpsertHandler` | **该 SPI 已于 2026-08-22 被刻意删除**（`ai-dev/audits/check/nop-dao.md:410-415`：`MysqlUpsertHandler` + `IUpsertHandler` 以"误导性死代码"为由移除，并注明"未来实现 MySQL upsert 时应连同集成测试重新引入"）。且 `_DialectModel.java:746` 本来就有 `getUpsertHandler()`（v1 自相矛盾） | 代码 |
+| 6 | 建议新增 `IUpsertHandler` | **该 SPI 已于 2026-08-22 被刻意删除**（`ai-dev/archived/audits/2026-08/check/nop-dao.md:410-415`：`MysqlUpsertHandler` + `IUpsertHandler` 以"误导性死代码"为由移除，并注明"未来实现 MySQL upsert 时应连同集成测试重新引入"）。且 `_DialectModel.java:746` 本来就有 `getUpsertHandler()`（v1 自相矛盾） | 代码 |
 | 7 | 称"全代码库唯一的 upsert 实现在 `JdbcCheckpointStorage.java:800-825`" | **有两个** `UpsertDialect` 私有枚举：`JdbcCheckpointStorage.java:800` 与 `nop-stream-connector-jdbc/JdbcTwoPhaseCommitSink.java:166` | 代码 |
 | 8 | 称 `extract(y,d)` 会走 `year` 的 `extract(YEAR from {0})` 模板 | **错**：该模板属于 `year`（`oracle.dialect.xml:188`、`postgresql.dialect.xml:159`），不属于 `extract`；`extract` 本身在 MSSQL 被 `x:override="remove"` 删除（`mssql.dialect.xml:194`）→ MSSQL 上 `extract(...)` 直接 `unknown-function` | 代码 |
 | 9 | Open Question 问"要不要给 `StdSqlType` 加 `TIMESTAMP_WITH_TZ`" | **前提有误**：`StdSqlType.java:38,42` 已有 `TIME_WITH_LOCAL_TIME_ZONE` / `TIMESTAMP_WITH_LOCAL_TIME_ZONE`，**但被注释掉了**。真实差距只是 `dataTypeName_` 拼写与枚举不一致 + 枚举被注释，属 1 行语法修复，不是跨模块公共 API 变更 | 代码 |
@@ -674,7 +674,7 @@ v1 建议"接线 `supportNullsFirst` + `CASE WHEN` 模拟"。**更优且更小�
 
 - EQL 语法没有任何 upsert 规则（`sqlInsert` 只有 `VALUES` / `SELECT`）；
 - `dialect.xdef:32` 有 `upsertHandler` 字段，`_DialectModel.java:746` 有 `getUpsertHandler()`，但**零消费**；
-- ⚠️ **对应 SPI 已于 2026-08-22 被刻意删除**：`ai-dev/audits/check/nop-dao.md:410-415` 记录删除 `MysqlUpsertHandler` + `IUpsertHandler`，理由是"唯一实现恒返回 null，全仓库零调用方、零 xml/xdef 引用，属误导性死代码"，并注明"**未来实现 MySQL upsert 时应连同集成测试重新引入**"；
+- ⚠️ **对应 SPI 已于 2026-08-22 被刻意删除**：`ai-dev/archived/audits/2026-08/check/nop-dao.md:410-415` 记录删除 `MysqlUpsertHandler` + `IUpsertHandler`，理由是"唯一实现恒返回 null，全仓库零调用方、零 xml/xdef 引用，属误导性死代码"，并注明"**未来实现 MySQL upsert 时应连同集成测试重新引入**"；
 - 仓库里有**两个**模块私有 upsert 枚举：`nop-stream-runtime/.../JdbcCheckpointStorage.java:800`（POSTGRESQL/MYSQL/H2/GENERIC）与 `nop-stream-connector-jdbc/.../JdbcTwoPhaseCommitSink.java:166`（MYSQL/POSTGRESQL/H2 + `DmlMode.{UPSERT, UPSERT_DELETE}`）；
 - ⚠️ **冲突检测机制其实早已存在且被广泛使用**：`DaoErrors.java:124` `ERR_SQL_DUPLICATE_KEY` 已按方言在 `<errorCodes>` 里归一（PG `23505`、DB2 `-803`、DM `-6013/-6015`、TDengine `1062`），由 `DialectSQLExceptionTranslator.java:70,105-160` 翻译，并被**至少 9 个生产调用点**消费以实现"插入、遇重复键则回退更新"：`DbSmsCodeStore.java:92`、`DbEmailCodeStore.java:85`、`DbSendCodeRateLimiter.java:127,149,162`、`DbLoginAttemptStore.java:74,107`、`SysDaoResourceLockManager.java:197`、`SysSequenceGenerator.java:173`、`DaoBatchStateStore.java:295`、`RetryEngineImpl.java:240`。
 
@@ -1141,7 +1141,7 @@ v1 只声明了 `nop-orm-eql` / `nop-dao` / `nop-orm` 三个模块。实际消�
 | 方言自动选择 | `nop-persistence/nop-dao/src/main/java/io/nop/dao/dialect/DialectManager.java` |
 | 标准类型系统（时区类型被注释 `:38,42`；`stdNameMap` `:146,152-161`） | `nop-kernel/nop-commons/src/main/java/io/nop/commons/type/StdSqlType.java` |
 | `SqlDateTimeType`（大小写 bug 根因） | `nop-persistence/nop-orm-eql/src/main/java/io/nop/orm/eql/enums/SqlDateTimeType.java` |
-| `IUpsertHandler` 删除记录 | `ai-dev/audits/check/nop-dao.md:410-415` |
+| `IUpsertHandler` 删除记录 | `ai-dev/archived/audits/2026-08/check/nop-dao.md:410-415` |
 | nop-stream 两处私有 upsert | `nop-stream/nop-stream-runtime/.../JdbcCheckpointStorage.java:800`、`nop-stream/nop-stream-connector-jdbc/.../JdbcTwoPhaseCommitSink.java:166` |
 | EQL AST 外部消费方 | `nop-metadata/nop-metadata-service/.../sqlview/SqlSelectFieldExtractor.java:121`、`.../lineage/SqlColumnLineageExtractor.java:192` |
 

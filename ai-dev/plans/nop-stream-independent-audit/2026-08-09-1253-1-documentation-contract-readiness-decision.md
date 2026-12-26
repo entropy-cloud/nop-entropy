@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-09
-> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 23); frozen evidence corpus at `ai-dev/audits/nop-stream-independent-audit/` (Stages 4-22 all `done`); `ai-dev/audits/nop-stream-production/` (audit reports)
+> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 23); frozen evidence corpus at `ai-dev/archived/audits/2026-09/nop-stream-independent-audit` (Stages 4-22 all `done`); `ai-dev/archived/audits/2026-08/nop-stream-production` (audit reports)
 > Mission: nop-stream-independent-audit
 > Work Item: 23. Documentation contract and readiness decision
 > Related: Capstone of the nop-stream independent audit. Consumes the frozen metric infrastructure (Stage 4), environment qualification (Stage 5), all capability audits (Stages 6-16), test/tool governance (Stage 17) and every finding disposition (Stages 18-22). Does NOT depend on remediation Stages 1-3; their owned findings are reflected in the disposition corpus (Stages 18-22) which this plan consumes.
@@ -15,7 +15,7 @@
 
 经 2026-08-09 live repo + 冻结证据语料核对：
 
-- **审计度量衡已冻结**（Stage 4，`done`）：`ai-dev/audits/nop-stream-independent-audit/source-manifest.md`（7 域、活选择命令、期望分母经校验器复核全部匹配）、`finding-corpus.md`（97 finding、5 分片、ID 唯一）、`evidence-schema.md`（11 字段 + 7-value capability 词表 `e2e-proved|component-only|unverified|fail-fast|non-goal|residual-risk|blocked` + 5-value finding-disposition 词表 `revalidated|stale|active/successor owner|residual-risk|blocked`，二者共享 `residual-risk`/`blocked` 值名但语义层不同）。
+- **审计度量衡已冻结**（Stage 4，`done`）：`ai-dev/archived/audits/2026-09/nop-stream-independent-audit/source-manifest.md`（7 域、活选择命令、期望分母经校验器复核全部匹配）、`finding-corpus.md`（97 finding、5 分片、ID 唯一）、`evidence-schema.md`（11 字段 + 7-value capability 词表 `e2e-proved|component-only|unverified|fail-fast|non-goal|residual-risk|blocked` + 5-value finding-disposition 词表 `revalidated|stale|active/successor owner|residual-risk|blocked`，二者共享 `residual-risk`/`blocked` 值名但语义层不同）。
 - **环境资格已冻结**（Stage 5，`done`）：`environment-qualification.md` 登记 6 lane — T1-unit-embedded-in-process（`qualified`/`in-process`）、T2-multi-jvm（`qualified`/`multi-jvm`）、T3-kafka-dataplane/T4-pulsar-dataplane/T5-postgresql/T6-debezium-real-cdc（均 `blocked`，无 gated backend 可用）。readiness gate（evidence-schema.md:99）：任何 `required_lane` 对应 `blocked` lane 的 evidence row 阻止 Stage 23 的 `ready` blanket 判定。
 - **能力证据语料已冻结**（Stages 6-16，均 `done`）：11 份 `stage-{6..16}-*.evidence.md` 共 **259 条** evidence row，分类分布：`e2e-proved` 145 / `residual-risk` 51 / `blocked` 20 / `fail-fast` 16 / `component-only` 13 / `non-goal` 9 / `unverified` 5。其中 **20 条 `blocked`** 分布于 Stage 9（checkpoint）、13（control-plane）、14（data-plane）、15（batch/message）、16（jdbc/file/cdc），成因两类：(a) T3-T6 外部 backend lane `blocked`（Kafka/Pulsar/PostgreSQL/Debezium 无可用服务）；(b) T2 `qualified` 上的能力级 gap（`TestMultiJvmExactlyOnceRecovery` log-label mismatch EVID-S14-013/S13-015、`TestMultiJvmCoordinatorFailover` HA-fencing takeover 失败 EVID-S14-014/S13-016）。
 - **finding 裁决已冻结**（Stages 18-22，均 `done`）：5 份 `stage-{18..22}-*-disposition.md` 共裁决 97 finding，终态分布（去重）：`revalidated` 58 / `residual-risk` 35 / `stale` 3 / `active/successor owner` 1。**唯一一条 `active/successor owner`** 是 `M7-2-P1-16`（TimestampsAndWatermarksOperator 文档放置 drift），`owner_plan: roadmap-stage-23`（Stage 23 = `todo`，sentinel 合法）。这是**仍活的 P1**，按 schema 规则不可静默降级为 `residual-risk`，**必须由本计划收口**（正式完成文档收敛 sweep 或重新指派 successor owner）。
@@ -37,7 +37,7 @@
 - 产出一份**有界的 owner-document manifest**，显式枚举纳入 Stage 23 审查范围的文档：`docs-for-ai/INDEX.md`、`docs-for-ai/01-repo-map/module-groups.md`、`docs-for-ai/04-reference/source-anchors.md`、`ai-dev/design/nop-stream/*.md`（16 份），每份标注审查状态与（若适用）已应用的 drift 修正。
 - 对**每一条已证实的 contract drift**，在对应 owner doc 中应用修正（使文档与 live 代码/proven evidence 一致），或在 manifest 中显式标注"已审查、无需改动/超出本计划范围"。
 - 扩展 `check-nop-stream-audit-manifest.mjs`，新增 `docs-coverage` 子命令：校验 manifest 中每份文档存在、每份文档有审查记录、阳性对照（缺审查记录的文档被拒绝）；新增 `readiness` 子命令：聚合所有 `*.evidence.md` 的 evidence row 分类计数，列出所有 `blocked` row 及其 `required_lane`/owner，并据 readiness gate 生成 `ready only for enumerated e2e-proved capability/environment pairs` 或 `not ready` 判定。
-- 产出 **readiness report**（`ai-dev/audits/nop-stream-independent-audit/stage-23-readiness-report.md`），列出全部 259 evidence row 按 7-value 分类的汇总、所有 `blocked` row（含 `required_lane`、所属 stage、owner/successor）、所有 `residual-risk` row 的 non-blocking rationale 摘要、以及有界判定。
+- 产出 **readiness report**（`ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-23-readiness-report.md`），列出全部 259 evidence row 按 7-value 分类的汇总、所有 `blocked` row（含 `required_lane`、所属 stage、owner/successor）、所有 `residual-risk` row 的 non-blocking rationale 摘要、以及有界判定。
 - **收口 M7-2-P1-16**：完成 TimestampsAndWatermarksOperator 文档放置 drift 的正式全量收敛 sweep（覆盖所有 README + design doc + source-anchors），使该 P1 可由本计划裁定为 `revalidated`（drift 已收敛），或若发现仍有 live 行为缺陷则重新指派 remediation successor plan（**不允许静默降级**）。
 - 做出**有界 readiness 判定**：`ready` blanket 判定被 20 条 `blocked` row 阻止（readiness gate），故判定为 `ready only for enumerated e2e-proved capability/environment pairs`（枚举 145 条 e2e-proved row 的 capability/environment 对）**或** `not ready`（若存在未被 owner 的 required-lane blocker）；任何 `ready` 判定在有 required-lane `blocked` row 存在时被禁止。
 
@@ -54,8 +54,8 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/owner-doc-manifest.md`（owner-document manifest + 每份文档审查记录）。
-- `ai-dev/audits/nop-stream-independent-audit/stage-23-readiness-report.md`（readiness report + 有界判定）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/owner-doc-manifest.md`（owner-document manifest + 每份文档审查记录）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-23-readiness-report.md`（readiness report + 有界判定）。
 - `ai-dev/tools/check-nop-stream-audit-manifest.mjs` 新增 `docs-coverage` 与 `readiness` 子命令（含 `--strict`/`all` 接线 + 阳性对照）。
 - 对 `docs-for-ai/01-repo-map/module-groups.md`、`docs-for-ai/04-reference/source-anchors.md`、`ai-dev/design/nop-stream/*.md` 中已证实 drift 的针对性修正（module-groups 子模块清单、SessionEventTimeWindows 命名、flow-deps-cep pom/doc 收敛确认、TimestampsAndWatermarksOperator 全量 sweep）。`docs-for-ai/INDEX.md` 仅在路由/锚点变化时同步。
 - `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` Work Items 更新（item 23 → `done`；★ production-readiness 判定状态更新）。
@@ -72,7 +72,7 @@
 ### Phase 1 - Owner-Document Manifest 与校验器/聚合器基础设施
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/owner-doc-manifest.md`, `ai-dev/tools/check-nop-stream-audit-manifest.mjs`（新增 `docs-coverage`、`readiness` 子命令）
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/owner-doc-manifest.md`, `ai-dev/tools/check-nop-stream-audit-manifest.mjs`（新增 `docs-coverage`、`readiness` 子命令）
 
 - Item Types: `Decision | Proof`
 
@@ -100,7 +100,7 @@ Exit Criteria:
 ### Phase 2 - Owner Documentation Reconciliation（drift 修正）
 
 Status: completed
-Targets: `docs-for-ai/01-repo-map/module-groups.md`, `docs-for-ai/04-reference/source-anchors.md`, `ai-dev/design/nop-stream/*.md`（针对性修正）, `ai-dev/audits/nop-stream-independent-audit/owner-doc-manifest.md`（逐份 `@@DOC_REVIEW`）
+Targets: `docs-for-ai/01-repo-map/module-groups.md`, `docs-for-ai/04-reference/source-anchors.md`, `ai-dev/design/nop-stream/*.md`（针对性修正）, `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/owner-doc-manifest.md`（逐份 `@@DOC_REVIEW`）
 
 - Item Types: `Fix | Proof`
 
@@ -130,7 +130,7 @@ Exit Criteria:
 ### Phase 3 - Readiness Report 与有界判定
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-23-readiness-report.md`, `ai-dev/backlog/nop-stream-independent-audit-roadmap.md`（Work Items 更新）
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-23-readiness-report.md`, `ai-dev/backlog/nop-stream-independent-audit-roadmap.md`（Work Items 更新）
 
 - Item Types: `Decision | Proof`
 

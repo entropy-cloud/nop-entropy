@@ -4,8 +4,8 @@
 > Mission: nop-deep-analysis
 > Work Item: P2 audit findings remediation（跨 A2/A4/A5/A6/A7 交付物）
 > Last Reviewed: 2026-07-26
-> Source: `ai-dev/audits/nop-deep-analysis-audit-followups.md`（multi-audit P2 × 12 + open-audit P2 × 4 = 16 项）
-> Related: `ai-dev/plans/nop-deep-analysis/2026-07-26-0816-1-doc-contract-drift-remediation.md`（P1 已修复，completed）；`ai-dev/audits/2026-07-26-0702-multi-audit-nop-deep-analysis.md`；`ai-dev/audits/2026-07-26-0702-open-audit-nop-deep-analysis.md`
+> Source: `ai-dev/archived/audits/2026-11/nop-deep-analysis-audit-followups.md`（multi-audit P2 × 12 + open-audit P2 × 4 = 16 项）
+> Related: `ai-dev/plans/nop-deep-analysis/2026-07-26-0816-1-doc-contract-drift-remediation.md`（P1 已修复，completed）；`ai-dev/archived/audits/2026-07/2026-07-26-0702-multi-audit-nop-deep-analysis.md`；`ai-dev/archived/audits/2026-07/2026-07-26-0702-open-audit-nop-deep-analysis.md`
 
 ## Purpose
 
@@ -157,7 +157,7 @@ Exit Criteria:
 ### Phase 2 - 修正 capstone A7 精度缺陷 + mission config 注释 + 终检
 
 Status: completed
-Targets: `ai-dev/analysis/2026-07/2026-07-26-nop-platform-deep-introduction.md`、`ai-dev/archived/missions-2026-11-22/nop-deep-analysis.json`、`ai-dev/audits/nop-deep-analysis-audit-followups.md`
+Targets: `ai-dev/analysis/2026-07/2026-07-26-nop-platform-deep-introduction.md`、`ai-dev/archived/missions-2026-11-22/nop-deep-analysis.json`、`ai-dev/archived/audits/2026-11/nop-deep-analysis-audit-followups.md`
 
 - Item Types: `Fix | Decision | Follow-up`
 
@@ -166,7 +166,7 @@ Targets: `ai-dev/analysis/2026-07/2026-07-26-nop-platform-deep-introduction.md`�
 - [x] **Fix [P2-A7-03]** `...-nop-platform-deep-introduction.md:167, :316, :329`：`A2 §8(c)` 标签歧义消解——区分 `A2 §8(c)` 启动性能（`:368`）与 `A2 §8(b)` 或行号引用 `@BizAction`-AOP（`:367`），使每个标签唯一对应一个 A2 open-question 条目。
 - [x] **Fix [OA-1]** `...-nop-platform-deep-introduction.md:279, :337, :365`：§8.5 `_tmp/` provenance 脆弱性——将关键计数摘要内联到 capstone §8 正文（使该节自包含），或在引用处显式标注「`_tmp/` 为执行期草稿，计数已内联/可从 §8.1–§8.4 逐项复核」。
 - [x] **Decision [OA-4]** `ai-dev/archived/missions-2026-11-22/nop-deep-analysis.json:15`：为 `commands.test` 的 `; echo` 模式补注释（如 JSON `//` comment 或相邻文档注记），说明「analysis mission 的 test 命令为 doc-links 检查，退出码被 `; echo` 吸收是已知设计选择，非 bug」。
-- [x] **Follow-up** 在 `ai-dev/audits/nop-deep-analysis-audit-followups.md` 中，将全部 16 项 P2 finding 行尾标注 `→ done in 2026-07-26-1000-1-p2-audit-findings-remediation`。
+- [x] **Follow-up** 在 `ai-dev/archived/audits/2026-11/nop-deep-analysis-audit-followups.md` 中，将全部 16 项 P2 finding 行尾标注 `→ done in 2026-07-26-1000-1-p2-audit-findings-remediation`。
 
 Exit Criteria:
 

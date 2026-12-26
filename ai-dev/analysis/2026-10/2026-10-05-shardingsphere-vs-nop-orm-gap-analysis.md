@@ -64,7 +64,7 @@
 
 **P2 —— 治理与外围**
 
-6. **加密列的等值/模糊检索**：SS encrypt 三列模型中的 assistedQuery（确定性加密辅助列）与 likeQuery（分词辅助列）。nop 的 `enc` 标签透明加密已覆盖静态存储保护（见勘误记录），缺的是"加密后仍可检索"这半边。后续执行计划：`ai-dev/plans/2318-orm-enc-assisted-query-columns.md`（draft，经对抗性审查修订）；2026-10-05 用户裁定：`updateByExample` 等 bulk UPDATE SET 涉及 enc 列**不在框架层处理**（归业务层校验，owner doc 显式声明限制），已落入 plan 的 Non-Goals 与 Deferred But Adjudicated。
+6. **加密列的等值/模糊检索**：SS encrypt 三列模型中的 assistedQuery（确定性加密辅助列）与 likeQuery（分词辅助列）。nop 的 `enc` 标签透明加密已覆盖静态存储保护（见勘误记录），缺的是"加密后仍可检索"这半边。后续执行计划：`ai-dev/archived/plans/2026-10/2318-orm-enc-assisted-query-columns.md`（draft，经对抗性审查修订）；2026-10-05 用户裁定：`updateByExample` 等 bulk UPDATE SET 涉及 enc 列**不在框架层处理**（归业务层校验，owner doc 显式声明限制），已落入 plan 的 Non-Goals 与 Deferred But Adjudicated。
 7. 影子库/压测流量路由。
 8. 数据源/分片规则热更新与集群治理面（对标 SS mode/DistSQL；nop 的 delta + NopIoC 是否足够需按场景评估）。
 9. SQL 审计（无分片键全表扫描拦截类）——**已由分片设计的缺分片键 fail-fast 覆盖**（`missing-shard-policy` 缺省 fail 即 SS `DML_SHARDING_CONDITIONS` 审计的等价物，见 `ai-dev/design/nop-orm-sharding-strategy-design.md` §3.4）。
@@ -94,7 +94,7 @@
 ## Open Questions
 
 - [x] 平台当前/近期用户是否存在真实多库分片诉求？——**部分收敛（2026-10-05）**：分片策略配置的目标设计已按用户要求核定（`ai-dev/design/nop-orm-sharding-strategy-design.md`，草案）；剩余未决：是否立项实施（设计转 active 需要 plan + 执行引擎边界的后续设计）。
-- [x] 通用脱敏引擎放在哪一层？——**已裁定（2026-10-05 用户）**：脱敏是 meta 层（xmeta）概念，不做 ORM 层脱敏引擎，SS mask 算法引擎不移植；采用"脱敏展示字段 + 敏感字段不发布"模式，残余工作为惯例辅助与文档化（见缺口清单 P1 #3 与 `ai-dev/design/nop-orm-scope-and-non-goals.md` §四）。加密列检索已立项：`ai-dev/plans/2318-orm-enc-assisted-query-columns.md`（扩展属性声明辅助列方案，Phase 0 将裁定 legacy 确定性模式是否作为补充契约）。
+- [x] 通用脱敏引擎放在哪一层？——**已裁定（2026-10-05 用户）**：脱敏是 meta 层（xmeta）概念，不做 ORM 层脱敏引擎，SS mask 算法引擎不移植；采用"脱敏展示字段 + 敏感字段不发布"模式，残余工作为惯例辅助与文档化（见缺口清单 P1 #3 与 `ai-dev/design/nop-orm-scope-and-non-goals.md` §四）。加密列检索已立项：`ai-dev/archived/plans/2026-10/2318-orm-enc-assisted-query-columns.md`（扩展属性声明辅助列方案，Phase 0 将裁定 legacy 确定性模式是否作为补充契约）。
 - [ ] `nop-metadata` 应用层联邦（跨库内存拼接）是否已覆盖全部分析场景，从而推迟 Calcite 式下推联邦？
 
 ## References
@@ -105,6 +105,6 @@
 - nop 透明加密证据（勘误补入）：`nop-persistence/nop-orm/src/main/java/io/nop/orm/factory/DefaultOrmColumnBinderEnhancer.java`（TAG_ENC → EncodedDataParameterBinder）、`nop-persistence/nop-orm/src/main/resources/_vfs/nop/orm/beans/orm-defaults.beans.xml:36`（缺省装配）、`nop-kernel/nop-dataset/src/main/java/io/nop/dataset/binder/EncodedDataParameterBinder.java`（写加密/读解密 + `@enc:` 前缀）、`nop-kernel/nop-commons/src/main/java/io/nop/commons/crypto/impl/AESTextCipher.java`（AES/GCM v1 随机 IV + PBKDF2）、`nop-kernel/nop-commons/src/main/java/io/nop/commons/CommonConfigs.java`（`nop.crypt.default-enc-key`/`nop.crypt.default-iv`）、`nop-persistence/nop-orm/src/test/resources/_vfs/nop/test/orm/app.orm.xml`（enc 标签用法）
 - `ai-dev/design/nop-orm-scope-and-non-goals.md` —— XA non-goal、读写分离归属 DataSource 层的既有裁定
 - `ai-dev/design/nop-orm-sharding-strategy-design.md` —— 分片策略配置目标设计（2026-10-05 新增，缺口 P0#1 的配置面收敛）
-- `ai-dev/plans/2318-orm-enc-assisted-query-columns.md` —— 可检索加密执行计划（缺口 P2#6 的承接）
+- `ai-dev/archived/plans/2026-10/2318-orm-enc-assisted-query-columns.md` —— 可检索加密执行计划（缺口 P2#6 的承接）
 - `docs-for-ai/02-core-guides/eql-and-database-compatibility.md` —— EQL 方言能力位与语法边界
 - `docs-for-ai/01-repo-map/module-groups.md` —— nop 数据访问层模块归属

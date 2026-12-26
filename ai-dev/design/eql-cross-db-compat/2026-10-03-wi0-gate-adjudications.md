@@ -164,7 +164,7 @@
 ### 影响与回滚方式
 
 - **影响**：WI3 是方言能力契约的纠错批次。7 项改值中，第 1/2/3 项把"会生成非法 SQL 的 `true`"改为 `false`（后续配编译期报错负向用例）；第 9/10/11 项是补齐缺失注册/接线；第 12 项修复自动选择断链。全部是"让声明的能力与数据库真实能力一致"，无一项放松现有保证。
-- **回滚**：roadmap 红线已要求每个 WI 单独成 plan、单独提交（`:464`）。WI3 的 11 项按项独立提交，回滚 = `git revert` 对应单项提交；方言 XML 值在 git 历史与 WI0 的方言能力矩阵快照（`ai-dev/audits/eql-wi0/dialect-capability-matrix.json`）中双份留痕，可 diff 审计。
+- **回滚**：roadmap 红线已要求每个 WI 单独成 plan、单独提交（`:464`）。WI3 的 11 项按项独立提交，回滚 = `git revert` 对应单项提交；方言 XML 值在 git 历史与 WI0 的方言能力矩阵快照（`ai-dev/archived/audits/2026-10/eql-wi0/dialect-capability-matrix.json`）中双份留痕，可 diff 审计。
 
 ### 裁决人注记
 

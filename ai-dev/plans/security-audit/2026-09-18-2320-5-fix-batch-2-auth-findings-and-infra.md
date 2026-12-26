@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-09-18
 > Mission: security-audit
 > Work Item: 11. 修复批次2 — item 2 auth 审计发现 + 阻塞验证的 autoconfig 回归
-> Source: `ai-dev/audits/security-audit/2026-09-18-auth-audit-AUTH-02.md` (F-A2-1),
+> Source: `ai-dev/archived/audits/2026-10/security-audit/2026-09-18-auth-audit-AUTH-02.md` (F-A2-1),
 > `2026-09-18-auth-audit-AUTH-06.md` (F-A6-1), item-2 Phase 2 test-run diagnosis (F-INFRA-1)
 > Related: fix batch 1 (`2026-09-18-1910-4-...`, completed), roadmap Phase 3 block
 > (user-authorized early fix phase, authorization note of 2026-09-18 applies here too)

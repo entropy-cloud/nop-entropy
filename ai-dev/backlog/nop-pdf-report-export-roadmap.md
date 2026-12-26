@@ -4,7 +4,7 @@
 > 位置：按仓库 roadmap 惯例存放于 ai-dev/backlog/。书写约定：未来交付物路径用普通文本书写、不加反引号；已存在的文档路径用反引号，持续受 check-doc-links 保护。
 > Sources:
 > - `ai-dev/analysis/2026-09/2026-09-05-nop-report-pdf-visual-audit.md`（F1–F14 缺陷全量清单与证伪结论，已 resolved，是 export 主线基线）
-> - `ai-dev/plans/2260-nop-report-pdf-quality.md`（已完成；Non-Blocking Follow-ups 是 export 主线的主要输入）
+> - `ai-dev/archived/plans/2026-09/2260-nop-report-pdf-quality.md`（已完成；Non-Blocking Follow-ups 是 export 主线的主要输入）
 > - `ai-dev/design/nop-report/pdf-pagination.md`、`ai-dev/design/nop-report/pdf-font-strategy.md`
 > - `ai-dev/backlog/echarts-server-render-roadmap.md`（图表静态渲染引擎提供方，WI7 的硬依赖）
 > - `docs-for-ai/03-runbooks/generate-report.md`、`docs-for-ai/03-modules/nop-report.md`

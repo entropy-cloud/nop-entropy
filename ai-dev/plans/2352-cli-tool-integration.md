@@ -3,7 +3,7 @@
 > Plan Status: in_progress
 > Last Reviewed: 2026-10-09
 > Source: 用户需求 — 将 nop-lint、nop-rg、nop-jq 等所有命令行工具集成到 nop-cli 统一入口
-> Related: `ai-dev/backlog/nop-rg-roadmap.md`, `ai-dev/plans/2350-wi4-lint-gates-and-baseline.md`
+> Related: `ai-dev/backlog/nop-rg-roadmap.md`, `ai-dev/archived/plans/2026-10/2350-wi4-lint-gates-and-baseline.md`
 
 ## Purpose
 

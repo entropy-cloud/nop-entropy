@@ -1,7 +1,7 @@
 # nop-rg 编码与字节保真 Roadmap
 
 > Last updated: 2026-11-20
-> Sources: `ai-dev/design/nop-rg/03-encoding-and-byte-fidelity-design.md`（设计决策）、`ai-dev/plans/2575-nop-rg-encoding-byte-fidelity.md`（执行计划）
+> Sources: `ai-dev/design/nop-rg/03-encoding-and-byte-fidelity-design.md`（设计决策）、`ai-dev/archived/plans/2026-11/2575-nop-rg-encoding-byte-fidelity.md`（执行计划）
 > Status: **completed — plan 2575 三波全部落地（2026-11-20）**
 
 ## Purpose

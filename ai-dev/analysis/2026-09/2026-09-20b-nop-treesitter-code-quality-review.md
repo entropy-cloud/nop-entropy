@@ -3,7 +3,7 @@
 > Status: resolved
 > Date: 2026-09-20
 > Scope: `nop-treesitter` 全模块（main 51 文件 ≈12.6k 行，test ≈9.3k 行）
-> Conclusion: 模块整体质量高（语义对齐注释充分、corpus 字节级验证、fail-fast 风格彻底），但存在 1 个确定性 P0 缺陷（ThreadLocal 持有已解析 tree/source 的内存泄漏）、一组死代码、2 处 owner-doc drift 和若干热路径性能损耗。修复工作已拆入 `ai-dev/plans/2271-nop-treesitter-quality-fixes.md`。
+> Conclusion: 模块整体质量高（语义对齐注释充分、corpus 字节级验证、fail-fast 风格彻底），但存在 1 个确定性 P0 缺陷（ThreadLocal 持有已解析 tree/source 的内存泄漏）、一组死代码、2 处 owner-doc drift 和若干热路径性能损耗。修复工作已拆入 `ai-dev/archived/plans/2026-09/2271-nop-treesitter-quality-fixes.md`。
 
 ## Context
 
@@ -64,11 +64,11 @@
 
 - 模块可以确认维持生产级定位：正确性由 corpus + JNI 等价 + 交叉解码背书，已知偏差全部有裁定记录。
 - 否决的处理方式：**不做** TreeNavigator 计数缓存 / query step-machine 重写 / per-subtree refcount（分别属优化候选与既有 successor design，需独立 perf 与设计验证，混入本轮会放大回归面）；**不做** compat 包清理（JNI 迁移层是活跃消费方依赖的契约面）。
-- 修复工作拆入 `ai-dev/plans/2271-nop-treesitter-quality-fixes.md`：P0 泄漏修复（含回归测试）→ 死代码清理 → 热路径小修 + UTF-8 去重 → owner-doc 同步。
+- 修复工作拆入 `ai-dev/archived/plans/2026-09/2271-nop-treesitter-quality-fixes.md`：P0 泄漏修复（含回归测试）→ 死代码清理 → 热路径小修 + UTF-8 去重 → owner-doc 同步。
 
 ## References
 
 - 审查对象：`nop-treesitter/src/main/java/io/nop/treesitter/`（全量）
 - 已知遗留：`ai-dev/backlog/nop-treesitter-roadmap.md`、`nop-treesitter/docs/perf-tuning.md`、`ai-dev/bugs/2026-09-10-treesitter-ts-recovery-nontermination.md`
 - owner docs：`docs-for-ai/03-modules/nop-treesitter.md`、`nop-treesitter/README.md`、`nop-treesitter/docs/wiki.md`
-- 修复计划：`ai-dev/plans/2271-nop-treesitter-quality-fixes.md`
+- 修复计划：`ai-dev/archived/plans/2026-09/2271-nop-treesitter-quality-fixes.md`

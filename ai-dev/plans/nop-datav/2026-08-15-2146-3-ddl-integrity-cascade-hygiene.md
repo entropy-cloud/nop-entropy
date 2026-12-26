@@ -5,7 +5,7 @@
 > Execution Order: 3 of 3（本批 3 份 remediation plan；权限面 plan 1、事务/资源面 plan 2 先行，本 plan 收口模型-物理数据契约与遗留卫生项；与 plan 1/2 无文件级冲突，可并行推进）
 > Last Reviewed: 2026-08-15
 > Draft Review: 两轮独立子 agent 对抗性审查（含想象性分析）达成共识，Blocker/Major 全部修复后转 active；审查记录见 `ai-dev/logs/2026/08-15.md`
-> Source: `ai-dev/audits/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md` P0-03 / P1-07 / P1-08 / P1-09 / P1-11 / P1-12（「模型声明的数据契约未物化」系统性主题 + 测试/错误码卫生）；前置决策 P2-14 随 P0-03 消化
+> Source: `ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md` P0-03 / P1-07 / P1-08 / P1-09 / P1-11 / P1-12（「模型声明的数据契约未物化」系统性主题 + 测试/错误码卫生）；前置决策 P2-14 随 P0-03 消化
 > Related: `ai-dev/plans/nop-datav/2026-08-14-2020-1-dashboard-screen-delete-cascade-lifecycle.md`（Dashboard/Screen 级联先例，已完成）；`ai-dev/design/nop-datav/model-design.md`
 
 ## Purpose

@@ -14,8 +14,8 @@
 > - `ai-dev/design/nop-stream/state-management-design.md` / `cep-design.md` / `checkpoint-design.md` / `checkpoint-engine-convergence.md`
 > - `ai-dev/backlog/nop-stream-r5-successors.md`（R5 遗留登记）
 > - `ai-dev/analysis/2026-09/2026-09-28-nop-stream-quality-perf-audit.md` + `ai-dev/audits/evidence/nop-stream-perf-360/convergence.md` + `ai-dev/audits/evidence/nop-stream-perf-2279/convergence-r2.md` + `ai-dev/plans/nop-stream-quality-perf/01-nop-stream-quality-perf-remediation.md`（性能裁定链）
-> - `ai-dev/audits/2026-10/2026-10-05-0523-deep-audit-nop-stream-quality-r5/`、`2026-10-06-0522-deep-audit-nop-stream-quality-r6/`、`2026-10-06-0522-adversarial-review-nop-stream/`
-> - `ai-dev/plans/2326-nop-stream-r6-governance-reachable-p2.md`（R6 Deferred But Adjudicated 与 successor 触发规则）
+> - `ai-dev/archived/audits/2026-10/2026-10/2026-10-05-0523-deep-audit-nop-stream-quality-r5`、`2026-10-06-0522-deep-audit-nop-stream-quality-r6/`、`2026-10-06-0522-adversarial-review-nop-stream/`
+> - `ai-dev/archived/plans/2026-10/2326-nop-stream-r6-governance-reachable-p2.md`（R6 Deferred But Adjudicated 与 successor 触发规则）
 > - `docs-for-ai/03-modules/nop-stream.md`、`nop-stream-user-guide.md`、`nop-stream-connectors.md`（已实现能力契约，WI36 回写）
 > - `.github/workflows/maven.yml` / `compliance.yml`（现有门禁面）
 

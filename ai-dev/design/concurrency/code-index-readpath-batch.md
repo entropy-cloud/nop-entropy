@@ -2,7 +2,7 @@
 
 > Status: draft
 > Last Reviewed: 2026-11-12
-> Source: `ai-dev/audits/2026-10/2026-10-23-0900-deep-audit-nop-code-index-concurrency/`（merge-adjudication §二 W-04/W-06~W-09/W-11~W-19 行 + §四#1/#2 家族判定 + §六.3；C10-test-protection TP-004~013/015/016/018/019；live 取证 fresh-session @ 2026-11-12，分支 concurrency-audit-remediation）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-23-0900-deep-audit-nop-code-index-concurrency`（merge-adjudication §二 W-04/W-06~W-09/W-11~W-19 行 + §四#1/#2 家族判定 + §六.3；C10-test-protection TP-004~013/015/016/018/019；live 取证 fresh-session @ 2026-11-12，分支 concurrency-audit-remediation）
 > 批次: roadmap 8.71 行（R4-31，G88 十四工单：6.3-W-04、W-06、W-07、W-08、W-09、W-11、W-12、W-13、W-14、W-15、W-16、W-17、W-18、W-19）；批次约束 `ai-dev/audits/cra-index.md:473`（P2-G88 行：W-04=外部进程桥第 6 例 TP-013；W-06 接线前置工单挂接（与 W-20/W-35 并列）；W-11 承接 2026-09 G11-15-02 超集/扩面复活防双计；W-13~W-19=R02 C5 族 7 张同单元同根因自并；C10 缺保护随本体验收前置——TP 编号口径勘正见 §五.1）
 > 防双计边界：W-01/W-02/W-28 已随 plan 2532 修复（commit 7ea7184b95/6f8953691b）；W-03 已随 plan 2530 修复（commit f728046e94）；**W-05/W-10 不在 G88**（归 :474 P2-G89 dormant 激活计级，deferred）——本批不取证不触碰。W-17 的 finder 半边（GraphMetricStore 行帽+orderBy 下推）已随 plan 2532 组 A 落地，本批只接装配面剩余半边（§〇.L）。
 

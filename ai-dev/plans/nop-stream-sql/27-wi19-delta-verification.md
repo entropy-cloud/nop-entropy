@@ -62,7 +62,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（fresh session）：**PASS**（2 Minor 文字措辞收口修复——plan/日志「双执行」与「base/delta 均为全新 env 构建」措辞按实况改齐）；证据落 ai-dev/audits/nop-stream-sql/wi19-closure-audit.md——三成分实证（防陈旧钉独立探针复现红态/结构断言三反事实各自必红/delta 执行逐行核过 orders 定数）
+- [x] 独立子 agent closure audit（fresh session）：**PASS**（2 Minor 文字措辞收口修复——plan/日志「双执行」与「base/delta 均为全新 env 构建」措辞按实况改齐）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi19-closure-audit.md——三成分实证（防陈旧钉独立探针复现红态/结构断言三反事实各自必红/delta 执行逐行核过 orders 定数）
 - [x] audit 通过后 roadmap WI19 `todo` → `done`；解析器断言成立：items=31/milestones=7/done=27/WI19=done
 - [x] Plan Status → `completed`；check-plan-checklist --strict 0；check-doc-links --strict 0
 
@@ -93,7 +93,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）
-- Evidence: ai-dev/audits/nop-stream-sql/wi19-closure-audit.md——PASS；sql 全量 74/74（audit 独立实跑，简报 77 系预估误差以实跑为准）；doc-links 0；check-plan-checklist 0
+- Evidence: ai-dev/archived/audits/2026-10/nop-stream-sql/wi19-closure-audit.md——PASS；sql 全量 74/74（audit 独立实跑，简报 77 系预估误差以实跑为准）；doc-links 0；check-plan-checklist 0
 
 Follow-up:
 

@@ -89,14 +89,14 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 - Item Types: `Proof`
 
 - [x] 前置裁定表 WI0b 行同步「已裁定 owner（委托链）2026-10-08」+ 四条结论短句 + 落档位置
-- [x] 独立子 agent closure audit（与起草审查不同 task）：核验四处落档与 roadmap 行、survey 建议一致性、既有裁定（§4a 表其他行/D1/§4b）零越权改动、代码锚点抽查；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi0b-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit（与起草审查不同 task）：核验四处落档与 roadmap 行、survey 建议一致性、既有裁定（§4a 表其他行/D1/§4b）零越权改动、代码锚点抽查；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi0b-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI0b 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)` 字符，四条裁定分支逐一记入括注）；重跑解析器核对 items 18 milestones 4（`phases` 逐条目数组形态，items=非 isMilestone 条目；实测输出 items 18 milestones 4 wi0b done）
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0
 
 Exit Criteria:
 
 - [x] roadmap WI0b 行 + 前置裁定表行同步，解析器实测 items 18 milestones 4
-- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/audits/nop-stream-sql-enhancement/wi0b-closure-audit.md
+- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi0b-closure-audit.md
 - [x] check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 - [x] ai-dev/logs/2026/10-08.md 收口记录与 plan 状态一致
 
@@ -127,7 +127,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查 R1 agent_1a126ce9 / R2 agent_a5d94b08 均不同 task）：agent_d6981d33-8174-45d1-96ec-ec75395d8544
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi0b-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi0b-closure-audit.md
 - Evidence:
   - Exit Criteria 逐条 PASS：三份文件四处落档要素齐全（sql-subset §4:45-54/§4a#1:84/§4e:145-154、contract §1.1a:38-43、vision :89）、越权检查（四文件 git diff 逐行核验零越权）、roadmap 两行（:70 前置裁定表/:80 状态行）、解析器 items 18 milestones 4 wi0b done、check-doc-links --strict 0
   - Closure Gates 逐条 PASS：代码锚点（StreamSqlCompiler :248-253 pin 码、StreamJoinSpecModel 实存、OverWindowOperator 构件级现状）与 live 一致；Anti-Hollow 文档版通过（无悬空断言；deferred 分类诚实）

@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-05
 > Draft Review: 2 轮独立子 agent 对抗性审查 consensus——R1 `ses_02e78316dffeJRp86tM63DDYbi`（0 Blocker，2 Major：arm-index 收口面与 plan {3} 交叠/行不存在、Exit Criteria 预勾选 [x]；6 Minor——全部修复）；R2 `ses_02e6ef436ffeJz4a7yN4pD0laI`（0 Blocker，1 Major：反向执行序镜像守卫——已修复并联动 plan {3}；3 Minor 文本修正）。全部 Blocker/Major 清零，裁定可执行。
-> Source: `ai-dev/audits/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（[P1-03]）、`ai-dev/audits/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（[AR-03]）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（[P1-03]）、`ai-dev/archived/audits/2026-08/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（[AR-03]）
 > Related: 执行顺序 `{2}` of 3 — 与 `{1}`（SSRF）无代码文件域冲突，可并行；与 `{3}`（文档）在 arm-index/roadmap 收口面交叠：**11 个 P1 的首轮登记由 plan {3} Phase 3 完成（planned），本 plan Phase 4 仅更新自身行（`2026-08-05-0655#P1-03`/`#AR-03`）终态（planned→fixed）；若 {3} 未先行，则登记+终态一次完成**。收口段显式执行序：{3} Phase 3 登记先行；若本 plan 先行收口已写 fixed 终态，则 {3} 登记时对已 fixed 行不得回退（plan {3} Phase 3 含镜像守卫）；两 plan 收口段串行化（不并发编辑同一文件）
 > Mission: nop-metadata-audit-remediation
 
@@ -128,7 +128,7 @@ Exit Criteria:
 ### Phase 4 - 收口（arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Proof`
 

@@ -21,7 +21,7 @@
 | # | 事实 | 锚点 |
 |---|------|------|
 | F1 | ORM 会话工厂提供 per-querySpace 方言与执行器：`IDialect getDialectForQuerySpace(String)` / `IQueryExecutor getQueryExecutor(String)` | `nop-persistence/nop-orm/src/main/java/io/nop/orm/IOrmSessionFactory.java:56,72` |
-| F2 | ~~平台 ORM 抽象已覆盖非 JDBC 后端~~ **勘误（2026-11-25 深度调研证伪）**：nop-orm-drivers 下 es/mongo/redis 三模块无任何实现代码（src/main/java 零文件），唯一真实现 tdengine 走 JDBC（`TdEntityPersistDriver` + taos-jdbcdriver）；ORM 之下连接层整条链为 JDBC 专用，非 JDBC 后端接入 = 驱动级开发（`IEntityPersistDriver` + per-querySpace `IQueryExecutor`），非"机制已有" | `nop-persistence/nop-orm-drivers/`（实测）；`TdEntityPersistDriver.java:44`；`ai-dev/audits/check2/orm-periph.md:5` |
+| F2 | ~~平台 ORM 抽象已覆盖非 JDBC 后端~~ **勘误（2026-11-25 深度调研证伪）**：nop-orm-drivers 下 es/mongo/redis 三模块无任何实现代码（src/main/java 零文件），唯一真实现 tdengine 走 JDBC（`TdEntityPersistDriver` + taos-jdbcdriver）；ORM 之下连接层整条链为 JDBC 专用，非 JDBC 后端接入 = 驱动级开发（`IEntityPersistDriver` + per-querySpace `IQueryExecutor`），非"机制已有" | `nop-persistence/nop-orm-drivers/`（实测）；`TdEntityPersistDriver.java:44`；`ai-dev/archived/audits/2026-09/check2/orm-periph.md:5` |
 | F3 | 方言能力矩阵为平台长期积累（分页、upsert/returning、nulls-first、full join、lateral、集合操作等 flag/capability） | `nop-persistence/nop-dao/src/main/java/io/nop/dao/dialect/impl/DialectImpl.java`；`nop-dao/src/test/java/io/nop/dao/dialect/TestDialect*`（约 18 个方言测试） |
 | F4 | 联邦执行器 external/sql 路径为 raw Connection 分派，不经 EQL | `nop-metadata/nop-metadata-service/.../tableref/TableReferenceExecutor.java:105-134` |
 | F5 | entity 路径已经过平台事务（`runInTransaction(querySpace, SUPPORTS)`），证明 per-querySpace 事务机制现成可用 | `TableReferenceExecutor.java:70-103` |

@@ -150,7 +150,7 @@ defineFunction 写前克隆，保证 fork 不泄漏绑定到调用方。
 
 ## 四、交付状态
 
-全部阶段已交付（plan `ai-dev/plans/01-nop-jq-complete-jq-implementation.md` 已关闭）：
+全部阶段已交付（plan `ai-dev/archived/plans/2026-09/01-nop-jq-complete-jq-implementation.md` 已关闭）：
 
 - 官方 jq 1.7.1 测试套件（jq.test）全量通过：430 动态用例（421 ok + 9 %%FAIL）；12 个模块依赖用例按 Non-Goal 跳过
 - 性能：JMH 基准（`JqEngineBenchmark`）+ JFR 归因驱动的分配优化（打印批量转义、对象免拷贝构造、环境 fork 写时复制）；tojson 路径实测提升 ~11-25%

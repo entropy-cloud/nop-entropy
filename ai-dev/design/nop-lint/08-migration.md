@@ -52,7 +52,7 @@
 - 每 Phase 交付物有 RuleTester fixtures 覆盖（Phase 1–3 经 JUnit `RuleTestRunner`（`./mvnw test`）验证；CLI 可用后经 `nop-lint test`）
 - `./mvnw test -pl nop-lint-core -am` 通过
 - 06 §7 覆盖 manifest 中该 Phase tier 的规则全部有验收 fixture
-- **独立 closure audit**：每个 roadmap item 完成须经独立子 agent 对照 exit criteria 与实际代码审计（不允许自审），审计记录落 `ai-dev/audits/nop-lint/`；文档状态列（✅/🔧）与实际代码的一致性由该审计一并核验
+- **独立 closure audit**：每个 roadmap item 完成须经独立子 agent 对照 exit criteria 与实际代码审计（不允许自审），审计记录落 `ai-dev/archived/audits/2026-09/nop-lint`；文档状态列（✅/🔧）与实际代码的一致性由该审计一并核验
 
 ## 4. 竞争优势（可验收口径）
 

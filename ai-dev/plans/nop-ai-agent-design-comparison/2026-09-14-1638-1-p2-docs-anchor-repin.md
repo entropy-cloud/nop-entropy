@@ -17,7 +17,7 @@ verify: [test]
 - 项 6（roadmap 基线快照漂移）：roadmap `## Current Baseline` 记 nop-ai-agent main java 536 文件；live 实测 535（`find nop-ai/nop-ai-agent/src/main/java -name '*.java' | wc -l`）；包计数 engine 42 / plan 66 / security 74 / team 55 / reliability 30 需按 live 复核。
 - 项 7（nop-ai.md xbiz 计数）：`docs-for-ai/03-modules/nop-ai.md:126` 记 "42 个 xbiz 文件"；live main 资源 44（`find nop-ai -path '*/src/main/resources/_vfs*' -name '*.xbiz' | wc -l`）。
 - 项 8（module-groups.md 表述）：`docs-for-ai/01-repo-map/module-groups.md:85` 记 nop-ai-agent "不直接依赖 core 内部包"；live nop-ai-agent main 直接 import `io.nop.ai.core.reliability` 类型（ThresholdBreaker/LlmErrorClassifier/ProviderFailoverChain/StandardRetryPolicy 等），表述不精确。
-- 项 9（plan 356 广义表述）：`ai-dev/plans/356-nop-ai-error-codes.md`（completed，2026-09-13）记 AI-14 "裸 IAE/ISE 归零"；live 四模块 main 仍残留 10 处字面 `throw new UnsupportedOperationException` fail-fast 默认/NoOp 占位（agent 7：NoOpEmbeddingAdapter:32/:40、PlanReplanner:181、NoOpActorRuntime:46、NoOpAgentMessenger:48、IHookRegistry:39/:69；core 1：ILlmDialect:242；toolkit 1：IToolExecuteContext:73；shell 1：ExternalCommandAdapter:11），均为英文消息、接口 default/NoOp 占位、属 plan 356 范围外；另 NoOpTeamTaskStore/NoOpTeamManager 经 `notEnabled()` 的 9 个 `throw notEnabled()` 站点同属 UOE fail-fast 占位，登记时以 live grep 复核口径为准。审计建议在 plan Deferred 段补记清单防后续审核误判。
+- 项 9（plan 356 广义表述）：`ai-dev/archived/plans/2026-09/356-nop-ai-error-codes.md`（completed，2026-09-13）记 AI-14 "裸 IAE/ISE 归零"；live 四模块 main 仍残留 10 处字面 `throw new UnsupportedOperationException` fail-fast 默认/NoOp 占位（agent 7：NoOpEmbeddingAdapter:32/:40、PlanReplanner:181、NoOpActorRuntime:46、NoOpAgentMessenger:48、IHookRegistry:39/:69；core 1：ILlmDialect:242；toolkit 1：IToolExecuteContext:73；shell 1：ExternalCommandAdapter:11），均为英文消息、接口 default/NoOp 占位、属 plan 356 范围外；另 NoOpTeamTaskStore/NoOpTeamManager 经 `notEnabled()` 的 9 个 `throw notEnabled()` 站点同属 UOE fail-fast 占位，登记时以 live grep 复核口径为准。审计建议在 plan Deferred 段补记清单防后续审核误判。
 - 项 25（docs-for-ai 计数/锚点漂移）：`docs-for-ai/03-modules/nop-ai.md:20-32` 实体表仅列 11 行，live nop-ai-dao 实体 22 个（漏 NopAiChannelSession/NopAiEvent/NopAiGenFileHistory/NopAiProjectConfig/NopAiPromptTemplateHistory/NopAiRequirementHistory/NopAiSessionContext/NopAiSessionInput/NopAiSessionMessage/NopAiTestResult/NopAiTodo）；`docs-for-ai/03-modules/nop-auth.md:247` 段落两处锚点：`ChannelLoginApiBizModel.loginByScan`（`:144`）→ live `@BizMutation("loginByScan")` :146 / 方法 `loginByScanAsync` :148，`ERR_AUTH_MFA_REQUIRED`（`:216`）→ live `NopAuthErrors.java:97`。
 - 纯文档任务：不改任何 Java 源码（`git status --short nop-ai/` 应保持空）；owner doc 属 `ai-dev/design/` 与 `docs-for-ai/`。
 
@@ -63,7 +63,7 @@ Exit Criteria:
 
 Status: planned
 
-Targets: `ai-dev/backlog/nop-ai-agent-design-comparison-roadmap.md`、`ai-dev/plans/356-nop-ai-error-codes.md`（Deferred 段事实性更正）
+Targets: `ai-dev/backlog/nop-ai-agent-design-comparison-roadmap.md`、`ai-dev/archived/plans/2026-09/356-nop-ai-error-codes.md`（Deferred 段事实性更正）
 
 - Item Types: `Fix | Proof`
 

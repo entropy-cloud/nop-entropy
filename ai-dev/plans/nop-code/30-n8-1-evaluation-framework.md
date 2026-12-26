@@ -7,7 +7,7 @@
 
 ## Outdated Note（2026-10-10，plan 2402 对账）
 
-G1/G2 的评测测试切片已由 `ai-dev/plans/2402-full-code-review-R1.36-eval-evidence-chain-fixes.md` 以**真实生产链路**交付并取代原设计：
+G1/G2 的评测测试切片已由 `ai-dev/archived/plans/2026-10/2402-full-code-review-R1.36-eval-evidence-chain-fixes.md` 以**真实生产链路**交付并取代原设计：
 
 - 搜索质量评测：`SearchQualityEvalTest` 经生产 `ISearchEngine`（Lucene）索引+检索、MRR 由真实命中计算（取代原 InMemoryVectorStore + KeywordEmbedding 设计）。
 - 影响分析评测：`ImpactAnalysisF1EvalTest` 经 `indexDirectory`+`triggerIncrementalIndex`+`getLastIncrementalAffectedFiles` 的真实 `computeAffectedFiles` 链路算 F1（取代原测试内 BFS）。

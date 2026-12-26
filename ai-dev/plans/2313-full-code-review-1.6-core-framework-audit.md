@@ -3,7 +3,7 @@
 > Plan Status: active
 > Last Reviewed: 2026-10-03
 > Source: `ai-dev/backlog/full-code-review-roadmap.md` 工作项 1.6（MA1）；Skill=`ai-dev/skills/deep-audit-prompts.md`（维度 01/02 + 共享前缀）
-> Related: owner doc `docs-for-ai/03-modules/nop-plugin.md`；既有安全审计 `ai-dev/audits/security-audit/2026-09-18-core-audit-CORE-02.md`（F-C2-1 deferred）
+> Related: owner doc `docs-for-ai/03-modules/nop-plugin.md`；既有安全审计 `ai-dev/archived/audits/2026-10/security-audit/2026-09-18-core-audit-CORE-02.md`（F-C2-1 deferred）
 > Skill 适配注记：组内实际为 11 个 maven 模块（按顶层目录称六模块）：boot(5/1)/config(40/6)/ioc(135 main=99 手写+36 `_gen`/71 test 含 1 资源夹具)/log(嵌套 4 子模块 log-core 5/0、log-java 2/0、log-log4j2 2/0、log-logback 2/1)/plugin(26/42，嵌套 api/manager/support)/security(12/4)。**无声明线性分层**——实测组内 DAG：config→nop-log-core、plugin-manager/support→nop-ioc、其余组内边：boot→config 及嵌套组内边（log-*→log-core、plugin-manager/support→plugin-api）；六模块→nop-kernel 组 12 条 module 级向下边。维度 01 甄别实际 DAG 与 import 一致性 + 环；维度 02 阈值 1500（500–1500 watch 移交 4.3）+ **三项点名复核**（CORE-02 F-C2-1 defer 现状、nop-config 弱加密 fail-closed、矩阵 ⑦ 列 docs 发现 CORE-01 现状标定）。
 > Draft Review: agent_b50fa750 首轮（3 Major + 6 Minor 全修）；agent_964fb347 复审（2 必改残留 + 2 建议已修，修后 PASS）
 
@@ -22,7 +22,7 @@
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.6-core-framework-structure-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.6-<序号>`）+ 驳回台账（正文）+ 裁决。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.6-core-framework-structure-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.6-<序号>`）+ 驳回台账（正文）+ 裁决。
 - 维度 01：组内实际 DAG 与 import 一致性（config→log-core、plugin→ioc、六模块→kernel 12 条向下边；环甄别）；六模块职责纯度（如 log 是否只做日志、security 是否只做安全）；plugin 嵌套组 api/manager/support 分层合规（api 零依赖、manager→api 单向）与 log 嵌套 4 子模块分工。
 - 维度 02：巨型文件/职责块盘点；CORE-02 F-C2-1 defer 现状复核（expectedHashes 优先级 live code 现状、defer 理由是否仍成立、临时缓解是否文档化）；nop-config 弱加密默认路径 fail-closed 评估（弱加密算法定位、默认路径行为、升级/降级行为）；CORE-01 owner doc 现状标定。
 - index 登记 + 独立 closure audit + roadmap 1.6 翻 done。

@@ -55,7 +55,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`（domain evidence rows，manifest 域 a/g 范围内的 checkpoint/barrier/recovery 相关 source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件**——校验器 `check-nop-stream-audit-manifest.mjs` 的 `collectEvidenceRows()` 用非递归 `readdirSync` 只扫 audit dir 直系 `*.evidence.md`（不用子目录、不接受其他后缀）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`（domain evidence rows，manifest 域 a/g 范围内的 checkpoint/barrier/recovery 相关 source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件**——校验器 `check-nop-stream-audit-manifest.mjs` 的 `collectEvidenceRows()` 用非递归 `readdirSync` 只扫 audit dir 直系 `*.evidence.md`（不用子目录、不接受其他后缀）。
 - 支持/拒绝组合矩阵文本（写入证据文件头部，仅判据/矩阵不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -69,7 +69,7 @@
 ### Phase 1 - Aligned Checkpoint Lifecycle: Trigger → Barrier → Snapshot → Manifest → Recovery Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`
 
 - Item Types: `Proof`
 
@@ -89,7 +89,7 @@ Exit Criteria:
 ### Phase 2 - Multi-Epoch / Concurrent Checkpoint Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`
 
 - Item Types: `Proof`
 
@@ -108,7 +108,7 @@ Exit Criteria:
 ### Phase 3 - Abort/Cancel Path & Sink Commit-Cut Semantics Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`
 
 - Item Types: `Proof`
 
@@ -127,7 +127,7 @@ Exit Criteria:
 ### Phase 4 - Unaligned+Rescale Fail-Fast, Recovery Fingerprint & Historical Finding Revalidation
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -173,7 +173,7 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: All 4 Phases executed. Evidence file `ai-dev/audits/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md` produced with 19 evidence rows (EVID-S9-001..019) + frozen support/reject combination matrix. Every source anchor and every cited test method was verified against the live repo on 2026-08-08; the 15 cited test classes were run (71 methods, 0 failures/errors/skipped). This is a no-production-code audit (only an evidence file under `ai-dev/`); confirmed live-defect residuals (M7-2-P1-4, M8-2-P0-1, M8-2-P1-2, M8-2-P1-6) are honestly classified `residual-risk` with explicit successor-stage ownership, not silently upgraded to e2e-proved.
+Status Note: All 4 Phases executed. Evidence file `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-9-checkpoint-barrier-recovery.evidence.md` produced with 19 evidence rows (EVID-S9-001..019) + frozen support/reject combination matrix. Every source anchor and every cited test method was verified against the live repo on 2026-08-08; the 15 cited test classes were run (71 methods, 0 failures/errors/skipped). This is a no-production-code audit (only an evidence file under `ai-dev/`); confirmed live-defect residuals (M7-2-P1-4, M8-2-P0-1, M8-2-P1-2, M8-2-P1-6) are honestly classified `residual-risk` with explicit successor-stage ownership, not silently upgraded to e2e-proved.
 Completed: 2026-08-08
 
 Closure Audit Evidence:

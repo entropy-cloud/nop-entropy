@@ -5,7 +5,7 @@
 > Draft Review: R1 `ses_02d13db4dffedYP35obG17Sn3D`（0 Blocker / 2 Major / 5 Minor——Major-1 测试同步遗漏第 4 个引用（TestNopMetaTagLabelApproval.java:186-199 ERR_TAG_LABEL_NOT_FOUND）→ 已补入测试同步项 + Phase 1 Exit Criteria 测试类名；Major-2 P2-22 范围虚假放大（"8 篇"实为 01-architecture-baseline.md 1 篇 5 处锚点 :501/:713/:1393/:1413/:1542）→ 已精确化；Minor-1 Deferred 计数 10→12（括号枚举与基线一致）；Minor-2 基线计数加"审计时点"限定 + live 已变说明；Minor-3 design 文档死码引用（01-architecture-baseline.md:1137/:1244、aggregation-processor-split.md:194）→ 已加专用处置项；Minor-4 compile → test-compile；Minor-5 AR-09 指定插入位置策略已加）。R2 `ses_02d0512bcffenQlXs7Oek92ZLn`（7 项声称修复全部 PASS，0 Blocker / 0 Major——3 Minor 处置：F1 12-data-contract-and-governance-workflow.md:351 历史实现记录引用 ERR_TAG_LABEL_NOT_FOUND → 显式豁免（历史记录性质，理由入执行记录）；F2 "10 个 Errors 类"→ 实际 6 个含死码文件（逐文件计数已核实）已修正；F3 TestNopMetadataErrorsCentralized:97-98 构造器断言 → 改为替换为存活码（非删除）已修正）。consensus 达成。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR6（R6.6）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.6 行 + R6.0 裁决记录 + Follow-up Backlog 32 条）、`ai-dev/audits/arm-index-nop-metadata.md`（§P2 MR6 裁决记录表）、`ai-dev/audits/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（P2-03/P2-08/P2-22/P2-23/P2-24/P2-26 原文）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.6 行 + R6.0 裁决记录 + Follow-up Backlog 32 条）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2 MR6 裁决记录表）、`ai-dev/archived/audits/2026-08/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（P2-03/P2-08/P2-22/P2-23/P2-24/P2-26 原文）
 > Related: 执行顺序 `{3}` of 3 — R6.4（`{1}`）、R6.5（`{2}`）先行；**本 plan 的 P2-03 死码清单核验必须基于 R6.4/R6.5 落地后的代码基线**（R6.4 可能新增错误码 use 或定义，R6.5 只加日志不影响——故 R6.6 必须最后执行）。
 
 ## Purpose
@@ -118,7 +118,7 @@ Exit Criteria:
 ### Phase 3 - watch-only 终态登记 + 收口（closure audit）
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Proof`
 

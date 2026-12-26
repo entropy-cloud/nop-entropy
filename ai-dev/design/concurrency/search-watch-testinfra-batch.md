@@ -2,7 +2,7 @@
 
 > Status: draft
 > Last Reviewed: 2026-11-12
-> Source: `ai-dev/audits/2026-10/2026-10-21-1444-deep-audit-nop-search-runner-autotest-concurrency/`（merge-adjudication §二 MA-01~04 + §三 I-C4-002；live 取证 fresh-session @ 2026-11-12，分支 concurrency-audit-remediation）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-1444-deep-audit-nop-search-runner-autotest-concurrency`（merge-adjudication §二 MA-01~04 + §三 I-C4-002；live 取证 fresh-session @ 2026-11-12，分支 concurrency-audit-remediation）
 > 批次: roadmap 8.69 行（R4-29，G71 五工单：4.5-MA-01、MA-02、MA-03、MA-04、I-C4-002）；批次约束 `ai-dev/audits/cra-index.md:456`（P2-G71 行）
 
 ## 〇、Live 取证（2026-11-12 逐条核对，全部在位）

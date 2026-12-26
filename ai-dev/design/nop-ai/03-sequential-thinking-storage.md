@@ -1,7 +1,7 @@
 # SequentialThinking 会话存储方案（P3-MA1-013 裁定）
 
 **范围**：`nop-ai/nop-ai-tools` 的 `sequential_thinking` 包（`ThoughtStorage` / `SequentialThinkingBizModel`）
-**相关裁定**：P3-MA1-013（MA1.3 审计，第九批承接）、`ai-dev/plans/2026-08-01-0206-2-arm-p2-tools-structure-residual.md` Phase 2
+**相关裁定**：P3-MA1-013（MA1.3 审计，第九批承接）、`ai-dev/archived/plans/2026-08/2026-08-01-0206-2-arm-p2-tools-structure-residual.md` Phase 2
 
 ---
 
@@ -50,6 +50,6 @@
 
 ## 五、与已有设计的关系
 
-- 上游：P3-MA1-013 审计记录（`ai-dev/audits/2026-07-31-2200-arm-MA1.3-nop-ai-toolkit.md`）。
+- 上游：P3-MA1-013 审计记录（`ai-dev/archived/audits/2026-07/2026-07-31-2200-arm-MA1.3-nop-ai-toolkit.md`）。
 - 相关：P2-MA3-001（nop-ai-core 移除 nop-dao 依赖，支持"工具模块不引入 ORM 面"的裁定）。
-- 追踪：`ai-dev/audits/arm-index.md` §P3 追踪（第九批）P3-MA1-013 行。
+- 追踪：`ai-dev/archived/audits/2026-08/arm-index.md` §P3 追踪（第九批）P3-MA1-013 行。

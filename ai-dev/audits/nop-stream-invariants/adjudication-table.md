@@ -4,7 +4,7 @@
 > Created: 2026-08-12
 > Source: Cycle 1 — I2 权威版 `ai-dev/audits/nop-stream-invariants/red-list.md`（RL-1..7 + WO-1..3 裁定）；I2 探查报告 `ai-dev/audits/nop-stream-invariants/I2-probing-report.md`。Cycle 2 — 权威版 `red-list.md` §1-§3（C2-RL-1..3 + C2-PR-1..5）+ `cycle2-I2-probing-report.md`（§7-§10，本文件追加节）。Cycle 3 — 权威版 `red-list.md` §0-§4（C3-RL-1..10 + C3-PR-1..8）+ `cycle3-I2-probing-report.md`（§12-§14，本文件追加节）
 > Path note 2026-09-03 (plan 1723-2 / item 23): StreamTaskInvokable moved to io.nop.stream.core.execution.task (pure package move, zero behavior change); paths above re-pointed, in-row line numbers are cycle-time evidence snapshots (machine pins live in the two registries, re-pinned post-move).
-> Plan: Cycle 1 — `ai-dev/plans/2026-08-12-1217-4-...`；Cycle 2 — `ai-dev/plans/2026-08-12-1217-10-nop-stream-invariants-cycle2-I3-adjudication.md`；Cycle 3 — `ai-dev/plans/2026-08-13-0805-3-nop-stream-invariants-cycle3-I3-adjudication.md`
+> Plan: Cycle 1 — `ai-dev/plans/2026-08-12-1217-4-...`；Cycle 2 — `ai-dev/archived/plans/2026-08/2026-08-12-1217-10-nop-stream-invariants-cycle2-I3-adjudication.md`；Cycle 3 — `ai-dev/archived/plans/2026-08/2026-08-13-0805-3-nop-stream-invariants-cycle3-I3-adjudication.md`
 > Consumption: I4（Cycle 1 = `2026-08-12-1217-5-...`；Cycle 2 = `2026-08-12-1217-11-...`；Cycle 3 = 下轮 I4 计划另立，以 §13「P0/P1 派发清单」为输入）；I6（以 §9/§14 派生登记 + 扩展候选移交为输入）
 > Semantics: **每条 I2 red list 条目一行，零悬挂**——严重度（P0-P3）+ 族归属 + 处置 + 依据，禁止无依据裁决。
 
@@ -129,7 +129,7 @@
 ## 6. I6 收口裁定记录（Cycle 1 / I6，供 Cycle 2 / I1 与 Cycle 2 / I3 引用）
 
 > Status: active（I6 落档，2026-08-12）
-> Plan: `ai-dev/plans/2026-08-12-1217-7-nop-stream-invariants-cycle1-I6-closure-and-cycle2-derivation.md`
+> Plan: `ai-dev/archived/plans/2026-08/2026-08-12-1217-7-nop-stream-invariants-cycle1-I6-closure-and-cycle2-derivation.md`
 > Consumption: Cycle 2 / I1（plan `2026-08-12-1217-8-...`，门禁范围 = 本节裁定）；Cycle 2 / I3（跨 task interim fail-fast 预授权确认输入，见下）
 > 输入核对：`cycle1-I6-input.md`（I5 唯一落点）与 on-disk surefire 一致（2822 tests / 0 failures / 0 errors / 10 skipped；门禁 9 类 / 92 tests）；mjs pin 0；red list 零悬挂（7/7 + RL-3 闭合）；新族数 = 1。
 

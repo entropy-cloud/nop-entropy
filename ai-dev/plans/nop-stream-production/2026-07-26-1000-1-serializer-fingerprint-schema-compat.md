@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-07-26
 > Source: `ai-dev/backlog/nop-stream-production-roadmap.md` Stage 29; `ai-dev/design/nop-stream/checkpoint-design.md` §8.4.1; `ai-dev/design/nop-stream/state-management-design.md` §6; `ai-dev/analysis/nop-stream/08-gap-analysis.md` G12/G40/G41/G59
-> Related: `ai-dev/plans/nop-stream-flink-comparison/2026-07-25-1600-3-streammodel-rectify.md` (G40/G41 groundwork — IStreamSerializer bridge); `ai-dev/archived/2026-06/100-nop-stream-core-wiring-and-feature-completion.md` (deferred SerializerFingerprint/StateMigrationFunction)
+> Related: `ai-dev/plans/nop-stream-flink-comparison/2026-07-25-1600-3-streammodel-rectify.md` (G40/G41 groundwork — IStreamSerializer bridge); `ai-dev/archived/plans/2026-06/100-nop-stream-core-wiring-and-feature-completion.md` (deferred SerializerFingerprint/StateMigrationFunction)
 
 ## Purpose
 

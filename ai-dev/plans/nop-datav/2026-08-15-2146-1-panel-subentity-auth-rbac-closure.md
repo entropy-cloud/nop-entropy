@@ -5,7 +5,7 @@
 > Execution Order: 1 of 3（本批 3 份 remediation plan；先修权限面——它是最暴露的越权读写面，且 P0-01 是 open-audit AR-3 资源放大器的直接放大前提）
 > Last Reviewed: 2026-08-16
 > Draft Review: 两轮独立子 agent 对抗性审查（含想象性分析）达成共识，Blocker/Major 全部修复后转 active；审查记录见 `ai-dev/logs/2026/08-15.md`
-> Source: `ai-dev/audits/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md` P0-01 / P0-02 / P1-01 / P1-02 / P1-03 / P1-10（权限收口不闭环系统性主题）；仓库内正确先例 `NopDatavExportTaskBizModel.requireSourceAccess`
+> Source: `ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md` P0-01 / P0-02 / P1-01 / P1-02 / P1-03 / P1-10（权限收口不闭环系统性主题）；仓库内正确先例 `NopDatavExportTaskBizModel.requireSourceAccess`
 > Related: `ai-dev/plans/nop-datav/2026-08-10-2025-1-share-export-rbac-and-credential-protection.md`（Share/ExportTask 同类收敛先例，已完成）；`ai-dev/design/nop-datav/permission-sharing-design.md`
 
 ## Purpose

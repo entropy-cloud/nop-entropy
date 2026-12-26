@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-08-05
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR6（R6.0 展开器）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 里程碑 + Follow-up Backlog 32 条）、`ai-dev/audits/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（P2-01~27）、`ai-dev/audits/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（AR-06~10）、`ai-dev/audits/arm-index-nop-metadata.md`（§P2 追踪）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 里程碑 + Follow-up Backlog 32 条）、`ai-dev/archived/audits/2026-08/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（P2-01~27）、`ai-dev/archived/audits/2026-08/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（AR-06~10）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2 追踪）
 > Related: 执行顺序 `{1}` of 7 — 启动门禁：MR5 全部行 done（roadmap R6.0 Deps）；本 plan 为**裁决文档计划**（roadmap 规则 1 的显式豁免通道：P2 提级 P1 执行），产物 = 裁决记录 + arm-index §P2 更新；后续 R6.1~R6.5 为修复 plan，R6.6 为终局归类批量。
 
 ## Purpose

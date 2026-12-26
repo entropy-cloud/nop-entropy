@@ -59,7 +59,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`（domain evidence rows，manifest 域 a/f/g 范围内的 cep operator/nfa/sharedbuffer/aftermatch source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`（domain evidence rows，manifest 域 a/f/g 范围内的 cep operator/nfa/sharedbuffer/aftermatch source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - 支持/拒绝能力矩阵文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -75,7 +75,7 @@
 ### Phase 1 - CEP Public Entry Path & NFA Linear Matching Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`
 
 - Item Types: `Proof`
 
@@ -97,7 +97,7 @@ Exit Criteria:
 ### Phase 2 - Branching Matching, Skip Strategies, Timeout & SharedBuffer Lifetime Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`
 
 - Item Types: `Proof`
 
@@ -121,7 +121,7 @@ Exit Criteria:
 ### Phase 3 - Dangling Safety Net, Checkpoint Continuation & Serializable Risk Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -144,7 +144,7 @@ Exit Criteria:
 ### Phase 4 - Historical Finding Revalidation & Fraud-Example Scope Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-12-cep-nfa-sharedbuffer.evidence.md`
 
 - Item Types: `Proof | Decision`
 

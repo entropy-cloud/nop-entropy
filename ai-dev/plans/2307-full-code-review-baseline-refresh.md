@@ -3,7 +3,7 @@
 > Plan Status: active
 > Last Reviewed: 2026-10-03
 > Source: `ai-dev/backlog/full-code-review-roadmap.md` 工作项 0.5（v6 增补）+ `ai-dev/skills/audit-remediation-roadmap-authoring-prompt.md`
-> Related: `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/00-scope-and-dimension-matrix.md`
+> Related: `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/00-scope-and-dimension-matrix.md`
 > Draft Review: agent_01207ebf（2026-10-03，独立对抗审查：4 Major + 5 Minor 全部修复后放行，见 daily log）
 
 ## Purpose
@@ -55,10 +55,10 @@
 
 ### In Scope
 
-- `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/00-scope-and-dimension-matrix.md`（§1/§2/§6）
+- `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/00-scope-and-dimension-matrix.md`（§1/§2/§6）
 - `ai-dev/backlog/full-code-review-roadmap.md`（「审计维度矩阵」节、Details 6.5–6.8 措辞、0.5 Status 回填）
 - `docs-for-ai/01-repo-map/module-groups.md`（3 行变更）
-- `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/index.md`（0.5 行登记）
+- `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/index.md`（0.5 行登记）
 - `ai-dev/logs/2026/10-03.md`（执行日志）
 
 ### Out Of Scope
@@ -71,7 +71,7 @@
 ### Phase 1 - 矩阵 §1：新组行 + core-framework 行 + 过时行修正
 
 Status: completed
-Targets: `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/00-scope-and-dimension-matrix.md`
+Targets: `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/00-scope-and-dimension-matrix.md`
 
 - Item Types: `Fix`
 

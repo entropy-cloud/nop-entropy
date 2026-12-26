@@ -2,7 +2,7 @@
 
 > Status: active（final-state 写法——本文只记录当前生效的设计决策与使用契约；设计评审 R1 PASS @ 2026-11-03）
 > Last Reviewed: 2026-11-03
-> Source: plan 2529（CRA Phase 8.36 R3-06 5.6 graph-duckdb 批）；审计目录 `ai-dev/audits/2026-10/2026-10-22-1300-deep-audit-nop-graph-duckdb-concurrency/`；批次定义 `ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二.3 R3-06；族级 SSOT [ledger-retention-policy.md](ledger-retention-policy.md)（清理形态 D close 桥接承接面）
+> Source: plan 2529（CRA Phase 8.36 R3-06 5.6 graph-duckdb 批）；审计目录 `ai-dev/archived/audits/2026-10/2026-10/2026-10-22-1300-deep-audit-nop-graph-duckdb-concurrency`；批次定义 `ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二.3 R3-06；族级 SSOT [ledger-retention-policy.md](ledger-retention-policy.md)（清理形态 D close 桥接承接面）
 > Owners: 裁定①（nop-duckdb 引擎生命周期域）、裁定②⑦（nop-duckdb task step 重放契约域）、裁定③（nop-duckdb 文件桥接域）、裁定④（nop-graph-api Edge 契约域——plan-first 专节）、裁定⑤⑥（nop-graph-core 算法包络域）、裁定⑧（测试缝总表）
 
 本文是 plan 2529 全部 7 项成员修复的唯一设计裁决权威。每条裁定给出：决策、理由、被否决的备选、零触碰边界。行号以 live 基线 `1dbb2d1767`（分支 `concurrency-audit-remediation`）亲读值为锚（与 plan 2529 基线 `af49a87ca1` 零源码漂移——本批批前亲读核对），后续漂移以 live 为准。

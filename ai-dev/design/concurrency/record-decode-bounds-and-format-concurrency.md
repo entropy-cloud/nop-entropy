@@ -2,7 +2,7 @@
 
 > Status: active（final-state 写法——本文只记录当前生效的设计决策与使用契约）
 > Last Reviewed: 2026-11-02
-> Source: plan 2527（CRA Phase 8.34 R3-04 report-format 批）；审计目录 `ai-dev/audits/2026-10/2026-10-21-1326-deep-audit-nop-report-format-concurrency/`；批次定义 `ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二.3 R3-04
+> Source: plan 2527（CRA Phase 8.34 R3-04 report-format 批）；审计目录 `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-1326-deep-audit-nop-report-format-concurrency`；批次定义 `ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二.3 R3-04
 > Owners: 裁定①②（nop-record 解码域）、裁定③（nop-report-pdf FontManager）、裁定④（nop-excel ExcelFormatHelper）、裁定⑤（nop-record RAF reader）、裁定⑥（nop-report-core Excel 导入包络）、裁定⑦（nop-converter 注册表）、裁定⑧（测试缝总表）
 
 本文是 plan 2527 全部 10 项成员修复的唯一设计裁决权威。每条裁定给出：决策、理由、被否决的备选、零触碰边界。行号以 live 基线 `9d90c6e070` 亲读值为锚，后续漂移以 live 为准。

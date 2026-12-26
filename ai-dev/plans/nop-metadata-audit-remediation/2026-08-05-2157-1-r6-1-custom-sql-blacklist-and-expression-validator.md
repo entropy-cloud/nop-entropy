@@ -5,7 +5,7 @@
 > Draft Review: R1 `ses_02d9759daffedwfCZ7icUUHprD`（1 Blocker：测试入口矛盾——已统一为 judge() 公开入口 + null conn + TableReference 先例；2 Major：SCRIPT 向量被 CREATE 掩盖——已改 SCRIPT TO 向量、INTO 裁定与断言耦合——已改断言对裁定中立 + TRANSACTION 独立向量；4 Minor 已修）；R2 `ses_02d8c03d5ffe7LVYf5B0kdv6dh`（1 Major：INTO 断言集合 {OUTFILE,DUMPFILE} 与 INTO 加入时首命中矛盾——已统一为 {INTO,OUTFILE,DUMPFILE} 集合中立断言；4 Minor 已修：judge 9 参完整形如先例/ref+entityType 具体值/测试文件包路径/负例行号）；R3 `ses_02d83dcb6ffeDMbyqaA4CmXUXs`（1 Major 残留：:92 断言集合未含 INTO——已改为 {INTO,OUTFILE,DUMPFILE} 并说明 scanBlacklist token 流顺序首命中机制；Minor :26 行号已同步）。R3 明确"完成该行修改后即可直接执行"——修改已按原样落地，consensus 达成。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR6（R6.1）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.1 行 + Follow-up Backlog P2-10/P2-13）、`ai-dev/audits/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.1 行 + Follow-up Backlog P2-10/P2-13）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
 > Related: 执行顺序 `{1}` of 3 — R6.2（`2026-08-05-2157-2`）、R6.3（`2026-08-05-2157-3`）为同批后继；三计划文件域互不重叠（R6.1：quality/field；R6.2：quality/dispatch + connection；R6.3：entity + model），可独立执行；Deps 门禁（R6.0 done）已解除
 
 ## Purpose
@@ -110,7 +110,7 @@ Exit Criteria:
 ### Phase 3 - 收口（arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Proof`
 

@@ -290,6 +290,6 @@
 - `ai-dev/analysis/nop-stream/05-window-comparison.md` — 窗口/时间对比，11 gap 条目
 - `ai-dev/analysis/nop-stream/06-cep-comparison.md` — CEP 对比，12 gap 条目
 - `ai-dev/analysis/nop-stream/07-distributed-comparison.md` — 分布式执行对比，20 gap 条目
-- `ai-dev/plans/303-nop-stream-flink-inspired-improvements.md` — 已关闭，部分缺口已解决
+- `ai-dev/archived/plans/2026-07/303-nop-stream-flink-inspired-improvements.md` — 已关闭，部分缺口已解决
 - `docs/plans/nop-stream-flink-comparison/2026-07-25-0900-1-checkpoint-lifecycle-fixes.md` — 已关闭，部分缺口已解决
 - `docs/backlog/nop-stream-flink-comparison-roadmap.md` — 路线图，本文产出作为 Items 9—13 输入

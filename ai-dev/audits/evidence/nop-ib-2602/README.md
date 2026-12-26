@@ -2,24 +2,24 @@
 
 > Status: converged（目标热点消除，见下表；2026-12-04 08:21 采集，服务重打包重启后）
 > 基线：`_tmp/nop-ib-jfr/idle-recording.jfr`（2026-12-04 06:56，修复前；负载 status/plan/check/test --force）
-> 复测：`post-fix.jfr`（负载 3×check + test -pl nop-ib）。**完整性披露（closure audit Minor-3）**：采集时 test 负载因同 worktree 另一会话的 nop-message-pulsar 冷态 test-jar 缺产物在 compile 阶段部分受阻（该缺口当日已由 plan-2602-fix-tests-classifier-classpath 修复），采样覆盖了完整的编译传播阶段，热点归因有效；复测数字为该负载下的相对比较，非端到端吞吐声明。
+> 复测：`_tmp/nop-ib-jfr/post-fix.jfr`（负载 3×check + test -pl nop-ib）。原始 JFR 录制文件体积约 30MB，不纳入版本控制；下表保留复测统计结论，命令中的采集输出统一指向 `_tmp/`。**完整性披露（closure audit Minor-3）**：采集时 test 负载因同 worktree 另一会话的 nop-message-pulsar 冷态 test-jar 缺产物在 compile 阶段部分受阻（该缺口当日已由 plan-2602-fix-tests-classifier-classpath 修复），采样覆盖了完整的编译传播阶段，热点归因有效；复测数字为该负载下的相对比较，非端到端吞吐声明。
 
 ## 可复现命令
 
 ```bash
 # 采集（重打包+重启后的服务进程，workload: check / test --force 各 3 次取中位）
 jcmd <servicePid> JFR.start name=ib-2602 duration=<N>s settings=profile \
-  filename=ai-dev/audits/evidence/nop-ib-2602/post-fix.jfr
+  filename=_tmp/nop-ib-jfr/post-fix.jfr
 ~/nop-ib/bin/ib-run --dir . check --paths nop-tools/nop-ib/src/main/java/io/nop/ib/service/ServiceCore.java
 ~/nop-ib/bin/ib-run --dir . test -pl nop-ib --force
 jcmd <servicePid> JFR.stop name=ib-2602
 
 # 热点统计（ExecutionSample 计数排序）
-jfr print --events ExecutionSample post-fix.jfr | grep "io.nop.ib" \
+jfr print --events ExecutionSample _tmp/nop-ib-jfr/post-fix.jfr | grep "io.nop.ib" \
   | sed 's/.*io\.nop\.ib/io.nop.ib/;s/(.*//' | sort | uniq -c | sort -rn | head -25
 
 # 分配归因
-jfr print --events jdk.ObjectAllocationSample post-fix.jfr > alloc.txt
+jfr print --events jdk.ObjectAllocationSample _tmp/nop-ib-jfr/post-fix.jfr > alloc.txt
 ```
 
 ## 基线（修复前）执行采样前 5（io.nop.ib 样本计数）

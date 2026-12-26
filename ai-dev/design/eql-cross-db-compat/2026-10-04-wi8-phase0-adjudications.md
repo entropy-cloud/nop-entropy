@@ -3,7 +3,7 @@
 **日期**：2026-10-04
 **范围**：纯裁定，不改产品代码（产品代码属 plan 27 Phase 1-3）
 **状态**：active
-**来源**：`ai-dev/plans/27-eql-wi8-null-safe-predicates.md` Phase 0；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI8 节 + 共同约束 1-4 + 门控矩阵 WI8 行 + Cross-Cutting + 关键约束与红线（v7.2）；plan 27 独立审查（3 Major + 5 Minor）修订项全部吸收
+**来源**：`ai-dev/archived/plans/2026-10/27-eql-wi8-null-safe-predicates.md` Phase 0；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI8 节 + 共同约束 1-4 + 门控矩阵 WI8 行 + Cross-Cutting + 关键约束与红线（v7.2）；plan 27 独立审查（3 Major + 5 Minor）修订项全部吸收
 **消费**：`ai-dev/design/eql-cross-db-compat/2026-10-04-wi4-phase0-adjudications.md` §二 2c（槽位与方言来源契约，本文 §四直接消费并按 plan 27 审查 Major-1 更正其 provisional 展开式）
 
 ---

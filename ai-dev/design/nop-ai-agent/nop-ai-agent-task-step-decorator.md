@@ -2,7 +2,7 @@
 
 > Status: implemented
 > Last Reviewed: 2026-06-18
-> Source: `ai-dev/plans/246-nop-ai-agent-task-step-decorator.md`
+> Source: `ai-dev/archived/plans/2026-06/246-nop-ai-agent-task-step-decorator.md`
 > Related: `nop-ai-agent-task-flow-integration.md`（plan 233 DAG 集成）、`nop-ai-agent-task-scheduler-daemon.md`（plan 236 daemon）、`nop-ai-agent-team-task-reclaim.md`（plan 240 reclaim）
 
 ## Purpose

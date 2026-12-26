@@ -1,7 +1,7 @@
 # nop-datav Audit Follow-up Backlog (P2)
 
 > Status: backlog（P2-only items，不发起独立 remediation plan）
-> Sources: `ai-dev/audits/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md`（multi，P2×10）、`ai-dev/audits/nop-datav/2026-08-10-1516-open-audit-nop-datav.md`（open，P2×7 + nits）、`ai-dev/audits/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md`（multi，P2×48，#18-65）、`ai-dev/audits/nop-datav/2026-08-15-1913-open-audit-nop-datav.md`（open，P2×4，#66-69）、`ai-dev/audits/nop-datav/2026-08-16-0719-open-audit-nop-datav.md`（open，P2×2 + 裁定项×1，#70-72）
+> Sources: `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md`（multi，P2×10）、`ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-open-audit-nop-datav.md`（open，P2×7 + nits）、`ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md`（multi，P2×48，#18-65）、`ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-open-audit-nop-datav.md`（open，P2×4，#66-69）、`ai-dev/archived/audits/2026-08/nop-datav/2026-08-16-0719-open-audit-nop-datav.md`（open，P2×2 + 裁定项×1，#70-72）
 > Rules: 每条标注 source audit 路径与 finding ID 以保持可追溯；P2 非降解项，但优先级低于 P0/P1（已进 plan）。
 > Resolved: #1 ✅ #2 ✅ #3 ✅ #4 ✅ #5 ✅ #6 ✅ #7 ✅ #8 ✅ #9 ✅ #10 ✅ #11 ✅ #12 ✅ #13 ✅ #14 ✅ #15 ✅ #16 ✅ #17 ✅（plan `ai-dev/plans/nop-datav/2026-08-14-0950-1-p2-audit-backlog-cleanup.md` 已 completed 2026-08-14）
 
@@ -9,7 +9,7 @@
 
 | # | Finding | Source | Note |
 |---|---------|--------|------|
-| 1 | ✅ Dim14-03 — `AlertEvaluator` 持久化 TRIGGERED+lastNotifiedTime 在 `sendAlertNotification` 之前；SMTP 失败时告警被记为「已通知无错」且无通知发出（drift vs design §269-273） | `ai-dev/audits/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` §Dim14-03 | **已修复** plan `2026-08-14-0937-2` Phase 1：通知成功后再设 lastNotifiedTime；失败留 lastNotifiedTime=null 立即重试 |
+| 1 | ✅ Dim14-03 — `AlertEvaluator` 持久化 TRIGGERED+lastNotifiedTime 在 `sendAlertNotification` 之前；SMTP 失败时告警被记为「已通知无错」且无通知发出（drift vs design §269-273） | `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` §Dim14-03 | **已修复** plan `2026-08-14-0937-2` Phase 1：通知成功后再设 lastNotifiedTime；失败留 lastNotifiedTime=null 立即重试 |
 | 2 | ✅ Dim14-04 — 调度器 `catch (Throwable)` 含 OOM/Error，违背 design §3/§9「基础设施错误应传播」 | `…multi-audit…` §Dim14-04 | **已修复** plan `2026-08-14-0937-2` Phase 2：`catch (Exception)` 让 `Error` 传播 |
 | 3 | ✅ Dim09-02 — `AlertThresholdComparator`/`AlertAggregator` 配置错误用裸 `IllegalArgumentException` 到达公共 `evaluateAlertNow` | `…multi-audit…` §Dim09-02 | **已修复** plan `2026-08-14-0937-2` Phase 3：换 `NopException(ERR_DATAV_ALERT_VALUE_REQUIRED/UNSUPPORTED_OPERATOR/UNSUPPORTED_AGGREGATION)` |
 | 4 | ✅ Dim09-03 — `createExportTask` 空 sourceType/sourceId 用 `ERR_DATAV_EXPORT_TASK_NOT_FOUND` + ARG mismatch | `…multi-audit…` §Dim09-03 | **已修复** plan `2026-08-14-0950-1` Phase 2：定义 `ERR_DATAV_EXPORT_MISSING_SOURCE`；空源检查前移到 `validateFormat` 之前 |
@@ -24,7 +24,7 @@
 
 | # | Finding | Source | Note |
 |---|---------|--------|------|
-| 11 | ✅ AR-1 — `nop-datav-core` 孤儿模块（261 行生成常量），service 层手写重复状态常量，single-source-of-truth 已侵蚀 | `ai-dev/audits/nop-datav/2026-08-10-1516-open-audit-nop-datav.md` §AR-1 | **已修复** plan `2026-08-14-0950-1` Phase 3：裁定删除目录（codegen 产出无消费者） |
+| 11 | ✅ AR-1 — `nop-datav-core` 孤儿模块（261 行生成常量），service 层手写重复状态常量，single-source-of-truth 已侵蚀 | `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-open-audit-nop-datav.md` §AR-1 | **已修复** plan `2026-08-14-0950-1` Phase 3：裁定删除目录（codegen 产出无消费者） |
 | 12 | ✅ AR-2 — `nop-datav-chart` 空壳模块 + 绕过 nop-bom 的硬编码 `poi:5.4.0` | `…open-audit…` §AR-2 | **已修复** plan `2026-08-14-0950-1` Phase 3：从 `<modules>` 删除 + 删目录 |
 | 13 | ✅ AR-3 — `DatavGenerateScreenExecutor.isUniqueConstraintViolation` 子串过宽（`constraint`/`uk_`），把任意约束错误误报为重名 | `…open-audit…` §AR-3 | **已修复** plan `2026-08-14-0937-3` Phase 3：收窄为仅 `unique`/`duplicate`，移除 `constraint`/`uk_`（三方言 UK 仍正确命中） |
 | 14 | ✅ AR-4 — `DatavQueryDatasetExecutor` 复用 `ERR_DATAV_QUERY_FAILED` 但 param `panelId` 误填 datasetSid（ChatBI 无 panel） | `…open-audit…` §AR-4 | **已修复** plan `2026-08-14-0937-3` Phase 2：新增 `ERR_DATAV_CHATBI_DATASET_QUERY_FAILED`（ARG_DATASET_SID + ARG_REASON），保留 `.cause(e)` |
@@ -38,7 +38,7 @@
 - ✅ `ChatBiToolCallingLoop.QUERY_HANDLER`（`:203-204`）`parseNonStrict` 同三元里调两次 — 解析一次入局部。来源：同上。**已修复** plan `2026-08-14-0950-1` Phase 2：提取 `parsedObj` 局部变量。
 - `nop-datav-api` 空模块（`gen-crud-api.xgen` 全注释）— 作为 `nop-datav-dao` 占位依赖合法；若永久弃用 CRUD-API 生成可删依赖。来源：同上。
 
-## From `ai-dev/audits/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md`（2026-08-15 批次，P2×48）
+## From `ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md`（2026-08-15 批次，P2×48）
 
 > P0/P1 已入 remediation plans `ai-dev/plans/nop-datav/2026-08-15-2146-1-panel-subentity-auth-rbac-closure.md`（P0-01/02、P1-01/02/03/10，**已 completed 2026-08-16**）、`2026-08-15-2146-2-transaction-boundary-async-resource-bounds.md`（P1-04/05/06 对应项，**已 completed 2026-08-16**）、`2026-08-15-2146-3-ddl-integrity-cascade-hygiene.md`（P0-03、P1-07/08/09/11/12，**已 completed 2026-08-16**）。以下为 P2 backlog。
 
@@ -46,7 +46,7 @@
 
 | # | Finding | Source | Note |
 |---|---------|--------|------|
-| 18 | P2-01 — nop-datav-core 孤儿目录（271 行 dict 常量，无 pom、不在 `<modules>`、零引用，codegen 每次构建再生；根因 `model/nop-datav.orm.xml:6` `ext:useCoreModule="true"`） | `ai-dev/audits/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md` §P2-01 | 改 `false` 删目录或补 pom 接线（对照 nop-job-core 先例） |
+| 18 | P2-01 — nop-datav-core 孤儿目录（271 行 dict 常量，无 pom、不在 `<modules>`、零引用，codegen 每次构建再生；根因 `model/nop-datav.orm.xml:6` `ext:useCoreModule="true"`） | `ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md` §P2-01 | 改 `false` 删目录或补 pom 接线（对照 nop-job-core 先例） |
 | 19 | P2-02 — dao 对空 api 模块的 compile 依赖空转（`nop-datav-dao/pom.xml:26-29`） | 同上 §P2-02 | 移除依赖或加说明 |
 | 20 | P2-03 — 11 个手写 DTO 与 17 个 I*Biz 混放 dao 的 `io.nop.datav.biz` 包 | 同上 §P2-03 | 排期迁 `dao.dto` |
 | 21 | P2-04 — dict 值常量四份平行定义（`NopDatavDashboardBizModel.java:85-91` 等） | 同上 §P2-04 | 以 NopDatavReportTaskStatus 模式收敛单一来源 |
@@ -130,23 +130,23 @@
 | 64 | P2-47 — permission-sharing-design.md 测试配置路径漂移（/nop/datav/auth/* vs 实际 /test/datav/auth/*；`:267-269`） | 同上 §P2-47 | |
 | 65 | P2-48 — 设计目录 README 状态表全量 stale（7 份文档全标 stub，实际全 final；`ai-dev/design/nop-datav/README.md:5-13`） | 同上 §P2-48 | |
 
-## From `ai-dev/audits/nop-datav/2026-08-15-1913-open-audit-nop-datav.md`（2026-08-15 批次，P2×4）
+## From `ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-open-audit-nop-datav.md`（2026-08-15 批次，P2×4）
 
 > AR-1（P0）/AR-2/AR-3（P1）已入 plan `2026-08-15-2146-2-transaction-boundary-async-resource-bounds.md`（**已 completed 2026-08-16**）。以下为 P2 backlog。
 
 | # | Finding | Source | Note |
 |---|---------|--------|------|
-| 66 | AR-4 — ChatBiSessionManager.nextSeq 每轮全量加载会话全部消息（含 CLOB）只求 max(seq)+1（`chatbi/ChatBiSessionManager.java:253-259`） | `ai-dev/audits/nop-datav/2026-08-15-1913-open-audit-nop-datav.md` §AR-4 | 改 `setLimit(1)+findFirstByQuery`（同文件 findLatestSnapshot 先例） |
+| 66 | AR-4 — ChatBiSessionManager.nextSeq 每轮全量加载会话全部消息（含 CLOB）只求 max(seq)+1（`chatbi/ChatBiSessionManager.java:253-259`） | `ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-open-audit-nop-datav.md` §AR-4 | 改 `setLimit(1)+findFirstByQuery`（同文件 findLatestSnapshot 先例） |
 | 67 | AR-5 — 多轮 chatToQuery @BizQuery 三段写库无事务原子性 + 写路径逃过 mutation 审计（`NopDatavChatBiBizModel.java:110-142`、`ChatBiSessionManager.java:137-159`） | 同上 §AR-5 | appendTurn 包单事务 + 审计 pattern 评估 |
 | 68 | AR-6 — 审计 mutation pattern 覆盖不对称：Screen/ChatBI 生成/ReportTask/AlertRule/ExportTask 全缺位（`nop-datav-app/application.yaml:25-26`） | 同上 §AR-6 | 补 `NopDatavScreen__*` 等 pattern |
 | 69 | AR-7 — DashboardPanelQueryCache 缓存键无用户维度：当前正确，但与 plan 1 P1-03 修复形成定时耦合（`query/DashboardPanelQueryCache.java:57-61`） | 同上 §AR-7 | **已作为 plan 1 Phase 4 Exit Criteria 的强制裁定项登记**；键前提 javadoc 锚点仍待补 |
 
-## From `ai-dev/audits/nop-datav/2026-08-16-0719-open-audit-nop-datav.md`（2026-08-16 批次，P2×2 + 裁定项×1）
+## From `ai-dev/archived/audits/2026-08/nop-datav/2026-08-16-0719-open-audit-nop-datav.md`（2026-08-16 批次，P2×2 + 裁定项×1）
 
 > AR-1（P0）已入 plan `ai-dev/plans/nop-datav/2026-08-16-2137-1-chatbi-generate-dataset-visibility-closure.md`。以下为 P2 backlog 与独立裁定项。
 
 | # | Finding | Source | Note |
 |---|---------|--------|------|
-| 70 | AR-2 — `setScreenThumbnail` 生产路径（事务装饰器 ambient session）返回 session 缓存 stale 实体，javadoc「返回最新主表行」不成立；测试直调 bean 无 ambient session 故全绿（`entity/NopDatavScreenBizModel.java:287-305`） | `ai-dev/audits/nop-datav/2026-08-16-0719-open-audit-nop-datav.md` §AR-2 | detached 副本或 JDBC 更新后同步 setter（镜像 `toSanitizedView` 先例）+ graphQLEngine mutation 路径回归 |
+| 70 | AR-2 — `setScreenThumbnail` 生产路径（事务装饰器 ambient session）返回 session 缓存 stale 实体，javadoc「返回最新主表行」不成立；测试直调 bean 无 ambient session 故全绿（`entity/NopDatavScreenBizModel.java:287-305`） | `ai-dev/archived/audits/2026-08/nop-datav/2026-08-16-0719-open-audit-nop-datav.md` §AR-2 | detached 副本或 JDBC 更新后同步 setter（镜像 `toSanitizedView` 先例）+ graphQLEngine mutation 路径回归 |
 | 71 | AR-3 — 生成路径补偿清单登记依赖 handler 端 JSON 解析成功：executor 已落库但回执解析失败时 id 不进清单，循环失败补偿漏删（幽灵草稿 + dashboardName UK 冲突）；解析失败仅 DEBUG 双层吞（`entity/NopDatavChatBiBizModel.java:423-447,500-524`） | 同上 §AR-3 | 补偿登记与结果提取解耦（executor 成功落库后直接写清单，如经 context 传递 sink）或显式记入 ai-design §11 契约已知例外；至少 WARN |
 | 72 | AR-1 建议 4（待裁定）— 快照序列化 `datasetRefs[].refDatasetId` 明文携带数据集 sid：登录用户经 `getPublishedDashboard`、匿名经 `getSharedDashboard` 可读他人看板所用数据集 sid 清单（`NopDatavDashboardBizModel.java:893-894`） | 同上 §AR-1 建议 4 | 审计明示「独立裁定，不与本修复绑定」；评估分享面 sid 暴露是否需要收敛（sid 为人类可读业务键，可枚举猜测） |

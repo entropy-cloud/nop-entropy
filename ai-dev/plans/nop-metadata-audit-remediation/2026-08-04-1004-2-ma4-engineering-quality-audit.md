@@ -17,7 +17,7 @@
 经 2026-08-04 live repo 核对（引用均与 roadmap 一致，已二次确认文件与计数）：
 
 - roadmap MA4 七行（4.1-4.7）状态为 `todo`；M0/MA1/MA2 已 completed
-- 对照源：`ai-dev/audits/arm-unclosed-findings-nop-metadata.md`（M0.3 清单，轮次限定 ID 为权威）+ `arm-index-nop-metadata.md`
+- 对照源：`ai-dev/archived/audits/2026-08/arm-unclosed-findings-nop-metadata.md`（M0.3 清单，轮次限定 ID 为权威）+ `arm-index-nop-metadata.md`
 - 错误码面（live）：service 下 **11 个 `*Errors.java`**（NopMetadataErrors / AggregationErrors / ModuleErrors / SqlErrors / QualityErrors / MiscErrors / ReconErrors / JoinErrors / DataSourceErrors / FieldErrors / LineageErrors，11 个互不相同的文件）；`nop.err.metadata.*` 前缀集中化已由历史修复完成（08-04 日志）；`2026-07-23-0714#维度09-07` hyphen 分隔符为 watch-only 有意裁定（NopMetadataErrors.java:22），MA4.1 复核
 - 静默吞异常（live 复核 2026-08-04，**清单以 live 为准，计划不预设计数**）：M0.3 登记 `2026-07-23-0714#维度09-02/09-03/09-06` 家族经 live 核查——**候选清单（行号需执行时核对）**：MetaQualityRuleExecutor:599,606（实际 catch 行 600/607）与 :714（`NumberFormatException → return null` 无日志，第 3 处静默）、NopMetaTagLabelBizModel.getWfNameFromMeta（catch→return null）；MetaTableProfiler:485 为 `catch (SQLException ignore) { LOG.trace }`（半静默，有 trace 日志）；MetaDataSourceConnectionProcessor 实际 catch 在 **314**（isInternalHost 内 NumberFormatException ignored）；CheckpointActionDispatcher ~325（实际 325）；**`AggregationContext.safeProductName` 不存在**（真实 `safeProductName` 在 AggregationHelper.java:447（有 LOG.error）、NopMetaQualityRuleBizModel.java:400（有 LOG.warn）、NopMetaProfilingRuleBizModel.java:197（有 LOG.warn）——均有日志，非静默吞异常）；07-23 09-02/09-03 原为 bare NopException finding（非吞异常），M0.3 并入吞异常家族系归并口径——MA4.1 复核时逐条以 live 为准判定，不得照抄清单计数
 - **错误码前缀迁移状态（live）**：`nop.err.metadata.*` 集中化已由历史修复完成（08-04 日志）；NopMetadataException 4 构造器（String/ErrorCode 等）已存在（07-23 09-01 已修复）
@@ -78,7 +78,7 @@ Targets: `nop-metadata/*/src/main/java/**/*Errors.java` + 全模块 throw/catch 
 - [x] **前置阅读**：完整阅读 `deep-audit-prompts.md` 维度 09 正文 + `docs-for-ai/02-core-guides/error-handling.md`（两档策略）
 - [x] 执行维度 09 审计（错误处理与错误码）：11 个 `*Errors.java` 两档策略遵循、String/ErrorCode 构造器、ARG_* 参数常量、`nop.err.metadata.*` 命名（含 hyphen 分隔符 09-07 复核）、.param() 上下文、异常链保留、**吞异常候选清单逐条以 live 复核为准**（MetaQualityRuleExecutor:599,606 实际 catch 行 600/607 + :714 NumberFormatException→return null、NopMetaTagLabelBizModel.getWfNameFromMeta 为静默；MetaTableProfiler:485 有 LOG.trace 半静默；MetaDataSourceConnectionProcessor:314 行号核对；`AggregationContext.safeProductName` 不存在——safeProductName 在 AggregationHelper:447/NopMetaQualityRuleBizModel:400/NopMetaProfilingRuleBizModel:197 均有日志；07-23 09-02/03 bare-NopException 归并口径单独点名核对）、日志规范（SLF4J/System.out）、中文消息
 - [x] 历史对照：以 M0.3 未闭包清单中维度 09 相关条目逐一核对（07-23 维度 09 全部（09-01 已修复 / 09-02/03/04 bare-NopException / 09-06 / 09-07）+ 07-21 维度 09 家族 + 07-19 维度 09 条目）；**每条以 live 现状为准判定终态，不得照抄清单计数**
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1234-arm-MA4.1-nop-metadata-error-handling.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1234-arm-MA4.1-nop-metadata-error-handling.md`
 
 Exit Criteria:
 
@@ -100,7 +100,7 @@ Targets: 全模块 main Java（`nop-metadata/*/src/main/java/`）
 - [x] 执行维度 15 审计（类型安全与泛型）：raw type 扫描、@SuppressWarnings("unchecked") 计数复核（**基线为 live 计数 157 处 / 98 文件**，07-19 记录"50+"已过时；15-03 ≤25 目标外剩余裁定维持或更新）、I*Biz<T> 泛型精度、instanceof+cast、Object 参数/返回值收窄、DTO 类型定义（07-004 动态行 Map 复核，MR2 归属确认）、**泛型擦除是否导致运行时问题（维度 15 步骤 7）**
 - [x] 运行 `rg -l "@SuppressWarnings" nop-metadata -g "*.java" -g "!**/target/**" | wc -l` 与 `rg -o "@SuppressWarnings\(\"unchecked\"\)" nop-metadata -g "*.java" -g "!**/target/**" | wc -l` 获取文件数/出现次数双口径基线（**用 rg（ripgrep）避免 macOS BSD grep 不支持 `--include` 的问题；口径：文件数 vs 出现次数分别记录，报告注明**）
 - [x] 历史对照：以 M0.3 未闭包清单中维度 15 相关条目逐一核对（15-03 及 07-23 维度 15 条目）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1347-arm-MA4.2-nop-metadata-typesafety.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1347-arm-MA4.2-nop-metadata-typesafety.md`
 
 Exit Criteria:
 
@@ -120,7 +120,7 @@ Targets: `nop-metadata/nop-metadata-service/src/test/`（query/aggregation/linea
 - [x] 执行维度 16 审计（测试覆盖与质量）：核心执行域（query/aggregation/lineage/sqlview，域划分判定规则见 Scope）测试文件逐份评估（边界条件、错误路径、AutoTest 快照一致性、保护力弱的位置）
 - [x] 复核 `2026-07-23-0714#维度16-01`（AutoTest 覆盖偏低 5/97）：live 核对 `_cases/` 5 个 AutoTest 类与 94 测试文件口径，给出复核结论（维持 open 则归 MR2 增量）
 - [x] 记录测试计数口径（88 Test 前缀 / 94 service test / 97 全模块三口径、@BizModel 40 real（grep 命中 41 含 1 javadoc 假阳性）/42 含测试、@NopTest 50）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1355-arm-MA4.3-nop-metadata-test-coverage-core.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1355-arm-MA4.3-nop-metadata-test-coverage-core.md`
 
 Exit Criteria:
 
@@ -140,7 +140,7 @@ Targets: `nop-metadata/nop-metadata-service/src/test/`（import/datasource/quali
 - [x] 执行维度 16 审计（测试覆盖与质量）：其余域（import/datasource/quality/reconciliation/semantic/search/contract/event，域划分判定规则见 Scope）测试文件逐份评估（边界条件、错误路径、AutoTest 快照、保护力弱的位置）
 - [x] 复核 `2026-07-21-2039#维度16-01`（19/40 BizModel 零测试，剩余 14 个 CRUD-only）：live 核对零测试 BizModel 清单，给出复核结论（维持 watch-only 或升级）
 - [x] 复核 `2026-07-23-0714#维度16-04`（judgeByRuleId/activateContract/deprecateContract/retireContract 方法无测试）：**预期结论 = 已闭包**——judgeByRuleId 已有测试（TestNopMetaQualityRuleBizModel:295-300）、activateContract/deprecateContract/retireContract 已被 plan-2026-07-20-2000-2 移除（MA2.3 已记 07-008 fixed，live 全仓无这三方法）；live 核对确认后记 closed（M0.3 原属 MA4.6 按域规则 override 归本 Phase 存在性核对，测试质量复核归 Phase 7）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1355-arm-MA4.4-nop-metadata-test-coverage-rest.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1355-arm-MA4.4-nop-metadata-test-coverage-rest.md`
 
 Exit Criteria:
 
@@ -160,7 +160,7 @@ Targets: 全模块 main + test Java
 - [x] 执行维度 17 审计（代码风格与规范）：命名规范（类/方法/常量/接口 I 前缀/包名）、import 分组（io.nop.* → jakarta.* → third-party → java.*）、行宽缩进（4 空格 80-120）、过度注释（AI 风格模板化 javadoc）、System.out/System.err、未使用 import、**版权头残余（roadmap 4.5 明确项）**
 - [x] 复核 `2026-07-19-1118#维度02-01` 残余（`*Service` 命名违规 2 处：NopMetaSearchService / QualityAlertWorkflowService）：live 核对，确认 MR2 命名批量修复归属
 - [x] 运行 `rg -n "System\.(out|err)" nop-metadata -g "*.java" -g "!**/target/**" | wc -l` 获取输出语句基线（**用 rg（ripgrep）避免 macOS BSD grep 不支持 `--include` 的问题**）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1405-arm-MA4.5-nop-metadata-style.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1405-arm-MA4.5-nop-metadata-style.md`
 
 Exit Criteria:
 
@@ -179,7 +179,7 @@ Targets: `nop-metadata/nop-metadata-service/src/test/`（query/aggregation/linea
 - [x] **前置阅读**：完整阅读 `ai-dev/skills/unit-test-antipatterns.md`（P-1..P-8 反模式清单 + 优先级排序为审计基线）
 - [x] 执行维度 21 审计（单元测试有效性）：核心执行域测试逐方法按 P-1..P-8 扫描；对命中反模式用"核心逻辑改成错误实现后测试是否仍通过"验证保护力
 - [x] 复核 `2026-07-23-0714#维度16-03`（重复 CRUD 反模式，核心域部分）：live 核对
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1415-arm-MA4.6-nop-metadata-test-effectiveness-core.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1415-arm-MA4.6-nop-metadata-test-effectiveness-core.md`
 
 Exit Criteria:
 
@@ -199,7 +199,7 @@ Targets: `nop-metadata/nop-metadata-service/src/test/`（其余域）+ `ai-dev/s
 - [x] 执行维度 21 审计（单元测试有效性）：其余域（域划分判定规则见 Scope）测试逐方法按 P-1..P-8 扫描（含 16-03 家族其余部分、零测试 BizModel 有效性复核衔接）
 - [x] 复核 `2026-07-23-0714#维度16-09`（TestNopMetaQualityRuleBizModel Thread.sleep(1100ms)）：live 核对——**预期复核结果为"已修复/已不存在"（live 实测 service 测试零 Thread.sleep，TestNopMetaTableBizModel:205 注释明确"不依赖 sleep"），记录为修复到位性确认而非新发现**
 - [x] 复核 `2026-07-23-0714#维度16-04` 测试质量部分（judgeByRuleId 测试的捕获能力按 P-1..P-8 评估；存在性结论见 Phase 4）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1415-arm-MA4.7-nop-metadata-test-effectiveness-rest.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1415-arm-MA4.7-nop-metadata-test-effectiveness-rest.md`
 
 Exit Criteria:
 

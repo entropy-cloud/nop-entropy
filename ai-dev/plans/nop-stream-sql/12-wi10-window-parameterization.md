@@ -102,7 +102,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：核验参数化全序、D9 端到端全量终值（清空点推迟条件化）、D10-D12 fail-fast、既有钉子与 2PC/invariants 回归、owner doc；证据落 ai-dev/audits/nop-stream-sql/wi10-closure-audit.md 与 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：核验参数化全序、D9 端到端全量终值（清空点推迟条件化）、D10-D12 fail-fast、既有钉子与 2PC/invariants 回归、owner doc；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi10-closure-audit.md 与 plan Closure 段
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-stream/nop-stream-flow --severity high` 与 `--module nop-stream/nop-stream-runtime --severity high` 均退出码 0
 - [x] audit 通过后 roadmap WI10 `todo` → `done`（括注单层非嵌套、内容无任何圆括号字符）+ D9-D12 四行放行/保持落地注记；解析器核对 31 + 7（于仓库根执行）
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
@@ -150,7 +150,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session；三轮 FAIL→FAIL→PASS）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi10-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi10-closure-audit.md
 - Evidence:
   - 参数化 duration 声明 + 解析全序 + 冲突 fail-fast：TestStreamCheckpointAndWindowContract 15/15 绿
   - D9 端到端：TestE2EWindowAllowedLatenessFullAggregate 绿

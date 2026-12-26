@@ -3,7 +3,7 @@
 > Status: partially resolved（遗留项 1/2/4 已处理，见各项标注；3/5 维持待定）
 > Date: 2026-10-05
 > Source: `ai-dev/analysis/2026-10/2026-10-05-orm-query-optimizer-landscape-vs-nop-orm.md` 及三轮计划审计的核实结论
-> 已落地部分: 见 `ai-dev/plans/39-orm-cache-contract-remediation.md`
+> 已落地部分: 见 `ai-dev/archived/plans/2026-10/39-orm-cache-contract-remediation.md`
 
 ## 已核实并修复（2026-10-05，plan 39）
 

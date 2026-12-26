@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-10
-> Source: `ai-dev/audits/2026-10/2026-10-19-1410-deep-audit-nop-ai-core-nop-ai-agent-concurrency/`（独立立案 10 条）+ fresh-session 取证（2026-11-10：10/10 原样）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-19-1410-deep-audit-nop-ai-core-nop-ai-agent-concurrency`（独立立案 10 条）+ fresh-session 取证（2026-11-10：10/10 原样）
 
 ## 一、设计结论（十条裁定 A-J）
 

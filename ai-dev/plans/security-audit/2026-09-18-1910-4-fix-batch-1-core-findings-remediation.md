@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-09-18
 > Mission: security-audit
 > Work Item: 10. 修复批次1 — item 1 核心框架审计发现修复（roadmap Phase 3 动态项）
-> Source: `ai-dev/audits/security-audit/2026-09-18-core-audit-CORE-01.md` .. `CORE-05.md`
+> Source: `ai-dev/archived/audits/2026-10/security-audit/2026-09-18-core-audit-CORE-01.md` .. `CORE-05.md`
 > (adjudicated findings), `ai-dev/backlog/security-audit-roadmap.md`
 > Related: `ai-dev/plans/security-audit/2026-09-17-0831-1-core-framework-security-controls-audit.md`
 > (completed audit plan), `ai-dev/plans/344-check-audit-p1-p2-p3-remediation.md` (P2-9 precedent)
@@ -31,7 +31,7 @@ their findings will produce later fix batches.
 Verified against live repo on 2026-09-18 (branch audit/security, HEAD 54a6393a05):
 
 - Item-1 audit is closed (`done`); five reports exist under
-  `ai-dev/audits/security-audit/`; findings adjudicated with owner = item 9
+  `ai-dev/archived/audits/2026-10/security-audit`; findings adjudicated with owner = item 9
   consolidation. This batch consumes the `remediation-target` subset now under
   user authorization.
 - F-C3-1 anchors (MEDIUM): `AESTextCipher.java:82` `encKey` defaults from

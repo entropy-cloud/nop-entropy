@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-05
 > Draft Review: 2 轮独立子 agent 对抗性审查 consensus——R1 `ses_02e7846f4ffe2K257F6K4QIvJM`（1 Blocker：testOctalDottedIpv4Blocked 与严格十进制语义矛盾，已处置；3 Major：127.1 已被 fast path 拦截/2130706433 已有测试的基线修正、JDK textToNumericFormatV4 规格欠定义、172.16 族 over-blocking 移除未声明——全部修复）；R2 `ses_02e6f00f9ffek8ncFi0NCu5BbZ`（0 Blocker，1 Major：非 IP 字面量命中内网前缀的 fail-closed 裁定——已按建议方向修复并补测试向量；3 Minor 文本修正）。全部 Blocker/Major 清零，裁定可执行。
-> Source: `ai-dev/audits/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（[P1-01][P1-02]）、`ai-dev/audits/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（[AR-01][AR-02]）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（[P1-01][P1-02]）、`ai-dev/archived/audits/2026-08/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（[AR-01][AR-02]）
 > Related: 执行顺序 `{1}` of 3 — 本计划为最高优先级（2 处实测可绕过的 SSRF）；与 `{2}`、`{3}` 无代码面冲突（不同文件域），可并行但按安全优先级先行
 > Mission: nop-metadata-audit-remediation
 
@@ -132,7 +132,7 @@ Exit Criteria:
 ### Phase 4 - 收口（arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Proof`
 

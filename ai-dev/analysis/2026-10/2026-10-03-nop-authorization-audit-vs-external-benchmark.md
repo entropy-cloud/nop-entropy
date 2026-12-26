@@ -68,7 +68,7 @@
 - 克隆范围是整行：`objMeta.getFieldSelection("copyForNew")` 在未声明 `<selection id="copyForNew">` 时返回 `null`（`IObjMeta.java:109-111`），走 `entity.cloneInstance()` 整行克隆；codegen 模板只生成 `pageSelection/listSelection/formSelection`，**默认即整行克隆**
 - **净效果**：任意已认证用户传 `data.id = 他人行 ID` → 读到他人整行深拷贝，落成自己名下
 
-**为何是新发现**：既有审计/roadmap 中所有 `copyForNew` 提及均为**写侧**收口（`nop-credential` 禁 `copyForNew` 绕过密文行拦截，见 `ai-dev/audits/2026-08/2026-08-17-0518-deep-audit-nop-credential/D4-ownership-authz-bypass.md:36`），**无人指出读侧归属缺口**。文档 `auth-and-permissions.md` 亦未提及。
+**为何是新发现**：既有审计/roadmap 中所有 `copyForNew` 提及均为**写侧**收口（`nop-credential` 禁 `copyForNew` 绕过密文行拦截，见 `ai-dev/archived/audits/2026-08/2026-08/2026-08-17-0518-deep-audit-nop-credential/D4-ownership-authz-bypass.md:36`），**无人指出读侧归属缺口**。文档 `auth-and-permissions.md` 亦未提及。
 
 ## A4. 内部缺陷：`deleteEntity` 缺 `checkDataAuth`（注释与代码不符）
 
@@ -328,7 +328,7 @@ count / group by / exists / join / propJoin / 批量 update / findFirstByExample
 | # | 主张 | 位置 |
 |---|---|---|
 | T1 | WebSocket 路径租户既不来自 header 也不来自认证用户（`bindUserFromContext` 不传播 `tenantId`），配了 `nop.default-tenant-id` 时全部 WS 订阅退化到默认租户 | `JsonRpcWebSocketHandler.java:315-320` |
-| T2 | `EntityPersisterImpl.java:447` 在 `currentTenant==null` 时跳过跨租户校验（与同文件 `:443` 及 `OrmEntityIdGenerator:108` 策略不一致） | ⚠️ 已在 `ai-dev/audits/security-audit/2026-09-18-core-audit-CORE-05.md:67` 记为 watch-only residual |
+| T2 | `EntityPersisterImpl.java:447` 在 `currentTenant==null` 时跳过跨租户校验（与同文件 `:443` 及 `OrmEntityIdGenerator:108` 策略不一致） | ⚠️ 已在 `ai-dev/archived/audits/2026-10/security-audit/2026-09-18-core-audit-CORE-05.md:67` 记为 watch-only residual |
 | T3 | `tenant-model.md:146` 把 `TenantCachedQueryPlan` 描述为「EQL 查询计划按租户缓存」——实为死代码（`setTenantModel` 无调用方）且服务 dyn 动态模型场景，与行级租户过滤无关 | |
 
 ---
@@ -341,7 +341,7 @@ count / group by / exists / join / propJoin / 批量 update / findFirstByExample
 |---|---|---|
 | REST 路由零归属校验 | `/r/*`、`/graphql`、`/p/*`、`/jsonrpc` 三层权限齐备，`CrudBizModel` 28/30 入口有覆盖 | **不成立** |
 | shell 参数零校验 | `/f/*` 有明确标注的纵深防御；`fileId` 是 DB 主键 | **不成立** |
-| — | `SearchEngineBizModel.checkAllowAccess` 空实现 + `indexDir` 接受任意服务器路径 | **成立，但既有审计已记录**（`ai-dev/audits/check/nop-search.md:141`，P1，2018-09 审计） |
+| — | `SearchEngineBizModel.checkAllowAccess` 空实现 + `indexDir` 接受任意服务器路径 | **成立，但既有审计已记录**（`ai-dev/archived/audits/2026-08/check/nop-search.md:141`，P1，2018-09 审计） |
 | — | `copyForNew` 源记录零数据权限校验 | **成立，新发现** |
 | — | `enable-data-auth` 默认 false 且文档零提及 | **成立，新发现（文档 bug）** |
 | — | EQL `UPDATE`/`DELETE` 不注入租户条件 | **成立，新发现（严重）** |
@@ -405,10 +405,10 @@ count / group by / exists / join / propJoin / 批量 update / findFirstByExample
 
 ### 既有审计/记录（去重依据）
 
-- `ai-dev/audits/check/nop-search.md:141`（P1，SearchEngineBizModel）
-- `ai-dev/audits/check/nop-orm-eql.md`、`ai-dev/audits/check2/nop-orm-eql.md`（visitSqlUpdate/Delete 的其他缺陷，不含租户）
-- `ai-dev/audits/security-audit/2026-09-18-core-audit-CORE-05.md:67`（`EntityPersisterImpl:447` watch-only residual）
-- `ai-dev/audits/2026-08/2026-08-17-0518-deep-audit-nop-credential/D4-ownership-authz-bypass.md:36`（copyForNew 写侧收口）
+- `ai-dev/archived/audits/2026-08/check/nop-search.md:141`（P1，SearchEngineBizModel）
+- `ai-dev/archived/audits/2026-08/check/nop-orm-eql.md`、`ai-dev/archived/audits/2026-09/check2/nop-orm-eql.md`（visitSqlUpdate/Delete 的其他缺陷，不含租户）
+- `ai-dev/archived/audits/2026-10/security-audit/2026-09-18-core-audit-CORE-05.md:67`（`EntityPersisterImpl:447` watch-only residual）
+- `ai-dev/archived/audits/2026-08/2026-08/2026-08-17-0518-deep-audit-nop-credential/D4-ownership-authz-bypass.md:36`（copyForNew 写侧收口）
 - `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md:187`（`enable-data-auth` 默认 false 已知项）
 - `ai-dev/logs/2026/06-22.md:1-12`（tenant-model.md 全局开关补记，判定为本次回归的源头）
 - `ai-dev/lessons/14-conditional-activation-bypass.md`

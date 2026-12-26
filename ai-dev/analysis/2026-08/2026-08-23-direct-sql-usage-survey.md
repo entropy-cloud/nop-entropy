@@ -136,7 +136,7 @@ g4 根因（用户质询"查看 EQL 的 g4"）：`BaseRule.g4:164-172` 的 `sqlE
 - 被否决的方案：
   - "把第二节全部改写成 EQL"——否决。EQL 与原生 SQL 同为单语句时原子性等价，但 (i) mfa/credential 家族的裁定契约以"绕过 ORM 会话 + REQUIRES_NEW + Redis 语义对齐"写下，重写安全关键路径收益仅是去物理列名耦合，风险不成比例；(ii) `COALESCE` 自增、`VERSION` 不触碰等语义在 EQL update SET 表达式支持上无既有测试背书，属为新语法冒险。
   - "用 `dao.tryUpdateWithVersion` 统一替换条件更新"——否决。它是读-改-写乐观锁语义，无法表达自引用自增与 WHERE 条件 CAS，替换即引入竞态窗口。
-- 后续工作：`ai-dev/plans/2255-direct-sql-reduction.md`（F-1/F-2 修正 + owner doc 增补"直接 SQL 使用边界"规则）。
+- 后续工作：`ai-dev/archived/plans/2026-08/2255-direct-sql-reduction.md`（F-1/F-2 修正 + owner doc 增补"直接 SQL 使用边界"规则）。
 - owner-doc 同步裁定：`docs-for-ai/02-core-guides/model-first-development.md` 缺少"何时允许直接 SQL"的规则，本次调研的高频判定标准应沉淀进去（随 plan 2255 落地）。
 
 ## Open Questions

@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-08-06
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR8（R8.1 质量执行/评分正确性组）
-> Source: `ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-11~15）、`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段 R8.1 行 + R8.0 裁决记录）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-11~15）、`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段 R8.1 行 + R8.0 裁决记录）
 > Related: 执行顺序 `{1}` of 3（**R8.2 依赖本 plan 完成后执行**——AR-13 修改 `QualityErrors.java` 声明 + `MetaQualityRuleExecutor.java` 相邻区域，R8.2 的 AR-16 改同文件 LOG 行（:631/:647），顺序执行避免交叉编辑；AR-16 不触 QualityErrors.java，仅共享 MetaQualityRuleExecutor.java）；启动门禁：R8.0 done（roadmap MR8 段）。
 
 ## Purpose
@@ -54,7 +54,7 @@
 - `NopMetaQualityCheckpointBizModel.java`（AR-14 DTO 填充映射——summary → CheckpointExecutionResultDTO totalRuleCount/skipCount/ruleResults，:198-220 现状不填该三字段）
 - `CheckpointExecutionResultDTO.java`（nop-metadata-api，AR-14 新增 skipCount 字段 + 填充既有字段）+ `QualityRuleResultDTO.java`（nop-metadata-api，确定性新增 status/message 字段——**两个 api 变更同批声明**，plan-first）
 - `docs-for-ai/03-modules/nop-metadata.md` §regex 规则方言例外（P2-08）说明同步（AR-11 行为收紧）
-- `ai-dev/audits/arm-index-nop-metadata.md` §P2 + roadmap MR8 段终态更新
+- `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` §P2 + roadmap MR8 段终态更新
 
 ### Out Of Scope
 

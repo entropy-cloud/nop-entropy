@@ -1,6 +1,6 @@
 # 2026-10-10 WI9 17 图型对版验收报告
 
-> Plan: ai-dev/plans/2367-wi9-17-chart-visual-acceptance.md
+> Plan: ai-dev/archived/plans/2026-10/2367-wi9-17-chart-visual-acceptance.md
 > 渲染通道：test-all-charts.xlsx（17 sheet/17 图型）→ ChartModel → ECharts option 适配器 → GraalJS 引擎 → PNG（1000x750，白底 #FFFFFF）
 > 基线：docs/dev-guide/report/excel-chart/ 17 张 Excel 原生截图
 > 渲染产物证据：ai-dev/analysis/2026-10/wi9-render/（17 张，D53 映射命名）

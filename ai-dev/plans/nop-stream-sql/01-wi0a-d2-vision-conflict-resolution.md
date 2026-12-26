@@ -140,11 +140,11 @@ Exit Criteria:
 ### Phase 4 - 收口：独立 closure audit 与 roadmap 状态翻转
 
 Status: completed
-Targets: `ai-dev/backlog/nop-stream-sql-roadmap.md`、ai-dev/audits/nop-stream-sql/wi0a-closure-audit.md（未来交付物）
+Targets: `ai-dev/backlog/nop-stream-sql-roadmap.md`、ai-dev/archived/audits/2026-10/nop-stream-sql/wi0a-closure-audit.md（未来交付物）
 
 - Item Types: `Proof`
 
-- [x] 启动独立子 agent（不同 task_id）对本 plan 全部 Exit Criteria 与 Closure Gates 做 closure audit，audit 证据落 ai-dev/audits/nop-stream-sql/wi0a-closure-audit.md：逐条 PASS/FAIL + live 文件证据；audit 显式核验 owner 授权解释与 12 条修订文本一致性（裁定 PASS，2026-10-02）
+- [x] 启动独立子 agent（不同 task_id）对本 plan 全部 Exit Criteria 与 Closure Gates 做 closure audit，audit 证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0a-closure-audit.md：逐条 PASS/FAIL + live 文件证据；audit 显式核验 owner 授权解释与 12 条修订文本一致性（裁定 PASS，2026-10-02）
 - [x] audit 通过后：roadmap WI0a 状态行 `todo` → `done`（括注单层非嵌套、内部无右括号）；前置裁定表 D2 行同步为「**已裁定 owner 2026-10-02**（收窄表述，落档 ai-dev/design/nop-stream/sql-vision-conflict-resolution.md）」
 - [x] 重跑 mission-driver 解析器核对条目数仍为 31 工作项 + 7 里程碑：`node -e "import('./tools/mission-driver/src/roadmap-check.mjs').then(m=>{const r=m.parseRoadmapMarkdown(require('fs').readFileSync('ai-dev/backlog/nop-stream-sql-roadmap.md','utf8'));console.log('items',r.phases.filter(i=>!i.isMilestone).length,'milestones',r.phases.filter(i=>i.isMilestone).length)})"`（phases 为扁平条目数组，2026-10-02 实测；若模块演进则以实际导出为准，核对总数不变即可。翻转后实测输出 items 31 milestones 7，WI0a=done）
 - [x] 本 plan Closure 段写入 audit 证据，Plan Status → `completed`
@@ -153,7 +153,7 @@ Targets: `ai-dev/backlog/nop-stream-sql-roadmap.md`、ai-dev/audits/nop-stream-s
 
 Exit Criteria:
 
-- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/audits/nop-stream-sql/wi0a-closure-audit.md
+- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0a-closure-audit.md
 - [x] roadmap WI0a = `done` 且 D2 行已同步，解析器条目数 31 + 7 不变
 - [x] check-plan-checklist --strict 退出码 0
 - [x] ai-dev/logs/2026/10-02.md 收口记录与 roadmap、plan 三处一致
@@ -189,7 +189,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查 agent、执行 agent 均不同 task；audit 裁定 PASS）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi0a-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0a-closure-audit.md
 - Evidence:
   - Phase 1/2/3 Exit Criteria 逐条 PASS（live grep + git diff 证据，见 audit 文件 §1）
   - 12 条断言对照 roadmap 全集 12/12 PASS；修订前行号经 git show HEAD: 验证正确

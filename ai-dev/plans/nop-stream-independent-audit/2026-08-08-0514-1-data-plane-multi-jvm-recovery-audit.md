@@ -62,7 +62,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`（domain evidence rows，manifest 域 a/d/e/g 范围内的 transport/execution/multijvm source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`（domain evidence rows，manifest 域 a/d/e/g 范围内的 transport/execution/multijvm source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - 支持/拒绝能力矩阵文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -78,7 +78,7 @@
 ### Phase 1 - Data-Plane Transport Record/Barrier/Watermark Evidence (in-process)
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`
 
 - Item Types: `Proof`
 
@@ -102,7 +102,7 @@ Exit Criteria:
 ### Phase 2 - Wire-Codec Backend Matrix & Deployment-Descriptor Reconstruction Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -127,7 +127,7 @@ Exit Criteria:
 ### Phase 3 - True Multi-JVM Recovery Evidence (T2 Lane) & T2 Defect Disposition
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -151,7 +151,7 @@ Exit Criteria:
 ### Phase 4 - Unaligned In-Flight Capture & Historical Finding Revalidation
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -200,7 +200,7 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: Stage 14 data-plane & multi-JVM recovery audit completed. Produced `ai-dev/audits/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md` (21 evidence rows EVID-S14-001..021 + header matrices D1–D8 / W1–W4+DD / M1–M6). All in-process data-plane transport capabilities (record/barrier/watermark/fencing/EOS/heartbeat) e2e-proved on real in-process tests; SysDao DB-backed codec e2e-proved always-on; Kafka/Pulsar honestly `blocked` (T3/T4 gated, Rule S5-1); T2 infrastructure e2e-proved; two T2 deeper defects honestly `blocked`; cross-JVM fencing/zombie residuals honestly `residual-risk`. Validator `check-nop-stream-audit-manifest.mjs evidence --strict` EXIT=0, 21 rows parsed (non-empty).
+Status Note: Stage 14 data-plane & multi-JVM recovery audit completed. Produced `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-14-data-plane-multi-jvm-recovery.evidence.md` (21 evidence rows EVID-S14-001..021 + header matrices D1–D8 / W1–W4+DD / M1–M6). All in-process data-plane transport capabilities (record/barrier/watermark/fencing/EOS/heartbeat) e2e-proved on real in-process tests; SysDao DB-backed codec e2e-proved always-on; Kafka/Pulsar honestly `blocked` (T3/T4 gated, Rule S5-1); T2 infrastructure e2e-proved; two T2 deeper defects honestly `blocked`; cross-JVM fencing/zombie residuals honestly `residual-risk`. Validator `check-nop-stream-audit-manifest.mjs evidence --strict` EXIT=0, 21 rows parsed (non-empty).
 Completed: 2026-08-08
 
 Closure Audit Evidence:

@@ -3,7 +3,7 @@
 **日期**：2026-10-04
 **范围**：`nop-persistence/nop-dao`（dialect XML / retention 模型 / accessor）、`nop-kernel/nop-xdefs`（dialect.xdef）、`nop-persistence/nop-orm-eql`（生成器空值门）
 **状态**：active
-**来源**：`ai-dev/plans/20-eql-wi3-dialect-config-fixes.md` Phase 0（11 项方言配置纠错）；上游裁决 `2026-10-03-wi0-gate-adjudications.md`（G-1/G-4）
+**来源**：`ai-dev/archived/plans/2026-10/20-eql-wi3-dialect-config-fixes.md` Phase 0（11 项方言配置纠错）；上游裁决 `2026-10-03-wi0-gate-adjudications.md`（G-1/G-4）
 **授权**：G-4 已书面批准 11 项逐项纠错（`2026-10-03-wi0-gate-adjudications.md` 第五节）
 
 ---
@@ -73,7 +73,7 @@
 
 ## 四、第 12 项修法裁定：补 mandatory 子节点（不下掉 selector）
 
-- **现状（WI0 快照三元组，`ai-dev/audits/eql-wi0/dialect-capability-matrix.json`）**：`db2` 登记 `loadable:false` + `errorCode: nop.err.xlang.xdsl.missing-mandatory-child` + `missingMandatoryChild: driverClassName`；`db2.selector.yaml` 已注册（`productName: DB2 → dialectName: db2`）⇒ DB2 自动选择命中后实例化失败。
+- **现状（WI0 快照三元组，`ai-dev/archived/audits/2026-10/eql-wi0/dialect-capability-matrix.json`）**：`db2` 登记 `loadable:false` + `errorCode: nop.err.xlang.xdsl.missing-mandatory-child` + `missingMandatoryChild: driverClassName`；`db2.selector.yaml` 已注册（`productName: DB2 → dialectName: db2`）⇒ DB2 自动选择命中后实例化失败。
 - **修法**：给 `db2.dialect.xml` 补 `<driverClassName>` 与 `<jdbcUrlPattern>`（`dbProductNames` 已有），形态照 `dm.dialect.xml` 的 mandatory 三件套。db2 现有 `errorCodes` 表（`-803` 等，`DialectSQLExceptionTranslator` 消费）不动。
 - **JCC 驱动坐标候选**（已对 IBM 官方文档核对，2026-10-04）：
   - `driverClassName` = `com.ibm.db2.jcc.DB2Driver`（IBM Data Server Driver for JDBC/SQLJ，Type 4 纯 Java）

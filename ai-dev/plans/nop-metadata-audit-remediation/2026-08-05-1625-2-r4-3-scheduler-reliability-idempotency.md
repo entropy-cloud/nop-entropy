@@ -5,7 +5,7 @@
 > Draft Review: 3 轮独立子 agent 对抗性审查通过——R1 `ses_02ef391dbffen2Wuz99iWcl2Qq`（0 Blocker，3 Major：幂等范围收窄 / DTO runId 字段 / 锁释放时点；6 Minor）；R2 `ses_02ee5fb67ffeBVCi7WBXQXZTIv`（0 Blocker，共识达成，3 Minor 先项）；R3 `ses_02edf6a79ffeGPLFWAK75wZdbq`（0 Blocker，共识达成；2 Minor：错误码落点改 QualityErrors.java + 分布式锁例外条款收紧，已修复；1 Trivial 已处置）。全部 Blocker/Major 清零，裁定可执行。
 > Mission: nop-metadata-audit-remediation
 > Work Item: R4.3（roadmap MR4 段调度可靠性专项，Deps: R4.1 done）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（R4.3 行 + MR4 终局裁决记录）、`ai-dev/audits/arm-index-nop-metadata.md`（P2-MA7.5-05 行）、MR4 plan（2026-08-05-1408-1，终局 deferred + Successor: yes → R4.3）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（R4.3 行 + MR4 终局裁决记录）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（P2-MA7.5-05 行）、MR4 plan（2026-08-05-1408-1，终局 deferred + Successor: yes → R4.3）
 > Related: 执行顺序 `{2}` of 2 — 启动门禁：R4.1 done + R4.2（2026-08-05-1625-1）无硬依赖（不同实体，可先后执行）；与 R4.2 同改 `nop-metadata/model/nop-metadata.orm.xml`，建议顺序执行避免生成物冲突
 
 ## Purpose
@@ -167,7 +167,7 @@ Exit Criteria:
 ### Phase 4 - 收口（roadmap R4.3 → done + arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md` + `ai-dev/audits/arm-index-nop-metadata.md`
+Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md` + `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`
 
 - Item Types: `Decision | Proof`
 

@@ -3,7 +3,7 @@
 > Plan Status: draft
 > Last Reviewed: 2026-10-08
 > Source: `ai-dev/backlog/full-code-review-roadmap.md` 工作项 7.1（MA7）；Skill=`ai-dev/skills/audit-remediation-verification-prompt.md` + `deep-audit-prompts.md`（维度 03/09/12——契约/错误处理/测试质量；安全维度排除）
-> Related: arm 台账 `ai-dev/backlog/audit-remediation-roadmap.md`（v16，2026-08-01 收口，50/50 done——本项审计其后的增量）；`ai-dev/backlog/nop-ai-agent-refactor-roadmap.md`（重构 WI 权威编号——**25 WI = 终态 24 + WI25 2026-09-28 插入**，merge 提交 72f805edae「25 WI 全部落地/裁定」；WI17=toolkit 并发安全标记 plan 2298、WI20–22=nop-ai-core 缓存键/观测/Retry-After plan 2302–2304）；`ai-dev/audits/arm-index.md`（先例承载）；4.3 报告 P2-4.3-003（ReActAgentExecutor 心跳/steering 块——已有裁定，本项只做复杂度巡检不重复拆分裁定）。
+> Related: arm 台账 `ai-dev/backlog/audit-remediation-roadmap.md`（v16，2026-08-01 收口，50/50 done——本项审计其后的增量）；`ai-dev/backlog/nop-ai-agent-refactor-roadmap.md`（重构 WI 权威编号——**25 WI = 终态 24 + WI25 2026-09-28 插入**，merge 提交 72f805edae「25 WI 全部落地/裁定」；WI17=toolkit 并发安全标记 plan 2298、WI20–22=nop-ai-core 缓存键/观测/Retry-After plan 2302–2304）；`ai-dev/archived/audits/2026-08/arm-index.md`（先例承载）；4.3 报告 P2-4.3-003（ReActAgentExecutor 心跳/steering 块——已有裁定，本项只做复杂度巡检不重复拆分裁定）。
 > 机械基线（主 agent 实测 2026-10-08；对抗审查 agent_16ad4c5c 复核勘正）：nop-ai/ **2026-08-01..HEAD 共 147 提交**（2026-09-01 后 66；nop-ai-agent 2026-09-25 后 16——重构波落地面；roadmap 7.1 行「原 89 提交」与实测 2026-08-01..09-01=81 的口径差在对账台账注记〔m4〕）；**pom 实测 21 个 `<module>`**（对抗审查 M2 勘正——24 目录含 deploy/model/target 非模块）；千行手写文件现势 **5 个**（全在 nop-ai-agent/engine）。**千行回涨三口径预调和（m1，git 实测 arm 收口时点 0136a514d0）**：ReActAgentExecutor arm 时已 1002 行=非回涨〔4.3 P2-4.3-003 裁定面〕、DefaultAgentEngine 999→1300 差 1 行触发回涨、AgentSessionLifecycle 880→1182 回涨、AgentToolDispatcher 456→1072 回涨、DefaultAgentEngineConfig 947→1031 回涨——**按 plan 定义回涨=4 个**（roadmap「3 个」记口径勘误不改文本；判定表 Phase 1 落盘）。
 > **范围裁定（对抗审查 M3/M4 勘正）**：① **安全维度为发现级排除**——安全修复提交（147 中 ≥10 个：2798c23b8f/1a6cd37943/1f153f3c48/0b7fc8f903/c9a6cd0e56/6acf6346a0/credential-mfa 波次等）的 diff 仍入维度 03/09/12 扫描，仅「新发现的安全缺陷」不再扩报（安全面另有 security-audit 族承载；**3.10 仅覆盖 nop-auth/nop-credential，不覆盖 nop-ai**——初稿表述失准已勘正）；② **路径边界=仅审 nop-ai/ 路径内 diff**（147 中 86 提交触及域外路径——ai-dev 文档/nop-bom/nop-xdefs 等；**WI16/17/20/25 的 tool.xdef 契约面一半在 nop-kernel/nop-xdefs**：域外契约变更登记移交〔背景参考+xdef 面归属 7.4/相关项注记〕，不在本项审计）；③ deploy/sql（12 事件）=下划线生成物排除+登记；model/*.orm.xml（4 事件）=契约维 triage（arm 1306-1 修复波产物注记）；④ nop-spring-mcp-server/-support = arm v16 明文排除面但 nop-ai-mcp-server **从无 arm 基线**（增量 5 提交/13 文件事件）——全量三维审计并在报告登记该事实。
 > **发现准入规则（对抗审查 M6 勘正）**：**发现=增量 diff 引入或实质恶化的新缺陷**；触碰面的预存缺陷（diff 前已存在）不新编 `P1/P2-7.1-NNN`——登记撞车台账移交（在先发现 ID 或「预存-移交 R1.0」标注）。维度 12 判据（可操作化）：**新增/重构的 main 代码簇无对应新增测试 = 维度 12 发现候选**（按 deep-audit 锚判级；既有 test 文件的改动归簇 triage）。
@@ -24,7 +24,7 @@
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/7.1-nop-ai-incremental-audit.md`：摘要 + 增量面对账台账（147 提交聚类+WI 映射+域外触碰登记+check 单元名映射表）+ 千行回涨判定表（4 回涨+1 非回涨）+ 分维度发现列表（双锚）+ 撞车台账（预存缺陷移交）+ 复杂度巡检段 + MCP 无基线面登记 + 裁决（附录记冻结协议）。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/7.1-nop-ai-incremental-audit.md`：摘要 + 增量面对账台账（147 提交聚类+WI 映射+域外触碰登记+check 单元名映射表）+ 千行回涨判定表（4 回涨+1 非回涨）+ 分维度发现列表（双锚）+ 撞车台账（预存缺陷移交）+ 复杂度巡检段 + MCP 无基线面登记 + 裁决（附录记冻结协议）。
 - 仍 live 者编号进 R1.0 输入；P0 即时通道。
 - index 登记 7.1 行 + 独立 closure audit + roadmap 7.1 翻 done（closure audit 先于翻 done）。
 

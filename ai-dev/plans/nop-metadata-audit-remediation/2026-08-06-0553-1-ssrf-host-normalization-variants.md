@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-06
 > Draft Review: R1 `ses_02c1164daffek0d9cjUzdsLlw9`（3 Blocker：B1 IPv6+port 归一化规则字面执行会回归 `::1` 基础形态 → 已重写为"头部可解析为合法 IPv6 字面量且尾部数字才剥离"的主动判读语义；B2 JDK 26 `getByName("::1:3306")` 不抛异常（解析为 0:0:0:0:0:0:1:3306）、`fe80::1:3306` 已判 link-local → 基线机制描述与 red 证明分列已修正；B3 extractHost 触发条件 `indexOf(':')==0` 拦不住 `fe80::1:5432`（首字符 f）→ 改为"含 : 且非方括号包裹 + lastIndexOf 分割 + 头部 IPv6 判读"。2 Major：M4 extractWebhookHost 同款截断 → Phase 2 独立修复项；M5 red-proof 对 `127.0.0.1.`/`fe80::1:3306` 本已 green → 分列 red→green / keep-green / 反例。3 Minor（尾点归一化提升到入口、反例不断连、allowlist 语义核对）已并入）。R2 `ses_02c05fd30ffeF5rDBHkPvy1JtV`（1 新 Blocker：I-1 Phase 2 提取器"否则整个串"回退缺失会把 `127.0.0.1:3306` 整体交给 util 放行 → 已加"回退到既有首冒号分割 + 头部仅字面量解析禁 DNS"；1 Major：I-2 Phase 1 退出标准含 URL 层不可满足项 → 改为 util 层口径、URL 层移至 Phase 2；3 Minor：`0.0.0.0.` 改判 red→green、基线算法措辞对齐、`[2001:db8::1]:3306` 标契约边界守卫——已并入）。R3 `ses_02bfe84eaffe3wwBD6Krb0102k`（1 Major：F-1 `::ffff:127.0.0.1:3306` 若限定 16 字节会回退放行 → 头部判读扩展为"16 字节 IPv6 或 4 字节 mapped"并复用 HostSecurityUtil 判定 + 双侧 mapped 用例；4 Minor：connection 包测试 seam 具名、删除前缀特判措辞、JDBC 尾点 URL 用例、工具门禁——已并入）。consensus 达成（R3 无 Blocker；F-1 修复后可直接执行）。
-> Source: `ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-02/AR-03）、`ai-dev/audits/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（R5.1 上下文）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-02/AR-03）、`ai-dev/archived/audits/2026-08/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（R5.1 上下文）
 > Related: 执行顺序 `{1}` of 3 — 安全面优先；`{2}`（custom_sql 沙箱）、`{3}`（查询/质量/导入正确性）无依赖关系，独立执行
 > Mission: nop-metadata-audit-remediation
 

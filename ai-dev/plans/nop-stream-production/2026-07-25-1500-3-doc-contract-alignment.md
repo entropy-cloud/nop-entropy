@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-07-25
-> Source: `ai-dev/backlog/nop-stream-production-roadmap.md` Stage 22；`ai-dev/analysis/nop-stream/08-gap-analysis.md` D69—D73；`ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md`
+> Source: `ai-dev/backlog/nop-stream-production-roadmap.md` Stage 22；`ai-dev/analysis/nop-stream/08-gap-analysis.md` D69—D73；`ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md`
 > Mission: nop-stream-production
 > Work Item: 22
 > Related: Plan 2026-07-25-0800-3（Deferred "Pre-existing broken doc links" routed to Stage 22）；`ai-dev/design/nop-stream/01-architecture-baseline.md`、`checkpoint-design.md`、`graph-model-design.md`、`cep-design.md`

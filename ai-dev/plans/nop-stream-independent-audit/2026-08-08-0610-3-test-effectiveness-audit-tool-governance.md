@@ -36,7 +36,7 @@
 
 ## Goals
 
-- 产出一份 **finite critical-test registry**：从执行时已存在的 evidence 文件（当前 stage-6..14；15/16 若已完成则纳入）的 `positive_proof` 字段提取所有被引用的测试方法（`ClassName#method`），去重登记，每条标注所属 domain audit + 验证的能力。registry 写入 `ai-dev/audits/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`。
+- 产出一份 **finite critical-test registry**：从执行时已存在的 evidence 文件（当前 stage-6..14；15/16 若已完成则纳入）的 `positive_proof` 字段提取所有被引用的测试方法（`ClassName#method`），去重登记，每条标注所属 domain audit + 验证的能力。registry 写入 `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`。
 - 为 **每个 disabled/gated/hollow 测试**产出一个 disposition：`TestDebeziumCdcSourceCompletion`（`@Disabled` → 记录 reason + successor remediation/Stage-17）；5 个 gated 测试（逐个标注 gate property、所属 lane、`qualified`/`blocked` 状态、是否在 audit window 实跑过——Rule S5-1 合规）。
 - 为 **每个 registered critical behavior**（至少覆盖 4 个 ZERO-test finding M7-2-P0-5/6/7/8 对应的关键行为）裁定 **negative/mutation control 状态**：若已有 rejection/fault-injection 测试 → 标 `has-negative-control`；若无 → 标 `missing-negative-control` + successor ownership（Stage 18-22 disposition 或 active remediation plan）。
 - 为 **审计工具**产出 **positive control**：对 `check-nop-stream-audit-manifest.mjs` 的 4 个 checker（manifest/corpus/evidence/qualification）通过**运行既有 `self-test` subcommand**（`cmdSelfTest :560-575`，注入已知违规验证拒绝）并 freeze 命令+期望输出为 control 记录（注意：CLI 硬编码文件路径，不可用临时 manifest 注入）；对 `scan-hollow-implementations.mjs`（无内置 self-test，接受自定义 path）**新建一个已知空壳 fixture**，证明 `--severity high` 报 high/critical 且非零退出。
@@ -55,7 +55,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`（critical-test registry + disabled/gated disposition + negative-control 裁定 + audit-tool positive controls + evidence-policy 合规核对）。**文件名为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`（critical-test registry + disabled/gated disposition + negative-control 裁定 + audit-tool positive controls + evidence-policy 合规核对）。**文件名为 audit dir 直系子文件。**
 - 审计工具 positive control fixture（若需新增临时 fixture，放 `_tmp/` 或 audit dir 下 `_control_*`，不改生产代码）。
 
 ### Out Of Scope
@@ -72,7 +72,7 @@
 ### Phase 1 - Critical-Test Registry & Disabled/Gated Test Disposition
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`
 
 - Item Types: `Proof | Decision`
 
@@ -92,7 +92,7 @@ Exit Criteria:
 ### Phase 2 - Negative/Mutation Controls For Critical Behaviors & Test-Quality Finding Registry
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`
 
 - Item Types: `Proof | Decision`
 
@@ -114,7 +114,7 @@ Exit Criteria:
 ### Phase 3 - Audit-Tool Positive Controls & Evidence-Policy Compliance
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md`
 
 - Item Types: `Proof | Decision`
 
@@ -164,13 +164,13 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: All 3 Phases executed in a single run on 2026-08-08. Produced `ai-dev/audits/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md` (critical-test registry of 118 unique test classes / 249 method refs across stages 6-16, 100% live-verified; dispositions for 1 `@Disabled` + 5 gated tests; negative-control verdicts for 4 ZERO-test mandatory behaviors — all `has-negative-control` with live `assertThrows` evidence; test-quality registry of 22 findings with named successors; audit-tool positive controls — `self-test` exit 0 freezing 4 checker coverage, new `scan-hollow` fixture exit 1 with 3 high findings; Rule S5-1 evidence-policy scan of all Stage 6-16 rows with 0 violations; Stage 6-14 deferred follow-ups absorbed). No production code changed (audit-only plan, per scope); `check-nop-stream-audit-manifest.mjs evidence --strict` exit 0; `check-doc-links.mjs --strict` exit 0; `./mvnw test -pl nop-stream -am` BUILD SUCCESS (0 failures, 0 errors). Closure basis per the plan's own Closure Gates override: governance completeness + audit-tool positive-control exit codes (both green). Every still-live test-quality finding and ZERO-test successor item carries explicit successor ownership — none silently downgraded.
+Status Note: All 3 Phases executed in a single run on 2026-08-08. Produced `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md` (critical-test registry of 118 unique test classes / 249 method refs across stages 6-16, 100% live-verified; dispositions for 1 `@Disabled` + 5 gated tests; negative-control verdicts for 4 ZERO-test mandatory behaviors — all `has-negative-control` with live `assertThrows` evidence; test-quality registry of 22 findings with named successors; audit-tool positive controls — `self-test` exit 0 freezing 4 checker coverage, new `scan-hollow` fixture exit 1 with 3 high findings; Rule S5-1 evidence-policy scan of all Stage 6-16 rows with 0 violations; Stage 6-14 deferred follow-ups absorbed). No production code changed (audit-only plan, per scope); `check-nop-stream-audit-manifest.mjs evidence --strict` exit 0; `check-doc-links.mjs --strict` exit 0; `./mvnw test -pl nop-stream -am` BUILD SUCCESS (0 failures, 0 errors). Closure basis per the plan's own Closure Gates override: governance completeness + audit-tool positive-control exit codes (both green). Every still-live test-quality finding and ZERO-test successor item carries explicit successor ownership — none silently downgraded.
 Completed: 2026-08-08
 
 Closure Audit Evidence:
 
 - Reviewer / Agent: independent closure-audit subagent (mission-driver nop-stream-independent-audit, separate task_id from execution)
-- Evidence: `ai-dev/audits/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md` (§A-H); frozen `self-test` output (exit 0); frozen `scan-hollow` fixture output (exit 1, 3 high findings); `ai-dev/logs/2026-08/2026-08-08.md` entry; Anti-Hollow self-check §H.4 (registry live-verified, controls non-vacuous, no silent pass/downgrade)
+- Evidence: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-17-test-effectiveness-and-tool-governance.md` (§A-H); frozen `self-test` output (exit 0); frozen `scan-hollow` fixture output (exit 1, 3 high findings); `ai-dev/logs/2026-08/2026-08-08.md` entry; Anti-Hollow self-check §H.4 (registry live-verified, controls non-vacuous, no silent pass/downgrade)
 
 Follow-up:
 

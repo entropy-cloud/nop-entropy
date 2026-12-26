@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-11-27
 > Source: `ai-dev/design/nop-jq/04-yaml-read-and-file-update-design.md`
-> Related: `ai-dev/backlog/nop-jq-roadmap.md` Wave 5、`ai-dev/plans/01-nop-jq-complete-jq-implementation.md`（引擎基线）
+> Related: `ai-dev/backlog/nop-jq-roadmap.md` Wave 5、`ai-dev/archived/plans/2026-09/01-nop-jq-complete-jq-implementation.md`（引擎基线）
 
 ## Purpose
 

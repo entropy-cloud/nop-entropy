@@ -138,4 +138,4 @@ flux-web.xlib 源码中出现的 `$xxx` 标记（`$i18n`、`$out`、`$config`、
 - `nop-frontend-support/nop-web/src/main/resources/_vfs/nop/web/xlib/flux-web.xlib` — flux 生成器
 - `nop-frontend-support/nop-web/src/main/resources/_vfs/nop/web/xlib/web.xlib` — AMIS 生成器
 - `ai-dev/analysis/2026-06-28-amis-vs-flux-schema-comparison.md` — AMIS vs Flux schema 对比
-- `ai-dev/plans/290-flux-web-xlib-attribute-mapping-fixes.md` — flux xxOn 映射修正
+- `ai-dev/archived/plans/2026-07/290-flux-web-xlib-attribute-mapping-fixes.md` — flux xxOn 映射修正

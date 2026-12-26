@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Mission: nop-stream-productization
 > Last Reviewed: 2026-09-04
-> Source: `ai-dev/audits/nop-stream-productization/2026-09-03-1951-open-audit-nop-stream-productization.md`（AR-12、AR-13、AR-14、AR-15）+ `ai-dev/audits/nop-stream-productization/2026-09-03-1951-multi-audit-nop-stream-productization.md`（F-07、F-08、F-09、F-10、F-11）
+> Source: `ai-dev/archived/audits/2026-09/nop-stream-productization/2026-09-03-1951-open-audit-nop-stream-productization.md`（AR-12、AR-13、AR-14、AR-15）+ `ai-dev/archived/audits/2026-09/nop-stream-productization/2026-09-03-1951-multi-audit-nop-stream-productization.md`（F-07、F-08、F-09、F-10、F-11）
 > Related: `2026-09-04-1326-1-checkpoint-identity-recovery-hardening.md`（{1}）、`2026-09-04-1326-2-dataplane-window-barrier-lifecycle.md`（{2}）
 > Execution Order: {3}（最后执行；不阻塞 {1}/{2}，其修复面相互独立）
 > Review: 两轮独立对抗性审查（fresh sessions `ses_f9518edd1ffekowu4A3hMmCnWk` / `ses_f9509777dffevJ5wE1Ws2vMdt5`）——首轮 1 Blocker（broker 不可得的端到端 Proof）+ 4 Major + 6 Minor 全修复；第二轮 11/11 RESOLVED、in-repo 替代验收经想象性分析可执行且非空洞，新发现 4 Minor（控制面 topic 登记、合法输入恒等断言、防空集合断言、loader 确定性前提）已修复，判定可 active。共识达成。

@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-11
-> Source: `ai-dev/audits/2026-10/2026-10-20-2210-deep-audit-nop-message-concurrency/`（13/13 原样 fresh-session 取证 @ 2026-11-11）；REGISTRY 契约 = `ai-dev/design/concurrency/registry-lifecycle-contract.md`（plan 2503 终裁）；consumeAwaitTimeout 契约 = 4.1 merge-adjudication §五-6（R2-16 对齐）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-20-2210-deep-audit-nop-message-concurrency`（13/13 原样 fresh-session 取证 @ 2026-11-11）；REGISTRY 契约 = `ai-dev/design/concurrency/registry-lifecycle-contract.md`（plan 2503 终裁）；consumeAwaitTimeout 契约 = 4.1 merge-adjudication §五-6（R2-16 对齐）
 
 ## 一、设计结论（十三条裁定 A-M）
 

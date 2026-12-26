@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-07
 > Draft Review: independent sub-agent review passed (Blocker B1 resolved + Majors M1-M5 resolved; re-review verdict YES, no remaining Blockers). Session ses_0360b79fdfferi1mudpSqhIVUl.
-> Source: `ai-dev/audits/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md` (P0 JobCoordinator race, P1 InputGate cross-thread mutation, P1 TaskManager permit leak, P1 SupervisionLoop zombie-task)
+> Source: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md` (P0 JobCoordinator race, P1 InputGate cross-thread mutation, P1 TaskManager permit leak, P1 SupervisionLoop zombie-task)
 > Related: Execution order `{1}` of 3 — most foundational; unblocks Plans {2} and {3} by closing the coordinator/recovery races that corrupt state the other plans build on.
 
 ## Purpose

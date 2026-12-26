@@ -5,7 +5,7 @@
 > Draft Review: R1 `ses_02d97428cffetkoueYxPWr41Ri`（1 Blocker：路径 B 与 Goal 1/Closure Gate 1 矛盾——已裁定路径 A 为唯一合格路径，路径 B 降为 3xx 显式拒绝互补面；1 Major：路径 A 落点不可行选项 + 门禁触发点/null 语义/构造点影响面未定——已预裁定 @InjectValue 注入 + per-dispatchWebhook 门禁 + null 默认放行 + 8 处构造点影响面入 Baseline；3 Minor 已修）；R2 `ses_02d8beadaffeneooEC8yhR05oU`（1 Major：Goal 1 残留"门禁或 3xx"表述与 Decision 矛盾——已改为门禁[唯一合格路径] + 3xx[互补面]；4 Minor 已修：Closure Gate 1 条件化、接线验证范围收窄 + @InjectValue seam 代码审查确认、Deferred 分类 resolved、configureRedirectPolicy 新增 setter 零影响 + 4 处调用点影响声明）；R3 `ses_02d83d242ffeCdlf9AX0UHasxb`（结论：**可以直接执行**，0 Blocker / 0 Major；3 条 Minor 备忘已吸收——setter 单一路径优先、错误码复用 NON_2XX 时 reason 裸参数断言口径、IHttpClient 4+2 方法表述）。consensus 达成。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR6（R6.2）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.2 行 + Follow-up Backlog P2-11/P2-12）、`ai-dev/audits/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.2 行 + Follow-up Backlog P2-11/P2-12）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
 > Related: 执行顺序 `{2}` of 3 — 与 R6.1（`2026-08-05-2157-1`）、R6.3（`2026-08-05-2157-3`）文件域不重叠（R6.2：quality/dispatch + connection），可独立执行；Deps 门禁（R6.0 done）已解除
 
 ## Purpose
@@ -113,7 +113,7 @@ Exit Criteria:
 ### Phase 3 - 收口（arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Proof`
 

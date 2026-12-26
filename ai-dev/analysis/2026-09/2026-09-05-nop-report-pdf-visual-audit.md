@@ -3,7 +3,7 @@
 > Status: resolved
 > Date: 2026-09-05
 > Scope: `nop-report/nop-report-pdf`（PDFBox 直接渲染路径），模板样本为 `nop-report-demo/_vfs/nop/report/demo/` 全部 20 个 `.xpt.xlsx`（base 01-18 + ext + performance）+ 1 个程序合成的 200 行分页用例
-> Conclusion: PDF 导出管线对**简单表格**（03/04/05/07/08 等单页宽度内的报表）渲染质量良好（边框/背景/合并单元格/两级表头/链接样式均正确）；但存在 **7 项 P0/P1 级缺陷**——CJK 字体缺失导致默认中文报表完全无法导出、套打底图未按 print=false 排除、列拆分页无关键列重复、续页无重复表头、多行文本叠压、分页边界行文字重影、无样式单元格 NPE——以及一批 P2/P3 显示质量问题。修复计划见 `ai-dev/plans/2260-nop-report-pdf-quality.md`
+> Conclusion: PDF 导出管线对**简单表格**（03/04/05/07/08 等单页宽度内的报表）渲染质量良好（边框/背景/合并单元格/两级表头/链接样式均正确）；但存在 **7 项 P0/P1 级缺陷**——CJK 字体缺失导致默认中文报表完全无法导出、套打底图未按 print=false 排除、列拆分页无关键列重复、续页无重复表头、多行文本叠压、分页边界行文字重影、无样式单元格 NPE——以及一批 P2/P3 显示质量问题。修复计划见 `ai-dev/archived/plans/2026-09/2260-nop-report-pdf-quality.md`
 > Note: F7/F12 两项经计划评审后基线修订（F7 已由提交 e2b02af86e 修复、F12 缓存已存在），见对应条目的"基线修订"标注；修复排期以 plan 2260 为准
 
 ## Context
@@ -129,7 +129,7 @@ P3 项裁定：日期断行（01）/空展开行边框（08）/行高不齐（07
 ## Conclusion
 
 - ~~nop-report 的 PDF 导出在"单页、简单表格"场景已可用……~~ **（已由 plan 2260 修复收敛，见上方复审节）**：修复后全部 21 个审计用例导出成功且视觉复检通过，中文报表 PDF 导出与自动分页达到生产可用状态；无字体注入场景依赖系统字体自动发现（CI 环境前提见 `ai-dev/design/nop-report/pdf-font-strategy.md` D3）。
-- 后续工作：缺陷修复已由 `ai-dev/plans/2260-nop-report-pdf-quality.md` 落地；审计测试保留为回归基线；Non-Blocking 项见该计划。
+- 后续工作：缺陷修复已由 `ai-dev/archived/plans/2026-09/2260-nop-report-pdf-quality.md` 落地；审计测试保留为回归基线；Non-Blocking 项见该计划。
 
 ## Open Questions
 

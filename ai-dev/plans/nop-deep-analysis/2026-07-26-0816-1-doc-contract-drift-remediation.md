@@ -2,8 +2,8 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-07-26 (rev 3: 两轮对抗性审查达成 consensus，Purpose 计数修正)
-> Source: `ai-dev/audits/2026-07-26-0702-multi-audit-nop-deep-analysis.md`（3 个 P1 findings：P1-A4-01、P1-A5-02/DRIFT-1、P1-A2-01/DRIFT-2）
-> Related: `ai-dev/audits/2026-07-26-0702-open-audit-nop-deep-analysis.md`（P2-only，已 triaged，不在本 plan 范围）
+> Source: `ai-dev/archived/audits/2026-07/2026-07-26-0702-multi-audit-nop-deep-analysis.md`（3 个 P1 findings：P1-A4-01、P1-A5-02/DRIFT-1、P1-A2-01/DRIFT-2）
+> Related: `ai-dev/archived/audits/2026-07/2026-07-26-0702-open-audit-nop-deep-analysis.md`（P2-only，已 triaged，不在本 plan 范围）
 
 ## Purpose
 
@@ -130,7 +130,7 @@ Exit Criteria:
 
 ## Non-Blocking Follow-ups
 
-- 全部 P2 findings 见 `ai-dev/audits/nop-deep-analysis-audit-followups.md`（multi-audit 12 项 + open-audit 4 项，含来源审计路径）。
+- 全部 P2 findings 见 `ai-dev/archived/audits/2026-11/nop-deep-analysis-audit-followups.md`（multi-audit 12 项 + open-audit 4 项，含来源审计路径）。
 
 ## Closure
 

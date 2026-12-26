@@ -9,7 +9,7 @@
 > - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/compile/TypeInferenceProcessor.java` — 推导引擎本体（编译期 AST 静态类型推导 + 兼容性检查）；配套 `GenericTypeInferencer` / `UnionTypeNarrower` / `TypeInferenceState` / `TypeErrorCollector`
 > - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/XLangErrors.java:1177-1195` — `ERR_TYPE_INFER_*` 错误码 7 个（assign-type-mismatch / undefined-variable / incompatible-types / return-type-mismatch / no-common-type / circular-dependency / type-var-conflict），当前只进 `TypeErrorCollector`
 > - `ai-dev/analysis/2026-09/2026-09-05-xlang-type-inference-correctness-audit.md`（Status: open）— 引擎缺陷审计：18 项缺陷矩阵 + 测试评估 + 修复顺序；第一批 P1 与 plan 348 已收口绝大部分
-> - `ai-dev/plans/348-xlang-type-inference-remaining-defects.md`（completed，2026-09-05）— 遗留缺陷收口计划；**显式 Deferred 三项**：① varargs/rest 对齐（`IFunctionType` 无 varargs 元数据）② 编译 scope 桥接（根 state 无 `IXLangCompileScope` 注入，外部变量全 ANY）③ 错误 fail-fast（产品决策，保持 advisory）
+> - `ai-dev/archived/plans/2026-09/348-xlang-type-inference-remaining-defects.md`（completed，2026-09-05）— 遗留缺陷收口计划；**显式 Deferred 三项**：① varargs/rest 对齐（`IFunctionType` 无 varargs 元数据）② 编译 scope 桥接（根 state 无 `IXLangCompileScope` 注入，外部变量全 ANY）③ 错误 fail-fast（产品决策，保持 advisory）
 > - `ai-dev/design/xlang-package-layering-design.md` §三 — 行为不变式原文钉死「配置门控（`nop.xlang.type-inference.enabled` 默认 off）全部保持不变」；**默认值反转时该 owner 文档须同任务修订**（Reconcile-on-touch）
 > - `nop-kernel/nop-xlang/src/test/java/io/nop/xlang/compile/TestTypeInferenceProcessor.java:2095-2162` — 端到端测试需临时打开开关；`testConfigDisabled/Enabled` 仅验证配置读写
 > - deepwiki/nop-xlang（architecture/flows/error-model/glossary）对「默认关闭、唯一软失败环节」有描述，**非规范性来源**（以代码与 docs-for-ai 为准）

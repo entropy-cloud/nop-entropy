@@ -5,7 +5,7 @@
 > Mission: nop-datav
 > Work Item: P2 audit backlog cleanup (unresolved items from `ai-dev/backlog/nop-datav-audit-followups.md`)
 > Source: `ai-dev/backlog/nop-datav-audit-followups.md` items #4, #7, #8, #11, #12, #17 + minor nits
-> Related: Original audits `ai-dev/audits/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md`, `ai-dev/audits/nop-datav/2026-08-10-1516-open-audit-nop-datav.md`
+> Related: Original audits `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md`, `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-open-audit-nop-datav.md`
 
 ## Purpose
 

@@ -1,6 +1,6 @@
 # nop-xlsx-chart 图表支持完善路线图（Chart Type & Property Completeness）
 
-> **来源**：plan 2443（`ai-dev/plans/2443-office-md-chart-fidelity.md`，已完成）执行期与收口审计沉淀的缺口清单 + 2026-10-12 两份链路探索报告（mammoth/markitdown 对比、openpyxl 实测）
+> **来源**：plan 2443（`ai-dev/archived/plans/2026-10/2443-office-md-chart-fidelity.md`，已完成）执行期与收口审计沉淀的缺口清单 + 2026-10-12 两份链路探索报告（mammoth/markitdown 对比、openpyxl 实测）
 > **基线锚点**：worktree 分支 `office-md-chart-fidelity` HEAD（含 plan 2443 全部修复），后续 WI 起草前须按本图 Current Baseline 对 master HEAD 复核
 > **Last updated**：2026-10-13
 > **状态机**：`todo` / `ready` / `planned` / `done`（`tools/mission-driver/src/roadmap-check.mjs` 的 `VALID_STATUSES`）；draft review 通过 → `todo` 改 `planned`，独立 closure audit 通过 → `planned` 改 `done`，不得提前

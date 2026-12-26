@@ -7,7 +7,7 @@
 
 ## Context
 
-- 本系列 07 号文档（`07-distributed-comparison.md`）对照的是 Flink 1.20 结构。本文按 Flink 2.3.0 重做**数据面、任务执行、分布式编排**三个维度的结构性对比，并纳入 nop-stream R4 深度审计（`ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/`，R5-CC 系列）→ plan 368 修复后的 HEAD 现状。
+- 本系列 07 号文档（`07-distributed-comparison.md`）对照的是 Flink 1.20 结构。本文按 Flink 2.3.0 重做**数据面、任务执行、分布式编排**三个维度的结构性对比，并纳入 nop-stream R4 深度审计（`ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4`，R5-CC 系列）→ plan 368 修复后的 HEAD 现状。
 - 校准基线：`00-vision.md` 约束 6（统一数据通道：Record/Barrier/Watermark 同管线，Barrier 不需要独立 RPC 通道）、约束 7（最小控制面：不引入 SlotSharingGroup、Netty 网络栈）、Non-Goal（复制 Flink Runtime 结构 / Netty / 二进制序列化体系 / PB 级吞吐，几十 GB 状态级）、§六决策点 #5（分布式通信模型变更需人决策）。**被 vision 豁免的不算缺陷；vision 内能力严格比。**
 - 已确认缺陷不重复立项，只引现状：`04-concurrency-resource.md`（R5-CC-01..17）。经 HEAD 逐项核验，plan 368 Phase 3 已修复 CC-01/02/03/04/05/11（+REG-02），裁定表判定 CC-08/09/12/13/14/16 为 watch-only residual（不修），**仍 open 并归入 successor 的是 CC-06/07/10/15/17**。本文差异分析引用这些编号，不重新立项。
 - Flink 2.3.0 相对 1.x 的布局变化（本文核对）：barrier handler 迁至 `streaming/runtime/io/checkpointing`（`SingleCheckpointBarrierHandler`/`CheckpointedInputGate`）；mailbox 落在 `streaming/runtime/tasks/mailbox/`；`ResultPartitionType` 新增 `HYBRID_FULL/HYBRID_SELECTIVE`（hybrid shuffle）与 `PIPELINED_APPROXIMATE`；新增 buffer debloating（`throughput/BufferDebloater`）。credit-based 流控、ZooKeeper/K8s HA、pipelined region failover 语义与 1.x 一致。
@@ -184,9 +184,9 @@ Flink 把「调度（slot 分配/region 计算/restart 策略）」「作业管�
 - `ai-dev/design/nop-stream/mailbox-design.md`（§1.1 Non-Goals、§3.2 prime 不变量、§4 synchronized 裁定、§7 PT timer 接线）
 - `ai-dev/design/nop-stream/distributed-runbook.md`（演练矩阵、已知边界、观测面）
 - `ai-dev/design/nop-stream/failover-design.md`（§2 NO-GO 裁定、§9 物化点/region/supervision 落地状态）
-- `ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/04-concurrency-resource.md`（R5-CC-01..17 现状）
+- `ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/04-concurrency-resource.md`（R5-CC-01..17 现状）
 - `ai-dev/analysis/nop-stream/07-distributed-comparison.md`（Flink 1.20 对照）、`09b-flink2.3-compare-state-backend.md`（同轮 2.3.0 状态维度）
-- `ai-dev/plans/368-nop-stream-audit-r5-defects-governance.md`（修复裁定表：CC-01/02/03/04/05/11 修复，CC-08/09/12/13/14/16 watch-only）、`ai-dev/backlog/nop-stream-r5-successors.md`（open 项波次）
+- `ai-dev/archived/plans/2026-09/368-nop-stream-audit-r5-defects-governance.md`（修复裁定表：CC-01/02/03/04/05/11 修复，CC-08/09/12/13/14/16 watch-only）、`ai-dev/backlog/nop-stream-r5-successors.md`（open 项波次）
 - nop-stream：`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/execution/ResultPartition.java`、`InputGate.java`、`InputChannel.java`、`RecordWriter.java`、`buffer/BufferPool.java`、`flow/{EdgeConfig,FlowControlPolicy}.java`、`execution/task/{StreamTaskInvokable,SubtaskTask,TaskExecutor}.java`、`{TaskMailbox,MailboxExecutor,Mail}.java`、`transport/StreamElementCodec.java`；`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/transport/{RemoteInputChannel,RemoteResultPartition,DataPlaneMessageServiceAdapter,StreamTopicNaming}.java`、`coordinator/JobCoordinator.java`、`taskmanager/{TaskManager,RunningTask}.java`、`execution/SupervisionLoop.java`、`cluster/{JdbcLeaderElector,JdbcClusterRegistry}.java`
 - Flink 2.3.0：`flink-runtime/src/main/java/org/apache/flink/runtime/io/network/partition/{ResultPartitionType,PipelinedSubpartition,BufferWritingResultPartition}.java`、`.../partition/consumer/{RemoteInputChannel,SingleInputGate}.java`、`.../netty/NettyMessage.java`、`.../throughput/BufferDebloater.java`、`.../streaming/runtime/tasks/mailbox/{MailboxProcessor,TaskMailboxImpl}.java`、`.../streaming/runtime/io/checkpointing/SingleCheckpointBarrierHandler.java`、`.../runtime/taskmanager/Task.java`、`.../runtime/scheduler/{DefaultScheduler,failover/*}.java`、`.../runtime/highavailability/{HighAvailabilityServices,zookeeper/ZooKeeperLeaderElectionHaServices}.java`、`.../runtime/checkpoint/{ZooKeeperCheckpointIDCounter,StandaloneCheckpointIDCounter}.java`
 

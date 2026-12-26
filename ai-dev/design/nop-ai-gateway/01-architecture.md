@@ -118,5 +118,5 @@ nop-gateway 的 `RouteExecutor.getConverter()` 通过 bean name 查找：
 | `nop-gateway` | 提供 `IBackendMessageConverter` 接口和 `RouteExecutor` 调用点 |
 | `nop-ai-api` | 提供 `ChatRequest`/`ChatResponse`/`ChatStreamChunk`/`ChatMessage` 类型 |
 | `nop-ai-core` | 提供 `ILlmDialect`/`LlmDialectFactory`/`ApiStyle`/`ChatServiceImpl` |
-| `ai-dev/plans/298-nop-gateway-ai-core.md` | 本设计将替代 Plan 298 中手写 Gemini Converter 的部分 |
-| `ai-dev/plans/299-nop-ai-gateway-module.md` | 本设计的实现计划 |
+| `ai-dev/archived/plans/2026-07/298-nop-gateway-ai-core.md` | 本设计将替代 Plan 298 中手写 Gemini Converter 的部分 |
+| `ai-dev/archived/plans/2026-07/299-nop-ai-gateway-module.md` | 本设计的实现计划 |

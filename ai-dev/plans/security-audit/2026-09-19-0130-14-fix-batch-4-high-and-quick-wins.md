@@ -5,7 +5,7 @@
 > Last Reviewed: 2026-09-19
 > Mission: security-audit
 > Work Item: 13. 修复批次4
-> Source: `ai-dev/audits/security-audit/2026-09-19-consolidation-summary.md` (batch-4 scope)
+> Source: `ai-dev/archived/audits/2026-10/security-audit/2026-09-19-consolidation-summary.md` (batch-4 scope)
 > Related: batches 1-3 (closed), AI-04/WF-03/NET-01/02/03/API-02 reports
 > Naming: date-prefix per mission-subdirectory convention.
 

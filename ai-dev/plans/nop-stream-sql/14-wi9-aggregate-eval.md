@@ -97,7 +97,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：判定 PASS（5 项 Minor 不阻塞；M-1 SumAgg 双轨混型登记 Non-Blocking Follow-ups，M-minor DISTINCT 码串已补钉）；证据落 ai-dev/audits/nop-stream-sql/wi9-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：判定 PASS（5 项 Minor 不阻塞；M-1 SumAgg 双轨混型登记 Non-Blocking Follow-ups，M-minor DISTINCT 码串已补钉）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi9-closure-audit.md
 - [x] audit 通过后 roadmap WI9 `todo` → `done`（括注单层无嵌套）；`parseRoadmapMarkdown` 复核 31 工作项 + 7 里程碑、14 done、无静默丢弃
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-stream/nop-stream-sql --severity high` 退出码 0
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
@@ -150,7 +150,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi9-closure-audit.md（判定 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi9-closure-audit.md（判定 PASS）
 - Evidence:
   - 实跑 `./mvnw test -pl nop-stream/nop-stream-sql` 24/24 绿；判别性抽查全数成立（sum Long 提升/空集 null/count(*) vs count(expr)/avg Double/字符串自然序/DISTINCT fail-fast/invalid-arg 钉码）
   - Anti-Hollow：StreamSqlAggregation 真实 implements core AggregateFunction 四方法 + Serializable 往返测试；WindowedStream.aggregate 签名零适配兼容

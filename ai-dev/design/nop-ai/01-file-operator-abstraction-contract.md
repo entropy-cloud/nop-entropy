@@ -60,7 +60,7 @@ nop-ai 存在两个文件操作抽象，方法面与语义均无 1:1 对应：
 
 - 上游：`P2-MA3-05` 裁定（1834-3 批次）记录于 `FileToolBizModel` / `DslToolImpl` javadoc——本契约文档为该裁定的正式收口。
 - 相关：`docs-for-ai/` 无 file tool / FS 抽象章节（核验 0 引用），使用层面文档无需同步。
-- 追踪：`ai-dev/audits/arm-index.md` §P2 修复追踪（结构类 P2 后续批次）P2-MA1-012 行。
+- 追踪：`ai-dev/archived/audits/2026-08/arm-index.md` §P2 修复追踪（结构类 P2 后续批次）P2-MA1-012 行。
 
 
 ## 死面删除与收口裁定注记

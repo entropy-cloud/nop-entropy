@@ -13,10 +13,10 @@
 ### Phase 1
 
 Status: completed
-Targets: ai-dev/audits/nop-message/
+Targets: ai-dev/archived/audits/2026-10/nop-message
 
 - Item Types: `Proof`
-- [ ] 审计报告落档 ai-dev/audits/nop-message/
+- [ ] 审计报告落档 ai-dev/archived/audits/2026-10/nop-message
 
 ## Closure
 

@@ -6,7 +6,7 @@
 > Work Item: roadmap item 5
 > Last Reviewed: 2026-07-24
 > Source: `docs/backlog/nop-stream-flink-comparison-roadmap.md` Item 5
-> Related: `ai-dev/plans/316-flink-source-audit.md`, `ai-dev/plans/317-nopstream-live-audit.md`, `ai-dev/plans/303-nop-stream-flink-inspired-improvements.md`
+> Related: `ai-dev/archived/plans/2026-07/316-flink-source-audit.md`, `ai-dev/archived/plans/2026-07/317-nopstream-live-audit.md`, `ai-dev/archived/plans/2026-07/303-nop-stream-flink-inspired-improvements.md`
 
 ## Purpose
 

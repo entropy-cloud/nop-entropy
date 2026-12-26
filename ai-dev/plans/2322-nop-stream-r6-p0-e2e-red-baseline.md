@@ -2,8 +2,8 @@
 
 > Plan Status: active
 > Last Reviewed: 2026-10-06
-> Source: ai-dev/audits/2026-10/2026-10-06-0522-deep-audit-nop-stream-quality-r6/summary.md（P0-E2E-RED 族 + FLOW-03 + TE-03）
-> Related: ai-dev/plans/2313-nop-stream-r5-routing-ownership-consistency.md（FLOW-5/KR-3 守卫原批次）、2316-nop-stream-r5-failfast-guards.md
+> Source: ai-dev/archived/audits/2026-10/2026-10/2026-10-06-0522-deep-audit-nop-stream-quality-r6/summary.md（P0-E2E-RED 族 + FLOW-03 + TE-03）
+> Related: ai-dev/archived/plans/2026-10/2313-nop-stream-r5-routing-ownership-consistency.md（FLOW-5/KR-3 守卫原批次）、2316-nop-stream-r5-failfast-guards.md
 
 ## Adjudication（与 R6 审计原始修复方向的分歧裁定）
 
@@ -153,7 +153,7 @@ Exit Criteria:
 - Classification: `out-of-scope improvement`（按 R5 先例进入后续批次 2323–2325 与治理轮次）
 - Why Not Blocking Closure: 本计划只收口 CI 红线；其余缺陷不影响"全绿基线"成立，已有独立归属计划
 - Successor Required: `yes`
-- Successor Path: `ai-dev/plans/2323-nop-stream-r6-snapshot-freeze-protocol.md`（拟）、`ai-dev/plans/2324-nop-stream-r6-keyed-restore-routing.md`（拟）、`ai-dev/plans/2325-nop-stream-r6-failclosed-error-paths.md`（拟）
+- Successor Path: `ai-dev/archived/plans/2026-10/2323-nop-stream-r6-snapshot-freeze-protocol.md`（拟）、`ai-dev/archived/plans/2026-10/2324-nop-stream-r6-keyed-restore-routing.md`（拟）、`ai-dev/archived/plans/2026-10/2325-nop-stream-r6-failclosed-error-paths.md`（拟）
 
 ## Non-Blocking Follow-ups
 

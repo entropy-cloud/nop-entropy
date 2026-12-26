@@ -17,7 +17,7 @@ provenance、边权），从 `NopResourceDependency` 构建资源图，经
 （2026-12-19 独立 subagent 核对，file:line 已验）
 
 - `PathQueryExecutor.execute`（nop-graph-core `algorithm/PathQueryExecutor.java:28`）返回 `Set<String>` 节点集——无路径/边序列/provenance/权重读取（内部委托 `Bfs.traverseFiltered`）；`PathQuery`（nop-graph-api）仅 edgeType/minHops/maxHops/nodeFilter，无 k/权重。
-- 已立案缺陷（`ai-dev/audits/check/nop-graph.md:45,86,183` + `11-code-graph.md:148` [G11-16-01]）：edgeMatches 多跳恒以 start 为 from（P1）；Bfs visited 语义反转；minHops 被忽略（P2）。零生产调用方、零测试覆盖——WI8 为首个消费方，审计裁定缺陷升级 P1 必须先修。
+- 已立案缺陷（`ai-dev/archived/audits/2026-08/check/nop-graph.md:45,86,183` + `11-code-graph.md:148` [G11-16-01]）：edgeMatches 多跳恒以 start 为 from（P1）；Bfs visited 语义反转；minHops 被忽略（P2）。零生产调用方、零测试覆盖——WI8 为首个消费方，审计裁定缺陷升级 P1 必须先修。
 - `IGraph`（getOutEdges/getInEdges）、`Edge(sourceId,targetId,weight,type)`（attrs map 可载 provenance）、`InMemoryGraph.addEdge(src,tgt,weight,type)`（自动补节点）——构建 API 齐备；先例 `TestAlgorithms` 小图风格。
 - WI3 `NopCodeResourceGraphBizModel`（`baseQuery` 校验/limit fail-fast 包络、`@Auth(roles="admin")` 惯例）为查询面扩展点；`NopResourceDependency` 行含 provenance 列（resolved/heuristic/extractorId/deltaLayer）。
 - 设计 §4.4（`ai-dev/design/nop-deep-analysis/deep-nop-analysis-design.md:167-169`）：边权 biz-ref=1、orm-ref=1、call=1、其余=2；k 最短路径，返回边序列与每跳 provenance。

@@ -163,7 +163,7 @@ mfaVerifyOperation(challengeToken, code):        # 需登录态
 
 ### 3.6 W12-impl 裁定标注（2026-08-17 回写）
 
-实施 `ai-dev/plans/2026-08-16-2321-2-mfa-operation-level-stepup.md` 时的裁定回写（live 实现事实）：
+实施 `ai-dev/archived/plans/2026-08/2026-08-16-2321-2-mfa-operation-level-stepup.md` 时的裁定回写（live 实现事实）：
 
 1. **元数据拷贝触点补充两处（设计 §3.3 未列出，live 核定）**：`GraphQLFieldDefinition.deepClone()`（`BizObjectManager.getObjDef`/`getGraphQLDocument` 的字段深克隆路径——不拷贝会在 clone 后丢失 meta）与 `BizObjectBuildHelper.mergeBizModel`（nop-biz，Java biz-model → BizObject 合并的实际搬运点）。传播链共四触点：builder 读取 / deepClone / `GraphQLObjectDefinition.mergeField` 两分支 / mergeBizModel。deepClone 中 makerCheckerMeta 历史缺口维持原状（仅新字段必须补，最小 diff）。
 2. **审计落点偏离设计 §3.3 原文**：设计写"复用一期 @BizAudit + LoginServiceImpl 审计模式"——live 核定 `@BizAudit` 为装饰性注解（全仓库无消费方），实际落点为 `IAuditService.saveAudit(AuditRequest)` 显式调用（`auditLogFail`/`GraphQLAuditLogger` 先例），四事件（challenge 发起/验证成功/验证失败/票消费）由 checker（发起/票消费）与 mfaVerifyOperation 端点（成功/失败）分别写入 NopAuthOpLog。
@@ -312,7 +312,7 @@ if context.mfaRestricted:
 
 ### 4.6 W13-impl 裁定标注（2026-08-17 回写）
 
-实施 `ai-dev/plans/2026-08-17-0447-2-mfa-role-level-policy-engine.md` 时的裁定回写（live 实现事实）：
+实施 `ai-dev/archived/plans/2026-08/2026-08-17-0447-2-mfa-role-level-policy-engine.md` 时的裁定回写（live 实现事实）：
 
 1. **executor/checker 双触点接线事实**：executor 侧（`GraphQLExecutor.checkOperationMfa`）受限分支以**顶层 operation 类型**（mutation）判别 + fieldDef publicAccess 判别（对齐 `GraphQLActionAuthChecker.isAllowAccess`：auth==null 视为公开）——query 与 publicAccess mutation 在 executor 侧放行，非 public mutation 逐 field 路由进 checker；受限分支短路后续 @MfaRequired 检查（含 @MfaRequired query——受限分支语义下不再叠加操作级检查）。checker 侧受限分支前置于 `operation-mfa.enabled` 门（不受其门控）；**白名单命中即短路返回**——受限引导流中白名单动作（如 `unbindMfa`，自身标注 @MfaRequired）不做操作级二次验证（§3.3 伪代码受限分支前置序的落地）。零 store API 变更、零 `IOperationMfaChecker` SPI 签名变更。
 2. **白名单终版清单**（operation 全名口径）：`NopAuthUser__bindMfa`/`NopAuthUser__confirmMfa`/`NopAuthUser__unbindMfa`/`NopAuthUser__getMfaStatus` + `LoginApi__verifyChannelProof`/`LoginApi__logout`/`LoginApi__refreshToken`。**执行期纠错**：`ReflectionBizModelBuilder#getActionName` 剥除方法名 `Async` 尾缀——token 刷新方法 `refreshTokenAsync` 注册为 `LoginApi__refreshToken`（初版白名单误写全方法名，E2E `unknown-operation` 断言暴露后修正）。logout/refresh 为 publicAccess（executor 侧已放行），checker 白名单内保留为直调路径兜底。
@@ -474,7 +474,7 @@ unbindMfa 请求扩展（可选 challengeToken + assertion 字段，向后兼容
 
 #### 5.3.7 W15-impl 裁定标注（2026-08-18 回写）
 
-实现落地（plan `ai-dev/plans/2026-08-17-2212-2-mfa-email-code-trusted-device-w15.md` Phase 1）对 §5.3.3 的执行期裁定与偏离记录：
+实现落地（plan `ai-dev/archived/plans/2026-08/2026-08-17-2212-2-mfa-email-code-trusted-device-w15.md` Phase 1）对 §5.3.3 的执行期裁定与偏离记录：
 
 1. **MfaStoreProvider 扩展形态定稿**：同 provider 第三组 map（`setEmailCodeStores` + 工厂方法 `getEmailCodeStore` + 工厂 bean `nopActiveEmailCodeStore`）——不另立平行 `EmailStoreProvider`。理由：三类 store 共享同一 `nop.auth.mfa.store-type` 选择语义（单部署单后端一致性），第三组 map 改动面最小且与既有两类行为逐字节同构；email 侧未注册任何实现时显式失败（fail-closed，不静默回退 sms 侧——通道隔离语义）。
 2. **proof 通道选择参数形态定稿**（§4.3 既定扩展的落地形态）：`bindMfa` 增可选 `channel` 参数（四参 GraphQL 面 + 三参/两参兼容重载——W13/W14 既有直调调用点零感知）；`verifyChannelProof` 增可选 `channel` 参数（三参 GraphQL 面 + 两参兼容重载）。取值 `phone`|`email`；解析规则两侧同一实现语义：缺省 = phone 优先、phone 缺失回退 email；显式值必须已登记（任意指定/未登记值显式拒绝 `ERR_AUTH_INVALID_LOGIN_REQUEST`，不静默回退）。proof 码 key 定稿：phone=`proof:{userId}`（SmsCodeStore）/ email=`proof-email:{userId}`（EmailCodeStore，通道隔离）。
@@ -498,7 +498,7 @@ unbindMfa 请求扩展（可选 challengeToken + assertion 字段，向后兼容
 
 #### 5.3.6 W14-impl 裁定标注（2026-08-18 回写）
 
-实现落地（plan `ai-dev/plans/2026-08-17-2212-1-mfa-webauthn-fido2-w14.md`）对 §5.3.2 的执行期裁定与偏离记录：
+实现落地（plan `ai-dev/archived/plans/2026-08/2026-08-17-2212-1-mfa-webauthn-fido2-w14.md`）对 §5.3.2 的执行期裁定与偏离记录：
 
 1. **库 API 执行期核定**：Yubico `webauthn-server-core` 2.7.0 实际 builder 强制序与 `CredentialRepository` 签名与 POC 草稿有四处偏差（`attestationObject→clientDataJSON` / `authenticatorData→clientDataJSON→signature` 强制序；`challenge` 先于 `rpId`；`lookup(credentialId, userHandle)` / `getCredentialIdsForUsername→Set<PublicKeyCredentialDescriptor>`；`Base64UrlException` 受检），已在 `WebAuthnAuthenticator` 封装内消化（库边界裁定不变）。
 2. **userHandle 权威值裁定**：断言验证的 request 侧以服务端已知的 userId 字节为权威句柄（库 Step6 要求 username/userHandle 至少其一）——assertion 携带句柄时被库强校验与该值一致（句柄漂移防护）；credential 归属绑定仍由 userId 维度查找承担。`WebAuthnAuthenticator.verifyAssertion` 相应增加第五参 `userId`（设计草稿四参的执行期修订）。
@@ -635,7 +635,7 @@ mfaVerify 成功（TOTP/SMS/EMAIL/WebAuthn 分支，不含恢复码分支，不�
 
 ### 6.6 W15-impl 裁定标注（2026-08-18 回写）
 
-实现落地（plan `ai-dev/plans/2026-08-17-2212-2-mfa-email-code-trusted-device-w15.md` Phase 2）对 §六 的执行期裁定与偏离记录：
+实现落地（plan `ai-dev/archived/plans/2026-08/2026-08-17-2212-2-mfa-email-code-trusted-device-w15.md` Phase 2）对 §六 的执行期裁定与偏离记录：
 
 1. **共享组件落点**：指纹/豁免/登记/撤销统一收敛 `MfaTrustedDeviceManager`（nop-auth-service，bean `nopMfaTrustedDeviceManager` ioc:default）——`LoginServiceImpl`（豁免判定 + 登记）与 `NopAuthUserBizModel`（撤销矩阵钩子 + 管理 API）共用，防两处判定漂移；审计五事件（登记成功/满员/失败/移除/全量撤销）经 `IAuditService.saveAudit`（userName 非空列，W13 教训）。
 2. **指纹 hex 编码核定**：`ByteHelper.toHex` 产出 `\xNN` 格式（每字节 4 字符）非纯 hex——改用 `StringHelper.bytesToHex`（64 字符小写 hex）。头读取大小写不敏感以全 key 集遍历 `equalsIgnoreCase` 实现（双大小写显式尝试之外的一般化形态）。
@@ -728,7 +728,7 @@ mfaVerify 成功（TOTP/SMS/EMAIL/WebAuthn 分支，不含恢复码分支，不�
 
 ## 十、A2-audit 落地裁定（2026-08-18 回写）
 
-安全审计 A2（plan `ai-dev/plans/2026-08-18-0904-1-mfa-phase2-security-audit-a2.md`；审计记录 `ai-dev/audits/2026-08/2026-08-18-1244-deep-audit-nop-auth/`）对 live code 的对抗探查与裁决回写。一期契约兼容性矩阵（§二）七维度回归**全部 PASS**；P0×0 / P1×2 已修复；完整裁决表见 `adjudication.md`。
+安全审计 A2（plan `ai-dev/archived/plans/2026-08/2026-08-18-0904-1-mfa-phase2-security-audit-a2.md`；审计记录 `ai-dev/archived/audits/2026-08/2026-08/2026-08-18-1244-deep-audit-nop-auth`）对 live code 的对抗探查与裁决回写。一期契约兼容性矩阵（§二）七维度回归**全部 PASS**；P0×0 / P1×2 已修复；完整裁决表见 `adjudication.md`。
 
 1. **Redis 码 store 的 VALID 裁决原子性（D2-F1，P1 修复）**：`RedisSmsCodeStore`/`RedisEmailCodeStore` 的 VALID 分支原忽略 `removeIfMatch`（Lua CAS）返回值——删除原子 ≠ 裁决原子，并发双 verify 同码双双 VALID。修复裁定：**VALID 裁决以 CAS 胜出为前提**，败者返回 EXPIRED（与 Db 实现 affected==0 → EXPIRED 语义对齐，跨实现契约统一："码不再可用"归一 EXPIRED）。
 2. **webauthn credential 的因子失效边界语义（D3-F1，P1 修复——修正 §5.3.2 执行期偏离记录 #7 的隐含行为）**：原实现 unbindMfa/resetUserMfa/恢复码使用三边界只置 setting disabled，credential 行残留 enabled——用户重绑 webauthn 后旧（被窃）硬件钥匙复活，"强制重绑/全因子作废"的安全语义被打破。修复裁定：**三失效边界（unbindMfa / resetUserMfa / LoginServiceImpl 恢复码分支）一律 bulk 物理 DELETE 该用户全部 credential 行**（`deleteByQuery`——逻辑删除占用 credentialId 全局唯一键阻断同钥匙复注册，且对重复注册守卫不可见）；`removeWebauthnCredential` 同步改物理删除（同因）。**能力裁定**：原"解绑保留行 → 重绑累积多钥匙"路径关闭（安全语义优先，多钥匙累积的安全替代 = add-key-while-enabled 端点，successor 登记）；1:N 数据模型与 last-credential 守卫保持（守卫防自锁死语义不变）。
@@ -739,7 +739,7 @@ mfaVerify 成功（TOTP/SMS/EMAIL/WebAuthn 分支，不含恢复码分支，不�
 
 ### 10.1 successor-A 落地裁定（A2-followup-1，2026-08-19 回写）
 
-MFA 敏感数据治理族（plan `ai-dev/plans/2026-08-18-1924-1-mfa-sensitive-data-governance-a2-followup-1.md`，successor-A 全部 8 项 finding 的落地裁定）。
+MFA 敏感数据治理族（plan `ai-dev/archived/plans/2026-08/2026-08-18-1924-1-mfa-sensitive-data-governance-a2-followup-1.md`，successor-A 全部 8 项 finding 的落地裁定）。
 
 **A. 通用 CRUD 写路径收口清单与 carve-outs（D5-F1 / D6-1 / D3-F3）**：八张 MFA 表（五敏感表 Setting/Credential/TrustedDevice/RoleMfaPolicy/RecoveryCode + 三张瞬态码表 MfaChallenge/SmsCode/EmailCode）的 BizModel 统一继承 `MfaSensitiveTableBizModel`，继承写动作面（save/update/delete/batchDelete/batchUpdate/batchModify/saveOrUpdate/updateByQuery/deleteByQuery/copyForNew/recoverDeleted）逐个覆写显式拒绝（`ERR_AUTH_MFA_CRUD_DISABLED`，NopException + ErrorCode 的 public API 面口径——nop-credential 的 UnsupportedOperationException 属模块内部面先例，不沿用）；多对多三动作不覆写（实体无多对多 prop，基类 fail-closed）。**carve-out 唯一项**：TrustedDevice 的 `delete` 保留为管理端动作（运行时 requireAdmin + `MfaTrustedDeviceManager.removeBySidForAdmin` 物理删除 + revoke 族审计 reason=admin-removed）；自助移除仍走 removeTrustedDevice（本人限定）。管理页同步收敛只读（`x:override="remove"`）。
 
@@ -761,7 +761,7 @@ MFA 敏感数据治理族（plan `ai-dev/plans/2026-08-18-1924-1-mfa-sensitive-d
 
 ### 10.2 successor-B 落地裁定（A2-followup-2，2026-08-19 回写）
 
-操作级 MFA 补全 + webauthn 管理面裁定落地（plan `ai-dev/plans/2026-08-18-1924-2-operation-mfa-completion-webauthn-admin-a2-followup-2.md`，successor-B 全部 4 项）。
+操作级 MFA 补全 + webauthn 管理面裁定落地（plan `ai-dev/archived/plans/2026-08/2026-08-18-1924-2-operation-mfa-completion-webauthn-admin-a2-followup-2.md`，successor-B 全部 4 项）。
 
 **A. 路由项 1 落地（removeWebauthnCredential 标注 / rename 负例钉定）**：`removeWebauthnCredential` 加 `@MfaRequired`（删除一把钥匙 = 修改认证因子集合，与 unbindMfa"删全部已标注"强度一致优先——§十.3 终局裁定的落地）；javadoc 注记裁定依据与区分论证（last-credential 守卫防自锁死属可用性保护、非劫持面）。`renameWebauthnCredential` 保持不标注（纯展示元数据，C1b 缩窄先例直接适用），容器级元数据断言负例钉定（"不标注"为预期而非遗漏——`TestOperationMfaE2E.testEngineMetadataOnAnnotatedActions` 正例 5→6 + rename 负例；行为面：`testRemoveWebauthnCredentialAnnotationInterception`（enabled=true 拦截 / rename 经引擎路径零介入 / enabled=false 零介入））。
 

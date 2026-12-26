@@ -1,7 +1,7 @@
 # xview `<embed>` 页面类型 + 单元格 view override delta 合并 — 设计
 
 > Status: approved
-> Plan: `ai-dev/plans/331-xview-embed-page-type-and-view-override.md`
+> Plan: `ai-dev/archived/plans/2026-08/331-xview-embed-page-type-and-view-override.md`
 > Owner: nop-web / flux 渲染管线
 > Last Reviewed: 2026-08-07
 

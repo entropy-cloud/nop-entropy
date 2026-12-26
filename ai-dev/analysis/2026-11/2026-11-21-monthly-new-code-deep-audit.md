@@ -50,7 +50,7 @@
 ## Conclusion
 
 - 结论已得出：3 Blocker + 20 Major + 40+ Minor，全部带 file:line 证据（本文件即底账）。
-- 后续工作：修复拆入 6 份计划 `ai-dev/plans/2582-nop-git-security-hardening.md`、`2583-nop-ib-correctness-fixes.md`、`2584-nop-ai-agent-persistence-resource-fixes.md`、`2585-runtime-services-concurrency-fixes.md`、`2586-report-format-resource-fixes.md`、`2587-framework-core-convention-fixes.md`。
+- 后续工作：修复拆入 6 份计划 `ai-dev/archived/plans/2026-11/2582-nop-git-security-hardening.md`、`2583-nop-ib-correctness-fixes.md`、`2584-nop-ai-agent-persistence-resource-fixes.md`、`2585-runtime-services-concurrency-fixes.md`、`2586-report-format-resource-fixes.md`、`2587-framework-core-convention-fixes.md`。
 - 各计划的执行优先级建议：2582（安全）> 2583（假绿）> 2584（数据一致性）> 2585 > 2586 > 2587。
 
 ## Open Questions

@@ -5,7 +5,7 @@
 > Draft Review: R1 `ses_02d14010affewXQcsrFpJNXE2c`（0 Blocker / 3 Major / 7 Minor——M-1 "无 log capture 设施"为伪事实（TestMetaTableProfilerSecurity 已有 Logback ListAppender 先例）→ 已改：复用 ListAppender 做日志内容断言；M-2 Phase 2 测试目标错置（TestNopMetaClassificationBizModelIntegration 零 suggestTags 覆盖，真测试在 TestMetadataPropagationUnit）→ 已改目标 + 如实声明正路径测试需从零搭建；M-3 Phase 3 测试规格与 live 语义矛盾（parseValidations 公开入口语义为 ERR_CHECKPOINT_NO_RULES、static 签名变更、readRegisteredCron 需 scheduler mock）→ 已改逐处测试入口；m-4~m-10 基线断言强度/接线示例/类名/Logger 缺失/刷屏/口径已修）。R2 `ses_02d052947ffefQ3sKvB6KF4tpi`（全部 PASS，0 Blocker / 0 Major——5 Minor 处置：doThrow 先例引用已改同文件 :75/:84/:97/:106；parseValidations 既有断言强度注记（:200-205 仅 hasError，需按 :559-562 先例补精确错误码断言）已写入测试项；DIM_CONSISTENCY 回退措辞（仅 CUSTOM_SQL/null 落 consistency）已精确化；readRegisteredCron/readExtConfigDimension 测试类位置注记已加；P2-04 残余静默分支（instanceof 形态校验分支）已登记 Deferred watch-only 防 closure audit 翻案）。consensus 达成。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR6（R6.5）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.5 行 + Follow-up Backlog P2-01/02/04）、`ai-dev/audits/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.5 行 + Follow-up Backlog P2-01/02/04）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
 > Related: 执行顺序 `{2}` of 3 — R6.4（`{1}`）先行；R6.6（`{3}`，P2-03 死码清理 + docs sweep）随后。文件域与 R6.4（query/entity 三文件）不重叠。
 
 ## Purpose
@@ -136,7 +136,7 @@ Exit Criteria:
 ### Phase 4 - 收口（arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Proof`
 

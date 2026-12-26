@@ -21,7 +21,7 @@
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.7-persistence-servicefw-boundary-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.7-<序号>`）+ 驳回台账（正文）+ 裁决。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.7-persistence-servicefw-boundary-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.7-<序号>`）+ 驳回台账（正文）+ 裁决。
 - 维度 01：两组 33 叶模块 DAG 与分层合规——persistence 实测边基座为 orm-model+dao 平行（dao 不依赖 orm-model），orm-eql→{orm-model,dao}、orm→{dao,orm-eql,orm-model}、{orm-data,orm-geo,orm-rpc,dbtool-core}→orm、db-migration→{dao,orm}、orm-pdm→{dao,orm-model}；service-framework 实测边 biz→{graphql-core,graphql-orm}、biz-auth-core→biz-auth-api（biz-auth-core→biz 边不存在）、gateway 与 biz/graphql 无 pom 边（只依赖 rpc/http/router/record-mapping）；spi 泄漏（impl 类型出现在 api 模块签名）；两组间方向（**唯一 pom 边 graphql-orm→nop-orm**；persistence 反向依赖 service-framework 即倒置）。
 - 维度 16：test scope 依赖泄漏双向（compile 依赖缺 scope 泄漏 / main import 仅 test scope 提供的类）；reactor 叶模块零测试清单与裁定；test 计数分布异常点（抽样重点：orm-eql 233/15、db-migration 103/9、orm-model 91/6）；与既有敞口（check2/权限 fail-open）边界不重复；与 4.2 的裁定权边界：本项只做抽样级线索。
 - index 登记 + 独立 closure audit + roadmap 1.7 翻 done。

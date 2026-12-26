@@ -98,7 +98,7 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（与起草审查不同 task）；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi26-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit（与起草审查不同 task）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi26-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI26 状态行 `todo` → `done`（括注单层、内无全角 `）` 与半角 `)` 字符、禁嵌套全角括号——首版括注两次踩坑：HOP(t, slide, size) 半角括号与（label…）全角嵌套均被 BULLET_RE 静默丢弃致 wi26 缺失，解析器重跑门逐次捕获修正）；重跑解析器核对 items 18 milestones 4（实测 items 18 milestones 4 wi26 done）
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0，scan-hollow --severity high 退出码 0
 
@@ -143,7 +143,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查 agent_2c57b5f5/agent_07fb8dc0 均不同 task）：agent_8da235aa-56aa-40cb-bfdb-5469de9986b7
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi26-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi26-closure-audit.md
 - Evidence:
   - R1 REJECTED 两项硬缺口如实处置：B-1（sql 回归 SKIPPED）→ 第三轮回归 BUILD SUCCESS 全 Reactor SUCCESS（sql 121/0=110 存量+11 新增，时序完整覆盖最终代码）；M-1（lateness 措辞）→ 两 doc 更正为伪表函数时间列推广
   - Exit Criteria 八条终判全 PASS（auditor R2 复核）；Anti-Hollow：E2E compile→sink 真实执行 + 全分支显式 fail-fast

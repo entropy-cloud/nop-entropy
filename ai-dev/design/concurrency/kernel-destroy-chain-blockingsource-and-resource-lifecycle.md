@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-09
-> Source: plan 2548（`ai-dev/plans/2548-cra-phase8.54-r4-14-kernel-destroy-blockingsource-b.md`）Phase 1；批次定义 = `ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二 :129 R4-14 行（17 finding ID / nop-kernel / PA=框架核心 plan-first）；成员发现 = `ai-dev/audits/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency/`（C4-thread-pools.md / C4-round2.md / C5-memory-bounds.md / C6-resource-lifecycle.md / C6-round2.md / C7-long-running.md / C7-round2.md / C9-hot-path.md）
+> Source: plan 2548（`ai-dev/archived/plans/2026-11/2548-cra-phase8.54-r4-14-kernel-destroy-blockingsource-b.md`）Phase 1；批次定义 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二 :129 R4-14 行（17 finding ID / nop-kernel / PA=框架核心 plan-first）；成员发现 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency`（C4-thread-pools.md / C4-round2.md / C5-memory-bounds.md / C6-resource-lifecycle.md / C6-round2.md / C7-long-running.md / C7-round2.md / C9-hot-path.md）
 > Protected Area 授权：全部站点在 `nop-kernel/nop-commons`、`nop-kernel/nop-core`、`nop-kernel/nop-xlang`、`nop-utils/nop-commons-java21` = AGENTS.md「框架核心引擎」= **plan-first**。授权载体 = 本文档 + 独立 draft review + 回归面清单。
 > 传导先例：[kernel-lock-discipline-interrupt-contract-and-executor-destroy-semantics.md](kernel-lock-discipline-interrupt-contract-and-executor-destroy-semantics.md)（R4-13 同模块前批，本批**复用其 C4-002 destroy 语义裁定、C1-010 generation 守卫、C2-019 CLASS_MODELS**，不重建）；[pool-facility-hardening.md](pool-facility-hardening.md)
 >

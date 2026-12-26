@@ -5,7 +5,7 @@
 > Execution Order: 2 of 3（本批 3 份 remediation plan；权限面先行（plan 1），本 plan 收口「生产事务装饰器路径」系统性缺陷与资源上界缺口）
 > Last Reviewed: 2026-08-15
 > Draft Review: 两轮独立子 agent 对抗性审查（含想象性分析）达成共识，Blocker/Major 全部修复后转 active；审查记录见 `ai-dev/logs/2026/08-15.md`
-> Source: `ai-dev/audits/nop-datav/2026-08-15-1913-open-audit-nop-datav.md` AR-1（P0）/ AR-2（P1）/ AR-3（P1）；`ai-dev/audits/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md` P1-04 / P1-05 / P1-06
+> Source: `ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-open-audit-nop-datav.md` AR-1（P0）/ AR-2（P1）/ AR-3（P1）；`ai-dev/archived/audits/2026-08/nop-datav/2026-08-15-1913-multi-audit-nop-datav.md` P1-04 / P1-05 / P1-06
 > Related: `ai-dev/plans/nop-datav/2026-08-14-0937-2-d5-report-alert-reliability-defects.md`（ReportDeliveryExecutor 事务拆分先例，已完成）；`ai-dev/plans/nop-datav/2026-08-15-0004-3-batch-query-parallel-execution-and-cache.md`（资源上界体系先例）
 
 ## Purpose

@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-10-24（独立评审 agent_e4f1555a：六项裁定与实现一致性 PASS，§3.3/§3.1/§3.5 修订项已按评审意见落盘）
-> Source: plan 2496（CRA Phase 8.2 R1-01 周期任务异常绝缘层批）Phase 1；发现事实源 = C3-round2 §1 周期任务调用点绝缘状态表（`ai-dev/audits/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency/C3-round2.md`）
+> Source: plan 2496（CRA Phase 8.2 R1-01 周期任务异常绝缘层批）Phase 1；发现事实源 = C3-round2 §1 周期任务调用点绝缘状态表（`ai-dev/archived/audits/2026-10/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency/C3-round2.md`）
 
 ## 一、设计结论
 

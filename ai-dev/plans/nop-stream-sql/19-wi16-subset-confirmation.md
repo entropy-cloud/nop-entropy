@@ -70,7 +70,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：首轮 FAIL——M-1 §4b 行 5 TUMBLE 归属 WI1 失实（W1 四能力由 WI1 交付，TUMBLE grammar 变更尚未落地且无 WI 承接）；M-1 与 M-2（测试名失实+漏列 resolver 钉码）与 M-3（漏列 FULL 窗口 join 排除）修正后复核 PASS；证据落 ai-dev/audits/nop-stream-sql/wi16-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：首轮 FAIL——M-1 §4b 行 5 TUMBLE 归属 WI1 失实（W1 四能力由 WI1 交付，TUMBLE grammar 变更尚未落地且无 WI 承接）；M-1 与 M-2（测试名失实+漏列 resolver 钉码）与 M-3（漏列 FULL 窗口 join 排除）修正后复核 PASS；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi16-closure-audit.md
 - [x] audit 通过后 roadmap WI16 `todo` → `done`（括注单层一对）；`parseRoadmapMarkdown` 复核 31 工作项 + 7 里程碑、19 done、无静默丢弃
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 
@@ -98,7 +98,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，首轮 + 复核两轮）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi16-closure-audit.md（首轮 FAIL 1 Major → 修正后 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi16-closure-audit.md（首轮 FAIL 1 Major → 修正后 PASS）
 - Evidence:
   - §4a 八/九项指认逐文件核对（DISTINCT/子集外/类型闭集/等值键集等全部真实）
   - §4d 抽验 9 行码串与钉码测试一致；零新增码（git diff NopStreamErrors/OrmEqlErrors 零改动）

@@ -3,7 +3,7 @@
 **日期**：2026-09-26
 **范围**：`nop-task/nop-task-meta`（4 个实体 xmeta delta）、`nop-task/nop-task-service`（测试）
 **状态**：active
-**来源**：plan 364 Phase 1 [维度04-01]（ai-dev/audits/2026-09/2026-09-25-1410-deep-audit-nop-task-quality/04-security.md）
+**来源**：plan 364 Phase 1 [维度04-01]（ai-dev/archived/audits/2026-09/2026-09/2026-09-25-1410-deep-audit-nop-task-quality/04-security.md）
 
 ---
 

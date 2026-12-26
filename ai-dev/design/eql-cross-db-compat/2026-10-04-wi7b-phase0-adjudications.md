@@ -1,15 +1,15 @@
 # WI7b Phase 0 裁定（plan 37 — 分析型四件套）
 
 > Status: final（Phase 0 执行轮落档，2026-10-04）
-> Source: `ai-dev/plans/37-eql-wi7b-analytic-features.md` Phase 0 checklist；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI7b 节 + 约束 1-4 + 红线（v7.2）
+> Source: `ai-dev/archived/plans/2026-10/37-eql-wi7b-analytic-features.md` Phase 0 checklist；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI7b 节 + 约束 1-4 + 红线（v7.2）
 > 本文档只记录最终设计状态与裁定结论（含被拒备选及理由）；代码层面的类签名以源码为准。
 
 ## 0. 前置状态复核与漂移锚点复核（开工门记录）
 
 **回退防护复核（2026-10-04 实测）**：
 
-- plan 03（WI1）`Plan Status: completed` ✓（`ai-dev/plans/03-eql-wi1-class-a-defects.md` 头部）
-- plan 26（WI7）`Plan Status: completed` ✓（`ai-dev/plans/26-eql-wi7-pagination-and-nulls.md` 头部，2026-10-04 独立 closure audit 通过收口）
+- plan 03（WI1）`Plan Status: completed` ✓（`ai-dev/archived/plans/2026-10/03-eql-wi1-class-a-defects.md` 头部）
+- plan 26（WI7）`Plan Status: completed` ✓（`ai-dev/archived/plans/2026-10/26-eql-wi7-pagination-and-nulls.md` 头部，2026-10-04 独立 closure audit 通过收口）
 - WI0 三件基础设施未回退：矩阵快照门禁 `node ai-dev/tools/check-eql-dialect-matrix-snapshot.mjs` **exit 0**（18 个 dialect XML / 18 快照登记；快照计 loadable 15 / non-loadable 3——与 roadmap v7.2 的"14/4"口径有出入，属 roadmap 记载滞后，快照与门禁为 live 对账口径，本 plan 不修 roadmap 该计数）；`TestEqlCorpusBaseline` 随模块测试运行（Phase 1/2 实跑核验）。
 
 **差异登记第 5 条漂移锚点复核（全部符号定位命中，2026-10-04 实测）**：
@@ -52,7 +52,7 @@
 
 | 方言 | 模板 | 证据 |
 |---|---|---|
-| h2 | `INTERVAL '{value}' {unit}` | **[实测]** 2026-10-04 探针（`ai-dev/audits/eql-wi0/2026-10-04-h2-probe-transcript.txt`）：`INTERVAL '1' DAY` 执行成功；裸 `INTERVAL 1 DAY` 语法错（expected "-, +, string"）；`INTERVAL '1 DAY'` 数据错 22007 |
+| h2 | `INTERVAL '{value}' {unit}` | **[实测]** 2026-10-04 探针（`ai-dev/archived/audits/2026-10/eql-wi0/2026-10-04-h2-probe-transcript.txt`）：`INTERVAL '1' DAY` 执行成功；裸 `INTERVAL 1 DAY` 语法错（expected "-, +, string"）；`INTERVAL '1 DAY'` 数据错 22007 |
 | h2gis | 继承 h2（`x:extends="h2.dialect.xml"`，`<sqls>` 子树随继承合并，零本地配置） | 继承 h2 [实测] |
 | postgresql | `INTERVAL '{value}' {unit}` | [文档] PG 文档 interval 字面量接受 `INTERVAL '1' DAY`（引号 value + 裸单位关键字，SQL 标准形态） |
 | postgis | 继承 postgresql | 继承 [文档] |
@@ -131,7 +131,7 @@
 
 ## 5. 裁定：三函数方言矩阵逐格结论（Decision，EC ①⑦ 输入）
 
-证据等级：`[实测]` = 本 workspace 真库探针（`ai-dev/audits/eql-wi0/2026-10-04-h2-probe-transcript.txt`，H2 2.3.232/2.4.240 × DEFAULT/`MODE=Oracle`/`MODE=PostgreSQL` 全矩阵）；`[文档]` = 一手厂商文档；`[未取证]` = 红线（不计覆盖率，一律编译期报错）。
+证据等级：`[实测]` = 本 workspace 真库探针（`ai-dev/archived/audits/2026-10/eql-wi0/2026-10-04-h2-probe-transcript.txt`，H2 2.3.232/2.4.240 × DEFAULT/`MODE=Oracle`/`MODE=PostgreSQL` 全矩阵）；`[文档]` = 一手厂商文档；`[未取证]` = 红线（不计覆盖率，一律编译期报错）。
 
 | 方言 | ROLLUP(...) | CUBE(...) | GROUPING() |
 |---|---|---|---|
@@ -157,7 +157,7 @@
 ## 6. 探针重跑与 transcript 持久化（Proof）
 
 - 重跑脚本 `_tmp/h2probe/run-probe.sh`（v2——**每条 SQL 与 DDL 同一 Shell 调用**：v1 教训，`org.h2.tools.Shell` 每次调用是独立 JVM，mem 库随连接关闭消亡，跨调用建表查表只会得到 `Table "T" not found`，什么也证不了）。
-- 归档：`ai-dev/audits/eql-wi0/2026-10-04-h2-probe-transcript.txt`（命令行 + 完整输出，90 组）+ `ai-dev/audits/eql-wi0/2026-10-04-h2-probe-run.sh`（可复跑脚本）。
+- 归档：`ai-dev/archived/audits/2026-10/eql-wi0/2026-10-04-h2-probe-transcript.txt`（命令行 + 完整输出，90 组）+ `ai-dev/archived/audits/2026-10/eql-wi0/2026-10-04-h2-probe-run.sh`（可复跑脚本）。
 - 结论与 plan Current Baseline 一致，无翻案：三函数 × 2 版本 × 3 模式全部 `Function "ROLLUP"/"CUBE"/"GROUPING" not found`（90022）；`INTERVAL '1' DAY` 成功 / 裸 `INTERVAL 1 DAY` 语法错 / `INTERVAL '1 DAY'` 数据错 22007（2.4.240 与 2.3.232 同行为）。Closure Gates 与 owner doc 引用以该归档为准。
 
 ## 7. 裁定：窗口半区缺口判定清单（Decision，EC ② 输入）

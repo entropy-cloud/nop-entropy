@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-08-06
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR8（R8.3 导入与内存过滤正确性组）
-> Source: `ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-18、AR-19）、`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段 R8.3 行 + R8.0 裁决记录）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-18、AR-19）、`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段 R8.3 行 + R8.0 裁决记录）
 > Related: 执行顺序 `{3}` of 3（与 R8.1/R8.2 无共享代码文件——三份 plan 的 Phase 4 均更新 arm-index/roadmap 与条件性触及 `NopMetadataErrors.java`，顺序执行下无冲突）；启动门禁：R8.0 done。
 
 ## Purpose
@@ -50,7 +50,7 @@
 - `MemoryFilterEvaluator.java`（AR-19 三处语义对齐 + IN/BETWEEN 波及 + 相关测试）
 - `NopMetadataErrors.java`（若 AR-18b 裁定追加错误码参数模板——否则无变更）
 - `docs-for-ai/03-modules/nop-metadata.md`（AR-19 复核——预期 No owner-doc update required，除非复核发现 filter 求值语义相关表述漂移）
-- `ai-dev/audits/arm-index-nop-metadata.md` §P2 + roadmap MR8 段终态更新
+- `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` §P2 + roadmap MR8 段终态更新
 
 ### Out Of Scope
 

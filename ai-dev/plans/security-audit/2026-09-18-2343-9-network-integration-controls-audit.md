@@ -95,7 +95,7 @@ Exit Criteria:
 ### Phase 2 - Control-Effectiveness Review (NET-01..04)
 
 Status: completed
-Targets: `ai-dev/audits/security-audit/` reports
+Targets: `ai-dev/archived/audits/2026-10/security-audit` reports
 
 - Item Types: `Proof | Decision | Follow-up`
 

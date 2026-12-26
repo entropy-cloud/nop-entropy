@@ -110,7 +110,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：首轮 FAIL（Blocker-1 owner doc 反引号路径触发 docs-for-ai→ai-dev 越界规则、Major-2 h2gis/duckdb 继承外溢表述错误）→ 修正后达成 audit 指明的 PASS 条件（机制与测试面首轮已全部 PASS：H2 七组与 PG16 七组实测、快照 10/10、端到端、105+142 回归、scan-hollow 0）；证据落 ai-dev/audits/nop-stream-sql/wi3-closure-audit.md 与 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：首轮 FAIL（Blocker-1 owner doc 反引号路径触发 docs-for-ai→ai-dev 越界规则、Major-2 h2gis/duckdb 继承外溢表述错误）→ 修正后达成 audit 指明的 PASS 条件（机制与测试面首轮已全部 PASS：H2 七组与 PG16 七组实测、快照 10/10、端到端、105+142 回归、scan-hollow 0）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi3-closure-audit.md 与 plan Closure 段
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-persistence/nop-dao --severity high` 与 `--module nop-persistence/nop-orm-eql --severity high` 均退出码 0（执行与 audit 双重复核）
 - [x] audit 通过后 roadmap WI3 `todo` → `done`（括注含 D15 标注与 PG 实跑升级说明、零圆括号字符）；解析器翻转后实测 items 31 milestones 7
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0
@@ -154,7 +154,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi3-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi3-closure-audit.md
 - Evidence:
   - H2 与 PG16 实跑七组全 PASS（audit 双实测复现，非转述）；快照 10/10、WI2 联动 2/2、端到端 1/1；105+142 回归全绿
   - 首轮 FAIL 仅 2 项文本缺陷（Blocker-1 越界引用、Major-2 继承外溢表述）——修正后 doc-links 0 error，audit 指明无需重跑代码测试

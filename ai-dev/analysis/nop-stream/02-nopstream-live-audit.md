@@ -4,7 +4,7 @@
 > Date: 2026-07-31
 > Scope: nop-stream-core, nop-stream-runtime, nop-stream-cep, nop-stream-connector (+batch, +debezium)
 > Parent: `docs/backlog/nop-stream-flink-comparison-roadmap.md` Item 2
-> Deliverable For: `ai-dev/plans/317-nopstream-live-audit.md`
+> Deliverable For: `ai-dev/archived/plans/2026-07/317-nopstream-live-audit.md`
 
 ## 0. Cross-Reference: This Audit (6 Areas) → Flink Source Audit (7 Areas)
 

@@ -5,7 +5,7 @@
 > Draft Review: 3 轮独立子 agent 对抗性审查通过——R1 `ses_02ef3abffffeXeh8YKus2aQEmd`（2 Blocker：Oracle ''=NULL 方言语义 + _add_tenant tenant UK 变体遗漏；5 Major：TestNopMetaUniqueKeysEnforced 列数断言 / createSqlTable 第三写点 / Non-Goal 冲突 / 存量 NULL 主流 / RACE 残余面）；R2 `ses_02ee60d20ffeNAukr5GQ2kNQy6`（2 Major：createSqlTable fail-fast 回归 + 非租户存量升级路径；3 Minor）；R3 `ses_02edf79bbffeZB6N4E6qQ2d9Fb`（0 Blocker，共识达成；2 Major 文本级更正——_add_tenant 实为 xgen 生成产物非手写脚本 + Baseline ORA-30657 残留，已修复；3 Minor 已修复）。全部 Blocker/Major 清零，裁定可执行。
 > Mission: nop-metadata-audit-remediation
 > Work Item: R4.2（roadmap MR4 段多 schema 支持专项，Deps: R4.1 done）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（R4.2 行 + MR4 终局裁决记录）、`ai-dev/audits/arm-index-nop-metadata.md`（P2-MA3-03 行）、MR4 plan（2026-08-05-1408-1，终局 deferred + Successor: yes → R4.2）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（R4.2 行 + MR4 终局裁决记录）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（P2-MA3-03 行）、MR4 plan（2026-08-05-1408-1，终局 deferred + Successor: yes → R4.2）
 > Related: 执行顺序 `{1}` of 2 — 启动门禁：R4.1 done（roadmap MR4 段行状态）+ 本计划与前序 MR1-MR4/MV/MG plan 无未关依赖；R4.3（2026-08-05-1625-2）独立于本 plan（不同实体），可先后执行
 
 ## Purpose
@@ -152,7 +152,7 @@ Exit Criteria:
 ### Phase 4 - 收口（roadmap R4.2 → done + arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md` + `ai-dev/audits/arm-index-nop-metadata.md`
+Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md` + `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`
 
 - Item Types: `Decision | Proof`
 

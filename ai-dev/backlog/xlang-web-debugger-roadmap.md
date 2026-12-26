@@ -2,7 +2,7 @@
 
 > Last updated: 2026-09-26（R2：吸收两轮独立审查发现）
 > Sources: `ai-dev/analysis/2026-09/2026-09-26-magic-api-online-debug-analysis.md`（primary，含 §6 三条用户裁定）、
-> `ai-dev/audits/check/dev-tools.md`（调试器模块既有审计基线）、
+> `ai-dev/archived/audits/2026-08/check/dev-tools.md`（调试器模块既有审计基线）、
 > `ai-dev/design/xlang-truffle/00-vision.md`（一期不做 debugger 的边界，本 roadmap 为其后续）
 
 ## Purpose
@@ -448,9 +448,9 @@ Does not contain implementation details. Each `planned` stage is owned by its ex
 **Goal:** 独立审计（非实现者自审）：多会话竞态、租约到期/断连/重连时序、线程泄漏与请求线程占用、死锁、单步目标错乱、会话标识透传断点；按不变式闭环方法核对实现与 D2/D3 设计的一致性。
 
 **Deliverables:**
-- XDBG-24-01: 审计报告（ai-dev/audits/xlang-web-debugger/，逐条 CONFIRMED/REFUTED + P0-P3 分级）
+- XDBG-24-01: 审计报告（ai-dev/archived/audits/2026-10/xlang-web-debugger，逐条 CONFIRMED/REFUTED + P0-P3 分级）
 
-**Module / area:** ai-dev/audits/xlang-web-debugger/
+**Module / area:** ai-dev/archived/audits/2026-10/xlang-web-debugger
 
 ### 25. 安全深度审计
 
@@ -461,7 +461,7 @@ Does not contain implementation details. Each `planned` stage is owned by its ex
 **Deliverables:**
 - XDBG-25-01: 安全审计报告 + 风险分级
 
-**Module / area:** ai-dev/audits/xlang-web-debugger/
+**Module / area:** ai-dev/archived/audits/2026-10/xlang-web-debugger
 
 ### 26. 前端集成审计
 
@@ -472,7 +472,7 @@ Does not contain implementation details. Each `planned` stage is owned by its ex
 **Deliverables:**
 - XDBG-26-01: 前端审计报告
 
-**Module / area:** ai-dev/audits/xlang-web-debugger/
+**Module / area:** ai-dev/archived/audits/2026-10/xlang-web-debugger
 
 ### 27. 审计修复收口
 

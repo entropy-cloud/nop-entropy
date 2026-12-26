@@ -66,7 +66,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（fresh session）：**PASS**（2 Minor——聚合叙事数值误算 a=-1 非 a=4（漏算 -5 中间运行值；测试断言两侧一致不受影响）与三测试类拆分未记，随收口修复）；证据落 ai-dev/audits/nop-stream-sql/wi20-closure-audit.md——判别力反事实三条实证
+- [x] 独立子 agent closure audit（fresh session）：**PASS**（2 Minor——聚合叙事数值误算 a=-1 非 a=4（漏算 -5 中间运行值；测试断言两侧一致不受影响）与三测试类拆分未记，随收口修复）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi20-closure-audit.md——判别力反事实三条实证
 - [x] audit 通过后 roadmap WI20 `todo` → `done`；解析器断言成立：items=31/milestones=7/done=28/WI20=done
 - [x] Plan Status → `completed`；check-plan-checklist --strict 0；check-doc-links --strict 0
 
@@ -97,7 +97,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）
-- Evidence: ai-dev/audits/nop-stream-sql/wi20-closure-audit.md——PASS；判别力反事实三条实证；sql 78/eql 131 全绿；doc-links 0；check-plan-checklist 0
+- Evidence: ai-dev/archived/audits/2026-10/nop-stream-sql/wi20-closure-audit.md——PASS；判别力反事实三条实证；sql 78/eql 131 全绿；doc-links 0；check-plan-checklist 0
 
 Follow-up:
 

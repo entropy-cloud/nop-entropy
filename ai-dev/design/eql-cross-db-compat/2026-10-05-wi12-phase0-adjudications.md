@@ -1,7 +1,7 @@
 # WI12 Phase 0 裁定（plan 38 — P2 长尾五项 + WINDOW 回归）
 
 > Status: final（Phase 0 执行轮落档，2026-10-04）
-> Source: `ai-dev/plans/38-eql-wi12-p2-longtail.md` Phase 0 checklist；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI12 节 + 约束 1-4 + 红线（v7.2）
+> Source: `ai-dev/archived/plans/2026-10/38-eql-wi12-p2-longtail.md` Phase 0 checklist；`ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI12 节 + 约束 1-4 + 红线（v7.2）
 > 本文档只记录最终设计状态与裁定结论（含被拒备选及理由）；代码层面的类签名以源码为准。
 
 ## 0. 前置状态复核、H2 版本钉死与全量锚点符号重定位

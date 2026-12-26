@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-06
-> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 4); `ai-dev/analysis/2026-08/2026-08-06-nop-stream-audit-baseline-and-roadmap-analysis.md`; live repo baseline of `nop-stream/` (10 submodules) + `ai-dev/audits/nop-stream-production/`
+> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 4); `ai-dev/analysis/2026-08/2026-08-06-nop-stream-audit-baseline-and-roadmap-analysis.md`; live repo baseline of `nop-stream/` (10 submodules) + `ai-dev/archived/audits/2026-08/nop-stream-production`
 > Mission: nop-stream-independent-audit
 > Work Item: 4. Audit evidence schema, source manifest and finding corpus
 > Related: First successor audit plan of this mission. Hard prerequisite for roadmap Stages 5-23. Depends on the three active production remediation plans (Stages 1-3) only to the extent that their confirmed-defect set must be reflected in the frozen finding corpus; this plan does not block on their execution completion because the corpus captures their planned scope, not their closure state.
@@ -21,7 +21,7 @@
 - **IoC/beans 面**：`nop-stream/nop-stream-runtime/src/main/resources/_vfs/nop/stream/beans/` 仅有 `stream-control-rpc.beans.xml`、`stream-data-plane.beans.xml`（各声明 `ioc:default` bean：`streamMessageService`→`LocalMessageService`、`streamDataPlaneWireCodec`→`IdentityWireCodec`）。**无 `_module` 标记**（Stage 3 计划正在补齐）。
 - **Connector 工厂/配置面**：`MessageSourceFunction`/`MessageSinkFunction`（connector）、`FileSplitEnumerator`/`FileSourceReader`（connector file）、`BatchLoaderSourceFunction`/`BatchConsumerSinkFunction`（connector-batch）、`JdbcTwoPhaseCommitSinkBuilder`/`JdbcTwoPhaseCommitSink`（connector-jdbc）、`DebeziumCdcSourceFunction`（connector-debezium）。
 - **示例/测试 lane**：示例 `_vfs/nop/stream/demo/fraud-detection.stream.xml`（fraud-example 模块）。测试 fixture 散布于各模块 `src/test/`（含 multi-JVM fixture 如 `MiniStreamCluster`、recovery/E2E fixture）。
-- **Finding corpus 来源**：`ai-dev/audits/nop-stream-production/` 含 4 份审计报告 — `2026-07-25-1948-multi-audit-*.md`、`2026-07-25-1948-open-audit-*.md`、`2026-08-02-2107-multi-audit-*.md`、`2026-08-02-2107-open-audit-*.md`。最新 multi-audit 记录 P0×2 / P1×13 / P2×23，含 `AR-` 编号项；finding ID 形如 `[P0]`/`[P1]`/`[P2]`/`AR-N`。
+- **Finding corpus 来源**：`ai-dev/archived/audits/2026-08/nop-stream-production` 含 4 份审计报告 — `2026-07-25-1948-multi-audit-*.md`、`2026-07-25-1948-open-audit-*.md`、`2026-08-02-2107-multi-audit-*.md`、`2026-08-02-2107-open-audit-*.md`。最新 multi-audit 记录 P0×2 / P1×13 / P2×23，含 `AR-` 编号项；finding ID 形如 `[P0]`/`[P1]`/`[P2]`/`AR-N`。
 - **现有工具**：`ai-dev/tools/` 含 `scan-hollow-implementations.mjs`、`check-plan-checklist.mjs`、`check-vfs-violations.mjs`、`code-stats.mjs` 等，但**无** nop-stream 专用的 manifest/corpus/evidence-row 校验器。
 - **真实 gap**：(1) 没有冻结的、带可复现选择命令的有界 source manifest；(2) 没有 finding corpus 的冻结分片与 ID 登记；(3) 没有证据行 schema 与分类词汇表；(4) 没有拒绝缺字段/未知字段/分母不匹配的校验器；(5) 各历史审计与历史 plan 的 deferred/follow-up P2 项散落，未归并到统一 corpus。
 
@@ -45,9 +45,9 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/source-manifest.md`（或等价机器可读格式）。
-- `ai-dev/audits/nop-stream-independent-audit/finding-corpus.md`（含 18-22 五个分片）。
-- `ai-dev/audits/nop-stream-independent-audit/evidence-schema.md`（字段定义 + 分类词汇表 + include/exclude 规则）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/source-manifest.md`（或等价机器可读格式）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/finding-corpus.md`（含 18-22 五个分片）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/evidence-schema.md`（字段定义 + 分类词汇表 + include/exclude 规则）。
 - `ai-dev/tools/check-nop-stream-audit-manifest.mjs`（校验器 + 阳性对照测试输入）。
 
 ### Out Of Scope
@@ -62,7 +62,7 @@
 ### Phase 1 - Source Manifest 冻结
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/source-manifest.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/source-manifest.md`
 
 - Item Types: `Proof`
 
@@ -82,7 +82,7 @@ Exit Criteria:
 ### Phase 2 - Finding Corpus 冻结与分片
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/finding-corpus.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/finding-corpus.md`
 
 - Item Types: `Proof`
 
@@ -105,7 +105,7 @@ Exit Criteria:
 ### Phase 3 - Evidence Schema 与校验器
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/evidence-schema.md`, `ai-dev/tools/check-nop-stream-audit-manifest.mjs`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/evidence-schema.md`, `ai-dev/tools/check-nop-stream-audit-manifest.mjs`
 
 - Item Types: `Decision | Proof`
 
@@ -157,12 +157,12 @@ Closure Audit Evidence:
 - Reviewer / Agent: independent closure-audit subagent (general, fresh session) — see Closure Audit Pass below
 - Evidence:
   - Phase 1 Exit Criteria — PASS:
-    - manifest 文件存在且含 7+ 域（实际 12 条 @@ENTRY 跨 7 个声明域）: `ai-dev/audits/nop-stream-independent-audit/source-manifest.md`
+    - manifest 文件存在且含 7+ 域（实际 12 条 @@ENTRY 跨 7 个声明域）: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/source-manifest.md`
     - 每条选择命令期望分母与 HEAD 执行一致: `node ai-dev/tools/check-nop-stream-audit-manifest.mjs manifest` → exit 0（分母全部匹配）
     - include/exclude 规则在 `evidence-schema.md` + `source-manifest.md` 有显式文本（generated `_`-前缀排除、`@Internal` 计入、example 模块单独计量）
     - 接线验证: 校验器直接执行 manifest 的 `command:` 字段（非纯路径列表）
   - Phase 2 Exit Criteria — PASS:
-    - corpus 含 5 分片，每分片有合计 + ID 清单，顶部有全 corpus 合计 (97): `ai-dev/audits/nop-stream-independent-audit/finding-corpus.md`
+    - corpus 含 5 分片，每分片有合计 + ID 清单，顶部有全 corpus 合计 (97): `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/finding-corpus.md`
     - ID 唯一: `corpus` 子命令 exit 0
     - severity/域与报告一致: 08-02 multi = P0×2/P1×13/P2×23（匹配报告）
     - 3 份 active plan 的 deferred P2 已归并并标注 owner plan（见 corpus "Deferred-P2 Owner-Plan Cross-Reference" 表）

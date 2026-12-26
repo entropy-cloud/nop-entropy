@@ -4,7 +4,7 @@
 > Date: 2026-09-17
 > Scope: 分支 `feat-nop-metadata-entity-unification` 上 ea39a4560f..HEAD 的变更集（343 文件，+8157/−9984）：NopMetaTable 概念缩减的模型/服务层/测试/文档全部改动
 > Method: 实现者自查（本文档 §二 候选问题）→ 独立子代理对抗性核验（§四 核验记录）→ 确认属实的问题自动修正（§五 修正记录）
-> Related: `ai-dev/plans/2261-nop-metadata-entity-unification.md`（已 completed）、`ai-dev/design/nop-metadata/13-entity-unification.md`
+> Related: `ai-dev/archived/plans/2026-09/2261-nop-metadata-entity-unification.md`（已 completed）、`ai-dev/design/nop-metadata/13-entity-unification.md`
 
 ## 一、检查范围与方法
 

@@ -212,7 +212,7 @@ done.
 
 ## References
 
-- Plan 245: `ai-dev/plans/245-nop-ai-agent-daemon-multi-member-async-dispatch.md`
+- Plan 245: `ai-dev/archived/plans/2026-06/245-nop-ai-agent-daemon-multi-member-async-dispatch.md`
 - Plan 236: `TeamTaskSchedulerDaemon` unattended dispatch backbone
 - Plan 244: `ITaskMemberRouter` + fan-out + reduction (`MemberFanOutDispatcher` origin)
 - Plan 241: async team-task orchestration

@@ -53,6 +53,8 @@ ai-dev/
         └── YYYY-MM/        # 按月归档
 ```
 
+`archived/missions-2026-11-22/` 存放已退役的 mission 配置，与文档归档并列，不纳入 `plans/` / `audits/` 的月份分片。
+
 ### 归档策略
 
 - **按实体类型为第一级分类**，按月份（YYYY-MM）为第二级分类

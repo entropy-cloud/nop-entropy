@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Mission: nop-stream-productization
 > Last Reviewed: 2026-09-04
-> Source: `ai-dev/audits/nop-stream-productization/2026-09-03-1951-open-audit-nop-stream-productization.md`（AR-2、AR-3、AR-4、AR-5、AR-6、AR-7、AR-8、AR-9）+ `ai-dev/audits/nop-stream-productization/2026-09-03-1951-multi-audit-nop-stream-productization.md`（F-04、F-05）
+> Source: `ai-dev/archived/audits/2026-09/nop-stream-productization/2026-09-03-1951-open-audit-nop-stream-productization.md`（AR-2、AR-3、AR-4、AR-5、AR-6、AR-7、AR-8、AR-9）+ `ai-dev/archived/audits/2026-09/nop-stream-productization/2026-09-03-1951-multi-audit-nop-stream-productization.md`（F-04、F-05）
 > Related: `2026-09-04-1326-1-checkpoint-identity-recovery-hardening.md`（{1}，前置——恢复类测试基线依赖其身份隔离）、`2026-09-04-1326-3-connectors-trust-verification-surface.md`（{3}）
 > Execution Order: {2}（在 {1} 之后、{3} 之前执行）
 > Review: 两轮独立对抗性审查（fresh sessions `ses_f95190921ffe87KVPE6nRyrEyD` / `ses_f95098c1affeBExwkL85g29diG`）——首轮 3 Major（D0 状态布局 co-design、F-04a quickstart 击穿、Goals 条件式）+ 7 Minor 全修复；第二轮 10/10 RESOLVED、AR-2 误删重插无内容丢失、新发现 3 Minor（Proof AR-9 条件化、Proof 计数、Phase 2 测试归属）已修复，判定可 active。共识达成。

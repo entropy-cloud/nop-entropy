@@ -191,4 +191,4 @@ public Set<String> resolveActiveTags(AgentModel model) {
 - AgentScope `ToolGroup.java:38-60`（组定义方式）
 - Nop XMeta `meta:` / `ext:` 前缀隔离惯例（标签复用同一模式）
 - `ai-dev/analysis/agent-survey/2026-07-16-agentscope-vs-nop-ai-agent-deep-comparison.md` §8.2
-- `ai-dev/plans/296-nop-ai-agent-middleware-and-tool-tag-system-implementation.md`
+- `ai-dev/archived/plans/2026-07/296-nop-ai-agent-middleware-and-tool-tag-system-implementation.md`

@@ -214,7 +214,7 @@ Plan 291 迁移了存量代码的 `$xxx` → `${'$'}{xxx}`，但**没有解决 A
 - `docs-for-ai/02-core-guides/amis-rendering.md` — AMIS 变量引用转义规则
 - `docs-for-ai/02-core-guides/frontend-rendering-pipeline.md` — 前端渲染管线
 - `ai-dev/analysis/2026-06-19-amis-expression-syntax-unification.md` — AMIS 表达式语法统一分析
-- `ai-dev/plans/291-migrate-dollar-shorthand-to-expression-syntax.md` — Plan 291 迁移执行
+- `ai-dev/archived/plans/2026-07/291-migrate-dollar-shorthand-to-expression-syntax.md` — Plan 291 迁移执行
 - `nop-kernel/nop-codegen/src/main/resources/_vfs/nop/templates/orm-web/.../_{objName}.view.xml.xgen` — 代码生成模板（含残留）
 - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/xdsl/XDslExtender.java` — Xpl 编译管线核心
 - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/xdef/domain/XplStdDomainHandlers.java` — `gen-control` 的 `xpl-xjson` 域实现

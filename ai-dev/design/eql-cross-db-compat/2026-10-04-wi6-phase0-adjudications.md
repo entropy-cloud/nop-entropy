@@ -2,14 +2,14 @@
 
 > Status: adjudicated（Phase 0 完成即生效，随各代码 Phase 执行落地）
 > Adjudicated: 2026-10-04
-> Plan: `ai-dev/plans/28-eql-wi6-datetime-functions.md`
+> Plan: `ai-dev/archived/plans/2026-10/28-eql-wi6-datetime-functions.md`
 > Sources（一手文档，取证原文存 `_tmp/wi6/docs/`，关键引文逐条摘录于本文档）：
 > H2 <https://h2database.com/html/functions.html>（2.x 在线版）；DuckDB <https://duckdb.org/docs/current/sql/functions/date.html> + <https://duckdb.org/docs/current/sql/functions/timestamp.html> + <https://duckdb.org/docs/lts/sql/functions/datepart.html>；MSSQL <https://learn.microsoft.com/sql/t-sql/functions/dateadd-transact-sql> 等（datediff/datetrunc/eomonth/datepart 同目录，ver17）；MySQL <https://dev.mysql.com/doc/refman/8.0/en/date-and-time-functions.html>；Oracle 21c <https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/Format-Models.html> + TRUNC-date + LAST_DAY 同目录；PostgreSQL 15 <https://www.postgresql.org/docs/15/functions-datetime.html>。
 > 证据等级：`[实测]` = 本仓库 CI 真库（H2 in-mem）或一次性 scratch 真库执行（取证记录于 §8）；`[文档]` = 一手文档引证；`[未取证]` = dm/tdengine（无一手文档红线）、db2（弱证据纪律）、es（pseudo）——不计入覆盖率。
 
 ## 0. 开工门与基础设施复核（回退防护，plan Phase 0 第 1 项）
 
-- **plan 24 状态复核**：`ai-dev/plans/24-eql-wi5-sql92-function-syntax.md` 头部 `Plan Status: completed`（2026-10-04 收口，独立 closure audit 全 PASS）；roadmap Work Item Status WI5 行 = `done`（2026-10-04 复核实测）。**排队门满足，无回退**。
+- **plan 24 状态复核**：`ai-dev/archived/plans/2026-10/24-eql-wi5-sql92-function-syntax.md` 头部 `Plan Status: completed`（2026-10-04 收口，独立 closure audit 全 PASS）；roadmap Work Item Status WI5 行 = `done`（2026-10-04 复核实测）。**排队门满足，无回退**。
 - **矩阵快照 + 门禁**：`node ai-dev/tools/check-eql-dialect-matrix-snapshot.mjs` exit 0（18 登记 / 15 可加载 / 3 不可加载，与本 plan Current Baseline 一致）。
 - **语料基线**：`TestEqlCorpusBaseline` 改动前实跑 1/1 PASS（2026-10-04 10:32，本工作区）。
 - **文法零改动前提复核**：`dayofweek`/`weekofyear`/`dateadd`/`datediff`/`datetrunc`/`lastday` 在 `nop-persistence/nop-orm-eql/model/antlr/Keyword.g4`/`nop-persistence/nop-orm-eql/model/antlr/SQL92Keyword.g4`/`nop-persistence/nop-orm-eql/model/antlr/BaseRule.g4` grep **0 命中**（2026-10-04 复测）⇒ 全部走 `IDENTIFIER_` → `sqlRegularFunction` 已可解析，**本 plan 维持零 `.g4`/AST 改动形态**。

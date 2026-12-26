@@ -9,7 +9,7 @@
 
 - 本系列 04 号文档（`04-state-comparison.md`）对照的是 Flink `release-1.20`。本文按 Flink 2.3.0（2.x 布局）重做状态后端与序列化维度的结构性对比，并纳入 nop-stream R4 轮 30+ 缺陷修复后的 HEAD 现状。
 - 校准基线：`ai-dev/design/nop-stream/00-vision.md`（Non-Goals：不复制二进制序列化体系、不做 PB 级吞吐、几十 GB 状态级、不做在线 reshard、BroadcastState 永久排除 G36）与 `ai-dev/design/nop-stream/state-management-design.md`（§3 key-group、§6 序列化策略、§10 operator state、§12 TTL）。
-- 已确认缺陷不重复立项，只引现状：`ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/02-state-backend-serialization.md`（R5-ST-01..18）、`.../00-plan366-regression.md`（R5-REG-01..07）。经 HEAD 核验，其中 ST-01（PendingCheckpoint abort CAS）、ST-02（key 重材料化）、ST-03（Enum identity hash）、ST-04（MapState 快照分组键歧义）已修复；ST-05/08/09/10/11/12/13/18 仍 open，归入差距清单。
+- 已确认缺陷不重复立项，只引现状：`ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/02-state-backend-serialization.md`（R5-ST-01..18）、`.../00-plan366-regression.md`（R5-REG-01..07）。经 HEAD 核验，其中 ST-01（PendingCheckpoint abort CAS）、ST-02（key 重材料化）、ST-03（Enum identity hash）、ST-04（MapState 快照分组键歧义）已修复；ST-05/08/09/10/11/12/13/18 仍 open，归入差距清单。
 - Flink 2.3.0 关键布局变化（相对 1.20）：`flink-state-backends/` 拆为 `flink-statebackend-{common,heap-spillable,rocksdb,forst,changelog}`；新增 ForSt 后端（2.x 主推，async state v2 API 集成，`ForStDBTtlCompactFiltersManager` 原生 TTL compaction filter）；新增 heap-spillable（`CopyOnWriteSkipListStateMap`，堆状态可溢出盘）；增量 checkpoint SST 共享新增 CLAIM/FORWARD `SharingFilesStrategy`。核心 key-group 公式与 1.x 完全一致（源码核验）。
 
 ## 0. 机制对照表
@@ -152,8 +152,8 @@
 
 - `ai-dev/design/nop-stream/00-vision.md`（§四 Non-Goals、§七 G36、§八不变量）
 - `ai-dev/design/nop-stream/state-management-design.md`（§3 key-group、§6 序列化、§10 operator state、§12 TTL）
-- `ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/02-state-backend-serialization.md`（R5-ST-01..18 现状）
-- `ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/00-plan366-regression.md`（R5-REG 系列）
+- `ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/02-state-backend-serialization.md`（R5-ST-01..18 现状）
+- `ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/00-plan366-regression.md`（R5-REG 系列）
 - `ai-dev/analysis/nop-stream/04-state-comparison.md`（Flink 1.20 对照，本文为其 2.3.0 更新）
 - nop-stream：`nop-stream/nop-stream-core/src/main/java/io/nop/stream/core/common/state/shard/KeyGroupAssignment.java`、`.../shard/StateKeyRematerializer.java`、`.../shard/KeyGroupReshard.java`、`.../backend/memory/MemoryStateSerDe.java`、`.../backend/memory/MemoryOperatorStateBackend.java`、`nop-stream/nop-stream-rocksdb/src/main/java/io/nop/stream/rocksdb/RocksDBKeyEncoder.java`、`.../incremental/RocksDBIncrementalSnapshotStrategy.java`、`nop-stream/nop-stream-runtime/src/main/java/io/nop/stream/runtime/execution/RescaleStateAssembler.java`
 - Flink 2.3.0：`flink-runtime/src/main/java/org/apache/flink/runtime/state/KeyGroupRangeAssignment.java`、`.../checkpoint/RoundRobinOperatorStateRepartitioner.java`、`.../state/DefaultOperatorStateBackend.java`、`flink-core/src/main/java/org/apache/flink/api/common/state/StateTtlConfig.java`、`flink-state-backends/flink-statebackend-rocksdb/src/main/java/org/apache/flink/state/rocksdb/snapshot/RocksIncrementalSnapshotStrategy.java`、`flink-state-backends/flink-statebackend-forst/src/main/java/org/apache/flink/state/forst/ForStDBTtlCompactFiltersManager.java`

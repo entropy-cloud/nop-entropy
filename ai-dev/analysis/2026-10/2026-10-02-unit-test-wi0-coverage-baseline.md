@@ -7,7 +7,7 @@
 
 ## Context
 
-- roadmap：`ai-dev/backlog/unit-test-coverage-roadmap.md` WI0（承载 plan：`ai-dev/plans/2292-unit-test-wi0-coverage-baseline.md`）。
+- roadmap：`ai-dev/backlog/unit-test-coverage-roadmap.md` WI0（承载 plan：`ai-dev/archived/plans/2026-10/2292-unit-test-wi0-coverage-baseline.md`）。
 - 要回答的问题：各模块 jacoco 实测行/分支覆盖是多少？分层目标按预设还是按实测推翻？文件数比粗筛哪些是误判？
 - 约束：只读消费既有 jacoco 管线，不改产品代码、不改任何 pom、不调整排除口径。
 
@@ -138,7 +138,7 @@
 ## References
 
 - `ai-dev/backlog/unit-test-coverage-roadmap.md`
-- `ai-dev/plans/2292-unit-test-wi0-coverage-baseline.md`
+- `ai-dev/archived/plans/2026-10/2292-unit-test-wi0-coverage-baseline.md`
 - `ai-dev/analysis/2026-10/coverage-baseline-2026-10-02.json` / `.md`
 - `ai-dev/tools/coverage-baseline.sh` / `.mjs`
 - `ai-dev/bugs/2026-10/2026-10-02-stream-2pc-commit-key-single-subtask.md`

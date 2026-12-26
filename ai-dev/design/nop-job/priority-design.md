@@ -3,7 +3,7 @@
 **日期**：2026-06-18
 **范围**：nop-job 的任务调度优先级（WAITING task 的拉取排序）
 **状态**：active（§3.2.1 索引/filesort 评估 AR-92 已收口）
-**关联**：`01-architecture-baseline.md`（核心流程）、`worker-assignment-design.md`（正交维度）、`block-strategy-design.md`（正交维度）、`ai-dev/plans/269-nop-job-dispatch-config-index-quality.md`（AR-92）、`ai-dev/plans/267-nop-job-resource-limit-worker-correctness.md`（AR-95 priority null→0 归一）
+**关联**：`01-architecture-baseline.md`（核心流程）、`worker-assignment-design.md`（正交维度）、`block-strategy-design.md`（正交维度）、`ai-dev/archived/plans/2026-06/269-nop-job-dispatch-config-index-quality.md`（AR-92）、`ai-dev/archived/plans/2026-06/267-nop-job-resource-limit-worker-correctness.md`（AR-95 priority null→0 归一）
 
 ---
 

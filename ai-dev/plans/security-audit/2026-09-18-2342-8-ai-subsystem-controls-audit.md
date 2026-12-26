@@ -6,7 +6,7 @@
 > Work Item: 6. AI子系统审计 (`nop-ai`)
 > Source: `ai-dev/backlog/security-audit-roadmap.md` (item 6, stages AI-01..AI-04)
 > Related: plans 1-5 (this mission), plan 333/335/336 (auth/bash/SSRF boundaries),
-> `ai-dev/audits/2026-07-31-0539-arm-MA4.2-nop-ai-style.md`, module map in
+> `ai-dev/archived/audits/2026-07/2026-07-31-0539-arm-MA4.2-nop-ai-style.md`, module map in
 > `docs-for-ai/01-repo-map/module-groups.md` (nop-ai layering table)
 > Naming: date-prefix per mission-subdirectory convention.
 
@@ -105,7 +105,7 @@ Exit Criteria:
 ### Phase 2 - Control-Effectiveness Review (AI-01..04)
 
 Status: completed
-Targets: `ai-dev/audits/security-audit/` reports
+Targets: `ai-dev/archived/audits/2026-10/security-audit` reports
 
 - Item Types: `Proof | Decision | Follow-up`
 

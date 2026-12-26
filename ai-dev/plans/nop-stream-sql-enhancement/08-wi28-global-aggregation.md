@@ -64,7 +64,7 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 
 - Item Types: `Proof`
 
-- [ ] 独立子 agent closure audit；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi28-closure-audit.md 与本 plan Closure 段
+- [ ] 独立子 agent closure audit；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi28-closure-audit.md 与本 plan Closure 段
 - [ ] audit 通过后 roadmap WI28 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)`）；重跑解析器核对 items 18 milestones 4
 - [ ] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0，scan-hollow --severity high 退出码 0
 
@@ -95,7 +95,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）：agent_fce90ef0-4a17-41ef-ac0c-d69db675c692
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi28-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi28-closure-audit.md
 - Evidence:
   - Phase 1 六项 Exit Criteria：E2E/接线/新测试/回归/文档/日志全 PASS（B1 修复与 docs 补齐后复核）
   - Anti-Hollow：合成键→keyBy→单 reduce 全链静态 trace + E2E 真跑；scan-hollow exit 0

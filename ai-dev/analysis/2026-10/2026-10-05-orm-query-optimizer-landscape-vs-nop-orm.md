@@ -473,7 +473,7 @@ env.compileSql (JdbcQueryExecutor.java:56/75)
 - `nop-persistence/nop-dao/src/main/java/io/nop/dao/dialect/{IDialect.java,impl/DialectImpl.java}`
 - `nop-persistence/nop-dao/src/main/resources/_vfs/nop/dao/dialect/*.dialect.xml`（19 个）
 - `nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/orm/{orm,entity,sql-lib,dialect,orm-interceptor,view-entity}.xdef`
-- `ai-dev/audits/eql-wi0/{eql-corpus-baseline.md, dialect-capability-matrix.json}`
+- `ai-dev/archived/audits/2026-10/eql-wi0{eql-corpus-baseline.md, dialect-capability-matrix.json}`
 - `docs-for-ai/02-core-guides/{model-first-development.md, delta-customization.md, ioc-and-config.md}`
 
 ### 外部（已克隆至 `~/sources/orm/`）

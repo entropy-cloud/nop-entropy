@@ -870,7 +870,7 @@ graph TD
 
 ### `source-anchors.md` has zero nop-stream entries
 
-- **Source**: `ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md` (P2)
+- **Source**: `ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md` (P2)
 - **Description**: `source-anchors.md` (193 lines) has zero matches for "nop-stream" or any major nop-stream class.
 - **Recommendation**: Add anchor entries in Stage 22.
 - **Status**: ✅ Closed (Stage 22) — verify-and-close by plan `2026-08-04-2200-1-follow-up-backlog-quality-sweep.md` Phase 3: 38 nop-stream/STRM- matches now present in `docs-for-ai/04-reference/source-anchors.md`.
@@ -912,7 +912,7 @@ graph TD
 
 ### nop-stream-flow 依赖 nop-stream-cep（与 README §1.4 / architecture-baseline §2 矛盾）
 
-- **Source**: `ai-dev/audits/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md` [P2-1]
+- **Source**: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md` [P2-1]
 - **Description**: `nop-stream-flow/pom.xml:20-23` 依赖 `nop-stream-cep`（被生成 `_StreamModel.java:104` 的 `CepPatternModel` 使用）。文档说 `flow → core`。
 - **Recommendation**: 更新文档或解耦。
 - **Status**: ✅ Fixed (plan `2026-08-04-2200-1-follow-up-backlog-quality-sweep.md` Phase 2) — `01-architecture-baseline.md` §2 now lists `→ core, cep, xdefs` for flow; `ai-dev/design/nop-stream/README.md` and `nop-stream/README.md` updated to include cep + xdefs deps.
@@ -1040,7 +1040,7 @@ graph TD
 
 ### ResultPartition.close() bufferPool permit double-release race
 
-- **Source**: `ai-dev/audits/nop-stream-production/2026-07-25-1948-open-audit-nop-stream-production.md` [AR-5]
+- **Source**: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-open-audit-nop-stream-production.md` [AR-5]
 - **Description**: `close()` 的 `queue.size()` 与 `queue.clear()` 之间消费端并发 release 导致 permit 过释放（区别于 multi-audit P1-10 的数据丢失角度）。
 - **Recommendation**: 逐元素 drain+release，或让 `close()` 不 release permit 改由 `BufferPool.close()` 兜底。
 - **Status**: ✅ Closed (Stage 26/43 refactor) — verify-and-close by plan `2026-08-04-2200-1-follow-up-backlog-quality-sweep.md` Phase 3: `ResultPartition.close()` (lines 316-329) only does `queue.put(END_OF_STREAM)`; no `queue.size()`/`queue.clear()`/`bufferPool.release()` race pattern remains.
@@ -1065,7 +1065,7 @@ graph TD
 
 ### [P2] Options native handle leaked in RocksDBKeyedStateBackend.openDB()
 
-- **Source**: `ai-dev/audits/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md` [P2]
+- **Source**: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-multi-audit-nop-stream-production.md` [P2]
 - **Description**: `RocksDBKeyedStateBackend.java:196-201` 创建 `new Options(...)` 后 `RocksDB.listColumnFamilies`，options 从不 `.close()`（`RocksDBIncrementalRestore.java:150` 正确用了 try-with-resources）。
 - **Recommendation**: try-with-resources 包裹 Options。
 - **Status**: ✅ Closed (2026-09-01) — verify-and-close by productization plan `ai-dev/plans/nop-stream-productization/2026-09-01-1457-3-rocksdb-flow-fraud-example-audit.md`（item 11 审计 RK-1）：`openDB` 已改为 try-with-resources 包裹 Options；报告 `ai-dev/analysis/2026-09/2026-09-01-nop-stream-rocksdb-flow-fraud-example-audit.md` §3.1。
@@ -1205,7 +1205,7 @@ graph TD
 
 ### [P2] CepOperator dangling-partial-match 安全网仅在 partialMatches.size()==1 时生效 (AR-2)
 
-- **Source**: `ai-dev/audits/nop-stream-production/2026-08-02-2107-open-audit-nop-stream-production.md` [AR-2]
+- **Source**: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-08-02-2107-open-audit-nop-stream-production.md` [AR-2]
 - **Description**: `CepOperator.java:540,600` 清理被 `size()==1 && completedMatches.isEmpty()` 门控，branching 模式（>1 partial match）下安全网失效；放大 AR-1 泄漏。onEventTime/onProcessingTime 两处重复。
 - **Recommendation**: 泛化为"所有 partial match 均超时"即清理（去掉 `size()==1`），去重两副本为共享 helper。
 

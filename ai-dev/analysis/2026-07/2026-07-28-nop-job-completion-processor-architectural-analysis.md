@@ -53,7 +53,7 @@ scanBatch()                                   ← @SingleSession (整个批次�
 | B: retry loop readonly 污染 | 移除 retry loop；单次 `tryUpdateWithVersionCheck` 靠 entity dirty 属性 flush | `JobFireStoreImpl:134-136` |
 | C: 超时路径状态不一致 | `tryMarkDispatchTimeout` 检查 `fire.orm_readonly()` 后跳过 task 取消 | `JobTimeoutCheckerImpl` |
 
-详见 `ai-dev/plans/301-nop-job-complete-fire-transaction-session-bugs.md`。
+详见 `ai-dev/archived/plans/2026-07/301-nop-job-complete-fire-transaction-session-bugs.md`。
 
 ---
 
@@ -410,7 +410,7 @@ record FireCompletionResult(Integer finalStatus, long durationMs) {}
 - `nop-job/nop-job-dao/src/main/java/io/nop/job/dao/store/JobScheduleStoreImpl.java`
 - `nop-job/nop-job-core/src/main/java/io/nop/job/core/AbstractBatchScanner.java`
 - `ai-dev/analysis/2026-07/2026-07-18-nop-job-transaction-analysis.md`
-- `ai-dev/plans/301-nop-job-complete-fire-transaction-session-bugs.md`
+- `ai-dev/archived/plans/2026-07/301-nop-job-complete-fire-transaction-session-bugs.md`
 - `docs-for-ai/02-core-guides/concurrency-and-transactions.md`
 - `nop-persistence/nop-orm/src/main/java/io/nop/orm/persister/EntityPersisterImpl.java:370-377, 470-489, 504-520`
 - `nop-persistence/nop-orm/src/main/java/io/nop/orm/session/OrmSessionImpl.java:1157-1161`

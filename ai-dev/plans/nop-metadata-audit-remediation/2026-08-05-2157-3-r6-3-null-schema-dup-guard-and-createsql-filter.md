@@ -5,7 +5,7 @@
 > Draft Review: R1 `ses_02d972abcffeiHR3WBNv3d0qiW`（2 Blocker：三选一决策结构自相矛盾（A 单独不充分/B 撞 Oracle R4.2 D1 陷阱/C 需跨 flush）——已重写为组合裁定 + R4.2 D1 承接 + 锁跨 flush 约束 + 回退裁定；并发验证空壳化（顺序双插 vacuous）——已改并发双插为唯一判别性验证 + 测试规格（预建 module/latch/稳定失败要求）；4 Major：Phase 2 过滤语义（null 或空串 vs UK 对齐）——已改 isDelta=0 AND metaSchema IS NULL 逐字对齐 + 路径 B 交互测试；B 路径读路径 blast radius/迁移范围/owner-doc 条件化——已入 Baseline 枚举 5 处消费方；测试命令 -am 统一）；R2 `ses_02d8bd24effe5sTI7IBnCw6yFn`（结论：**可以直接执行**，0 Blocker / 0 Major；4 条 Minor 建议已吸收——测试先行顺序 + session 隔离排查 + ≥20 轮稳定失败判定标准入测试规格，arm-index 注记形式执行时裁定）。consensus 达成。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR6（R6.3）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.3 行 + Follow-up Backlog AR-07/AR-08）、`ai-dev/audits/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR6 段 R6.3 行 + Follow-up Backlog AR-07/AR-08）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2 MR6 裁决记录）
 > Related: 执行顺序 `{3}` of 3 — R6.1（`2026-08-05-2157-1`）、R6.2（`2026-08-05-2157-2`）先行；本 plan 文件域（entity/NopMetaDataSourceBizModel + NopMetaTableBizModel）与 R6.1/R6.2 不重叠，但 upsert 竞态修复（Phase 1）可能涉及 ORM 模型（`nop-metadata/model/nop-metadata.orm.xml`）——若触发 Protected Area 按 plan-first 声明（本 plan 即裁决载体）；**内部依赖：Phase 2（createSqlTable 守卫）过滤语义取决于 Phase 1 的路径 B 裁定结果（空串占位 vs 保持 null）**——执行顺序为 Phase 1 → Phase 2 串行；Deps 门禁（R6.0 done）已解除
 
 ## Purpose
@@ -116,7 +116,7 @@ Exit Criteria:
 ### Phase 3 - 收口（arm-index 终态 + closure audit）
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Proof`
 

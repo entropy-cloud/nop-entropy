@@ -99,7 +99,7 @@
 | 临时表（先插入元素集，再 `JOIN`/`IN (SELECT …)`） | 结果等价，但引入跨语句状态 | **重**——见 §3.6 | 高（逐方言 DDL + 生命周期 + 事务语义取证） | **拒绝** |
 | 按方言差异化（Oracle 报错、其余放行 / 各库不同阈值） | 契约碎片化：同一 EQL 在不同库一个失败一个放行，行为不可移植 | — | 高（每个格子都要一手取证） | **拒绝**（unverified 纪律：无证据的 per-dialect 差异不得进入方言契约） |
 
-**门禁与回显的关系**：`toSqlString()`/`appendTo` 回显路径不加检查——回显是忠实转储，**门禁不得引入非预期的回显变更**（WI0 语料基线 `ai-dev/audits/eql-wi0/eql-corpus-baseline.md` 的逐字棘轮只应被 WI1/WI2 这类**有意**的回显修正触发并再生成登记，本门禁不得成为棘轮噪音源）。回显同时承担**报错可诊断性**：`toSqlString()` 必须保持可用，让用户能 dump 出触发门禁的完整 SQL 文本用于定位与改写评估。执行必然经过编译/构建管线，门禁放在那里即"执行必过门禁"。
+**门禁与回显的关系**：`toSqlString()`/`appendTo` 回显路径不加检查——回显是忠实转储，**门禁不得引入非预期的回显变更**（WI0 语料基线 `ai-dev/archived/audits/2026-10/eql-wi0/eql-corpus-baseline.md` 的逐字棘轮只应被 WI1/WI2 这类**有意**的回显修正触发并再生成登记，本门禁不得成为棘轮噪音源）。回显同时承担**报错可诊断性**：`toSqlString()` 必须保持可用，让用户能 dump 出触发门禁的完整 SQL 文本用于定位与改写评估。执行必然经过编译/构建管线，门禁放在那里即"执行必过门禁"。
 
 ### 3.5 与 `IPaginationHandler` 同类扩展点的关系（五要素之四）
 
@@ -109,7 +109,7 @@
 
 - pagination 的本质是**SQL 形态整形**——每个方言输出结构不同的分页子句（`LIMIT/OFFSET` vs `OFFSET…FETCH` vs 方言私有形态），实现天然 per-dialect 分叉，且分叉点从第一天就存在（至少两种实现同时在用）。
 - IN 列表上限的本质是**一个决策**（报错 vs 放行 vs 改写），今天全方言的正确决策相同（报错），没有第二种实现者。
-- 本仓已确立的纪律：没有第二个消费者的 `nop-dao` public 接口不进 API 面（`IUpsertHandler`/`MysqlUpsertHandler` 2026-08-22 删除先例，roadmap WI11 行引用的 `ai-dev/audits/check/nop-dao.md:415`）。新增 `nop-dao` public 接口属「AI Must Ask Before」第 1 条。
+- 本仓已确立的纪律：没有第二个消费者的 `nop-dao` public 接口不进 API 面（`IUpsertHandler`/`MysqlUpsertHandler` 2026-08-22 删除先例，roadmap WI11 行引用的 `ai-dev/archived/audits/2026-08/check/nop-dao.md:415`）。新增 `nop-dao` public 接口属「AI Must Ask Before」第 1 条。
 
 **决策**：v1 把检查实现为编译/构建管线内的**单一覆写点**（不新增公共接口），阈值经全局配置暴露。**配置载体的模块约束**：必须落 `nop-core`（`CoreConfigs`）或 `nop-commons`——依赖方向是 `nop-orm-eql` → `nop-core`（nop-core 不能反向依赖 nop-orm-eql），因此 `nop-dao` 的 `DaoConfigs` 与 `nop-orm-eql` 的 `OrmEqlConfigs` 都无法被两条检查路径（`nop-orm-eql` 编译路径与 `nop-core` 的 `SqlBuilder` 展开路径）同时读到；`CoreConfigs`（或 nop-commons）是两者共同可见的最底层。**升级触发条件（写入本设计作为契约）**：当出现 ≥2 个方言需要不同决策（例如某方言需要分批 OR 改写、或需要不同默认阈值）时，按 pagination 先例升级为 `dialect.xdef` 新元素 + 方言 XML class-name 配置 + `DialectImpl.newInstance` 默认回落的可插拔 handler；升级只改变实现的挂载方式，不改变错误契约（错误码、param 集合、默认阈值来源）。WI10b 若在实现中发现单一覆写点无法覆盖两条路径（EQL 编译在 `nop-orm-eql`、`SqlBuilder` 在 `nop-core`，两模块方向是 orm-eql 依赖 nop-core），允许按同一契约在两处各设检查点——这不是两个策略，是同一策略的两个执行面。
 

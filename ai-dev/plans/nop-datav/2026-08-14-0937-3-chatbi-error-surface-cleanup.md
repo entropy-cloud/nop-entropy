@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-14
-> Source: `ai-dev/backlog/nop-datav-audit-followups.md` items #13, #14, #15, #16 (AR-3, AR-4, AR-5, AR-6) + item #5 chatbi side (Dim09-04); original audit `ai-dev/audits/nop-datav/2026-08-10-1516-open-audit-nop-datav.md`
+> Source: `ai-dev/backlog/nop-datav-audit-followups.md` items #13, #14, #15, #16 (AR-3, AR-4, AR-5, AR-6) + item #5 chatbi side (Dim09-04); original audit `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-open-audit-nop-datav.md`
 > Mission: nop-datav
 > Work Item: ChatBI error contract & observability remediation (P2 audit backlog sweep — ChatBI subsystem)
 > Related: `2026-08-14-0937-2-d5-report-alert-reliability-defects.md` (sibling plan, D5 subsystem)

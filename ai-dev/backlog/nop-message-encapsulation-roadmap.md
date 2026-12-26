@@ -3,11 +3,11 @@
 > Last updated: 2026-10-01（v3：经第三轮独立审查再修 8 处——缺陷总数由 50 更正为 58（新增 F-52 至 F-59 共 8 条遗漏缺陷）、MSG-F-58 的触发条件经复核不可达故改述为潜在陷阱（越界提交实际被 `:248` 的 `throw` 阻断）、D8 补上执行锚点（WI24）、D1 与 Hard constraint 的第三态冲突已收敛（「忽略全部选项」不再是合法状态）、M5 补齐四条聚合边；另回改 D3（一次性 seek 无法表达 `ALWAYS_SEEK_TO_END`，改用 rebalance listener）、D5（返回协议缺终止拒绝与部分提交信号，故记为 b-prime 而非简单不引入）、新增 D11（事务语义）、MSG-F-51 补记先例不可迁移的三点原因。v2：经三轮独立子代理对抗审查后重写。v1 的 6 项事实断言被证伪或需改述——Kafka seek 非 stub 实为首次 poll 前的空操作、cancelToken 非死字段、Pulsar 无固定退避、ProducerRecord 重载无 timestamp 参数、resolveGroupId 失败模式是分区饥饿而非 rebalance 抖动、SPI 主源码实现数是 11 非 9。另新增 37 项此前遗漏的缺陷（F-04 至 F-16 共 13 项、F-17 至 F-40 共 24 项），并按审查意见重构：引入能力声明机制为 Phase A 门控裁定、删除 AckMode 工作项、DLQ 拆分为三层、共享契约测试骨架前移至 Phase A。mission-driver 解析实测 35 工作项 + 6 里程碑全部识别，无静默丢弃。实测踩到 BULLET_RE 陷阱：4 条状态行因括注内含半角右括号被静默丢弃，已修正并纳入 Rules 门禁。经第二轮独立子代理审查再修 14 处：4 处「死字段 / 从未调用 / 真幂等」过度断言、4 处基线计数错误、5 项遗漏缺陷、1 处证据强度不足的先例引用）
 > 位置：按仓库 roadmap 惯例存放于 `ai-dev/backlog/`。书写约定：未来交付物路径用普通文本书写、不加反引号；已存在的文档路径用反引号，持续受 check-doc-links 保护。
 > mission-driver 兼容：本块采用 `## Work Item Status` 与 `- WI<n> 名称: \`status\`` 形态，状态集为 `todo` / `ready` / `planned` / `done`（`tools/mission-driver/src/roadmap-check.mjs:14`）。**状态行尾部括注必须是单层非嵌套**——`BULLET_RE` 只允许一组 `（…）` 且其内不得再出现 `（）` 或半角 `)`，否则整行匹配失败并被**静默丢弃**。改任何状态行后必须重跑 `parseRoadmapMarkdown` 核对条目数仍为 35。里程碑行必须写作 `★ **里程碑：M<n> …**（解锁条件 …）：\`status\``，`★` 与 `**里程碑` 之间不得插入编号。
-> mission 状态：**已就绪**。`ai-dev/archived/missions-2026-11-22/nop-message-encapsulation.json` 已建，`plansDir` 为 `ai-dev/plans/nop-message`，`auditsDir` 为 ai-dev/audits/nop-message（mission 启动后创建，按书写约定不加反引号）。前置裁定 D1 至 D11 未落档前，除 WI1 至 WI5 外全部工作项不得起草。
+> mission 状态：**已就绪**。`ai-dev/archived/missions-2026-11-22/nop-message-encapsulation.json` 已建，`plansDir` 为 `ai-dev/plans/nop-message`，`auditsDir` 为 ai-dev/archived/audits/2026-10/nop-message（mission 启动后创建，按书写约定不加反引号）。前置裁定 D1 至 D11 未落档前，除 WI1 至 WI5 外全部工作项不得起草。
 > 数据口径：全部 file:line 于 2026-10-01 从源码实测核对，经三轮独立子代理对抗审查逐条复核。Pulsar `TopicName` 行为由 `pulsar-common` 实际执行验证，非推断。外部 broker 集群行为（真实 rebalance 时序、真实分区分配结果）**未在本仓库验证**，凡依赖该口径的完成判定必须以 gated 真实 broker 测试为准。
 
 > Sources:
-> - `ai-dev/archived/2026-05/31-nop-message-pulsar-implementation-plan.md`（Pulsar 首版，Non-Goals 显式排除 seek 并保留空壳方法 + TODO → 本 roadmap MSG-F-03 推翻）
+> - `ai-dev/archived/plans/2026-05/31-nop-message-pulsar-implementation-plan.md`（Pulsar 首版，Non-Goals 显式排除 seek 并保留空壳方法 + TODO → 本 roadmap MSG-F-03 推翻）
 > - `ai-dev/plans/nop-stream-production/2026-08-03-2124-2-kafka-message-service.md`（Kafka 首版，Non-Goals 显式排除事务 → 本 roadmap MSG-F-13 改为显式拒绝）
 > - `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/backend/EvalBackendCapability.java` + `EvalBackendRegistry.java`（平台内已有的「声明式能力集 + 注册期 fail-fast」先例，MSG-F-51 的落地模板）
 > - `docs-for-ai/02-core-guides/error-handling.md`（两层错误策略、`nop.err.[模块].[子域].[错误]` 前缀、丢弃异常前留证）
@@ -189,7 +189,7 @@ Does not contain implementation details. Each `planned` stage is owned by its ex
 ### Phase F — 文档与收口
 
 - WI34 owner doc 与文档收口: `done`（deps M4 [M5 偏离：WI33 deferred pending broker infra——owner doc 覆盖面不依赖 broker 执行结果]；Item Type Proof；对应 MSG-F-43；完成判定 新建 docs-for-ai/03-modules/nop-message.md，含 broker 切换写法与配置 bean 全字段语义表与每字段三态矩阵与 DLQ 与事务与 seek 能力边界与多 JVM 语义；登记 `docs-for-ai/INDEX.md` 与 `docs-for-ai/04-reference/source-anchors.md` 并分配独立锚点 ID 前缀；对齐既有 4 处顺带提及；须新增 owner doc 并使本 roadmap 引用零断链；存量断链以不增加为判据）
-- WI35 独立收口审计: `done`（deps WI34；Item Type Proof；完成判定 由独立子代理以不同 task_id 逐项核验 WI1 至 WI34 的退出条件并对照 58 条缺陷逐条给出 closed / open / ruled-out 结论，产出 ai-dev/audits/nop-message/ 下的验收报告）
+- WI35 独立收口审计: `done`（deps WI34；Item Type Proof；完成判定 由独立子代理以不同 task_id 逐项核验 WI1 至 WI34 的退出条件并对照 58 条缺陷逐条给出 closed / open / ruled-out 结论，产出 ai-dev/archived/audits/2026-10/nop-message 下的验收报告）
 - ★ **里程碑：M6 产品化达标**（解锁条件 M4 与 M5 与 WI34 与 WI35 全部 done）：`done`
 
 ## Status values
@@ -418,7 +418,7 @@ graph TD
 **测试现状**：Kafka 30 个测试 / Pulsar 13 个测试，其中仅约 6 个与 2 个触及真实逻辑。**对全部 P0 零覆盖**；`TestKafkaConsumeTask.seekToBeginHonoredNotStubbed:161-168` 用 mock 造出非空 assignment，把 MSG-F-01 的缺陷认证为正确行为，修复时必须一并处理。
 
 **前序计划遗留的显式 Non-Goals（本次重新开启）**：
-- `ai-dev/archived/2026-05/31-nop-message-pulsar-implementation-plan.md` 声明「不实现 SeekMode/seekTo」并「保留空壳方法 + TODO」→ MSG-F-03 推翻（空 TODO 违反 Hard constraint）。
+- `ai-dev/archived/plans/2026-05/31-nop-message-pulsar-implementation-plan.md` 声明「不实现 SeekMode/seekTo」并「保留空壳方法 + TODO」→ MSG-F-03 推翻（空 TODO 违反 Hard constraint）。
 - `ai-dev/plans/nop-stream-production/2026-08-03-2124-2-kafka-message-service.md` 声明「不做 Kafka 事务」→ MSG-F-13 保留不做，但要求从静默改为显式拒绝。
 
 **Main risks:**

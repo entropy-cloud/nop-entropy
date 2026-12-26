@@ -1,7 +1,7 @@
 # EQL 跨数据库兼容性：WI2 B 类缺陷修法与能力门裁定（BUG-4 字面量回显 / BUG-6 门消费点与方言值 / BUG-15 拒绝落点 / mariadb 显式配置）
 
 **日期**：2026-10-03
-**范围**：`ai-dev/plans/19-eql-wi2-class-b-defects.md`（下称 WI2 plan）Phase 0 要求的四项裁定——BUG-4 字面量一致化验收形态、BUG-6 能力门消费点（门方法定名与挂载点）、BUG-15 显式拒绝落点、`mariadb.dialect.xml` 是否显式重复配置 `supportFullJoin="false"`。影响面：`nop-persistence/nop-orm-eql`（生成器、文法、transform）、`nop-persistence/nop-dao`（方言 accessor 与方言 XML）
+**范围**：`ai-dev/archived/plans/2026-10/19-eql-wi2-class-b-defects.md`（下称 WI2 plan）Phase 0 要求的四项裁定——BUG-4 字面量一致化验收形态、BUG-6 能力门消费点（门方法定名与挂载点）、BUG-15 显式拒绝落点、`mariadb.dialect.xml` 是否显式重复配置 `supportFullJoin="false"`。影响面：`nop-persistence/nop-orm-eql`（生成器、文法、transform）、`nop-persistence/nop-dao`（方言 accessor 与方言 XML）
 **状态**：active
 **授权模式**：WI2 plan Phase 0 授权的执行期裁定；方言 XML 值变更的授权依据 = WI2 plan 差异登记第 2 条（roadmap WI2 EC 原文"draft review 已通过"），G-4 批准范围（WI3 的 11 项）不含本值。人可推翻——推翻时按各节"回滚单位"撤销并追加修订裁决。
 
@@ -67,8 +67,8 @@
 
 ## 四、WI0 产物状态核验（Phase 0 第 1/2 项）
 
-- **语料基线快照**：`ai-dev/audits/eql-wi0/eql-corpus-baseline.md` 在位；`TestEqlCorpusBaseline` 于本 Phase 执行当日（2026-10-03，WI1 已收口后的代码基线）运行通过——WI1 六项落地未触碰任何语料回显文本，快照无 drift。
-- **方言矩阵快照**：`ai-dev/audits/eql-wi0/dialect-capability-matrix.json` 在位；快照 entry 键 = `extends`/`functions`/`loadable`/`pseudo`，**不含 features 字段** ⇒ BUG-6 的 `mysql`/`mariadb` 值变更不触碰快照口径（`extends` 链、functions 表、loadable 均不变），`check-eql-dialect-matrix-snapshot.mjs` 预期 exit 0（终局验证再实测）。
+- **语料基线快照**：`ai-dev/archived/audits/2026-10/eql-wi0/eql-corpus-baseline.md` 在位；`TestEqlCorpusBaseline` 于本 Phase 执行当日（2026-10-03，WI1 已收口后的代码基线）运行通过——WI1 六项落地未触碰任何语料回显文本，快照无 drift。
+- **方言矩阵快照**：`ai-dev/archived/audits/2026-10/eql-wi0/dialect-capability-matrix.json` 在位；快照 entry 键 = `extends`/`functions`/`loadable`/`pseudo`，**不含 features 字段** ⇒ BUG-6 的 `mysql`/`mariadb` 值变更不触碰快照口径（`extends` 链、functions 表、loadable 均不变），`check-eql-dialect-matrix-snapshot.mjs` 预期 exit 0（终局验证再实测）。
 - **零 diff 前提的两个字面量事实**（差异登记第 5 条）复核成立：语料 0 条 `select *`、0 条 limit/offset 语句；13+ 处简单字符串字面量（`'Fall'`×12 / `'Spring'`×6 / `'Biology'`×6，normalized source 与 echo 合计 24 处命中）全部无内嵌引号（`''` 双写 0 命中、`\'` 转义 0 命中）；布尔字面量 0 条（`TRUE`/`FALSE` 仅出现在 parse-error 的 expected token 集合）。⇒ 第二节裁定（字符串不改变渲染）+ 布尔语料零命中 ⇒ **Phase 1 无需快照重生成**。
 
 ---

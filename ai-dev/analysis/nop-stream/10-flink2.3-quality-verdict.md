@@ -72,6 +72,6 @@
 ## References
 
 - 本轮对比章节：`ai-dev/analysis/nop-stream/09a..09e-flink2.3-compare-*.md`（基线 release-2.3.0 @ c0f8d1a1e09）
-- 前轮基线：`ai-dev/analysis/nop-stream/08-gap-analysis.md`（G1-G68，已混入 closed/deferred 注记，以本轮 09x 为准）；`ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/`
+- 前轮基线：`ai-dev/analysis/nop-stream/08-gap-analysis.md`（G1-G68，已混入 closed/deferred 注记，以本轮 09x 为准）；`ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4`
 - 设计基线：`ai-dev/design/nop-stream/00-vision.md`（成功标准/约束/Non-Goals/不变量）
-- 修复计划：`ai-dev/plans/368-nop-stream-audit-r5-defects-governance.md`（completed）
+- 修复计划：`ai-dev/archived/plans/2026-09/368-nop-stream-audit-r5-defects-governance.md`（completed）

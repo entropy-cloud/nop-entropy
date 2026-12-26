@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-09
-> Source: plan 2547（`ai-dev/plans/2547-cra-phase8.53-r4-13-kernel-lock-scheduler-destroy-a.md`）Phase 1；批次定义 = `ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二 R4-13 行（18 finding ID / nop-kernel / PA=框架核心引擎 plan-first）；成员发现 = `ai-dev/audits/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency/`（C1-shared-mutable-state.md / C2-lock-sync.md / C2-round2.md / C3-async-chains.md / C3-round2.md / C4-thread-pools.md）
+> Source: plan 2547（`ai-dev/archived/plans/2026-11/2547-cra-phase8.53-r4-13-kernel-lock-scheduler-destroy-a.md`）Phase 1；批次定义 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二 R4-13 行（18 finding ID / nop-kernel / PA=框架核心引擎 plan-first）；成员发现 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency`（C1-shared-mutable-state.md / C2-lock-sync.md / C2-round2.md / C3-async-chains.md / C3-round2.md / C4-thread-pools.md）
 > Protected Area 授权：本批触及 `nop-kernel/nop-commons`、`nop-kernel/nop-core`、`nop-kernel/nop-xlang` = AGENTS.md「框架核心引擎（nop-core/nop-xlang/nop-xdefs 内部）」= **plan-first**。授权载体 = 本文档 + 独立 draft review + 回归面清单（§五）；未过 review 不得改码。
 > 传导先例：[pool-facility-hardening.md](pool-facility-hardening.md)（池设施硬化裁定与兼容矩阵）、[kernel-retirement-generation-and-model-load-locking.md](kernel-retirement-generation-and-model-load-locking.md)（R2-01 退役代际族，C1-010/C2-004 的邻接先例）
 >

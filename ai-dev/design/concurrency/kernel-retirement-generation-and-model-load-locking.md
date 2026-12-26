@@ -3,7 +3,7 @@
 > Status: draft（Phase 1a 产出；独立 draft review 为 plan-first 硬前置，0 Blocker 后转 active）
 > Last Reviewed: 2026-10-25（plan 2504 Phase 1a 落盘，行号 = live @ `474695a0f2` 回读值，执行前如漂移以 live 为准并登记）
 > **评审**：agent_47d95478 通过进入实现（0 Blocker/0 Major；m-1 口径精确化与 m-2 委托族零 diff 登记已落盘；m-3 调度器 destroy 窗口残余/m-4 clear×在飞装载交错/m-5 双档断言结构为 Phase 2 实现注记）
-> Source: plan 2504（`ai-dev/plans/2504-cra-phase8.10-r2-01-kernel.md`）Phase 1 裁定①–⑥义务；发现事实源 = WI 2.1 审计（`ai-dev/audits/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency/` 各单元 C1/C2 文件）与 WI 2.5 审计（C6-005）；批次归组 = family-clustering `2.1-退役代际族（混合）` + `2.1-ResourceCacheEntry/死锁族（混合）` + §四#6 双轨裁定
+> Source: plan 2504（`ai-dev/archived/plans/2026-10/2504-cra-phase8.10-r2-01-kernel.md`）Phase 1 裁定①–⑥义务；发现事实源 = WI 2.1 审计（`ai-dev/archived/audits/2026-10/2026-10/2026-10-16-2316-deep-audit-nop-kernel-concurrency-concurrency` 各单元 C1/C2 文件）与 WI 2.5 审计（C6-005）；批次归组 = family-clustering `2.1-退役代际族（混合）` + `2.1-ResourceCacheEntry/死锁族（混合）` + §四#6 双轨裁定
 > 实现锚：`nop-kernel/nop-commons/src/main/java/io/nop/commons/concurrent/`（RoundRobinSupplier + 退役队列载体）+ `nop-kernel/nop-core/src/main/java/io/nop/core/resource/`（DefaultVirtualFileSystem / ResourceCacheEntry / ResourceLoadingCache / ResourceComponentManager）+ `nop-kernel/nop-xlang/src/main/java/io/nop/xlang/xpl/xlib/XplLibTagCompiler.java` + `nop-persistence/nop-nosql/nop-nosql-lettuce/src/main/java/io/nop/nosql/lettuce/impl/LettuceRedisConnectionProvider.java`
 
 ## 一、设计结论

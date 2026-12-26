@@ -81,7 +81,7 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi27-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi27-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI27 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)`、禁嵌套全角括号；**括注含 M-2 语义边界披露**：per-side timeout 为 ksql WITHIN 引文的 narrowing 转译——INNER 发射面零变化、LEFT 完成时点解耦、配对面≡对称 min）；重跑解析器核对 items 18 milestones 4
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0，scan-hollow --severity high 退出码 0
 
@@ -121,7 +121,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查 agent_b8960ef3 均不同 task）：agent_8e10bfd5-3d5c-4082-9699-8e9229f19d7b
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi27-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi27-closure-audit.md
 - Evidence:
   - 九项声明逐项 PASS（声明面/校验/运行时/buildJoin/判别测试/回归/文档/零越权/plan 状态）
   - R1-B1 语义修正经实跑二次实证：首版测试按一对一配对误设期望被实跑揭穿——equi-join 为窗口内叉积，判别测试按叉积语义重设（完成时点/保留量/swap 档 bufferedCount=1 实证双侧差异）

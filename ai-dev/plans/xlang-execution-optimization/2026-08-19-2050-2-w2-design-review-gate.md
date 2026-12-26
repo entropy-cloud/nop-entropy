@@ -14,7 +14,7 @@
 ## Current Baseline
 
 - 前置条件：`2026-08-19-2050-1-w1-design-docs.md` 已 `completed`（W1 三组文档成稿）。若 W1 未完成，本 plan 不得启动（各 Phase 保持 `planned`，plan 挂起等待）
-- 审查报告目录已建：`ai-dev/audits/xlang-execution-optimization/`，README 规定 W2 报告命名模式（日期前缀 + design-review-round-N 后缀）
+- 审查报告目录已建：`ai-dev/archived/audits/2026-11/xlang-execution-optimization`，README 规定 W2 报告命名模式（日期前缀 + design-review-round-N 后缀）
 - 审查方法论资产（mission prompts 已引用）：`ai-dev/skills/deep-audit-prompts.md`、`ai-dev/skills/open-ended-adversarial-review-prompt.md`
 - roadmap 硬约束（纪律 1）：不少于两轮独立子agent（每轮新开、不共享上下文）；PASS（0 P0/P1）前不得进 W3；报告持久化并在 W2 条目回链
 - 审查对象（W1 产出）：`ai-dev/design/xlang-execution/`（00-vision + 01-architecture-baseline + README）、`ai-dev/design/xlang-java/`（01-architecture-baseline + README）、`ai-dev/design/xlang-truffle/`（00-vision + 02-architecture-baseline + README + 01 知识层）
@@ -29,7 +29,7 @@
 
 ## Goals
 
-- 执行 ≥2 轮独立审查（每轮 fresh session 子agent），报告全部落盘到 `ai-dev/audits/xlang-execution-optimization/`
+- 执行 ≥2 轮独立审查（每轮 fresh session 子agent），报告全部落盘到 `ai-dev/archived/audits/2026-11/xlang-execution-optimization`
 - 每轮之间的 P0/P1 发现全部修复（或以书面裁定驳回并说明理由），修复后进入下一轮
 - 达到某一轮 PASS（0 P0/P1），该轮报告有明确 verdict
 - roadmap `W2-review` 条目回链全部轮次报告（≥2 份），gate 关闭
@@ -59,7 +59,7 @@
 ### Phase 1 - Round 1 独立审查与修复
 
 Status: completed
-Targets: `ai-dev/audits/xlang-execution-optimization/{执行日期}-design-review-round-1.md`（新建）、W1 产出的三组设计文档（修复对象）
+Targets: `ai-dev/archived/audits/2026-11/xlang-execution-optimization{执行日期}-design-review-round-1.md`（新建）、W1 产出的三组设计文档（修复对象）
 
 - Item Types: `Proof` | `Fix`
 
@@ -70,14 +70,14 @@ Targets: `ai-dev/audits/xlang-execution-optimization/{执行日期}-design-revie
 
 Exit Criteria:
 
-- [x] round-1 报告存在于 `ai-dev/audits/xlang-execution-optimization/`，含分级 findings 与审查者 task/session 标识
+- [x] round-1 报告存在于 `ai-dev/archived/audits/2026-11/xlang-execution-optimization`，含分级 findings 与审查者 task/session 标识
 - [x] round-1 的全部 P0/P1 已修复或裁定驳回，且修复后的设计文档已落盘（报告回应段逐条对应）
 - [x] `ai-dev/logs/` 当日条目已更新
 
 ### Phase 2 - Round 2+ 独立复审至 PASS
 
 Status: completed
-Targets: `ai-dev/audits/xlang-execution-optimization/{执行日期}-design-review-round-N.md`（N≥2，新建）
+Targets: `ai-dev/archived/audits/2026-11/xlang-execution-optimization{执行日期}-design-review-round-N.md`（N≥2，新建）
 
 - Item Types: `Proof` | `Fix`
 
@@ -97,7 +97,7 @@ Exit Criteria:
 ### Phase 3 - gate 收口与回链
 
 Status: completed
-Targets: `ai-dev/backlog/xlang-execution-optimization-roadmap.md`（W2-review 条目）、`ai-dev/audits/xlang-execution-optimization/README.md`
+Targets: `ai-dev/backlog/xlang-execution-optimization-roadmap.md`（W2-review 条目）、`ai-dev/archived/audits/2026-11/xlang-execution-optimization/README.md`
 
 - Item Types: `Follow-up`
 

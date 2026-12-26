@@ -2,7 +2,7 @@
 
 > Plan Status: draft
 > Last Reviewed: 2026-09-26
-> Source: ai-dev/audits/2026-09/2026-09-25-1410-deep-audit-nop-task-quality/04-security.md [维度04-02] 及 07-verification-addendum-2026-09-26.md；同根因的 nop-task-app 一处由 364-nop-task-audit-confirmed-defect-fixes.md Phase 1 修复
+> Source: ai-dev/archived/audits/2026-09/2026-09/2026-09-25-1410-deep-audit-nop-task-quality/04-security.md [维度04-02] 及 07-verification-addendum-2026-09-26.md；同根因的 nop-task-app 一处由 364-nop-task-audit-confirmed-defect-fixes.md Phase 1 修复
 > Related: 364-nop-task-audit-confirmed-defect-fixes.md
 
 ## Purpose

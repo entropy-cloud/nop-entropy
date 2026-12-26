@@ -21,7 +21,7 @@
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.3-nop-core-structure-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.3-<序号>`，file:line + 修复方向）+ 驳回台账（正文留痕）+ 裁决。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.3-nop-core-structure-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.3-<序号>`，file:line + 修复方向）+ 驳回台账（正文留痕）+ 裁决。
 - 维度 01：core 18 包互向 DAG（SCC/环甄别）；对 commons/api-core/dataset/javac 四条兄弟依赖边的合规面（core 不应依赖 api-core 之上层次）。
 - 维度 02：XNode 2829 行解剖（职责块/拆分面/裁定建议 拆分/保留/monitor）；资源/VFS 组件模型（resource 包：ResourceComponentManager、注册/发现链）；>1500 行手写清单。
 - 维度 15：类型转换体系（type 包转换器、reflect 的 ClassModel/字段元模型泛型安全、raw type/unchecked 面）。点名复核：CoreInitialization 启动顺序（初始化步骤间的顺序依赖与幂等性）。

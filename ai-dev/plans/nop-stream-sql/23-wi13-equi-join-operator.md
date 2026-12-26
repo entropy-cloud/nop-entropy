@@ -75,7 +75,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit 第一轮（不同 task_id，fresh session）：**FAIL——1 Major 代码面缺陷**（MAJ-1：watermark 修剪/收尾循环遍历全部 buffer key 但 keyed MapState 按 currentKey 定 scope，非当前 equiKey 的 durable 条目永久残留，探针实证；测试断言同受 scope 盲区假绿）+ 3 Minor（MIN-1 字段注释陈旧；MIN-2 plan 磁盘版本为并发会话的「EquiJoinCore + buildJoin successor 路由」叙事，与 live 矛盾——其「flow 不可行」前提被本实现证伪；MIN-3 A6 回写措辞须记录无 parallelism>1 执行证据的边界）。报告落 ai-dev/audits/nop-stream-sql/wi13-closure-audit.md。
+- [x] 独立子 agent closure audit 第一轮（不同 task_id，fresh session）：**FAIL——1 Major 代码面缺陷**（MAJ-1：watermark 修剪/收尾循环遍历全部 buffer key 但 keyed MapState 按 currentKey 定 scope，非当前 equiKey 的 durable 条目永久残留，探针实证；测试断言同受 scope 盲区假绿）+ 3 Minor（MIN-1 字段注释陈旧；MIN-2 plan 磁盘版本为并发会话的「EquiJoinCore + buildJoin successor 路由」叙事，与 live 矛盾——其「flow 不可行」前提被本实现证伪；MIN-3 A6 回写措辞须记录无 parallelism>1 执行证据的边界）。报告落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi13-closure-audit.md。
 - [x] MAJ-1 修复：completeAndTrimHash/fireReachedWindows 循环内 scopeToEquiKey 按 buffer key 重设 currentKey（键对象取自工作视图首条记录，与写入时 setCurrentKey 作用域严格一致）；新增跨 key durable 清理回归两条（hash + window，逐 key setCurrentKey 断言，修复前红实证、修复后绿）；MIN-1 注释修正；MIN-2 本 plan 重写为实际交付形态（接管注记保留：并发会话起草 plan 与 EquiJoinCore 草稿后停滞，接管会话按 §十/复用义务重设计为 EquiJoinOperator 并完成 buildJoin 接线——successor 路由叙事作废，无 Deferred 项）；MIN-3 纳入下条 A6 回写措辞。
 - [x] 第二轮独立子 agent closure audit（fresh session，与第一轮非同一 task_id）复核 MAJ-1 关闭与全量回归：**PASS**（§7）——MAJ-1 三重核验关闭（机制读码 + 探针复跑全 scope CLEAN + 修复前红/修复后绿精确复现）；MIN-1/2/3 全部确认收敛；全量 runtime 1224 / flow 159 / core 1665、WI12 隔离 12/12、门禁三项全 0；唯一必改项 plan 计数笔误 17→18 已随本轮修正。
 - [x] audit 通过后 roadmap WI13 `todo` → `done`（括注单层一对）+ A6 回写（含 MIN-3 边界：结构性与构建级证据成立、parallelism>1 的 join 执行受本地 runner 限制未覆盖）；`parseRoadmapMarkdown` 复核 31 + 7。
@@ -106,7 +106,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent 两轮（fresh session，与实现者及相互均非同一 session）
-- Evidence: 第一轮 FAIL（MAJ-1 跨 key durable 泄漏探针实证 + 3 Minor）落 ai-dev/audits/nop-stream-sql/wi13-closure-audit.md §1-§6；修复后第二轮 PASS 落同档 §7——MAJ-1 机制读码 + 探针复跑全 scope CLEAN + 修复前红（d345e4e850 检出复现 2/2 红）修复后绿（2/2）；实跑 runtime 1224 / flow 159 / core 1665 全 0F/0E、WI12 隔离 12/12；门禁 doc-links 0 / sync OK / hollow 全 0；check-plan-checklist --strict 0（收口 commit 随本轮落盘）
+- Evidence: 第一轮 FAIL（MAJ-1 跨 key durable 泄漏探针实证 + 3 Minor）落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi13-closure-audit.md §1-§6；修复后第二轮 PASS 落同档 §7——MAJ-1 机制读码 + 探针复跑全 scope CLEAN + 修复前红（d345e4e850 检出复现 2/2 红）修复后绿（2/2）；实跑 runtime 1224 / flow 159 / core 1665 全 0F/0E、WI12 隔离 12/12；门禁 doc-links 0 / sync OK / hollow 全 0；check-plan-checklist --strict 0（收口 commit 随本轮落盘）
 - 接管注记：本 plan 由并发会话起草（EquiJoinCore 方案）后停滞，接管会话按 §十/复用义务重设计为 EquiJoinOperator 并完成 buildJoin 接线；并发会话 02:10 的 plan 回写（successor 路由叙事）经一轮 audit MIN-2 指认后由本重写取代
 
 Follow-up:

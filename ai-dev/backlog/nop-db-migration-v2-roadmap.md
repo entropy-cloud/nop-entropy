@@ -46,7 +46,7 @@
 - **WI15** nop-orm DDL 输入模型 + 迁移模型适配 + 缺失 xlib 标签（视图/改名/序列/外键/唯一键）: `done`
 - **WI16** 方言能力面清理：消灭名字分支、补齐能力位、不支持能力响亮失败: `done`
 - **WI17** 多库验证：渲染金样 + 能力一致性 + docker 真库矩阵 + CI: `done`
-- **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、ORM 执行路径（`eqlCheck` 由 WI12 交付，本 WI 共享同一 EQL seam）: `todo`
+- **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、ORM 执行路径（`eqlCheck` 由 WI12 交付，本 WI 共享同一 EQL seam）: `planned`
 - **WI19** 模型驱动闭环：diff SPI + CLI `generate` + 漂移检查器 + “生成→执行→再 diff 为空”端到端: `todo`
 - **WI20** 可观测性与审计：事件 SPI、指标、日志字段、危险操作审计: `todo`
 - **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `todo`

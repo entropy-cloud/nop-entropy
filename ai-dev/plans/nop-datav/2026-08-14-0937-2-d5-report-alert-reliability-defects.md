@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-14
-> Source: `ai-dev/backlog/nop-datav-audit-followups.md` items #1-#4, #9, #10 (Dim14-03, Dim14-04, Dim09-02, Dim09-05, Dim16-02, Dim16-03); original audits `ai-dev/audits/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md`
+> Source: `ai-dev/backlog/nop-datav-audit-followups.md` items #1-#4, #9, #10 (Dim14-03, Dim14-04, Dim09-02, Dim09-05, Dim16-02, Dim16-03); original audits `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md`
 > Mission: nop-datav
 > Work Item: D5 reliability defect remediation (P2 audit backlog sweep — report/alert subsystem)
 

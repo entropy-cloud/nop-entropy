@@ -9,7 +9,7 @@
 
 - 分析动机：评估 nop-task 模块（可替代 Spring Batch / 轻量工作流的异步任务编排引擎）的当前质量，回答三个问题：是否存 bug、使用是否方便、语法定义是否需要改进。
 - 分析基线：当前工作区（master 分支 + 2 处未提交修复：`TaskImpl.java` metrics 判空守卫、`GraphTaskStep.java` runningCount 先级联后减计数）。两处未提交修复经复核均正确且必要。
-- 方法：3 个专项审查（step 实现并发审查 / 状态持久化与上层模块审查 / API 可用性审查）+ 主会话对关键断言逐条回读源码验证。与既有两轮全仓审计（`ai-dev/audits/check/nop-task.md` 已处置 14 条、`ai-dev/audits/check2/nop-task.md` 未处置 19 条）交叉比对，区分新发现与已知问题。
+- 方法：3 个专项审查（step 实现并发审查 / 状态持久化与上层模块审查 / API 可用性审查）+ 主会话对关键断言逐条回读源码验证。与既有两轮全仓审计（`ai-dev/archived/audits/2026-08/check/nop-task.md` 已处置 14 条、`ai-dev/archived/audits/2026-09/check2/nop-task.md` 未处置 19 条）交叉比对，区分新发现与已知问题。
 - 所有发现均标注证据位置（文件:行号），关键 P0 已由主会话独立复核。
 
 ---
@@ -238,8 +238,8 @@ DSL 表达力本身属同类第一梯队（仓库内对比结论，见 Reference
 
 ## References
 
-- 审计报告：`ai-dev/audits/check/nop-task.md`（已处置）、`ai-dev/audits/check2/nop-task.md`（19 条待处置）
-- 处置计划：`ai-dev/plans/344-check-audit-p1-p2-p3-remediation.md`、`ai-dev/plans/346-check2-audit-p0-p3-remediation.md`
+- 审计报告：`ai-dev/archived/audits/2026-08/check/nop-task.md`（已处置）、`ai-dev/archived/audits/2026-09/check2/nop-task.md`（19 条待处置）
+- 处置计划：`ai-dev/plans/344-check-audit-p1-p2-p3-remediation.md`、`ai-dev/archived/plans/2026-08/346-check2-audit-p0-p3-remediation.md`
 - 持久化/恢复系列设计：`ai-dev/plans/252` ~ `266`（终态 lifecycle、resume 编排、异常持久化）
 - 语法定义：`nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/task/task.xdef`
 - 模块文档：`docs-for-ai/03-modules/nop-task.md`

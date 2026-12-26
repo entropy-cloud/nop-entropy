@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-07-26
-> Source: `ai-dev/audits/nop-stream-production/2026-07-25-1948-open-audit-nop-stream-production.md` (AR-1, AR-3, AR-4); `ai-dev/audits/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md` (P0-1, P0-4, P1-12, P1-13, P1-14); `ai-dev/design/nop-stream/cep-design.md`; `ai-dev/design/nop-stream/core-design.md`
+> Source: `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-open-audit-nop-stream-production.md` (AR-1, AR-3, AR-4); `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md` (P0-1, P0-4, P1-12, P1-13, P1-14); `ai-dev/design/nop-stream/cep-design.md`; `ai-dev/design/nop-stream/core-design.md`
 > Mission: nop-stream-production
 > Related: Plan {1} `2026-07-26-0804-1-checkpoint-recovery-exactly-once-integrity.md`（恢复正确性先行）；Plan {3} `2026-07-26-0804-3-api-type-doc-contract.md`（API/文档）
 

@@ -21,7 +21,7 @@
 
 ### 2.1 重新立项的条件已成熟
 
-`nop-orm-sharding-strategy-design.md` §四以"执行引擎级能力，须连同连接管理、事务边界一起设计，独立立项"为由拒绝了 fan-out。该独立立项的前置——策略注册表、`ShardSelection` 二元组、绑定校验、TABLE marker 静态信息注入、DDL N 表展开——已按 plan `ai-dev/plans/2320-orm-sharding-strategy.md` 落地（设计文档 §六实现裁定记录）。roadmap 将本设计列为 WI7（M3 分片执行引擎），并要求拒绝项含"广播表是否维持不做"的再裁定。
+`nop-orm-sharding-strategy-design.md` §四以"执行引擎级能力，须连同连接管理、事务边界一起设计，独立立项"为由拒绝了 fan-out。该独立立项的前置——策略注册表、`ShardSelection` 二元组、绑定校验、TABLE marker 静态信息注入、DDL N 表展开——已按 plan `ai-dev/archived/plans/2026-10/2320-orm-sharding-strategy.md` 落地（设计文档 §六实现裁定记录）。roadmap 将本设计列为 WI7（M3 分片执行引擎），并要求拒绝项含"广播表是否维持不做"的再裁定。
 
 落地后的行为缺口明确：useShard 实体缺分片键的查询按 `missing-shard-policy` fail-fast 或回落 default 分片，**没有"按分片全集扫描"的合法路径**——而"按租户分片、管理端全量报表"是分片体系的常规诉求。本设计为该缺口给出可判定信息面、执行模型、事务边界与归并语义的完整裁定。
 

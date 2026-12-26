@@ -30,7 +30,7 @@ reports for item 9 consolidation. Audit only — no product changes.
 
 Verified against live repo on 2026-09-18:
 
-- Items 1-2 audited (CORE + AUTH reports under `ai-dev/audits/security-audit/`);
+- Items 1-2 audited (CORE + AUTH reports under `ai-dev/archived/audits/2026-10/security-audit`);
   item 4 depends only on item 1 (done). GraphQL engine classes:
   `nop-service-framework/nop-graphql/nop-graphql-core/.../engine/` —
   `GraphQLExecutor` (operation-MFA + restricted-session checkpoints, verified
@@ -77,7 +77,7 @@ Verified against live repo on 2026-09-18:
   forwarding-model security only, NOT as the /px/ owner.
 - DYN-01 (from CORE-05 F-C5-1): re-verify the three `nop-dyn`
   `runWithoutTenantId` sites remain justified + scoped (standing owner).
-- Produce `ai-dev/audits/security-audit/` reports `{date}-api-audit-API-0N`
+- Produce `ai-dev/archived/audits/2026-10/security-audit` reports `{date}-api-audit-API-0N`
   (N=1..4) + `{date}-api-audit-DYN-01`, severity-classified, ready for item 9.
 
 ## Non-Goals
@@ -124,7 +124,7 @@ Exit Criteria:
 ### Phase 2 - Control-Effectiveness Review (API-01..04, DYN-01)
 
 Status: completed
-Targets: `ai-dev/audits/security-audit/` reports
+Targets: `ai-dev/archived/audits/2026-10/security-audit` reports
 
 - Item Types: `Proof | Decision | Follow-up`
 

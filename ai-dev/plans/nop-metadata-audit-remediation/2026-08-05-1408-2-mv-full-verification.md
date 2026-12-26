@@ -5,7 +5,7 @@
 > Draft Review: 2 轮独立子 agent 对抗性审查通过（第 1 轮 0 Blocker + 3 Major + 3 Minor 全部修复；第 2 轮复审 3 Major + 3 Minor 修复全部 PASS（F5 措辞补全），2 Minor 已按复审建议修复，0 Blocker / 0 Major 残留，裁定可执行）。Session: ses_02f71de0affe3QwJZYemCD1J2W / ses_02f6b6515ffebgj1jOR25Ow8C1。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MV（V.1 全量 build + test；V.2 独立子代理 closure audit；V.3 所有 P0/P1 finding 可追溯至修复或 deferred）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MV 里程碑 + 里程碑依赖图）、`ai-dev/audits/arm-index-nop-metadata.md`（追踪矩阵载体）、MR4 裁决记录（plan-2026-08-05-1408-1 产出）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MV 里程碑 + 里程碑依赖图）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（追踪矩阵载体）、MR4 裁决记录（plan-2026-08-05-1408-1 产出）
 > Related: 执行顺序 `{2}` of 3 — **启动门禁（执行时核查，非既成事实）**：MR4 done（roadmap R4.1 → done + plan-2026-08-05-1408-1 completed，不满足则不启动并上报）；本 plan 为**验证计划**（不改产品行为代码，产出 = 验证记录 + 追踪矩阵 + 独立 closure audit 报告），为 MG（G.1-G.3）提供输入。
 
 ## Purpose
@@ -82,7 +82,7 @@ Exit Criteria:
 ### Phase 2 - V.2 独立子代理 closure audit
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md`（追踪矩阵）+ MR1-MR4 计划文件 + roadmap
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（追踪矩阵）+ MR1-MR4 计划文件 + roadmap
 
 - Item Types: `Proof`
 
@@ -107,7 +107,7 @@ Exit Criteria:
 ### Phase 3 - V.3 可追溯性收口 + roadmap V 行 done
 
 Status: completed
-Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MV 段）+ `ai-dev/audits/arm-index-nop-metadata.md`
+Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MV 段）+ `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`
 
 - Item Types: `Decision | Proof`
 
@@ -171,7 +171,7 @@ Closure Audit Evidence:
 - Evidence:
   - **V.1 实测结果**：`./mvnw clean install -DskipTests -pl nop-metadata -am -T 1C` BUILD SUCCESS（22.2s）+ `./mvnw test -pl nop-metadata -am -T 1C` BUILD SUCCESS（3:16）；nop-metadata 子树 **858 tests / 0 failures / 0 errors / 0 skipped**（service 857 + web 1，94+1 报告，时间戳 15:15-15:16）；closure audit 独立重算 surefire 属性汇总（--no-filename 防 I18n 文件名数字污染）复核一致 PASS
   - **V.2 独立 audit 结论**：READY_TO_CLOSE——P0 追踪矩阵 4/4 PASS、P1 12/12 PASS（10 fixed + 2 watch-only）、Anti-Hollow 4/4 PASS、deferred 分类 8/8 PASS；问题清单 3 条 Minor 全部处置为显式非阻塞（无 FAIL、无上报项）
-  - **V.3 收口记录**：roadmap V.1/V.2/V.3 → done（`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md` MV 段）；追踪矩阵位置 = `ai-dev/audits/arm-index-nop-metadata.md` `## MV audit 段` + P0/P1/P2 表终态列
+  - **V.3 收口记录**：roadmap V.1/V.2/V.3 → done（`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md` MV 段）；追踪矩阵位置 = `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` `## MV audit 段` + P0/P1/P2 表终态列
   - **Anti-Hollow 检查结果**：V.2 4/4 PASS（运行时调用链连通实证）；closure audit 独立抽查 PASS——AggregationHelper.java:235,245,263,273,306 ERR_AGGR_HAVING_UNKNOWN_NAME 抛分支在位、orm.xml 36/36 unique-key 带 constraint、`_vfs/nop/wf/` 3 个 v1.xwf 存在、改名 bean 0 残余；`scan-hollow-implementations.mjs --module nop-metadata --severity high` exit 0（0 findings）
   - **check-plan-checklist.mjs --strict 退出码**：0（全部 45 项勾选 + Closure evidence 写入后实测）
   - **Deferred 项分类检查**：8 项 MR4 终局 deferred 归类合规（4 watch-only residual + 4 out-of-scope improvement，含 2 项 Successor R4.2/R4.3），无 in-scope live defect 被降级（V.2 逐项 live 复核 + closure audit 抽查 3 项复核一致）

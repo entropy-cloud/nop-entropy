@@ -93,7 +93,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：核验修复实际生效（审计员实测红→绿闭环：还原修复行 3 用例 2F+1E 全 unknown-function，恢复后 3/3 绿）、三方言继承链、测试使用真实方言与实体上下文、回归结果、duckdb 括注与 D15 标注；裁定 PASS；证据落 ai-dev/audits/nop-stream-sql/wi4-closure-audit.md 与 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：核验修复实际生效（审计员实测红→绿闭环：还原修复行 3 用例 2F+1E 全 unknown-function，恢复后 3/3 绿）、三方言继承链、测试使用真实方言与实体上下文、回归结果、duckdb 括注与 D15 标注；裁定 PASS；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi4-closure-audit.md 与 plan Closure 段
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-persistence/nop-orm-eql --severity high` 退出码 0（执行与 audit 双重复核）
 - [x] audit 通过后 roadmap WI4 `todo` → `done`（括注含 D15 标注、内容无任何圆括号字符）；解析器翻转后实测 items 31 milestones 7
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0
@@ -136,7 +136,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi4-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi4-closure-audit.md
 - Evidence:
   - 红→绿闭环：审计员临时还原修复行复现 2F+1E 全 unknown-function，恢复后 3/3 绿（测试非空转）
   - 测试真实方言加载（CoreInitialization + DialectManager），PG 系三方言 × 10 函数 + onlyForWindowExpr 守卫

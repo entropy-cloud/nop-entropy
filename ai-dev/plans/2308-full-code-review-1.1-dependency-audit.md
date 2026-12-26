@@ -3,7 +3,7 @@
 > Plan Status: active
 > Last Reviewed: 2026-10-03
 > Source: `ai-dev/backlog/full-code-review-roadmap.md` 工作项 1.1（MA1）
-> Related: `ai-dev/plans/2307-full-code-review-baseline-refresh.md`（0.5，已完成）、轮次目录 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/`
+> Related: `ai-dev/plans/2307-full-code-review-baseline-refresh.md`（0.5，已完成）、轮次目录 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full`
 > Draft Review: agent_e3117a69 首轮（1 Blocker beans.xml 文件名 + 3 Major + 7 Minor，全部修复）；agent_cd0d24bc 复核 PASS（api 计数 25→26 勘误 + 本头行补齐，改后无需再审）
 > Skill 适配注记：roadmap 1.1 指定 Skill 为 `ai-dev/skills/cross-module-dependency-audit-prompt.md`，该 skill 面向 ORM 数据依赖（refEntityName/机制 B/R-S-P）；本审计取其「DAG 合规性/依赖边提取/拓扑验证」方法论应用于 Maven 依赖面，severity 判级按 roadmap 通用约定改用 deep-audit 共享前缀 P0–P3。
 
@@ -23,7 +23,7 @@
 
 ## Goals
 
-- 产出报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.1-dependency-graph-and-boundaries.md`：摘要段 + P0/P1/P2/P3 发现列表（每条含 file:line 证据与修复方向，编号 `P<级别>-1.1-<序号>`）+ 全仓组间依赖图 + 裁决。
+- 产出报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.1-dependency-graph-and-boundaries.md`：摘要段 + P0/P1/P2/P3 发现列表（每条含 file:line 证据与修复方向，编号 `P<级别>-1.1-<序号>`）+ 全仓组间依赖图 + 裁决。
 - 覆盖五个审计面：①root pom modules 与 module-groups.md 对齐；②跨组依赖违规；③循环依赖（含组内环）；④`nop-*-api` 纯净性；⑤`_vfs` beans 装配越界。
 - index.md 报告清单登记（P0/P1 计数），independent closure audit 通过后 roadmap 1.1 翻 done。
 
@@ -93,7 +93,7 @@ Exit Criteria:
 ### Phase 3 - 报告编制与 severity 判级
 
 Status: completed
-Targets: `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.1-dependency-graph-and-boundaries.md`
+Targets: `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.1-dependency-graph-and-boundaries.md`
 
 - Item Types: `Proof`
 

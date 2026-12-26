@@ -90,7 +90,7 @@
 ## References
 
 - `ai-dev/backlog/nop-pdf-report-export-roadmap.md`（WI0、Cross-Cutting 视觉优先红线）
-- `ai-dev/plans/2463-wi0-pdf-visual-acceptance-toolchain.md`（本裁定的承载 plan）
+- `ai-dev/archived/plans/2026-10/2463-wi0-pdf-visual-acceptance-toolchain.md`（本裁定的承载 plan）
 - `ai-dev/design/nop-report/pdf-font-strategy.md`（CJK 字体策略，D5 相关）
 - `ai-dev/design/nop-report/pdf-pagination.md`（分页 D1–D4）
 - 工具源码：`nop-format/nop-pdf/src/main/java/io/nop/pdf/verify/`

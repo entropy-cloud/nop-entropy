@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-11
-> Source: `ai-dev/audits/2026-10/2026-10-20-0829-deep-audit-nop-ai-toolkit-tools-shell-concurrency/`（10/10 原样 fresh-session 取证 @ 2026-11-11；plan 2501 锚点漂移已核）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-20-0829-deep-audit-nop-ai-toolkit-tools-shell-concurrency`（10/10 原样 fresh-session 取证 @ 2026-11-11；plan 2501 锚点漂移已核）
 
 ## 一、设计结论（十条裁定 A-J）
 

@@ -125,7 +125,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（fresh session）：**PASS**（0 Blocker / 0 Major / 5 Minor）；证据落 ai-dev/audits/nop-stream-sql/wi17-closure-audit.md——r2 五裁定忠实度 diff 级核验、红→绿探针复现、等价钉子反事实（无三值守卫则 null 记录立即红）、五模块计数勾稽
+- [x] 独立子 agent closure audit（fresh session）：**PASS**（0 Blocker / 0 Major / 5 Minor）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi17-closure-audit.md——r2 五裁定忠实度 diff 级核验、红→绿探针复现、等价钉子反事实（无三值守卫则 null 记录立即红）、五模块计数勾稽
 - [x] audit 通过后 roadmap WI17 `todo` → `done`（括注单层一对）；解析器断言成立：items=31、milestones=7、done=25、WI17=done
 - [x] Plan Status → `completed`；check-plan-checklist --strict 0；check-doc-links --strict 0
 - [x] r2 裁定回写复核：B4 的 §2.2 `<sql>` 模型生成器口径已随实现落档并复核相符；MIN-2 UNION bag 裁定补记 compiler-contract §2.2
@@ -174,7 +174,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与实现者非同一 session）
-- Evidence: ai-dev/audits/nop-stream-sql/wi17-closure-audit.md——PASS（0 Blocker/0 Major/5 Minor 随收口修复）；五模块实跑 eql 130(+1 pin)/core 1668/flow 163/sql 69(+2 pin)/orm 208 全 0F/0E；门禁 doc-links 0/sync OK/hollow 0
+- Evidence: ai-dev/archived/audits/2026-10/nop-stream-sql/wi17-closure-audit.md——PASS（0 Blocker/0 Major/5 Minor 随收口修复）；五模块实跑 eql 130(+1 pin)/core 1668/flow 163/sql 69(+2 pin)/orm 208 全 0F/0E；门禁 doc-links 0/sync OK/hollow 0
 - r2 裁定忠实度：五项 Blocker 裁定 diff 级核验无静默偏离（audit §裁定忠实度节）
 
 Follow-up:

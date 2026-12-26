@@ -4,7 +4,7 @@
 > Last Reviewed: 2026-08-06
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR8（R8.2 诊断与日志组）
-> Source: `ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-16、AR-23③⑤④）、`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段 R8.2 行 + R8.0 裁决记录）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-16、AR-23③⑤④）、`ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR8 段 R8.2 行 + R8.0 裁决记录）
 > Related: 执行顺序 `{2}` of 3（**依赖 R8.1 完成后执行**——R8.1 的 AR-13 修改 `QualityErrors.java` 声明 + AR-16 同在 `MetaQualityRuleExecutor.java` 相邻区域（:631-659 LOG 行），顺序执行避免交叉编辑）；启动门禁：R8.0 done。
 
 ## Purpose
@@ -50,7 +50,7 @@
 - `NopMetaDataSourceBizModel.serializeColumns`（AR-23⑤ 连带消费者适配）
 - `NopMetaSearchBizModel.java`（AR-23④ limit 负数显式拒绝 + 相关测试）
 - `NopMetadataErrors.java`（新错误码声明，若需要）
-- `ai-dev/audits/arm-index-nop-metadata.md` §P2 + roadmap MR8 段终态更新
+- `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` §P2 + roadmap MR8 段终态更新
 
 ### Out Of Scope
 

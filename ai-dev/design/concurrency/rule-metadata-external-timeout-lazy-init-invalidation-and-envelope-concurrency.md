@@ -2,7 +2,7 @@
 
 > Status: active（final-state 写法——本文只记录当前生效的设计决策与使用契约）
 > Last Reviewed: 2026-11-02
-> Source: plan 2528（CRA Phase 8.35 R3-05 rule-metadata 批）；审计目录 `ai-dev/audits/2026-10/2026-10-22-1201-deep-audit-nop-rule-metadata-concurrency/`；批次定义 `ai-dev/audits/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二.3 R3-05；族级 SSOT [ledger-retention-policy.md](ledger-retention-policy.md)（第七面/G2 承接面）；判据消费方 [cache-invalidation-single-point.md](cache-invalidation-single-point.md)（plan 2500 R1-05 产物）
+> Source: plan 2528（CRA Phase 8.35 R3-05 rule-metadata 批）；审计目录 `ai-dev/archived/audits/2026-10/2026-10/2026-10-22-1201-deep-audit-nop-rule-metadata-concurrency`；批次定义 `ai-dev/archived/audits/2026-10/2026-10/2026-10-23-1400-cra-phase7-cross-module-adjudication/batch-proposal.md` §二.3 R3-05；族级 SSOT [ledger-retention-policy.md](ledger-retention-policy.md)（第七面/G2 承接面）；判据消费方 [cache-invalidation-single-point.md](cache-invalidation-single-point.md)（plan 2500 R1-05 产物）
 > Owners: 裁定①④⑤连接域（nop-metadata-service connection + quality 编排）、裁定②（nop-rule-dao model）、裁定③（nop-metadata-service entity 懒初始化族）、裁定⑥⑦⑧（对账/同步/JOIN 包络域）、裁定⑨⑩（告警工作流同表面 nop-wf 消费）
 
 本文是 plan 2528 全部 10 项成员修复的唯一设计裁决权威。每条裁定给出：决策、理由、被否决的备选、零触碰边界。行号以 live 基线 `cbef595fca`（分支 `concurrency-audit-remediation`）亲读值为锚，后续漂移以 live 为准。

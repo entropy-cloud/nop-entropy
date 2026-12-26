@@ -77,14 +77,14 @@ Targets: `ai-dev/backlog/nop-stream-sql-roadmap.md`
 - Item Types: `Proof`
 
 - [x] 前置裁定表 D9-D12 四行同步「**已裁定 owner 2026-10-02**」+ 结论短句 + 落档位置
-- [x] 独立子 agent closure audit（不同 task_id）：核验四条裁定与 roadmap 行、D1 输入约束一致性 + 授权一致性；裁定 PASS（20+ 处行号抽查全部精确）；证据落 ai-dev/audits/nop-stream-sql/wi0d-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：核验四条裁定与 roadmap 行、D1 输入约束一致性 + 授权一致性；裁定 PASS（20+ 处行号抽查全部精确）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0d-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI0d 状态行 `todo` → `done`（括注单层非嵌套、内容无任何圆括号字符）；解析器翻转后实测 items 31 milestones 7
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0
 
 Exit Criteria:
 
 - [x] roadmap 四行 + WI0d 状态行同步，解析器实测 items 31 milestones 7
-- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/audits/nop-stream-sql/wi0d-closure-audit.md
+- [x] 独立 audit 证据已写入 plan Closure 段与 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0d-closure-audit.md
 - [x] check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 - [x] ai-dev/logs/2026/10-02.md 收口记录三处一致
 
@@ -115,7 +115,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi0d-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi0d-closure-audit.md
 - Evidence:
   - 四条裁定实质内容、roadmap 四行、D1 输入约束一致性全部 PASS
   - 代码证据 20+ 处行号抽查全部精确命中

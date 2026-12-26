@@ -78,7 +78,7 @@ Targets: `guardrail-contract.md`、extension-matrix、roadmap、log、plan closu
 
 - [ ] `guardrail/rule/RuleSetLoader.java:20` 的 `{@code CorpusLoader}` javadoc 提及改写为泛化措辞（"语料加载器"，main 源根不再指向 test scope 类名）
 - [ ] guardrail-contract.md 裁定 A 改写为最终态：src/test 资产定位 + 原 main 理由的未实现事实 + eval 产品化重启条件（design 规则 14：最终态，不写演进叙事——保留组件树与范式描述，仅改归属段）
-- [ ] `ai-dev/audits/nop-ai-invariants/invariant-catalog.md:110` 边缘裁定（grader 在 src/main 时的 -path 排除）补一行状态注：WI13 后类已不在 src/main，排除条件自然成立
+- [ ] `ai-dev/archived/audits/2026-10/nop-ai-invariants/invariant-catalog.md:110` 边缘裁定（grader 在 src/main 时的 -path 排除）补一行状态注：WI13 后类已不在 src/main，排除条件自然成立
 - [ ] extension-matrix 计数终态更新：:14/:52"矩阵外接口 4"→1（仅 NopAiAgentErrors；guardrail/test 3 个测试 SPI 随迁移退出矩阵口径）、总数 72→69（:52）与 :50 表行"矩阵外接口 4"→1、:197"合计 68 = 72 − 4"→"合计 68 = 69 − 1"
 - [ ] roadmap `## Work Item Status` WI13 → `done`；状态块解析核对
 - [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 0 error；`node ai-dev/tools/check-plan-checklist.mjs 2445-wi13-guardrail-test-harness-to-test-scope.md --strict` 0

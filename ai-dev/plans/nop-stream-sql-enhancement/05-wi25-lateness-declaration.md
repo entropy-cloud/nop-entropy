@@ -79,7 +79,7 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（与起草审查不同 task）；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi25-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit（与起草审查不同 task）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi25-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap：WI25 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)`，含 Q1=列级 lateness + FU-E6 转出 + 日期；**流程注记（audit M-4）**：翻转实际先于独立 audit 结论（audit 对翻转后状态做了事后追认核验），收口记录如实记载）；Follow-up Backlog 登记 FU-E6；重跑解析器核对 items 18 milestones 4（实测 items 18 milestones 4 wi25 done）
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0，scan-hollow --severity high 退出码 0
 
@@ -119,7 +119,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查 agent_e3170646 均不同 task）：agent_d9f77cc8-d39b-4190-8a2e-c0123c5a8554
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi25-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi25-closure-audit.md
 - Evidence:
   - Exit Criteria 逐条 PASS：声明面→提取→SPI→写点→D9 管线全链源码级追踪（audit 实测 expandSqlModel L334-335 为 5 参调用——执行中接缝编辑未持久化事故由判别测试按设计抓住后修复）；判别测试 +11 例断言实质；E2E 双档（[a=1,a=6,b=8,c=1] vs [a=1,b=8,c=1]）；零运行时改动 git 全量核查
   - 回归：auditor 以 `-fn` 完整跑齐四模块 BUILD SUCCESS（core 1754/flow 202/runtime 1336/sql 110 全 0 失败；nop-batch 偶发 flake 解释经多轮交叉验证成立且该轮通过）

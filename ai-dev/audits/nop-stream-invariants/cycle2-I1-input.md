@@ -1,7 +1,7 @@
 # Cycle 2 / I1 输入统计（输出契约族门禁结果，唯一落点）
 
 > Status: active（Cycle 2 / I1 收口输入，2026-08-12 实测）
-> Source: plan `ai-dev/plans/2026-08-12-1217-8-nop-stream-invariants-cycle2-I1-output-contract-gates.md`；surefire 报告 + mjs 工具输出
+> Source: plan `ai-dev/archived/plans/2026-08/2026-08-12-1217-8-nop-stream-invariants-cycle2-I1-output-contract-gates.md`；surefire 报告 + mjs 工具输出
 > Note: 本文件是 Cycle 2 门禁统计的**唯一落点**，供 Cycle 2 / I2 消费；`cycle1-I6-input.md` 已被 I6 消费，不回写不追加。
 
 ## 门禁总数（JUnit 门禁 10 个测试类，102 tests，0 failures）

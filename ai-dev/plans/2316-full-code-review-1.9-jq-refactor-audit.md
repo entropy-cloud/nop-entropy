@@ -20,7 +20,7 @@
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.9-jq-refactor-first-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.9-<序号>`）+ 驳回台账（正文）+ 裁决。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.9-jq-refactor-first-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.9-<序号>`）+ 驳回台账（正文）+ 裁决。
 - jq 面：结构边界（扁平单模块内 ast/runtime 分层）；求值语义对官方套件基线的覆盖一致性（TestJqOfficial 覆盖范围与跳过面）；错误路径（解析错误/运行时错误 fail 行为）；部分求值行为（生成器/惰性序列语义）。
 - refactor 面：check/plan/apply/verify 四段契约连通性（入口 RefactorOperation→Runner→FileEdit→RefactorVerifier→RefactorResult 全链 file:line）；RefactorRuleGates 单一实现验证（是否唯一实现类）与 cap 两键前置门；apply 写面信任边界（写盘路径校验/目标白名单——信任边界定义：谁能触发对哪些路径的写）；NopRefactorCli 与 GraphQL 面的输入一致性。
 - P2 走显式裁决通道（异常项上报 R1.0，见 roadmap 规则 #3/6.9）、P3 watch 归档，与 index 行计数一致。

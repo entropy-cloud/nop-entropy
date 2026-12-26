@@ -95,7 +95,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）
-- Evidence: ai-dev/audits/nop-stream-sql/wi24-closure-audit.md——PASS（0 Blocker/0 Major/4 Minor 收口落笔：v9 头注记、五份计数、日志节、WI24 行 PASS 记录）；§5 兼容迁移五条逐句对照实码成立；OBS-1/OBS-2 落档
+- Evidence: ai-dev/archived/audits/2026-10/nop-stream-sql/wi24-closure-audit.md——PASS（0 Blocker/0 Major/4 Minor 收口落笔：v9 头注记、五份计数、日志节、WI24 行 PASS 记录）；§5 兼容迁移五条逐句对照实码成立；OBS-1/OBS-2 落档
 
 Follow-up:
 

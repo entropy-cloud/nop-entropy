@@ -3,7 +3,7 @@
 **日期**：2026-09-26
 **范围**：`nop-task/nop-task-core`（TaskStepExecution、TaskStepEnhancer）
 **状态**：active
-**来源**：plan 364 Phase 2 [维度03-05]（ai-dev/audits/2026-09/2026-09-25-1410-deep-audit-nop-task-quality/03-performance.md）
+**来源**：plan 364 Phase 2 [维度03-05]（ai-dev/archived/audits/2026-09/2026-09/2026-09-25-1410-deep-audit-nop-task-quality/03-performance.md）
 
 ---
 

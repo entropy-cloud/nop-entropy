@@ -1,7 +1,7 @@
 # WI5 Phase 0 裁定 — SQL-92 函数语法 lowering 矩阵、文法形态、遮蔽放开
 
 > Date: 2026-10-04
-> Plan: `ai-dev/plans/24-eql-wi5-sql92-function-syntax.md` Phase 0（纯裁定，不改产品代码）
+> Plan: `ai-dev/archived/plans/2026-10/24-eql-wi5-sql92-function-syntax.md` Phase 0（纯裁定，不改产品代码）
 > Source: roadmap `ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI5 节 + 约束 1-4 + 红线；live 代码锚点于 2026-10-04 在分支 `feat/eql-cross-db-compat` 逐文件复核
 > 锚点约定：file:line 为 2026-10-04 实测值；符号定位优先于行号。
 
@@ -9,7 +9,7 @@
 
 | 复核项 | 结果 | 证据 |
 |---|---|---|
-| plan 21（WI4）Plan Status | **completed** ✅（硬前置满足，代码 Phase 可开工） | `ai-dev/plans/21-eql-wi4-ast-transformer-wiring.md` 头部 `Plan Status: completed`（Last Reviewed 2026-10-04） |
+| plan 21（WI4）Plan Status | **completed** ✅（硬前置满足，代码 Phase 可开工） | `ai-dev/archived/plans/2026-10/21-eql-wi4-ast-transformer-wiring.md` 头部 `Plan Status: completed`（Last Reviewed 2026-10-04） |
 | 矩阵快照门禁 | `node ai-dev/tools/check-eql-dialect-matrix-snapshot.mjs` exit 0 ✅；18 个方言 XML 全登记 | 门禁输出 "No errors found"（2026-10-04 实测） |
 | 语料基线棘轮 | `TestEqlCorpusBaseline` 随模块测试通过（WI1-WI4 收口轮持续绿，本 plan 各 Phase 出口再跑） | `nop-persistence/nop-orm-eql/src/test/java/io/nop/orm/eql/parse/TestEqlCorpusBaseline.java` |
 | 文法重生成管线零 diff 基线 | `./mvnw generate-sources -pl :nop-orm-eql -am` 在未改文法状态跑通，`git status nop-persistence/nop-orm-eql/` 零 diff ✅（WI1-WI4 收口后的活管线再证） | 2026-10-04 实测（exit 0） |
@@ -36,7 +36,7 @@
 ### 1.1 POSITION → `instr`（预期零注册增量）
 
 - 归一化：`POSITION(x IN y)` → `SqlRegularFunction(name="instr", args=[y, x])`（调用点换序在构建期完成）。
-- 现状快照取证：`instr` 在全部 15 个可加载方言已注册（`ai-dev/audits/eql-wi0/dialect-capability-matrix.json`），**本 Phase 零新增注册**，矩阵增量=核实零。
+- 现状快照取证：`instr` 在全部 15 个可加载方言已注册（`ai-dev/archived/audits/2026-10/eql-wi0/dialect-capability-matrix.json`），**本 Phase 零新增注册**，矩阵增量=核实零。
 - 逐方言差异（全部已有定义，仅列举，不改）：
   - h2/h2gis/mysql/mariadb/mysql5.7/oracle/oracle-reverse/dm/tdengine/es/db2/postgis/duckdb 继承或定义 `instr(str, substr)` native（duckdb `realName="strpos"`，`duckdb.dialect.xml:87`；postgresql/postgis `realName="strpos"`，`postgresql.dialect.xml:158`）——`strpos(haystack, needle)` 语义同序，无需换参。
   - mssql 模板 `charindex({1},{0})`（`mssql.dialect.xml:174-176`）——模板内已换序（`{0}`=str、`{1}`=substr → `charindex(substr, str)`），语义正确。

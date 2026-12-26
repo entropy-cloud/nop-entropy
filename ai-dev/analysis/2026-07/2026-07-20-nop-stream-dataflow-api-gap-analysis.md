@@ -4,11 +4,11 @@
 > Date: 2026-07-20
 > Scope: nop-stream-core datastream/ + common/functions/ 与 Flink DataStream API 对比
 > Conclusion: ProcessFunction + SideOutput 为 P1 缺口，基础设施就绪，已纳入 plan 305
-> Plan: `ai-dev/plans/305-nop-stream-datastream-api-completeness.md`
+> Plan: `ai-dev/archived/plans/2026-07/305-nop-stream-datastream-api-completeness.md`
 
 ## Context
 
-前序分析已覆盖 nop-stream 的图模型管线（`ai-dev/audits/2026-07/2026-07-20-2100-adversarial-review-nop-stream-jobgraph.md`）、Timer/Window/Checkpoint 子系统（`ai-dev/analysis/nop-stream-flink-comparison-deep-dive.md`）。本轮聚焦于 **DataStream API 表面的完整性**——用户直接接触的编程接口是否完备。
+前序分析已覆盖 nop-stream 的图模型管线（`ai-dev/archived/audits/2026-07/2026-07/2026-07-20-2100-adversarial-review-nop-stream-jobgraph.md`）、Timer/Window/Checkpoint 子系统（`ai-dev/analysis/nop-stream-flink-comparison-deep-dive.md`）。本轮聚焦于 **DataStream API 表面的完整性**——用户直接接触的编程接口是否完备。
 
 对照基准：Flink 1.20 `DataStream.java` / `KeyedStream.java` / `WindowedStream.java` / `ProcessFunction.java` / `ConnectedStreams.java`。
 

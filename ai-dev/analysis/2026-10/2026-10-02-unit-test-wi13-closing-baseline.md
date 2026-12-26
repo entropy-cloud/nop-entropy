@@ -7,7 +7,7 @@
 
 ## Context
 
-- roadmap：`ai-dev/backlog/unit-test-coverage-roadmap.md` WI13（承载 plan：`ai-dev/plans/2305-unit-test-wi13-closing-baseline.md`）。
+- roadmap：`ai-dev/backlog/unit-test-coverage-roadmap.md` WI13（承载 plan：`ai-dev/archived/plans/2026-10/2305-unit-test-wi13-closing-baseline.md`）。
 - 执行：`ai-dev/tools/coverage-baseline.sh`（WI0 交付脚本，完整管线：exec 清理 → `-Pcoverage test -T 1C -fae` → 缺口补跑 → 逐模块 `jacoco:report` → 解析），收口快照 `coverage-baseline-wi13-2026-10-02.json/md`。
 - 本报告为 roadmap 的 M0-M4 全程收口文件；WI0 基线报告见 `2026-10-02-unit-test-wi0-coverage-baseline.md`。
 
@@ -107,6 +107,6 @@ nop-jq 73.24%（官方 430 用例）、nop-xlang 49.73%（数据用例集）—�
 ## References
 
 - `ai-dev/backlog/unit-test-coverage-roadmap.md`（Current Baseline 已回写）
-- `ai-dev/plans/2292-unit-test-wi0-coverage-baseline.md`、`ai-dev/plans/2293..2304`、`ai-dev/plans/2305-unit-test-wi13-closing-baseline.md`
+- `ai-dev/archived/plans/2026-10/2292-unit-test-wi0-coverage-baseline.md`、`ai-dev/plans/2293..2304`、`ai-dev/archived/plans/2026-10/2305-unit-test-wi13-closing-baseline.md`
 - `ai-dev/analysis/2026-10/coverage-baseline-wi13-2026-10-02.json/.md`
 - `ai-dev/tools/coverage-baseline.sh/.mjs`

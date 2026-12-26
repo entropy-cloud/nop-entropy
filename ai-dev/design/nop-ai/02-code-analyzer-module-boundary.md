@@ -1,7 +1,7 @@
 # nop-ai-code-analyzer 模块职责边界（P3-MA1-014 裁定）
 
 **范围**：`nop-ai/nop-ai-code-analyzer`（5 个包：code / git / maven / project / stats）
-**相关裁定**：P3-MA1-014（MA1.3 审计，第九批承接）、`ai-dev/plans/2026-08-01-0206-1-arm-p2-skills-code-analyzer-structure.md` Phase 3
+**相关裁定**：P3-MA1-014（MA1.3 审计，第九批承接）、`ai-dev/archived/plans/2026-08/2026-08-01-0206-1-arm-p2-skills-code-analyzer-structure.md` Phase 3
 
 ---
 
@@ -48,6 +48,6 @@
 
 ## 五、与已有设计的关系
 
-- 上游：`P3-MA1-014` 审计记录（`ai-dev/audits/2026-07-31-2200-arm-MA1.3-nop-ai-toolkit.md`）。
-- 相关：P2-MA1-005 裁定（stats 包拆分）见 `ai-dev/audits/arm-index.md` §P2 追踪·第九批；P3-MA1-015 裁定（deepwiki 依赖）同批。
-- 追踪：`ai-dev/audits/arm-index.md` §P2 追踪（第九批追踪小节）P3-MA1-014 行。
+- 上游：`P3-MA1-014` 审计记录（`ai-dev/archived/audits/2026-07/2026-07-31-2200-arm-MA1.3-nop-ai-toolkit.md`）。
+- 相关：P2-MA1-005 裁定（stats 包拆分）见 `ai-dev/archived/audits/2026-08/arm-index.md` §P2 追踪·第九批；P3-MA1-015 裁定（deepwiki 依赖）同批。
+- 追踪：`ai-dev/archived/audits/2026-08/arm-index.md` §P2 追踪（第九批追踪小节）P3-MA1-014 行。

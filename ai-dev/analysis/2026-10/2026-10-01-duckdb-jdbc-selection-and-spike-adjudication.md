@@ -107,7 +107,7 @@ spike 全套 5 测试类 16 用例全绿（darwin-arm64 / JDK 26 / release=17）
 
 ## References
 
-- Plan：ai-dev/plans/2282-duckdb-wi0-jdbc-selection-and-spike.md
+- Plan：ai-dev/archived/plans/2026-10/2282-duckdb-wi0-jdbc-selection-and-spike.md
 - Roadmap：ai-dev/backlog/duckdb-integration-roadmap.md
 - 选型来源：ai-dev/analysis/2026-09/2026-09-30-esproc-sqlazy-deep-analysis.md §19
 - 既有方言：nop-persistence/nop-dao/src/main/resources/_vfs/nop/dao/dialect/duckdb.dialect.xml

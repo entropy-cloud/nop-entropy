@@ -5,7 +5,7 @@
 > Draft Review: 2 轮独立子 agent 对抗性审查通过（第 1 轮 0 Blocker + 2 Major + 3 Minor 全部修复；第 2 轮复审：第 1 轮 5 项修复 4 项 PASS + 1 项补修完成（ID 写法残留），新发现 1 Major（profiling/sourceSql 承接面遗漏）已按复审指定文本修复，0 Blocker / 0 Major 残留，裁定可执行）。Session: ses_030d19e0cffejSn7DghlvumRv2 / ses_030c3ca44ffeXgg6j9et2Fa9T9。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MA7（7.1 SQL/表达式注入面 / 7.2 凭据管理与联邦查询数据权限 / 7.3 导入引擎与元数据同步安全 / 7.4 血缘大图与查询性能 / 7.5 调度与事件可靠性 / 7.6 工作流与审批集成）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MA7 里程碑）、`ai-dev/skills/open-ended-adversarial-review-prompt.md`、`ai-dev/skills/closure-audit-prompt.md`、`ai-dev/audits/arm-index-nop-metadata.md`（交叉对照）、`ai-dev/audits/arm-audit-dimension-matrix-nop-metadata.md`（❓ 未审计维度来源）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MA7 里程碑）、`ai-dev/skills/open-ended-adversarial-review-prompt.md`、`ai-dev/skills/closure-audit-prompt.md`、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（交叉对照）、`ai-dev/archived/audits/2026-08/arm-audit-dimension-matrix-nop-metadata.md`（❓ 未审计维度来源）
 > Related: 执行顺序 `{1}` of 2 — 硬前置：M0（0.1-0.4）全部 done、MA1-MA6 全部 done、MR1 completed、MR2 completed；本计划是 roadmap 最后一个审计里程碑（依赖图：MA7 → MR3）；产物（P0/P1 发现）是 MR3（plan-2026-08-05-0746-2）R3.0 展开器的硬输入；本计划为纯审计零代码变更。
 
 ## Purpose
@@ -72,7 +72,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/servic
 
 - [x] **启动门禁核查**：确认 M0/MA1-MA6 已 done、MR1/MR2 completed（roadmap 对应行 + arm-index 报告清单）、**MR3 未启动**（执行顺序约束，见 Current Baseline）；未满足则不启动并上报
 - [x] 对抗性审计（`open-ended-adversarial-review-prompt.md`）：ExpressionMeasureValidator 黑名单绕过路径（标识符/限定符/函数白名单的绕过、大小写/转义/嵌套）、custom_sql 分词黑名单（`MetaQualityRuleExecutor.java:73` 起 `CUSTOM_SQL_FORBIDDEN_KEYWORDS` 维度13-03 黑名单的绕过）、join 注入点（`MetaJoinExecutor`/`FilterToSqlTranslator` 的 join 条件拼装、参数绑定顺序）、**sourceSql/sql 类型 `queryTableData` 直执行/写语句面（`service/profiling/MetaTableProfiler.java`，MA1.2/MA3.2 登记承接项）**、跨库内存过滤（`MemoryFilterEvaluator`/`DefaultFilterApplicator` 的过滤语义与数据落地前校验）；与 MA3.3 安全报告 + AR-01 修复（validateIdentifier）交叉核对确认无新旁路
-- [x] 产出审计报告 `ai-dev/audits/2026-08-05-0856-arm-MA7.1-nop-metadata-sql-injection.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.1-nop-metadata-sql-injection.md`
 
 Exit Criteria:
 
@@ -92,7 +92,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/servic
 - Item Types: `Proof`
 
 - [x] 对抗性审计：connectionConfig 凭据加密/脱敏链路（存储/读取/日志/错误消息四环节；**MA6.4-01/02/03（P3）错误路径凭据回显深挖**）、AR-02 修复面回归（协议/驱动/主机白名单 + loginTimeout，`DataSourceErrors` 错误码语义）、withConnection 直查绕过 ORM data-auth 的旁路面（与 MA3.3 初步结论交叉核对，确认绕过面边界与默认开关状态）、多租户数据源隔离（连接池/DataSource 生命周期隔离）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-05-0856-arm-MA7.2-nop-metadata-credential-datapriv.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.2-nop-metadata-credential-datapriv.md`
 
 Exit Criteria:
 
@@ -112,7 +112,7 @@ Targets: `nop-metadata/nop-metadata-dao/src/main/java/io/nop/metadata/dao/model/
 - Item Types: `Proof`
 
 - [x] 对抗性审计：ORM XML 解析（XXE/实体膨胀/路径穿越——`importOrmModel`/`importOrmModels` 的 path 输入校验）、外部表同步（`ExternalTableStructureReader` 的元数据读取面）、manifest 快照（`MetaManifestBuilder` 快照一致性与注入面）、多 schema 支持面；与 MA6.6 RACE 终局/P2-MA3-03 交叉核对（不重复裁定）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-05-0856-arm-MA7.3-nop-metadata-import-sync.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.3-nop-metadata-import-sync.md`
 
 Exit Criteria:
 
@@ -132,7 +132,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/servic
 - Item Types: `Proof`
 
 - [x] 对抗性审计：血缘大图 BFS 遍历深度上限（`NopMetaLineageEdgeQueryAction`，含 AR-09 maxEdges/maxTables 修复面）、列级血缘边数爆炸（`LineageTagPropagationProcessor`/`SqlColumnLineageExtractor`）、N+1 查询（**AR-25 复核：血缘抽取 N+1 upsert 现状 → 维持 optimization candidate 或按需归 MR3，结论写入报告**）、聚合内存上限（`MetaAggregationExecutor`/各 Processor 的内存行集）、检查点扫描性能（`MetaQualityCheckpointScheduler` 扫描面）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-05-0856-arm-MA7.4-nop-metadata-lineage-performance.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.4-nop-metadata-lineage-performance.md`
 
 Exit Criteria:
 
@@ -152,7 +152,7 @@ Targets: `nop-metadata/nop-metadata-service/src/main/java/io/nop/metadata/servic
 - Item Types: `Proof`
 
 - [x] 对抗性审计：cron 调度可靠性（`MetaQualityCheckpointScheduler` 的 cron 解析/错失触发/并发保护）、事件脱敏（`MetaModelChangedEventPublisher` 事件载荷中 sourceSql/buildSql sensitive 标记）、幂等（检查点执行/结果写入/事件发布的重复触发面）、失败重试（`CheckpointActionDispatcher` 投递失败路径）；与 MA3.4 异步/事务报告 + MR2 R2.8（status 字典 fail-fast）/R2.12（CheckpointExtConfig）修复后状态交叉核对
-- [x] 产出审计报告 `ai-dev/audits/2026-08-05-0856-arm-MA7.5-nop-metadata-schedule-event.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.5-nop-metadata-schedule-event.md`
 
 Exit Criteria:
 
@@ -172,7 +172,7 @@ Targets: `_vfs/nop/wf/`（3 个 xwf）+ `service/contract/MetaContractChecker.ja
 - Item Types: `Proof`
 
 - [x] 对抗性审计：.xwf 审批流（**MR2 R2.1 修复后状态验证**：3 个 xwf 可达性/审批流转/失败路径——非重复审计修复前缺陷；**核对 R2.1 声称的"x:config import wf-approval.xlib"与 live 无 import 实现的一致性并记录结论**）+ `MetaContractChecker` 契约检查失败路径 + `QualityAlertWorkflowService` 失败路径（提审/通知失败的处理）+ webhook SSRF allowlist 回归（维度13-04：协议/method/主机白名单 fail-closed 语义，`QualityErrors` checkpoint-webhook-* 错误码）+ nop-wf 依赖完整性（pom 依赖 + 容器内 wf engine bean 可用性）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-05-0856-arm-MA7.6-nop-metadata-workflow.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-05-0856-arm-MA7.6-nop-metadata-workflow.md`
 
 Exit Criteria:
 

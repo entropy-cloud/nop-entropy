@@ -79,7 +79,7 @@ Targets: owner doc、矩阵文档、plan、roadmap
 
 - [x] `eql-and-database-compatibility.md` 窗口口径段改写：三层交集口径（grammar 接受度 ∩ 能力位 ∩ 继承链；函数登记为排名族附加维度，保留 :40 表述）+ frame 已开启方言 5 个与 fail-fast 方言 6 个列出 + W2 未进语法层标注；**警示：矩阵结论只作纯文字转述，零 ai-dev/ 路径引用（WI3 Blocker-1 先例）**
 - [x] 矩阵文档 §4 h2gis/duckdb/postgis 行补 WI5 frame golden 交叉注记
-- [x] 独立子 agent closure audit（不同 task_id）：核验 golden 断言、fail-fast 集合、文档三层交集表述与 live 行为一致、零 ai-dev 引用；证据落 ai-dev/audits/nop-stream-sql/wi5-closure-audit.md 与 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：核验 golden 断言、fail-fast 集合、文档三层交集表述与 live 行为一致、零 ai-dev 引用；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi5-closure-audit.md 与 plan Closure 段
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-persistence/nop-orm-eql --severity high` 退出码 0
 - [x] audit 通过后 roadmap WI5 `todo` → `done`（括注单层非嵌套、内容无任何圆括号字符；三轮 FAIL→FAIL→PASS）；解析器核对 31 + 7：`node -e "import('./tools/mission-driver/src/roadmap-check.mjs').then(m=>{const r=m.parseRoadmapMarkdown(require('fs').readFileSync('ai-dev/backlog/nop-stream-sql-roadmap.md','utf8'));console.log('items',r.phases.filter(i=>!i.isMilestone).length,'milestones',r.phases.filter(i=>i.isMilestone).length)})"`（于仓库根执行）
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；`node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0

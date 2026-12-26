@@ -42,7 +42,7 @@
 | `mvnw quarkus:dev` | Maven 启动 + `generate-code`/`build` goal + 每次热重载再 augmentation | 是 | 否（dev 专用产物） | `nop-quarkus-demo/pom.xml:271-286`（`quarkus-maven-plugin` goals `build,generate-code,generate-code-tests,native-image-agent`）；`ai-dev/logs/2026/11-16.md:7`（`quarkus:dev` 重启循环不是文件监听，是启动失败恢复） |
 | `java -jar ...-runner.jar`（uber-jar） | JVM + Quarkus boot + Nop CoreInit | 否 | 是 | `build-uber-jar.sh:1`；`README.md:155,221` |
 | `java -jar target/quarkus-app/quarkus-run.jar`（fast-jar） | JVM + Quarkus boot + Nop CoreInit（最快） | 否 | **是** | `docs-for-ai/02-core-guides/debugging-and-diagnostics.md:288-303` |
-| 进程内 reload（新 ClassLoader / `CoreInitialization.reinitialize()`） | 理论最低（无 JVM 重启） | 否 | 近似 | `nop-core-framework/nop-core/.../CoreInitialization.java:208-270`；`ai-dev/audits/2026-10/2026-10-21-1223-deep-audit-nop-host-concurrency/C6-resource-lifecycle.md:61-81`（`initializeTo` 提前返回导致陈旧模型/缓存/数据源、重复 Gauge，需先 `stop()`/destroy） |
+| 进程内 reload（新 ClassLoader / `CoreInitialization.reinitialize()`） | 理论最低（无 JVM 重启） | 否 | 近似 | `nop-core-framework/nop-core/.../CoreInitialization.java:208-270`；`ai-dev/archived/audits/2026-10/2026-10/2026-10-21-1223-deep-audit-nop-host-concurrency/C6-resource-lifecycle.md:61-81`（`initializeTo` 提前返回导致陈旧模型/缓存/数据源、重复 Gauge，需先 `stop()`/destroy） |
 
 结论：单看"一次启动"，fast-jar 的 `java -jar` 已是现成最优解；真正的缺口是**改代码后如何以同样形态最快重启**。
 
@@ -205,7 +205,7 @@
 - `AGENTS.md:232`（日常 nop-ib、mvn 仅打包）；`ai-dev/analysis/00-analysis-writing-guide.md`（本文体例）
 - `ai-dev/analysis/2026-08/2026-08-05-quarkus-demo-startup-diagnosis.md`（启动链路、计时点、配置热点、IDE Main 与 jar 不等价）
 - `ai-dev/analysis/2026-11/2026-11-14-nop-ib-test-jvm-reuse-feasibility.md`（JVM 启动开销、持久 worker + reinitialize SPI）
-- `ai-dev/audits/2026-10/2026-10-21-1223-deep-audit-nop-host-concurrency/C6-resource-lifecycle.md:61-81`（进程内 reload 状态泄漏）
+- `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-1223-deep-audit-nop-host-concurrency/C6-resource-lifecycle.md:61-81`（进程内 reload 状态泄漏）
 - `docs-for-ai/02-core-guides/debugging-and-diagnostics.md:274-345`、`docs/user-guide/installation.md:49-66`、`docs/dev-guide/optimize.md:5-17`
 - `nop-demo/nop-quarkus-demo/pom.xml:260-291`、`src/main/resources/application.yaml:74-108,109-163`、`build-uber-jar.sh:1`
 - `nop-tools/nop-ib/src/main/java/io/nop/ib/{NopIbMain.java,compile/ClasspathMaterializer.java,tasks/TaskRunner.java,junit/JUnitForkExecutor.java}`

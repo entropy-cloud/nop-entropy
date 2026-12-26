@@ -135,7 +135,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：union 链路逐环 wiring 实证、约束 1/2 回归实跑、约束 4 javadoc、门禁零退化——判定 PASS（6 项 Minor 不阻塞）；证据落 ai-dev/audits/nop-stream-sql/wi6-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：union 链路逐环 wiring 实证、约束 1/2 回归实跑、约束 4 javadoc、门禁零退化——判定 PASS（6 项 Minor 不阻塞）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi6-closure-audit.md
 - [x] audit Minor 修复：M-1 remote 让位逻辑补齐（gateConfig null 提升后边 declared 值）、M-2 测试类 javadoc 与裁定语义对齐；修复后 TestRemotePlanTopicLegality 2/2 + core 定向 11/11 复验绿
 - [x] audit 通过后 roadmap WI6 `todo` → `done`（括注单层无嵌套）；`parseRoadmapMarkdown` 复核 31 工作项 + 7 里程碑、13 done、无静默丢弃
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --severity high` core/runtime/flow 三模块退出码均 0
@@ -184,7 +184,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi6-closure-audit.md（判定 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi6-closure-audit.md（判定 PASS）
 - Evidence:
   - union 链路逐环接线：DataStreamImpl.union(:158-178) → env.addTransformation → transformUnion(:317-336) → JobGraphGenerator 平行边(:590-591) → IdentityHashMap matrix(:385/:186-187) → buildInputGate 多 channel(:554-593) → StreamUnionOperator 全转发(:46-58)
   - 定向测试：core 11 + flow 29 全绿；E2E 断言为精确 multiset

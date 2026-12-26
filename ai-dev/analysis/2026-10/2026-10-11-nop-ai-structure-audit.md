@@ -10,7 +10,7 @@
 - 回答用户问题：nop-ai 模块结构是否设计合理、是否需要重构组织、存在哪些 bad smell。
 - 方法：3 个并行只读子代理分别深审（a）nop-ai-agent 内部结构、（b）nop-ai-core/nop-ai-api 分层与重复、（c）全组模块划分与依赖图；关键论断经本会话二次抽查验证（48 参构造、toInt 三份复制、41 个 NoOp、51 个配置字段、`servrer` 包名拼写、shell 孤儿 pom 注释、AiCommand 未标废弃、api/crud 零外部引用均逐条复核为实）。
 - 审计基线 commit：`e7534f088e`（2026-10-11 工作树）。
-- 与既有审计的关系：`ai-dev/audits/nop-ai-agent-audit-tracker.md` 记录的四轮安全/可靠性审计不覆盖本报告的结构/组织维度；`ai-dev/backlog/nop-ai-agent-refactor-roadmap.md`（已收口）覆盖执行模型重构，与本次模块组织维度互补，重叠面在各 WI 描述中显式标注。
+- 与既有审计的关系：`ai-dev/archived/audits/2026-06/nop-ai-agent-audit-tracker.md` 记录的四轮安全/可靠性审计不覆盖本报告的结构/组织维度；`ai-dev/backlog/nop-ai-agent-refactor-roadmap.md`（已收口）覆盖执行模型重构，与本次模块组织维度互补，重叠面在各 WI 描述中显式标注。
 
 ## 现状
 
@@ -130,7 +130,7 @@ SPI 三套：`nop-ai-api/api/tool/IToolDefinition`（新）、`core/api/tool/`�
 
 - `docs-for-ai/01-repo-map/module-groups.md`（nop-ai 分层速查，本审计的规范基线）
 - `docs-for-ai/03-modules/nop-ai-gateway.md`
-- `ai-dev/audits/nop-ai-agent-audit-tracker.md`（既有四轮安全/可靠性审计索引）
+- `ai-dev/archived/audits/2026-06/nop-ai-agent-audit-tracker.md`（既有四轮安全/可靠性审计索引）
 - `ai-dev/backlog/nop-ai-agent-refactor-roadmap.md`（已收口的执行模型重构，划界对象）
 - `ai-dev/backlog/nop-ai-agent-autonomous-execution-improvement-roadmap.md`（在途，划界对象）
 - `ai-dev/backlog/nop-ai-gateway-failover-roadmap.md`（active，划界对象）

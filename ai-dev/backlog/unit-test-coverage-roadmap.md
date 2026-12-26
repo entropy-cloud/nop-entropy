@@ -62,7 +62,7 @@ nop-stream 690/703（≈101%）、nop-lint 160/133（83%）、nop-metadata 242/1
 
 - [x] WI0 全仓覆盖率基线快照与分模块目标裁定：消费既有 jacoco 管线（root pom coverage profile 默认激活、jacoco 0.8.14、`tests/pom.xml` 聚合报告、`_gen`/`_*.java` 已排除）跑全仓 test + report，产出分模块行/分支覆盖基线快照；快照脚本落 ai-dev/tools/（可重复执行，WI13 复用）；裁定分模块覆盖目标——按模块角色分层，预设建议内核层 ≥55% 行覆盖、业务引擎层 ≥45%、外围 ≥30%，WI0 可按实测推翻并记录理由；修正文件数比已知误判（nop-jq、nop-xlang 等数据驱动模块）；基线报告落 ai-dev/analysis/ 当月目录（Deliverable: 基线报告 + 目标裁定记录 + 可重复脚本；deps: 无；Item Type: Decision + Proof）
 
-> WI0 完成（2026-10-02）：基线报告 `ai-dev/analysis/2026-10/2026-10-02-unit-test-wi0-coverage-baseline.md`；承载 plan `ai-dev/plans/2292-unit-test-wi0-coverage-baseline.md`（独立 closure audit APPROVE，9/9 PASS）。实施裁定：基线数据源为逐模块 jacoco:report（tests 聚合仅覆盖直接依赖 ~135/409，不能作全仓源）；分层目标采纳预设 + nop-jq/nop-xlang 语义基线 2 例；缺口补跑闭环记录见 plan rev3（nop-kernel 组 pom 无 parent 等三个管线结构性发现）。
+> WI0 完成（2026-10-02）：基线报告 `ai-dev/analysis/2026-10/2026-10-02-unit-test-wi0-coverage-baseline.md`；承载 plan `ai-dev/archived/plans/2026-10/2292-unit-test-wi0-coverage-baseline.md`（独立 closure audit APPROVE，9/9 PASS）。实施裁定：基线数据源为逐模块 jacoco:report（tests 聚合仅覆盖直接依赖 ~135/409，不能作全仓源）；分层目标采纳预设 + nop-jq/nop-xlang 语义基线 2 例；缺口补跑闭环记录见 plan rev3（nop-kernel 组 pom 无 parent 等三个管线结构性发现）。
 
 ### M1 — 框架内核（回归爆炸半径最大；受保护区零修改）
 
@@ -165,4 +165,4 @@ flowchart TD
 - 文件数比只用于粗筛定位缺口，**不作为完成判定**；完成判定一律用 WI0 裁定的 jacoco 实测口径。
 - Current Baseline 为 2026-09-30 快照，WI13 刷新后整体回写；中间期不逐条更新表格数字。
 - 覆盖目标预设（内核 ≥55% / 引擎 ≥45% / 外围 ≥30% 行覆盖）仅为立项建议，WI0 有权按实测推翻；数据驱动模块以语义基线为准（nop-jq 官方 430 用例、nop-xlang 数据用例集），不强求文件数比。
-- 与 2026-09-30 全仓深度审计（`ai-dev/audits/2026-09/`）的衔接：审计发现的测试缺口类发现（P2 测试缺口 6 项）修复立项时，其回归测试归属本 roadmap 对应 WI 记账，避免重复立项。
+- 与 2026-09-30 全仓深度审计（`ai-dev/archived/audits/2026-09/2026-09`）的衔接：审计发现的测试缺口类发现（P2 测试缺口 6 项）修复立项时，其回归测试归属本 roadmap 对应 WI 记账，避免重复立项。

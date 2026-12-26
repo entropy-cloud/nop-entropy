@@ -97,7 +97,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：声明面、八项校验、占位边界（明确 NOT_IMPLEMENTED 非 hollow）、模型重生成纪律；证据落 ai-dev/audits/nop-stream-sql/wi8d-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：声明面、八项校验、占位边界（明确 NOT_IMPLEMENTED 非 hollow）、模型重生成纪律；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi8d-closure-audit.md
 - [x] audit 通过后 roadmap WI8d `todo` → `done`（括注单层无嵌套）；`parseRoadmapMarkdown` 复核 31 + 7
 - [x] scan-hollow flow 高危零发现（buildJoin 的 NOT_IMPLEMENTED 如实归类为显式失败）；invariants sync OK
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
@@ -141,7 +141,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi8d-closure-audit.md（判定 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi8d-closure-audit.md（判定 PASS）
 - Evidence:
   - xdef/`_gen` codegen 特征实读；八项校验逐项代码核对
   - 实跑 flow 153 / core 1663 / 隔离 TestParameterizedJoinModel 13/13；self-join 判别性断言核对（not-implemented + WI13 指向）

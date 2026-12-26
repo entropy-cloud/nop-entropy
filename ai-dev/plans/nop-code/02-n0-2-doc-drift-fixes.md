@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-09-27
 > Source: `ai-dev/backlog/nop-code-feature-completion-roadmap.md` N0.2(7 处逐项定位);live repo 核对(2026-09-27,commit 6d21a67 之后)
-> Related: `ai-dev/audits/nop-code/nop-code-feature-gap-matrix.md` N0.2 行
+> Related: `ai-dev/archived/audits/2026-09/nop-code/nop-code-feature-gap-matrix.md` N0.2 行
 > Draft Review: R1(agent_3cab4f73,3 Major + 2 Minor)全修订 → R2 delta PASS(2026-09-27)
 
 ## Purpose

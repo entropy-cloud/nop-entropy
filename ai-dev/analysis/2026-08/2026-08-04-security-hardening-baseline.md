@@ -393,7 +393,7 @@ public-contract) changes.
   authentication, ciphertext migration, process isolation, and socket-level
   SSRF prevention require different protected-area approvals, compatibility
   decisions, and proof methods.
-- Follow-up: `ai-dev/plans/328-security-hardening-remediation-planning.md`
+- Follow-up: `ai-dev/archived/plans/2026-08/328-security-hardening-remediation-planning.md`
   (Phase 1 froze these records; Phase 2 created draft successors 333-336).
 
 ## Open Questions

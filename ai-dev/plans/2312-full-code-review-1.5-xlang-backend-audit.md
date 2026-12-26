@@ -16,13 +16,13 @@
 - `nop-xlang-java`：main 14 / test 77；`ExecToJavaTranslator.java` **2656 行**（`io/nop/xlang/java/translator/`）。
 - `nop-xlang-truffle`：main 121 / test 26；`nop-xlang-java-e2e`：main 55 / test 5。
 - `nop-javac`：14/3；`nop-antlr4`：28/3；`nop-dataset`：59/6；`nop-markdown`：25/9；`nop-record-mapping`：24/5；`nop-kernel-cli`：5/2。
-- 既有覆盖：xlang 执行后端设计 review 5 轮（r5 PASS，`ai-dev/audits/xlang-execution-optimization/`）——架构设计面已背书；本项聚焦实现面（维度 02 职责边界 + 维度 16 测试有效性）。
+- 既有覆盖：xlang 执行后端设计 review 5 轮（r5 PASS，`ai-dev/archived/audits/2026-11/xlang-execution-optimization`）——架构设计面已背书；本项聚焦实现面（维度 02 职责边界 + 维度 16 测试有效性）。
 - 1.1 已确认组间零出边/零循环；1.2/1.3/1.4 已覆盖 xlang 本体/core/commons/api-core/codegen/xdefs。
 - 绿色基线：2026-09-22 `./mvnw clean install -DskipTests -T 1C` BUILD SUCCESS。
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.5-xlang-backend-misc-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.5-<序号>`）+ 驳回台账（正文）+ 裁决。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.5-xlang-backend-misc-audit.md`：摘要 + 维度结论 + P0–P3 发现（`P<级别>-1.5-<序号>`）+ 驳回台账（正文）+ 裁决。
 - 维度 02（模块组）：ExecToJavaTranslator 2656 行解剖与裁定（拆分/保留/monitor）；truffle 节点族结构（121 main 的节点组织/与 Executable 语义的对应完备性）；e2e 模块 main 55/test 5 的定位（e2e 资产 vs 产品代码）；javac/antlr4 包装层纯度；dataset/markdown/record-mapping/kernel-cli 四杂项职责与边界。
 - 维度 16（测试有效性）：zero-test/低测试模块清单核定（javac 3/antlr4 3/kernel-cli 2/record-mapping 5/dataset 6）；e2e 55 main 的测试口径（E2E 测试是「被测资产」还是「测试代码」——test 5 的合理性裁定）；truffle 26 test 对 121 main 的覆盖抽样；@Disabled 清单；测试反模式抽查。
 - index 登记 + 独立 closure audit + roadmap 1.5 翻 done。
@@ -54,7 +54,7 @@ Targets: 9 模块
 
 - [x] 动手前基线确认：`git status` 干净后开始
 - [x] 机械基线：9 模块 main/test 行数榜、>1500 清单、@Disabled/@Ignore 清单、测试类↔被测类映射表（注明口径）
-- [x] 维度 02 子 agent（必读：`ai-dev/design/xlang-java/01-architecture-baseline.md` + `ai-dev/audits/xlang-execution-optimization/` r5 报告移交清单，先建「已裁定」对照表再判级）：ExecToJavaTranslator 2656 行解剖与裁定；truffle 节点族组织（节点类清单/覆盖的 Executable 类型完备性对照 xlang 的 Executable 族——缺类型=静默降级候选）；e2e 模块定位裁定（main 55 全部为 `Gen__test_xlang_e2e_*`——corpus xpl 编译产物落 main；Gen__* 前缀生成物按内容豁免，裁定对象是位置口径而非文件内容）；javac/antlr4 包装纯度；四杂项模块职责边界
+- [x] 维度 02 子 agent（必读：`ai-dev/design/xlang-java/01-architecture-baseline.md` + `ai-dev/archived/audits/2026-11/xlang-execution-optimization` r5 报告移交清单，先建「已裁定」对照表再判级）：ExecToJavaTranslator 2656 行解剖与裁定；truffle 节点族组织（节点类清单/覆盖的 Executable 类型完备性对照 xlang 的 Executable 族——缺类型=静默降级候选）；e2e 模块定位裁定（main 55 全部为 `Gen__test_xlang_e2e_*`——corpus xpl 编译产物落 main；Gen__* 前缀生成物按内容豁免，裁定对象是位置口径而非文件内容）；javac/antlr4 包装纯度；四杂项模块职责边界
 - [x] 维度 16 子 agent：低测试模块逐一裁定（javac/antlr4 是包装层？kernel-cli 5 类）；e2e 模块测试口径；truffle 覆盖抽样（26 test 覆盖哪些节点族、缺口）；@Disabled 核定；反模式抽查（无断言/sleep 依赖/顺序依赖）
 - [x] 深挖迭代：有发现的维度派第 2 轮，至无新发现或 10 轮上限
 - [x] 产物 `_tmp/fcr-1.5-dim{02,16}.md`

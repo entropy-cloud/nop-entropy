@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-11
-> Source: `ai-dev/audits/2026-10/2026-10-21-0610-deep-audit-nop-network-integration-concurrency/`（13 原样 + MA-12 已修 fresh-session 取证 @ 2026-11-11）；vertx-mqtt 休眠面注记 = §三.5#9（修复照常立项，不要求生产激活证明；激活回升条款 7.1）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-0610-deep-audit-nop-network-integration-concurrency`（13 原样 + MA-12 已修 fresh-session 取证 @ 2026-11-11）；vertx-mqtt 休眠面注记 = §三.5#9（修复照常立项，不要求生产激活证明；激活回升条款 7.1）
 
 ## 〇、验收物口径（R1-F1 双口径区分）
 

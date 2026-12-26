@@ -2,7 +2,7 @@
 
 > Status: final design（实施中如行号/成员盘点有出入，以每日日志映射表复核为准）
 > Reviewed: 2026-08-01
-> Source: audit MA4.2-05（`ai-dev/audits/2026-07-31-0539-arm-MA4.2-nop-ai-style.md`）、plan `2026-08-01-0441-1-arm-ma4-2-05-engine-split.md`
+> Source: audit MA4.2-05（`ai-dev/archived/audits/2026-07/2026-07-31-0539-arm-MA4.2-nop-ai-style.md`）、plan `2026-08-01-0441-1-arm-ma4-2-05-engine-split.md`
 > Review Stamp: 独立子 agent（fresh session，映射表逐条核对，verdict 见 daily log 2026-08-01）——详见每日日志
 
 ## 1. 决策摘要

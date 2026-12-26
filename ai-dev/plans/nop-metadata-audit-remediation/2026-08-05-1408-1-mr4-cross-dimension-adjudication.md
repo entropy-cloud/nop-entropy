@@ -5,7 +5,7 @@
 > Draft Review: 2 轮独立子 agent 对抗性审查通过（第 1 轮 0 Blocker + 1 Major + 3 Minor 全部修复；第 2 轮复审 4 项修复全部 PASS + 2 Minor 已按复审建议修复，0 Blocker / 0 Major 残留，裁定可执行）。Session: ses_02f71f0ccffefEHTbv7Q2T6gvL / ses_02f6b7012ffecVI9793XbQ6al5。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MR4（R4.1 跨维度 P1 裁决与冲突修复）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR4 里程碑 + R2.7/R2.9/R2.14/R2.15/R3.20 行）、`ai-dev/audits/arm-index-nop-metadata.md`（§P1/§P2 追踪）、MR1（2026-08-04-1004-3）/MR2（2026-08-04-1543-3）/MR3（2026-08-05-0746-2）completed 计划
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR4 里程碑 + R2.7/R2.9/R2.14/R2.15/R3.20 行）、`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P1/§P2 追踪）、MR1（2026-08-04-1004-3）/MR2（2026-08-04-1543-3）/MR3（2026-08-05-0746-2）completed 计划
 > Related: 执行顺序 `{1}` of 3 — 启动门禁：MR1+MR2+MR3 全部 completed（roadmap R4.1 Deps）、roadmap MR1/MR2/MR3 段全部行 done；本 plan 为**裁决文档计划**（roadmap MR4 里程碑产出 = 裁决文档，无冲突时直接 done），如裁决提升任何项为修复则含代码变更（roadmap 规则 3 例外路径），为 MV（V.1-V.3）提供输入。
 
 ## Purpose
@@ -72,7 +72,7 @@
 ### Phase 1 - 门禁 + 输入归集 + 跨维度 P1 冲突核对
 
 Status: completed
-Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR4 段）+ `ai-dev/audits/arm-index-nop-metadata.md`（§P1/§P2）
+Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR4 段）+ `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P1/§P2）
 
 - Item Types: `Decision | Proof`
 
@@ -95,7 +95,7 @@ Exit Criteria:
 ### Phase 2 - 8 项 Successor: MR4 deferred 项逐项终局裁决
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md`（§P2）+ 各对应代码位置（live 复核用）
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（§P2）+ 各对应代码位置（live 复核用）
 
 - Item Types: `Decision | Proof`
 
@@ -147,7 +147,7 @@ Exit Criteria:
 ### Phase 4 - 收口（roadmap R4.1 → done + arm-index 终态）
 
 Status: completed
-Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR4 段）+ `ai-dev/audits/arm-index-nop-metadata.md`
+Targets: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MR4 段）+ `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`
 
 - Item Types: `Decision | Proof`
 

@@ -1,7 +1,7 @@
 # EQL 跨数据库兼容性：WI9b Phase 0 前置裁定
 
 **日期**：2026-10-05
-**范围**：`ai-dev/plans/32-eql-wi9b-tz-types.md`（plan Status: active）Phase 0 的 7 项裁定；涉及 `nop-kernel/nop-commons`（`StdSqlType`）、`nop-persistence/nop-dao`（方言 XML `<sqlDataType>` 新增条目）、`nop-persistence/nop-orm-eql`（`nop-persistence/nop-orm-eql/model/antlr/BaseRule.g4` 的 `dataTypeName_` 新增 + 手写闸门 A 的名称提取适配）
+**范围**：`ai-dev/archived/plans/2026-10/32-eql-wi9b-tz-types.md`（plan Status: active）Phase 0 的 7 项裁定；涉及 `nop-kernel/nop-commons`（`StdSqlType`）、`nop-persistence/nop-dao`（方言 XML `<sqlDataType>` 新增条目）、`nop-persistence/nop-orm-eql`（`nop-persistence/nop-orm-eql/model/antlr/BaseRule.g4` 的 `dataTypeName_` 新增 + 手写闸门 A 的名称提取适配）
 **状态**：active —— 全部 7 项已裁定；代码未动（本 Phase 纯裁定，零产品代码变更）
 **授权模式**：同 WI9a UUID 形态（`ai-dev/design/eql-cross-db-compat/2026-10-04-wi9a-phase0-adjudications.md` 授权模式节）——平台负责人（用户）经 2026-10-05 对 WI9b plan（plan 32）的执行指令授权、AI 基于证据链代拟、**人可推翻**；推翻时按本文件各裁定项的"回滚方式"撤销，并在本目录追加修订裁决。其中时区成员落活触及 `nop-kernel/nop-commons` 模型层行为变更（`stdNameMap` 同时驱动 DDL 类型映射与 8 个 xdef 的 `std-sql-type` 域合法取值闸门），按 roadmap 门控矩阵 WI9b 行（`:115`）属「AI Must Ask Before」第 1 条 **ask-first**，**不得以 plan-first 之名替代询问**——其授权即本注记所述的执行指令授权，见 §三.4。`.g4` 侧的生成管线 plan-first 是独立成立的第二条门禁（本 plan 即其载体，draft review 已于 2026-10-04 通过：0 Blocker）。
 

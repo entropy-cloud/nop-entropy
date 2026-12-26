@@ -18,18 +18,18 @@
 
 - roadmap `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md` 全部工作项状态为 `todo`，M0 四行（0.1-0.4）未标记 done
 - 三个 M0 交付物文件已存在但仅为骨架（`> 状态：pending`）：
-  - `ai-dev/audits/arm-audit-dimension-matrix-nop-metadata.md`（5 行，无矩阵内容）
-  - `ai-dev/audits/arm-index-nop-metadata.md`（4 行，无报告清单/P0 追踪/P1 汇总）
-  - `ai-dev/audits/arm-unclosed-findings-nop-metadata.md`（4 行，无发现条目）
+  - `ai-dev/archived/audits/2026-08/arm-audit-dimension-matrix-nop-metadata.md`（5 行，无矩阵内容）
+  - `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`（4 行，无报告清单/P0 追踪/P1 汇总）
+  - `ai-dev/archived/audits/2026-08/arm-unclosed-findings-nop-metadata.md`（4 行，无发现条目）
 - 目标模块组 nop-metadata 8 子模块：api 32 main、core 2、codegen 0、dao 120、meta 0、service 128 main + 94 test、web 0、app 1（live 核对：`find ... -name "*.java" | wc -l` 一致）
 - 39 实体（`grep -c "<entity" nop-metadata/model/nop-metadata.orm.xml` = 39）；@BizModel 计数按范围分层：`service/entity/` 下 39 文件、service main 全量 41 处注解、含测试文件 42（roadmap 记 42，对应含测试口径；矩阵/清单中注明口径）
 - 测试基线：roadmap 记录 833+ tests / 0 failures（2026-07-23 时点）；`@NopTest` 文件 service 下 49 / 全模块 50（live 核对 `grep -rln`，含 `nop-metadata-web` 的 `NopMetadataWebPagesTest` 1 个；roadmap 旧口径"5 个"已过时）
 - 历史审计来源共 **9 个文件/目录**（5 个时间戳轮次：07-19 / 07-20-1554 / 07-20-1816 / 07-21-2039 / 07-23-0714，multi+open 双轨）：
-  - `ai-dev/audits/2026-07-19-1118-multi-audit-nop-metadata.md`、`2026-07-19-1118-open-audit-nop-metadata.md`
-  - `ai-dev/audits/2026-07-20-1554-deep-audit-nop-metadata/`
-  - `ai-dev/audits/2026-07-20-1816-multi-audit-nop-metadata/`、`2026-07-20-1816-open-audit-nop-metadata.md`
-  - `ai-dev/audits/2026-07-21-2039-multi-audit-nop-metadata/`、`2026-07-21-2039-open-audit-nop-metadata.md`
-  - `ai-dev/audits/2026-07-23-0714-multi-audit-nop-metadata/`、`2026-07-23-0714-open-audit-nop-metadata.md`
+  - `ai-dev/archived/audits/2026-07/2026-07-19-1118-multi-audit-nop-metadata.md`、`2026-07-19-1118-open-audit-nop-metadata.md`
+  - `ai-dev/archived/audits/2026-07/2026-07-20-1554-deep-audit-nop-metadata`
+  - `ai-dev/archived/audits/2026-07/2026-07-20-1816-multi-audit-nop-metadata`、`2026-07-20-1816-open-audit-nop-metadata.md`
+  - `ai-dev/archived/audits/2026-07/2026-07-21-2039-multi-audit-nop-metadata`、`2026-07-21-2039-open-audit-nop-metadata.md`
+  - `ai-dev/archived/audits/2026-07/2026-07-23-0714-multi-audit-nop-metadata`、`2026-07-23-0714-open-audit-nop-metadata.md`
 - nop-metadata 相关已 completed 修复 plan 约 86 份（`ai-dev/plans/` 下 04-18、292-306、308-313、`2026-07-16`~`2026-07-23` 各阶段）；含 `307-nop-metadata-dto-migration-data-auth.md`（header completed 但 Phase 1 实为 blocked/deferred 残余）。**注意：同目录存在 nop-stream/nop-ai/nop-ai-agent 等其他 mission 的 plan，遍历时必须按文件名 `*nop-metadata*` + 内容 Mission/标题过滤，不能全目录照单全收**
 - 前序计划 deferred 项（需在 M0.3 登记状态，不重新触发）：UK_NOP_META_DS_QUERY_SPACE 重命名（`2026-07-19-1250-2` 已裁定默认不重命名，completed）、JOIN 上下文 measure 血缘（`2026-07-18-1800-1`，等待用户反馈，未到触发条件）、ErrorCode hyphen→dot rename 与 38/42 空 retention xmeta 覆盖（`15-nop-metadata-test-and-code-quality.md`，optimization candidate / watch-only residual，Successor Required: no）
 - **注意**：`ai-dev/plans/2026-07-31-1446-2/3` 属 nop-ai mission（Mission: audit-remediation），与本 roadmap 无关，M0.3 遍历时不得将其残余项纳入 nop-metadata 清单
@@ -71,7 +71,7 @@
 ### Phase 1 - M0.1 审计维度矩阵
 
 Status: completed
-Targets: `ai-dev/audits/arm-audit-dimension-matrix-nop-metadata.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-audit-dimension-matrix-nop-metadata.md`
 
 - Item Types: `Proof`
 
@@ -90,7 +90,7 @@ Exit Criteria:
 ### Phase 2 - M0.2 arm-index 初始化
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md`
 
 - Item Types: `Proof`
 
@@ -110,7 +110,7 @@ Exit Criteria:
 ### Phase 3 - M0.3 未闭包发现清单
 
 Status: completed
-Targets: `ai-dev/audits/arm-unclosed-findings-nop-metadata.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-unclosed-findings-nop-metadata.md`
 
 - Item Types: `Proof`
 

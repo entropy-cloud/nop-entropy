@@ -65,7 +65,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`（domain evidence rows，manifest 域 a/g 范围内的 state backend/RocksDB/storage/savepoint/rescale/reshard source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`（domain evidence rows，manifest 域 a/g 范围内的 state backend/RocksDB/storage/savepoint/rescale/reshard source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - state-type × backend 矩阵 + rescale 组合矩阵文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -79,7 +79,7 @@
 ### Phase 1 - State-Type × Backend Matrix & Full Snapshot/Restore Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`
 
 - Item Types: `Proof`
 
@@ -101,7 +101,7 @@ Exit Criteria:
 ### Phase 2 - Incremental Checkpoint, Key-Layout Fail-Fast & Ref-Count Integrity Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -123,7 +123,7 @@ Exit Criteria:
 ### Phase 3 - Schema Migration, Savepoint & TTL Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`
 
 - Item Types: `Proof`
 
@@ -145,7 +145,7 @@ Exit Criteria:
 ### Phase 4 - Rescale Combination Matrix, Reshard & Historical Finding Revalidation
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -202,7 +202,7 @@ Completed: 2026-08-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: opencode main session (self-execution per plan-execution protocol; independent closure sub-agent audit recommended for mission closure)
-- Evidence: `ai-dev/audits/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md` (22 @@EVIDENCE rows, 2 frozen matrices); `node ai-dev/tools/check-nop-stream-audit-manifest.mjs evidence --strict` → `[PASS] evidence` exit 0; daily log `ai-dev/logs/2026/08-08.md`
+- Evidence: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-10-state-backend-savepoint-rescale.evidence.md` (22 @@EVIDENCE rows, 2 frozen matrices); `node ai-dev/tools/check-nop-stream-audit-manifest.mjs evidence --strict` → `[PASS] evidence` exit 0; daily log `ai-dev/logs/2026/08-08.md`
 
 Follow-up:
 

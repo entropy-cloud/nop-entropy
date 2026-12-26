@@ -2,7 +2,7 @@
 
 > Status: draft
 > Last Reviewed: 2026-11-10
-> Source: plan 2552（`ai-dev/plans/2552-cra-phase8.58-r4-18-orm-slice-a.md`）Phase 1；批次定义 = batch-proposal.md §二 :133 R4-18 行；成员发现 = `ai-dev/audits/2026-10/2026-10-18-1521-deep-audit-nop-persistence-rw-concurrency/`
+> Source: plan 2552（`ai-dev/archived/plans/2026-11/2552-cra-phase8.58-r4-18-orm-slice-a.md`）Phase 1；批次定义 = batch-proposal.md §二 :133 R4-18 行；成员发现 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-18-1521-deep-audit-nop-persistence-rw-concurrency`
 > PA：**无**（全部 15 项纯 Java 修复面 nop-orm/nop-orm-eql/nop-orm-model/nop-dao，零 `model/*.orm.xml` 触碰——零 orm 触碰声明）
 > 前置：R2-14（plan 2517）done——世代号语义（裁定⑥）为 C1-008/C1-027 的 SSOT 消费不重建；`TestLazyLoadOrmModel.java:61 testConcurrentAddAndTopoRebuildKeepsAllEntities` **零弱化义务继承**（C1-016 回归钉）。
 > 成员取证（fresh session @ 2026-11-10）：原样 12 + 部分覆盖 2（C1-018 机制锁面/99abdf8f28、C1-025 subTransactions 面/2517 裁定⑨）+ 已修 1（C1-002/2517 裁定④，Proof 登记）。

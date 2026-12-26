@@ -1,7 +1,7 @@
 # EQL 跨数据库兼容性：WI1 A 类缺陷修法与方言能力裁定（BUG-14 / interval 载体 / supportLateral / ESCAPE）
 
 **日期**：2026-10-03
-**范围**：`ai-dev/plans/03-eql-wi1-class-a-defects.md`（下称 WI1 plan）Phase 0 要求的四项裁定——BUG-14 集合下标修法、`sqlIntervalLiteral` 的 xdef 载体、`supportLateral` 缺省值与已确认支持方言清单、ESCAPE/LATERAL 两张矩阵的证据分派表与 ESCAPE 无条件输出的证据面登记。影响面：`nop-persistence/nop-orm-eql`（生成器、文法）、`nop-persistence/nop-dao`（方言模型）、`nop-kernel/nop-xdefs`（`dialect.xdef`）
+**范围**：`ai-dev/archived/plans/2026-10/03-eql-wi1-class-a-defects.md`（下称 WI1 plan）Phase 0 要求的四项裁定——BUG-14 集合下标修法、`sqlIntervalLiteral` 的 xdef 载体、`supportLateral` 缺省值与已确认支持方言清单、ESCAPE/LATERAL 两张矩阵的证据分派表与 ESCAPE 无条件输出的证据面登记。影响面：`nop-persistence/nop-orm-eql`（生成器、文法）、`nop-persistence/nop-dao`（方言模型）、`nop-kernel/nop-xdefs`（`dialect.xdef`）
 **状态**：active
 **授权模式**：WI1 plan Phase 0 授权的执行期裁定；证据等级纪律沿用 roadmap「关键约束与红线 → 证据等级纪律」（DM8/TDengine 无一手文档，矩阵格一律 `unverified`）。人可推翻——推翻时按各节"回滚单位"撤销并追加修订裁决。
 

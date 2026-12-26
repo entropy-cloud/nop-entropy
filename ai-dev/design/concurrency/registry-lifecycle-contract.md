@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-10-25（plan 2503 Phase 1a 产出；R4-24 实现契约一处定稿）
-> Source: plan 2503（`ai-dev/plans/2503-cra-phase8.9-r1-08-debezium-delivery.md`）Phase 1；裁决输入 = WI 4.1 合并裁定（`ai-dev/audits/2026-10/2026-10-20-2210-deep-audit-nop-message-concurrency/merge-adjudication.md` §五-5：REGISTRY 契约一次裁决，工单内前置设计裁定，禁止各修一半）；三单发现事实源 = 同审计目录 C1-002（摘除竞态/守卫缺失面）、C5-001（内存演化面，MA-03 主登记）、C6-004（清理路径缺失 + stale-resume 语义面，MA-03 同 diff 成员）；行号以该审计 2026-10-20 live 回读值为准，漂移以 live 为准
+> Source: plan 2503（`ai-dev/archived/plans/2026-10/2503-cra-phase8.9-r1-08-debezium-delivery.md`）Phase 1；裁决输入 = WI 4.1 合并裁定（`ai-dev/archived/audits/2026-10/2026-10/2026-10-20-2210-deep-audit-nop-message-concurrency/merge-adjudication.md` §五-5：REGISTRY 契约一次裁决，工单内前置设计裁定，禁止各修一半）；三单发现事实源 = 同审计目录 C1-002（摘除竞态/守卫缺失面）、C5-001（内存演化面，MA-03 主登记）、C6-004（清理路径缺失 + stale-resume 语义面，MA-03 同 diff 成员）；行号以该审计 2026-10-20 live 回读值为准，漂移以 live 为准
 > 实现锚：`nop-message/nop-message-debezium/src/main/java/io/nop/message/debezium/engine/NopStreamOffsetBackingStore.java`（REGISTRY `:59-60`、建桶点 `forConnector:85` / `configure:109` / `ensureBound:230`、唯一移除点 `clearConnector:101-103`、`stop():136-139`、`setOffsets` REPLACE `:189-205`）；stop 配对释放调用点 = `DebeziumMessageSource.stop()` / `DebeziumEngineWrapper.stop()` 收尾
 > 桥接缘起：`ai-dev/design/nop-stream/connector-design.md` §5.4.2 D1（Debezium 2.4.0 无 `using(OffsetBackingStore)`，connector-name registry 桥接 source-function 实例与引擎反射实例；3.7 复核仍需保留）；本文档为其未声明生命周期的补全契约，不重复 D1 的桥接选型论证
 

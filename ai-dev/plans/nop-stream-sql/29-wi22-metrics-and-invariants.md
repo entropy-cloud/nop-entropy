@@ -69,7 +69,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（fresh session）：**PASS**（1 Major MAJ-1 runtime 失败归因叙事失实——audit 四象限矩阵钉死为 no-am 构件解析模式问题与提交态零相关，四处文本随收口改写；3 Minor 注记清理随手完成）；证据落 ai-dev/audits/nop-stream-sql/wi22-closure-audit.md
+- [x] 独立子 agent closure audit（fresh session）：**PASS**（1 Major MAJ-1 runtime 失败归因叙事失实——audit 四象限矩阵钉死为 no-am 构件解析模式问题与提交态零相关，四处文本随收口改写；3 Minor 注记清理随手完成）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi22-closure-audit.md
 - [x] audit 通过后 roadmap WI22 `todo` → `done`；解析器断言成立：items=31/milestones=7/done=29/WI22=done
 - [x] Plan Status → `completed`；check-plan-checklist --strict 0；check-doc-links --strict 0
 
@@ -101,7 +101,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）
-- Evidence: ai-dev/audits/nop-stream-sql/wi22-closure-audit.md——PASS；TestOutputContractInvariant 14/14 双向精确等价；无参全量 0 violations；core 1669/sql 78/runtime `-am` 1233 全绿
+- Evidence: ai-dev/archived/audits/2026-10/nop-stream-sql/wi22-closure-audit.md——PASS；TestOutputContractInvariant 14/14 双向精确等价；无参全量 0 violations；core 1669/sql 78/runtime `-am` 1233 全绿
 
 Follow-up:
 

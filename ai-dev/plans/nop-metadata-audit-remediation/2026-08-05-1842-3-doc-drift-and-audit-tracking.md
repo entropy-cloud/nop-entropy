@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-05
 > Draft Review: 2 轮独立子 agent 对抗性审查 consensus——R1 `ses_02e781917ffemIWTq8vvO6WfJo`（1 Blocker：默认方向 (a) 与"纯文档计划/无代码变更"Closure Gates 矛盾——改为默认 (b) + (a) 分支构建/测试门禁指引；2 Major：40→39 接口计数、选项 (a) 无测试处置；6 Minor——全部修复）；R2 `ses_02ee342ffePAoJ7mU5p24LQl`（0 Blocker 0 Major，8 Minor 文本/路径修正——已修复）。全部 Blocker/Major 清零，裁定可执行。
-> Source: `ai-dev/audits/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（[P1-04][P1-05][P1-06]）、`ai-dev/audits/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（[AR-04][AR-05]）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-0655-multi-audit-nop-metadata-audit-remediation.md`（[P1-04][P1-05][P1-06]）、`ai-dev/archived/audits/2026-08/2026-08-05-0655-open-audit-nop-metadata-audit-remediation.md`（[AR-04][AR-05]）
 > Related: 执行顺序 `{3}` of 3 — 与 `{1}`、`{2}` 无文件域冲突；治理修复（AR-05）依赖本批计划存在（登记引用），宜在 `{1}`/`{2}` 草拟后执行
 > Mission: nop-metadata-audit-remediation
 
@@ -18,7 +18,7 @@
 - **实体表格**（`docs-for-ai/03-modules/nop-metadata.md:19-41`）：表格列 21 个实体（止于 NopMetaManifest），`nop-metadata/model/nop-metadata.orm.xml` 实际 **39 个 `<entity>`**（rg -c 核实）——缺失 18 个：NopMetaOrmModel / NopMetaSemanticType / NopMetaEntityRelation / NopMetaEntityUniqueKey / NopMetaEntityIndex / NopMetaDomain / NopMetaDict / NopMetaDictItem / NopMetaPipeline / NopMetaReconciliationEntity / NopMetaModelChangedEvent / NopMetaGlossary / NopMetaGlossaryTerm / NopMetaClassification / NopMetaTag / NopMetaTagLabel / NopMetaBusinessDomain / NopMetaDataProduct（含 NopMetaClassification/NopMetaTagLabel/NopMetaGlossary 等有独立 BizModel + xmeta + 页面的实体）
 - **META-004 枚举**（`docs-for-ai/04-reference/source-anchors.md:168`）：写 `transformType: direct/expression/aggregate`；代码三方一致为 `direct/derived/aggregated`——`_NopMetadataCoreConstants.java:149-159`（LINEAGE_TRANSFORM_DERIVED = "derived"、LINEAGE_TRANSFORM_AGGREGATED = "aggregated"）、`nop-metadata-meta/src/main/resources/_vfs/dict/meta/lineage-transform.dict.yaml`、`SqlColumnLineageExtractor.java:479-492`
 - **I*Biz 全称断言**（`docs-for-ai/03-modules/nop-metadata.md:109`）："每个 BizModel 都实现了对应的 `INopMeta*Biz` 接口"；`nop-metadata/nop-metadata-dao/src/main/java/io/nop/metadata/biz/` 下 **39 个接口**（ls 核实；audit 的"40 个/1/40 例外"为继承计数误差，实际 1/39 例外）**无 INopMetaSearchBiz**；`NopMetaSearchBizModel`（`nop-metadata/nop-metadata-service/.../search/NopMetaSearchBizModel.java`，@BizModel("NopMetaSearch")，含 rebuildSearchIndex @BizMutation + searchMetadata @BizQuery 两个自定义方法，bean 已注册于 app-service.beans.xml:57）为唯一例外；`TestNopMetaBizInterfaceCompleteness` 逐接口断言签名、**不含 NopMetaSearch**；`nop-metadata.md:168` 另有包路径省略写法（P2-23 归 backlog，本计划只处理全称断言）
-- **治理缺口**：`ai-dev/audits/arm-index-nop-metadata.md` P1 汇总表（12 行数据）无 multi-audit 条目（grep "0655|P1-0[1-6]" 0 命中）；multi-audit 6 个 P1 + open-audit 5 个 P1 无任何 tracking 引用；MV closure audit "P1 12/12 PASS + 0 untraceable" 不覆盖这些输入（其中 2 个是实测可绕过的 SSRF）；两轮审计文件头在本批处理中已置 `Audit Status: planned`（此前为 open 且 11 个 P1 零引用）
+- **治理缺口**：`ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` P1 汇总表（12 行数据）无 multi-audit 条目（grep "0655|P1-0[1-6]" 0 命中）；multi-audit 6 个 P1 + open-audit 5 个 P1 无任何 tracking 引用；MV closure audit "P1 12/12 PASS + 0 untraceable" 不覆盖这些输入（其中 2 个是实测可绕过的 SSRF）；两轮审计文件头在本批处理中已置 `Audit Status: planned`（此前为 open 且 11 个 P1 零引用）
 - **登记 ID 约定**：`arm-unclosed-findings-nop-metadata.md` 已约定轮次限定 ID 格式（`<YYYY-MM-DD-HHmm>#<来源内编号>`），本批登记采用 `2026-08-05-0655#P1-01` / `2026-08-05-0655#AR-01` 形式，避免与历史 `P1-MA*-*` 编号混淆
 - 两轮审计 P1 全集（本批 3 个 remediation plan 承接）：P1-01/P1-02/AR-01/AR-02（SSRF，plan `{1}`）、P1-03/AR-03（血缘 API，plan `{2}`）、P1-04/P1-05/P1-06/AR-04/AR-05（文档+治理，本 plan）
 - 绿色基线：docs 无构建依赖；`check-doc-links.mjs --strict` 需 0 errors
@@ -102,7 +102,7 @@ Exit Criteria:
 ### Phase 3 - 治理修复：11 个 P1 登记入 arm-index + roadmap
 
 Status: completed
-Targets: `ai-dev/audits/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
+Targets: `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`
 
 - Item Types: `Fix | Decision`
 

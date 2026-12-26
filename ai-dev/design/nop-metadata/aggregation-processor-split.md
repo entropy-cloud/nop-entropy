@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-07-20
-> Source: `ai-dev/plans/04-nop-metadata-aggregation-processor-split.md`
+> Source: `ai-dev/archived/plans/2026-07/04-nop-metadata-aggregation-processor-split.md`
 
 ## Decision
 

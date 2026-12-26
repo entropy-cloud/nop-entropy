@@ -2,7 +2,7 @@
 
 > Status: active
 > Created: 2026-09-13
-> Source: `ai-dev/audits/2026-09/2026-09-12-2130-nop-platform-conformance/03-nop-ai-findings.md` AI-2/AI-8/9/10/11（裁定记录）
+> Source: `ai-dev/archived/audits/2026-09/2026-09/2026-09-12-2130-nop-platform-conformance/03-nop-ai-findings.md` AI-2/AI-8/9/10/11（裁定记录）
 
 ## 决策
 

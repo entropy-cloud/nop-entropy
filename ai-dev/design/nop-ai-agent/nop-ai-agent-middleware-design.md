@@ -238,7 +238,7 @@ Middleware 在**装配时**一次性注册到 `IHookRegistry`，之后不可变�
 - AgentScope `MiddlewareChain.java:46-62`（从后往前组装算法）
 - 现有 `IAgentLifecycleHook` + `HookResult`（保留语义）
 - `ai-dev/analysis/agent-survey/2026-07-16-agentscope-vs-nop-ai-agent-deep-comparison.md` §8.1
-- `ai-dev/plans/296-nop-ai-agent-middleware-and-tool-tag-system-implementation.md`
+- `ai-dev/archived/plans/2026-07/296-nop-ai-agent-middleware-and-tool-tag-system-implementation.md`
 
 ---
 

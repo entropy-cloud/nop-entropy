@@ -29,7 +29,7 @@
 | 引用计数（registerUsage/consumerRef） | 不变 | 不变 | 不变（与归属正交） | 不变（与授权正交） |
 | 一期消费链（W7-successor 等）零回归 | 零变更 | 零变更（缺省 local） | 零迁移（scope 缺省 system） | 零回归（默认开放） |
 
-> **A1-audit 术语裁定标注（2026-08-17 回写，路由 deferred 项 8 终局处置）**：本设计中"唯一解密点"的精确语义为**唯一明文出口**——`CredentialProviderImpl` 是明文离开模块边界的唯一通道（SPI 面与 BizModel 返回面）；`reencryptAll` 进程内重加密直接复用 `CredentialCipher`（解密→重加密不出服务进程、无明文出口），不违反本不变式。owner doc 措辞已同步为"唯一明文出口"。另：A1-audit 对本矩阵五行 + 两附加锚点（`ICredentialProvider` SPI 零变更、`@sec:` 共存）的对抗复核结论全部 PASS（证据：`ai-dev/audits/2026-08/2026-08-17-0518-deep-audit-nop-credential/summary.md` §三；其中"一期消费链零回归"带保留——W7-successor 的 resolver 装配缺位为一期自带缺口非二期回归，A1-audit 已修复）。
+> **A1-audit 术语裁定标注（2026-08-17 回写，路由 deferred 项 8 终局处置）**：本设计中"唯一解密点"的精确语义为**唯一明文出口**——`CredentialProviderImpl` 是明文离开模块边界的唯一通道（SPI 面与 BizModel 返回面）；`reencryptAll` 进程内重加密直接复用 `CredentialCipher`（解密→重加密不出服务进程、无明文出口），不违反本不变式。owner doc 措辞已同步为"唯一明文出口"。另：A1-audit 对本矩阵五行 + 两附加锚点（`ICredentialProvider` SPI 零变更、`@sec:` 共存）的对抗复核结论全部 PASS（证据：`ai-dev/archived/audits/2026-08/2026-08/2026-08-17-0518-deep-audit-nop-credential/summary.md` §三；其中"一期消费链零回归"带保留——W7-successor 的 resolver 装配缺位为一期自带缺口非二期回归，A1-audit 已修复）。
 
 ## 三、OAuth 流程引擎（出站 OAuth 客户端）
 
@@ -381,7 +381,7 @@
 - **Protected Area（plan-first）**：`nop-kernel/nop-xdefs` 的 `credential-type.xdef` 变更；新增 publicAccess REST 面（公开攻击面，plan 内需安全审查项）。
 - **不触碰**：ORM 模型（scope/ownerId/NopCredentialAuth 均归 W11）；`ICredentialProvider` SPI 签名。
 
-> **W9-impl 裁定标注（2026-08-16 回写）**：**state 存储载体 = 新 ORM 实体 `NopCredentialOauthState`（表 `nop_credential_oauth_state`）**，本设计 §3.3"服务端持久化 + 跨副本可读"的 impl 落点。理由：W8 用户裁决（缺省不用 Redis、存储必须有 DB 实现）排除 Redis-only；本地内存 map 跨副本失效排除；绕过 ORM 手写 SQL 表违反 model-first 惯例（W8 `DbMfaChallengeStore` 先例亦走 ORM 实体）。"不触碰 ORM 模型"的括号枚举（scope/ownerId/NopCredentialAuth）指 W11 归属变更；state 载体为 §3.3/§八显式留白的 impl 裁定。plan-first 载体：`ai-dev/plans/2026-08-14-2342-1-credential-oauth-flow-engine.md` Phase 1。
+> **W9-impl 裁定标注（2026-08-16 回写）**：**state 存储载体 = 新 ORM 实体 `NopCredentialOauthState`（表 `nop_credential_oauth_state`）**，本设计 §3.3"服务端持久化 + 跨副本可读"的 impl 落点。理由：W8 用户裁决（缺省不用 Redis、存储必须有 DB 实现）排除 Redis-only；本地内存 map 跨副本失效排除；绕过 ORM 手写 SQL 表违反 model-first 惯例（W8 `DbMfaChallengeStore` 先例亦走 ORM 实体）。"不触碰 ORM 模型"的括号枚举（scope/ownerId/NopCredentialAuth）指 W11 归属变更；state 载体为 §3.3/§八显式留白的 impl 裁定。plan-first 载体：`ai-dev/archived/plans/2026-08/2026-08-14-2342-1-credential-oauth-flow-engine.md` Phase 1。
 
 ### W10-impl（外部 KMS/HSM 集成）
 

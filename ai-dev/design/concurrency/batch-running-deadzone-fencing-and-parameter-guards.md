@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-10-30（plan 2516 Phase 1 产出；本批唯一设计裁决权威）
-> Source: plan 2516（`ai-dev/plans/2516-cra-phase8.22-r2-13-batch.md`）Current Baseline 八成员表 + Baseline 勘误 7 条；发现事实源 = WI 1.7 审计目录 `ai-dev/audits/2026-10/2026-10-16-1258-deep-audit-nop-batch-concurrency/`；行号 = live `ce4f846ca1`（分支 `concurrency-audit-remediation`）2026-10-30 亲读回读值，执行期漂移以 live 为准并登记于 plan 勘误
+> Source: plan 2516（`ai-dev/archived/plans/2026-10/2516-cra-phase8.22-r2-13-batch.md`）Current Baseline 八成员表 + Baseline 勘误 7 条；发现事实源 = WI 1.7 审计目录 `ai-dev/archived/audits/2026-10/2026-10/2026-10-16-1258-deep-audit-nop-batch-concurrency`；行号 = live `ce4f846ca1`（分支 `concurrency-audit-remediation`）2026-10-30 亲读回读值，执行期漂移以 live 为准并登记于 plan 勘误
 > 实现锚：nop-batch-dao `store/DaoBatchStateStore`（启动闸门 :106-150、`tryMarkTaskRunning` :187-195、`saveTaskState` :234-256）、nop-batch-core `impl/BatchTask`（executeAsync :119-186、`onTaskComplete` :204-249、`executeChunkLoop` :251-298、`initTaskKey` :194-202）、`core/loader/PartitionDispatchQueue`（构造 :78-87、Guard 对照 :134、`acquirePermits` :337-350）、`core/BatchTaskBuilder.buildLoader`（:340-356）、nop-batch-exp `ExportDbTool.runTask`（:276-284）/`ImportDbTool`（:302-303）、nop-batch-jdbc `loader/JdbcBatchLoaderProvider`（坏门 :243-247）、nop-batch-dsl `manager/FileBatchSupport.newExcelReader`（:140-158）、nop-report-core `record/ExcelRecordInput`（beforeRead :86-98）
 > Related：MA-23 fencing 权威 = [wf-task-scanner-fencing-and-task-wf-concurrency.md](wf-task-scanner-fencing-and-task-wf-concurrency.md) §3.6 裁定⑥（**本批裁定①为引用方，引用不重建**；偏离须回 2514 修订登记）；R1-01 绝缘层 = [periodic-task-insulation.md](periodic-task-insulation.md) §3.1（裁定⑥⑦失败可见语义消费其管线形态，零回退）；plan 2496（C6-001/C6-010 已修面 + owner doc §任务异常终态契约）/plan 2502（三表保留清理，零触碰）/plan 2381（primaryError CAS 钉）零回退
 

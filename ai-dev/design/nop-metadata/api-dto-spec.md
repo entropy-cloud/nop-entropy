@@ -2,7 +2,7 @@
 
 > Status: active contract spec
 > Last Reviewed: 2026-07-19
-> Source: `ai-dev/plans/2026-07-19-1250-3-nop-metadata-api-contract-and-engineering-conventions.md` Phase 1
+> Source: `ai-dev/archived/plans/2026-07/2026-07-19-1250-3-nop-metadata-api-contract-and-engineering-conventions.md` Phase 1
 > Related: audit `2026-07-19-1118-multi-audit-nop-metadata.md` (维度03-02)
 
 ## Purpose

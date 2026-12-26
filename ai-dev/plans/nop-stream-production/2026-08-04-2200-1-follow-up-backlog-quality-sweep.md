@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-04
-> Source: `ai-dev/backlog/nop-stream-production-roadmap.md` Follow-up Backlog (P2-1/P2-2/P2-3/P2-7/P2-8/P2-19/P2-20/P2-21 + AR-series), `ai-dev/audits/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md`, `ai-dev/audits/nop-stream-production/2026-07-25-1948-open-audit-nop-stream-production.md`
+> Source: `ai-dev/backlog/nop-stream-production-roadmap.md` Follow-up Backlog (P2-1/P2-2/P2-3/P2-7/P2-8/P2-19/P2-20/P2-21 + AR-series), `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-multi-audit-nop-stream-production.md`, `ai-dev/archived/audits/2026-08/nop-stream-production/2026-07-25-1948-open-audit-nop-stream-production.md`
 > Related: Stage 23 (`2026-07-25-2200-3-code-cleanup-p3`, completed — closed OperatorChain javadoc/PartitionPolicy dead enum/WindowOperator empty else/CheckpointMetricsSnapshot.toString)
 
 ## Purpose

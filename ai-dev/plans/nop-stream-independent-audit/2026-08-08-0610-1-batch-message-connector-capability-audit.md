@@ -58,7 +58,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md`（domain evidence rows，manifest 域 `e`（4 connector 模块 main java）+ 域 `a`（public types）+ 域 `g`（test lane）范围内的 batch/message connector source/sink + message backend 限制）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md`（domain evidence rows，manifest 域 `e`（4 connector 模块 main java）+ 域 `a`（public types）+ 域 `g`（test lane）范围内的 batch/message connector source/sink + message backend 限制）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - batch/message connector 支持/拒绝能力矩阵文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -75,7 +75,7 @@
 ### Phase 1 - Batch Connector Source/Sink Capability Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md`
 
 - Item Types: `Proof`
 
@@ -99,7 +99,7 @@ Exit Criteria:
 ### Phase 2 - Message Connector Source/Sink Capability & Backend Limitation Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md`
 
 - Item Types: `Proof`
 
@@ -123,7 +123,7 @@ Exit Criteria:
 ### Phase 3 - Historical Finding Revalidation, Fail-Fast & Resource-Lifecycle Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md`
 
 - Item Types: `Proof | Decision`
 
@@ -173,7 +173,7 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: Stage 15 batch/message connector capability audit completed. Produced `ai-dev/audits/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md` (15 evidence rows EVID-S15-001..015 + header matrices B1–B6 / M1–M4+MB / R1–R3+H1). Batch source/sink capabilities (bounded source, replay/offset, buffered-flush, null-reject, robust-close, IDEMPOTENT label) e2e-proved on real in-process tests; partition-aware subscription honestly `unverified` (zero test coverage — never falsely marked e2e-proved); M7-2-P1-9 capture-and-rethrow e2e-proved (FIXED); M7-2-P1-15 partial-addressed `residual-risk` (null-reject + robust-close now tested; concurrency boundary documented single-thread, untested); O7-2-AR-2 `residual-risk` (StreamConnectors moved to connector-batch; base connector pom has no nop-batch-core dep; no explicit classloader-isolation test); message backend Kafka/Pulsar honestly `blocked` (T3/T4 gated, Rule S5-1); M8-2-P2-12 `non-goal` (anchor in nop-stream-core, cross-ref deferred plan). Validator `check-nop-stream-audit-manifest.mjs evidence --strict` EXIT=0, 15 rows parsed (non-empty); connector tests green (35+35, 0 failures). No new confirmed live defect found; residuals tracked as non-blocking follow-ups (Stage 17 test-effectiveness).
+Status Note: Stage 15 batch/message connector capability audit completed. Produced `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-15-batch-message-connector.evidence.md` (15 evidence rows EVID-S15-001..015 + header matrices B1–B6 / M1–M4+MB / R1–R3+H1). Batch source/sink capabilities (bounded source, replay/offset, buffered-flush, null-reject, robust-close, IDEMPOTENT label) e2e-proved on real in-process tests; partition-aware subscription honestly `unverified` (zero test coverage — never falsely marked e2e-proved); M7-2-P1-9 capture-and-rethrow e2e-proved (FIXED); M7-2-P1-15 partial-addressed `residual-risk` (null-reject + robust-close now tested; concurrency boundary documented single-thread, untested); O7-2-AR-2 `residual-risk` (StreamConnectors moved to connector-batch; base connector pom has no nop-batch-core dep; no explicit classloader-isolation test); message backend Kafka/Pulsar honestly `blocked` (T3/T4 gated, Rule S5-1); M8-2-P2-12 `non-goal` (anchor in nop-stream-core, cross-ref deferred plan). Validator `check-nop-stream-audit-manifest.mjs evidence --strict` EXIT=0, 15 rows parsed (non-empty); connector tests green (35+35, 0 failures). No new confirmed live defect found; residuals tracked as non-blocking follow-ups (Stage 17 test-effectiveness).
 Completed: 2026-08-08
 
 Closure Audit Evidence:

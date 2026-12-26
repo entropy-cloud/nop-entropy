@@ -275,12 +275,12 @@
 
 ### Phase 6 — 收口
 
-- WI24 兼容迁移说明与 docs 收口: `done`（deps WI11 与 WI12 与 WI13 与 WI14 与 WI17 与 WI18 与 WI19 与 WI20 与 WI21 与 WI22 与 WI23；Item Type Proof；兼容迁移节落 docs-for-ai/03-modules/nop-stream-sql.md §5——`<sql>` 纯增量语义/SPI classpath 依赖/九受管类型/D9 allowedLateness 放行说明/D1 last-value-wins 标注/W2-T1 边界；OBS-1 user-guide 回链与 OBS-2 compile schema 可空措辞精确化；check-doc-links --strict 0；独立 closure audit PASS——4 Minor 收口落笔见 ai-dev/audits/nop-stream-sql/wi24-closure-audit.md 2026-10-03；承载 plan ai-dev/plans/nop-stream-sql/31-wi24-compat-and-docs-closure.md）
+- WI24 兼容迁移说明与 docs 收口: `done`（deps WI11 与 WI12 与 WI13 与 WI14 与 WI17 与 WI18 与 WI19 与 WI20 与 WI21 与 WI22 与 WI23；Item Type Proof；兼容迁移节落 docs-for-ai/03-modules/nop-stream-sql.md §5——`<sql>` 纯增量语义/SPI classpath 依赖/九受管类型/D9 allowedLateness 放行说明/D1 last-value-wins 标注/W2-T1 边界；OBS-1 user-guide 回链与 OBS-2 compile schema 可空措辞精确化；check-doc-links --strict 0；独立 closure audit PASS——4 Minor 收口落笔见 ai-dev/archived/audits/2026-10/nop-stream-sql/wi24-closure-audit.md 2026-10-03；承载 plan ai-dev/plans/nop-stream-sql/31-wi24-compat-and-docs-closure.md）
 - ★ **里程碑：M6 roadmap 收口**（解锁条件 WI24 done；2026-10-03 达成）：`done`
 
 **roadmap 级完成判定**（Definition of Done，四条全满足才算 roadmap done）：(1) 全部**工作项**为 `done` 且 `roadmapAllDone` 为真（里程碑不计入——驱动循环只翻工作项 token，里程碑由 M 成员的 `done` 派生，不作为独立门）；(2) WI24 的独立 closure audit 通过；(3) 无 hollow 项——每个新增组件都有对应注册、指标与不变量条目（以 WI21 与 WI22 的清单逐条核对）；(4) D1 至 D15 全部在 ai-dev/design/nop-stream/ 下对应设计文档落档且含负责人与日期。
 
-**plan 编号与目录**：两套编号制度并存——手工起草按 plan guide 规则 21 用 `NN-<描述>.md` 且 `NN` 为当前最大值加一；mission-driver 起草按 `tools/mission-driver/prompts/draft-from-roadmap.md` 用 `{YYYY-MM-DD-HHmm}-{N}-{slug}.md`，`{N}` 是执行序数。目录固定为 ai-dev/plans/nop-stream-sql/ 与 ai-dev/audits/nop-stream-sql/（未来交付物，按本仓书写约定不加反引号）。本 roadmap 不预留固定编号号，避免与并行 mission 撞号。
+**plan 编号与目录**：两套编号制度并存——手工起草按 plan guide 规则 21 用 `NN-<描述>.md` 且 `NN` 为当前最大值加一；mission-driver 起草按 `tools/mission-driver/prompts/draft-from-roadmap.md` 用 `{YYYY-MM-DD-HHmm}-{N}-{slug}.md`，`{N}` 是执行序数。目录固定为 ai-dev/plans/nop-stream-sql/ 与 ai-dev/archived/audits/2026-10/nop-stream-sql（未来交付物，按本仓书写约定不加反引号）。本 roadmap 不预留固定编号号，避免与并行 mission 撞号。
 
 ## Follow-up Backlog
 

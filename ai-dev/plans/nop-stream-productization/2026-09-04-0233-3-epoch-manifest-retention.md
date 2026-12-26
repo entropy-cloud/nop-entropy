@@ -30,7 +30,7 @@
 
 **证据与既往记录**：
 - SOAK-3 runId `1788456304950-1`：280s/interval 2s → 137 个 `.epoch` 文件（≈140 次完成），maxRetained=5；runbook §7（`distributed-runbook.md:133`）已记录缺陷归因；item 15 报告"retained manifests 有界"的正观察系 jam 早停假象（归因修正已落）。
-- 既有审计建议：`ai-dev/audits/check/stream-runtime.md:71-88` 曾建议 manifest 清理（其行号引用已过期；其所述 JDBC deleteAll 不删 manifest 已被 R-17 修复——本项是独立的 retention 路径缺失）。
+- 既有审计建议：`ai-dev/archived/audits/2026-08/check/stream-runtime.md:71-88` 曾建议 manifest 清理（其行号引用已过期；其所述 JDBC deleteAll 不删 manifest 已被 R-17 修复——本项是独立的 retention 路径缺失）。
 - 测试现状：`TestCheckpointRetentionAsync`（6 用例）的 in-memory `RetentionStorage.storeEpochManifest` 为 no-op（:211）——现有 retention 测试**观察不到** manifest 累积/裁剪；`TestCheckpointCoordinatorJdbcRetainedManifests`（3 checkpoint ref-count==3）、`TestEpochManifestPersistence`（store/load/篡改，无 retention 用例）、`TestJdbcCheckpointStorage.testLoadRetainedEpochManifestsMultiEpochNewestFirstCountBounded`（:533-561）。
 - gated 面：`TestS2RestoreRescaleMultiJvmE2E`（multi-JVM 恢复）；演练装置 `ClusterSampleSources.fetchRetainedManifestCount`（`StabilityExerciseSupport:334-345`）已采样 manifest 计数——e2e 断言面现成。
 

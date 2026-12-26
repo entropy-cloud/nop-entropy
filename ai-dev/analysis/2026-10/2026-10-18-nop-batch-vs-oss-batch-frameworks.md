@@ -248,7 +248,7 @@ JBeret 证实：**单条 readItem + 1:1 processItem 是 Java 批处理标准层�
 
 ### P2 — 清理与契约固化
 
-6. **遗留物清理**：`NopBatchTaskState` 三件套（手写 entity + `_gen` 生成物 + BizModel）已从源模型移除但代码残留——`nop-batch.orm.xml` 仅 4 实体、无 xmeta、无 bean 注册，属纯死代码；已有独立审计裁定（`ai-dev/audits/2026-09/2026-09-30-1726-deep-audit-nop-entropy-full/07-job-task-batch-retry-tcc.md` G7-07-01，建议删除三件套 + `_templates` 残留，防止下次 codegen 清理时编译断裂）。`BatchDslConstants.FILE_TYPE_BATCH_TASK="batch-task.xml"` 与实际 `batch.xml` 注册的双命名并存问题统一。
+6. **遗留物清理**：`NopBatchTaskState` 三件套（手写 entity + `_gen` 生成物 + BizModel）已从源模型移除但代码残留——`nop-batch.orm.xml` 仅 4 实体、无 xmeta、无 bean 注册，属纯死代码；已有独立审计裁定（`ai-dev/archived/audits/2026-09/2026-09/2026-09-30-1726-deep-audit-nop-entropy-full/07-job-task-batch-retry-tcc.md` G7-07-01，建议删除三件套 + `_templates` 残留，防止下次 codegen 清理时编译断裂）。`BatchDslConstants.FILE_TYPE_BATCH_TASK="batch-task.xml"` 与实际 `batch.xml` 注册的双命名并存问题统一。
 7. **语义文档补强**：分区顺序语义**已文档化**（`docs-for-ai/02-core-guides/batch-dsl.md:144-149`：同分区源序、跨分区无序、fetch 入队已串行化）；剩余缺口是 **loader 线程安全契约**在模块文档中的显式强调——`IBatchLoader.load` javadoc 已声明"必须线程安全"（`IBatchLoaderProvider.java:26`），但自定义 DSL `provider` loader 的作者容易忽略；建议在 `batch-dsl.md` 的 provider 一节加警示框 + 指向 concurrency 模型说明。集群 partitionRange 无任务重派（宕机语义=整任务失败重启）也应写明。
 8. **测试补强**（延续 2026-08 清单）：kill 后状态断言、DB loader 续传、metrics 自动挂载、多 fetch 线程顺序性回归。
 

@@ -5,7 +5,7 @@
 > Draft Review: independent sub-agent adversarial review passed (0 Blockers; Major P2-1 unbounded-investigation resolved via bounded diagnostic sub-step + decision gate; re-review CONSENSUS REACHED). Sessions ses_01afd97a6ffeQZdgw3WoN8GOe6 (review) + ses_01af87ee4ffebQwbMg7VuCPHlx (re-review).
 > Mission: nop-stream-independent-audit
 > Work Item: T2 multi-JVM capability-gap remediation (discharges the "independent remediation plan" ownership assigned in readiness report §2b)
-> Source: `ai-dev/audits/nop-stream-independent-audit/stage-23-readiness-report.md` §2b (4 capability-gap rows: EVID-S13-015, EVID-S13-016, EVID-S14-013, EVID-S14-014); `stage-13-control-plane-ha-fencing.evidence.md`; `stage-14-data-plane-multi-jvm-recovery.evidence.md`; `environment-qualification.md` T2 lane note
+> Source: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-23-readiness-report.md` §2b (4 capability-gap rows: EVID-S13-015, EVID-S13-016, EVID-S14-013, EVID-S14-014); `stage-13-control-plane-ha-fencing.evidence.md`; `stage-14-data-plane-multi-jvm-recovery.evidence.md`; `environment-qualification.md` T2 lane note
 > Related: Roadmap items 13 (control-plane/HA audit, done) and 14 (data-plane/multi-JVM audit, done) produced these `blocked` rows; readiness item 23 (done) aggregated them as the sole code-remediation blockers to a blanket `ready` verdict.
 
 ## Purpose

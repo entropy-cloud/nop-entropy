@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-08-06
 > Draft Review: R1 `ses_02c112e3fffex1hWQptd64Wpdf`（0 Blocker / 3 Major：AR-09 负 limit 语义矛盾（normalizeQueryLimit 静默钳制 vs 目标显式拒绝）→ 已加 Decision 项（新错误码 ERR_PAGINATION_LIMIT_INVALID 或等价裁定 + queryTableData 差异处理 + long 运算）；P0 位置缺测试归属 → 已指定 `TestNopMetaJoinBizModel.testSameDbSqlTableJoinReturnsRealRows`；SqlPagination 调用方绑定契约与修复方向冲突 + `MetaJoinExecutor:291-297` 同构正确路径误改风险 → 已加"不得改动"声明与 javadoc 注记项。3 Major 已全修。5 Minor：AR-10 测试改为模板字符串断言（H2-only 基建 + `%x-%v` 非日期）、AR-06 无数据即 FAIL 裁定 + 失败消息可诊断、AR-07 javadoc 过期同步 + details.schema 断言核对、Phase 3 事务边界裁定项（REQUIRES_NEW/外层事务交互）、行号漂移修正——已并入）。R2 `ses_02c05c812ffewLThdbTPk9RrSu`（可执行，0 Blocker / 0 Major；5 Minor 已并入：M-1 week 表达式补午夜截断（`DATE_FORMAT(DATE_SUB(...),'%Y-%m-%d 00:00:00')`，对齐 H2/PG DATE_TRUNC 语义）、M-2 溢出 red 用例需 seed ≥1 行（空 rows 不抛异常）、M-3 拒绝点固定在 BizModel 入口（否则新错误码在 3/5 SQL 路径永不触发）+ 缺省有界不提供"无界"选项、M-4 MySQL offset-only `dialect=null` 注记入 Non-Blocking Follow-ups、M-5 新测试按行键断言防隐式行序——已并入；checkstyle 门禁改 "checkstyle N/A" 惯例 + 两个强制工具门禁已入 Closure Gates）。consensus 达成。
-> Source: `ai-dev/audits/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-01/AR-06/AR-07/AR-08/AR-09/AR-10）
+> Source: `ai-dev/archived/audits/2026-08/2026-08-05-2157-open-audit-nop-metadata-audit-remediation.md`（AR-01/AR-06/AR-07/AR-08/AR-09/AR-10）
 > Related: 执行顺序 `{3}` of 3 — `{1}`（SSRF host 归一化）、`{2}`（custom_sql 沙箱）无依赖关系；本计划含 P0（AR-01），按自身 Phase 顺序执行
 > Mission: nop-metadata-audit-remediation
 
@@ -91,7 +91,7 @@ Exit Criteria:
 ### Phase 2 - 质量引擎契约修复（AR-06 + AR-07 + AR-10）
 
 Status: completed
-Targets: `.../contract/MetaContractChecker.java` + `.../quality/MetaQualityCheckpointExecutor.java` + `.../query/GranularityBucketing.java` + `ai-dev/audits/arm-index-nop-metadata.md` + 对应测试类
+Targets: `.../contract/MetaContractChecker.java` + `.../quality/MetaQualityCheckpointExecutor.java` + `.../query/GranularityBucketing.java` + `ai-dev/archived/audits/2026-08/arm-index-nop-metadata.md` + 对应测试类
 
 - Item Types: `Fix | Proof`
 

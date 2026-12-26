@@ -3,7 +3,7 @@
 > Plan Status: active
 > Last Reviewed: 2026-10-11
 > Source: ai-dev/backlog/nop-stream-structure-refactor-roadmap.md（WI7，Phase C；M2 首项）
-> Related: ai-dev/plans/2416-wi6-runtime-package-cycles-and-wire-dto.md
+> Related: ai-dev/archived/plans/2026-10/2416-wi6-runtime-package-cycles-and-wire-dto.md
 
 ## Purpose
 

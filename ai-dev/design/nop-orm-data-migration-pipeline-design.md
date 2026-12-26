@@ -22,7 +22,7 @@
 
 ### 2.1 roadmap 定位
 
-WI9（`ai-dev/backlog/nop-persistence-middleware-roadmap.md` M4）承载两个场景：**分片扩容**（N→M 片，依赖 WI6/plan 2320 策略模型）与**同构机房迁移**（整库搬到另一组数据源，无策略依赖）。`ai-dev/design/nop-orm-sharding-strategy-design.md` §3.5 已裁定：扩容是数据搬迁问题而非 DDL 问题——auto-upgrade 只建新表（N 表展开见该设计 §3.5/§6.3 与 `ai-dev/plans/2320-orm-sharding-strategy.md`），存量数据迁移归本设计。
+WI9（`ai-dev/backlog/nop-persistence-middleware-roadmap.md` M4）承载两个场景：**分片扩容**（N→M 片，依赖 WI6/plan 2320 策略模型）与**同构机房迁移**（整库搬到另一组数据源，无策略依赖）。`ai-dev/design/nop-orm-sharding-strategy-design.md` §3.5 已裁定：扩容是数据搬迁问题而非 DDL 问题——auto-upgrade 只建新表（N 表展开见该设计 §3.5/§6.3 与 `ai-dev/archived/plans/2026-10/2320-orm-sharding-strategy.md`），存量数据迁移归本设计。
 
 对标参考（仅理念）：ShardingSphere data-pipeline 将一次迁移组织为 inventory 拆分（按唯一键区间 split，`InventoryTaskSplitter`）+ 增量任务（`IncrementalTask`，在全量位点之后应用）+ 一致性检查（`PipelineDataConsistencyChecker`，CRC32/DataMatch 两族）+ 限流算法 SPI（`JobRateLimitAlgorithm`）的作业族。nop 的对应物不需要其分布式作业协议（注册中心/job item 调度），因为 nop 已有两个各自断点语义完备的执行面（nop-batch、nop-stream），缺的是把它们按四阶段串起来的编排层、阶段间位点时序契约与切换协议。
 
@@ -38,7 +38,7 @@ WI9（`ai-dev/backlog/nop-persistence-middleware-roadmap.md` M4）承载两个�
 
 **同族先例**：`EncAssistedBackfiller`（`nop-persistence/nop-orm/src/main/java/io/nop/orm/enc/EncAssistedBackfiller.java`）确立"分页读 + 批量写、直接走 JDBC 不经 ORM session、幂等重算覆盖"的存量数据工具先例（类契约 `:31-52`，主键序 offset 分页 `:100-110`）；并显式声明"建议离线执行""分片实体仅回填缺省 querySpace"（`:51`）——搬迁管道是它的多分片、带增量、带校验的一般化。
 
-**分片策略面（2320 已落地）**：策略配置为 JSON 配置串 `nop.orm.shard`（`DaoConfigs.CFG_ORM_SHARD`，`nop-persistence/nop-dao/src/main/java/io/nop/dao/DaoConfigs.java:83`），`ConfigShardSelector.init()` 启动期解析注册表（`nop-persistence/nop-dao/src/main/java/io/nop/dao/shard/ConfigShardSelector.java:66`），SPI 终态含 `getShardNames`/`getShardTableName`（`:171`、`:179`，供 DDL 展开消费）；DDL N 表展开入口 `ShardDdlHelper.shardTableNames`（`nop-persistence/nop-orm/src/main/java/io/nop/orm/ddl/ShardDdlHelper.java:45-56`），三建表调用点（`DataBaseSchemaInitializer` / `OrmDbDiffer`+`DataBaseUpgrader` / `AutoTestCaseDataBaseInitializer`，见 `ai-dev/plans/2320-orm-sharding-strategy.md` Current Baseline #5 与 Phase 3）。运行期路由 `GenSqlTransformer.collectShardSelections(sql, paramValues)`（`nop-persistence/nop-orm/src/main/java/io/nop/orm/sql/GenSqlTransformer.java:112`），缺分片键 fail-fast `ERR_ORM_SHARD_CONDITION_MISSING`（`:141-157`）。
+**分片策略面（2320 已落地）**：策略配置为 JSON 配置串 `nop.orm.shard`（`DaoConfigs.CFG_ORM_SHARD`，`nop-persistence/nop-dao/src/main/java/io/nop/dao/DaoConfigs.java:83`），`ConfigShardSelector.init()` 启动期解析注册表（`nop-persistence/nop-dao/src/main/java/io/nop/dao/shard/ConfigShardSelector.java:66`），SPI 终态含 `getShardNames`/`getShardTableName`（`:171`、`:179`，供 DDL 展开消费）；DDL N 表展开入口 `ShardDdlHelper.shardTableNames`（`nop-persistence/nop-orm/src/main/java/io/nop/orm/ddl/ShardDdlHelper.java:45-56`），三建表调用点（`DataBaseSchemaInitializer` / `OrmDbDiffer`+`DataBaseUpgrader` / `AutoTestCaseDataBaseInitializer`，见 `ai-dev/archived/plans/2026-10/2320-orm-sharding-strategy.md` Current Baseline #5 与 Phase 3）。运行期路由 `GenSqlTransformer.collectShardSelections(sql, paramValues)`（`nop-persistence/nop-orm/src/main/java/io/nop/orm/sql/GenSqlTransformer.java:112`），缺分片键 fail-fast `ERR_ORM_SHARD_CONDITION_MISSING`（`:141-157`）。
 
 **写停原语现状（M3 前提）**：平台无写停止原语——`DaoConfigs`/`OrmConfigs` 无任何 write-gate 类配置；plan 2319 的读写分离是读路由（从库故障 fail-fast），无写禁止开关。写停止关是本设计新增的平台原语（§4.3）。
 
@@ -152,7 +152,7 @@ VERIFY → SWITCH 门禁（停写窗口内顺序执行）：
 - **拒绝双写并存**：路由层无双写原语（一条 SQL 单 querySpace 是硬约束，`ai-dev/design/nop-orm-sharding-strategy-design.md` §3.2），内置双写意味着新的写入通道与冲突消解语义，超出编排层边界。
 - **拒绝"读旧写新"**：读按旧策略、写按新策略要求路由层按行存在性判定（新片未搬完的行必须回落旧片），该语义不存在且无法用分片算法表达（hash-mod 反推不可行）。
 - **配置翻转必须原子**：不存在"部分实体旧策略、部分实体新策略"的中间态——`nop.orm.shard` 是单一 JSON 串（`DaoConfigs.CFG_ORM_SHARD`），整体替换天然满足；收敛门保证中间态不可见的另一面（实例间不一致）在恢复写之前消除。
-- **目标表先行建立**：新 M 片物理表由 auto-upgrade/DDL N 表展开在 PREPARE 阶段建立并校验（2320 已覆盖，`ai-dev/plans/2320-orm-sharding-strategy.md` Phase 3），搬迁管道不建表、不改表。
+- **目标表先行建立**：新 M 片物理表由 auto-upgrade/DDL N 表展开在 PREPARE 阶段建立并校验（2320 已覆盖，`ai-dev/archived/plans/2026-10/2320-orm-sharding-strategy.md` Phase 3），搬迁管道不建表、不改表。
 - **机房迁移是本协议的退化形态**：表 1:1 映射（表名不变），"新策略配置"退化为 querySpace→数据源指向的翻转，增量阶段是无 router 的 1:1 CDC 镜像（cdc-design §六验收场景 1 即此形态），无 WI6 策略依赖——与 roadmap WI9 的依赖声明一致。
 
 ### 4.4 增量捕获选型：Debezium，不双写（裁定 3 + M1 前置项）

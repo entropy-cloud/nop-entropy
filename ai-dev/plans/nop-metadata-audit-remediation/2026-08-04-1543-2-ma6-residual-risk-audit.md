@@ -5,7 +5,7 @@
 > Draft Review: 3 轮独立子 agent 对抗性审查通过（第 1 轮 1 Blocker + 6 Minor 全部修复；第 2 轮 1 Major（扫描阳性对照）+ 3 Minor 全部修复；第 3 轮最终验证 0 Blocker / 0 Major / 3 Minor，其中 3 Minor 全部修复，裁定可执行）。Session: ses_034422f74ffeZTZqAZUGsU4mIM / ses_034397f1bffeSatluounSeuuiR / ses_03430426affeQ1s8c6hoJKwe5z。
 > Mission: nop-metadata-audit-remediation
 > Work Item: MA6（6.1 空壳实现扫描 / 6.2 静默跳过检测 / 6.3 接线完整性验证 / 6.4 敏感信息泄露扫描 / 6.5 测试隔离性审查 / 6.6 既有修复验证）
-> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MA6 里程碑）、`ai-dev/skills/open-ended-adversarial-review-prompt.md`、`ai-dev/skills/closure-audit-prompt.md`、`ai-dev/audits/arm-unclosed-findings-nop-metadata.md`（M0.3，6.6 输入）
+> Source: `ai-dev/backlog/nop-metadata-audit-remediation-roadmap.md`（MA6 里程碑）、`ai-dev/skills/open-ended-adversarial-review-prompt.md`、`ai-dev/skills/closure-audit-prompt.md`、`ai-dev/archived/audits/2026-08/arm-unclosed-findings-nop-metadata.md`（M0.3，6.6 输入）
 > Related: 执行顺序 `{2}` of 3 — 硬前置：M0（0.1-0.4）全部 done（含 M0.4 绿色基线 813/0）、MA1-MA4 全部 done、MR1 completed；MA3.4 初步复核的 `2026-07-20-1554#RACE` 终局定论归本计划 6.6；产物（P0/P1 发现）是 MR3 批量修复的输入；本计划为纯审计零代码变更。
 
 ## Purpose
@@ -78,7 +78,7 @@ Targets: nop-metadata 8 子模块 main Java（~283 文件）
 - [x] **启动门禁核查**：确认 M0/MA1-MA4 已 done、MR1 completed（roadmap 对应行 + arm-index 报告清单）、**MR2 未启动**（执行顺序约束，见 Current Baseline）；未满足则不启动并上报
 - [x] 运行 `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-metadata --severity high`（整组 8 子模块，实测有效；**逐模块调用必须用嵌套路径如 `nop-metadata/nop-metadata-service`，顶层模块名不存在且工具不支持 glob**），记录退出码与扫描结果；**阳性对照（强制，防空转伪证）**：同组再跑一次 `--severity info` 并记录文件遍历计数/finding 明细（实测 = 1 low + 111 medium，工具无 info 级 pattern，0 high 属正常期望结果；**无效路径静默返回空 + exit 0，与"真干净"形态不可区分**——因此 Phase 1 必须记录阳性对照证据（见 Phase 1 执行项）；**MR1 closure 记录的同款 `--module nop-metadata-service` 运行为空转（路径无效，0 findings 不可采信），本计划不得引用其作为工具验证证据**
 - [x] 对抗性人工扫描（`open-ended-adversarial-review-prompt.md`）：接口有声明无实现、空方法体、`throw UnsupportedOperationException` 作为正常路径、stub/placeholder 填充；与 P1-MA4-601/P2-MA4-301 已知空壳交叉核对确认无同类遗漏
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1748-arm-MA6.1-nop-metadata-hollow-scan.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1748-arm-MA6.1-nop-metadata-hollow-scan.md`
 
 Exit Criteria:
 
@@ -98,7 +98,7 @@ Targets: nop-metadata 8 子模块 main Java（~283 文件）
 - Item Types: `Proof`
 
 - [x] 执行静默跳过检测：空 catch、catch-and-swallow、catch→return null 类模式（MetaQualityScorer 先例）、条件不满足静默返回、`// TODO`/`// FIXME` 标记当作完成；与 P2-MA4-001/002 已知 2 处 + 07-23 维度09 家族登记交叉核对
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1748-arm-MA6.2-nop-metadata-silent-noop.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1748-arm-MA6.2-nop-metadata-silent-noop.md`
 
 Exit Criteria:
 
@@ -119,7 +119,7 @@ Targets: `nop-metadata/*/src/main/resources/_vfs/**/*.beans.xml` + main Java 注
 
 - [x] 接线完整性验证：beans.xml bean class 存在性（与 Java 类逐一比对）、@Inject 对应 bean 可解析、生成文件与手写文件边界（`_gen/` 与保留层）、组件间运行时调用链连通性（从 BizModel 入口点追踪到执行器/DAO 出口点，抽查关键链路：query/aggregation/lineage/sqlview/import）
 - [x] 复用 MA2.4（IoC 配置）与 MA3.1（XDSL 解析）结论，只做接线连通性核对，不重复审计配置规范
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1530-arm-MA6.3-nop-metadata-wiring.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1530-arm-MA6.3-nop-metadata-wiring.md`
 
 Exit Criteria:
 
@@ -139,7 +139,7 @@ Targets: nop-metadata 8 子模块 main + test + 配置文件
 - Item Types: `Proof`
 
 - [x] 敏感信息泄露扫描：JDBC URL/密码/令牌/API Key/连接串在日志、错误消息、配置、测试夹具中的泄露；连接串脱敏链路回归核对（connectionConfig 凭据加密/脱敏实现现状；凭据管理深挖归 MA7.2，本项只做泄露面扫描）
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1748-arm-MA6.4-nop-metadata-sensitive-leak.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1748-arm-MA6.4-nop-metadata-sensitive-leak.md`
 
 Exit Criteria:
 
@@ -159,7 +159,7 @@ Targets: `nop-metadata/nop-metadata-service/src/test/`（live 97 个测试文件
 - Item Types: `Proof`
 
 - [x] 测试隔离性审查：测试间共享状态、静态字段污染、并发测试共享状态（16-05 TestCheckpointActionDispatcherConcurrency 复核）、MockMessageService static 状态（MA4.7 登记）等；与 MA4.6/4.7 报告交叉核对
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1748-arm-MA6.5-nop-metadata-test-isolation.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1748-arm-MA6.5-nop-metadata-test-isolation.md`
 
 Exit Criteria:
 
@@ -174,7 +174,7 @@ Exit Criteria:
 ### Phase 6 - MA6.6 既有修复验证（H07）
 
 Status: completed
-Targets: `ai-dev/audits/arm-unclosed-findings-nop-metadata.md`（M0.3）+ 已标修复项的 live 代码与测试
+Targets: `ai-dev/archived/audits/2026-08/arm-unclosed-findings-nop-metadata.md`（M0.3）+ 已标修复项的 live 代码与测试
 
 - Item Types: `Proof | Decision`
 
@@ -182,7 +182,7 @@ Targets: `ai-dev/audits/arm-unclosed-findings-nop-metadata.md`（M0.3）+ 已标
 - [x] **RACE 终局定论（Decision）**：基于 MA3.4 初步复核（UK 已阻止并发重复；无 catch-duplicate+re-read 非幂等；P2-MA3-03 schema 维度未进 UK 归 MR2）给出终局裁定（维持 watch-only / 升级 / 降级）+ 依据；终局结论登记 arm-index
 - [x] 16-07 data-auth 测试有效性裁定（Decision）：测试只验证 XML 结构不验证框架强制是否有意限制（注释声明），给出维持 watch-only 或要求补强的裁定
 - [x] 维度20-01（currentTimeMillis 2 处）MR2 修复前的现状复核登记
-- [x] 产出审计报告 `ai-dev/audits/2026-08-04-1748-arm-MA6.6-nop-metadata-fix-verification.md`
+- [x] 产出审计报告 `ai-dev/archived/audits/2026-08/2026-08-04-1748-arm-MA6.6-nop-metadata-fix-verification.md`
 
 Exit Criteria:
 

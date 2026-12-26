@@ -386,7 +386,7 @@ private static final Map<String, String> JS_TYPE_ALIAS = Map.of(
 
 - `ai-dev/design/xlang-delete-statement-design.md`：本设计文档的姊妹——同属 JS 兼容性扩展。`Error` 别名实现方式可参考。
 - `ai-dev/design/xlang-scope-access-design.md`：`$scope` 命名风格延续。
-- `ai-dev/plans/2259-xscript-delete-expression.md`：已完成 `delete` 表达式；本设计扩展 JS 全局对象覆盖。
+- `ai-dev/archived/plans/2026-09/2259-xscript-delete-expression.md`：已完成 `delete` 表达式；本设计扩展 JS 全局对象覆盖。
 - `docs-for-ai/02-core-guides/xlang-and-xpl-basics.md`：本设计落地后需更新 owner doc。
 
 ---

@@ -70,7 +70,7 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi29-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi29-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI29 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)`）；重跑解析器核对 items 18 milestones 4
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0，scan-hollow --severity high 退出码 0
 
@@ -106,7 +106,7 @@ Completed: 2026-10-08
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）：agent_ab25779e-902e-46e5-b498-d274d69c8a34
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql-enhancement/wi29-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi29-closure-audit.md
 - Evidence:
   - R1 REJECTED：B1 CASE 打印通道空心（java.util.Objects 裸 FQN XLang scope-var-is-undefined 实跑复现；字符串钉码 ≠ 语义落地）→ 修复：Objects import 前置 + 数值感知条件（instanceof Number → doubleValue 比较，fallback Objects.equals）与 eval 通道 valuesMatch 语义收敛；搜索式 Objects.equals(true, when)（XLang true 字面量，Boolean.TRUE 裸 FQN 同不可用已修）
   - M1 陈旧聚合钉码 exprCompileFailureFailsFast 改指 concat（CASE 已合法）

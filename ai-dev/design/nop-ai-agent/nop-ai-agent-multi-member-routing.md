@@ -203,7 +203,7 @@ loss, etc.).
 
 ## References
 
-- Plan 244: `ai-dev/plans/244-nop-ai-agent-multi-member-per-task-routing.md`
+- Plan 244: `ai-dev/archived/plans/2026-06/244-nop-ai-agent-multi-member-per-task-routing.md`
 - Plan 233: nop-task DAG integration (bound-member single delegation)
 - Plan 237: `IMemberSpawner` auto-spawn extension point
 - Plan 238: orchestrator auto-spawn integration

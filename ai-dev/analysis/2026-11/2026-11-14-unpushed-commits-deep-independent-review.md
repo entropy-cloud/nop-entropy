@@ -3,7 +3,7 @@
 > Status: resolved
 > Date: 2026-11-14
 > Scope: origin/master..HEAD 全量生产代码（按用户指令排除 nop-ai / nop-metadata / nop-datav / nop-code 四模块与全部测试代码；含 pom/beans.xml/xdef/SQL 等非测试变更）
-> Conclusion: 总体质量高（系统性并发加固战役，设计-实现-测试自洽），但独立复核确认 4 个应修复缺陷（A1 JWK 失败路径限流失效、A3 WS 推送 null-session NPE、A4 PartitionResolver 负缓存脏正缓存、A5 会话清理 TOCTOU）+ 1 个需重新裁定的默认值翻转（A2 组件缓存 5min 强制过期）+ 一批已声明/可接受的运行时行为变更；修复计划与执行见 `ai-dev/plans/2573-unpushed-review-confirmed-defects-fix.md`（已执行完毕，含收口审计追加的第 5 个缺陷 X-1 JWK 成功速率窗滑动自锁，见 Addendum）。
+> Conclusion: 总体质量高（系统性并发加固战役，设计-实现-测试自洽），但独立复核确认 4 个应修复缺陷（A1 JWK 失败路径限流失效、A3 WS 推送 null-session NPE、A4 PartitionResolver 负缓存脏正缓存、A5 会话清理 TOCTOU）+ 1 个需重新裁定的默认值翻转（A2 组件缓存 5min 强制过期）+ 一批已声明/可接受的运行时行为变更；修复计划与执行见 `ai-dev/archived/plans/2026-11/2573-unpushed-review-confirmed-defects-fix.md`（已执行完毕，含收口审计追加的第 5 个缺陷 X-1 JWK 成功速率窗滑动自锁，见 Addendum）。
 
 ## Context
 
@@ -124,7 +124,7 @@
 - **A1/A3/A4/A5 确认为应修复缺陷**（A1 Major、A3/A4 Medium、A5 Low-Medium），A2 为需要**重新裁定**的默认值翻转（性能敏感）。
 - **B 类**不需要代码回退，但需要 release-notes/部署文档显式登记（尤其 B1/B2/B3）。
 - **C 类**登记 watch-only。
-- 修复执行：`ai-dev/plans/2573-unpushed-review-confirmed-defects-fix.md`（draft，等待批准执行）。
+- 修复执行：`ai-dev/archived/plans/2026-11/2573-unpushed-review-confirmed-defects-fix.md`（draft，等待批准执行）。
 
 ## Addendum 2：nop-kernel gap 补齐复查（2026-11-14 晚，用户质询触发）
 

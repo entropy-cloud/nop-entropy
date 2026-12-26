@@ -10,7 +10,7 @@
 
 为 nop-code 功能补全 roadmap 建立两个执行前提:
 
-1. **缺口跟踪矩阵**:roadmap 38 个 Work Item ↔ 设计文档待做项 ↔ 调研建议的三方对照矩阵,落盘 `ai-dev/audits/nop-code/`,作为 NG.1"逐 Work Item 对照缺口矩阵确认零残留"的对照物。
+1. **缺口跟踪矩阵**:roadmap 38 个 Work Item ↔ 设计文档待做项 ↔ 调研建议的三方对照矩阵,落盘 `ai-dev/archived/audits/2026-09/nop-code`,作为 NG.1"逐 Work Item 对照缺口矩阵确认零残留"的对照物。
 2. **绿色基线**:roadmap 验收命令 `./mvnw test -pl nop-code -am -T 1C` 全绿,并记录基线数字(模块数/测试数/耗时)。
 
 ## Current Baseline
@@ -21,12 +21,12 @@
   - **其余 nop-code 全部 12 个模块 SUCCESS**:nop-code / nop-code-core / nop-code-flow / nop-code-lang-java / nop-code-lang-python / nop-code-lang-typescript / nop-code-codegen / nop-code-dao / nop-code-meta / nop-code-api / nop-code-service / nop-code-web。注:`-T 1C` 并行日志交错,各模块测试数以 surefire 报告为准,不采信日志行归属;权威基线数字以 Phase 3 全绿运行为准。
 - **失败根因**(live 追踪):`nop-auth/nop-auth-web/src/main/resources/_vfs/nop/auth/pages/NopAuthLoginAttempt/_gen/_NopAuthLoginAttempt.view.xml`(2026-09-23 提交 d746ce4aeb 的代码生成产物)中 `<form id="view|edit">` 含**空** `<layout/>`;运行时该空节点求值为 null。`web.xlib` GenFormBody(L141-148)与 `flux-web.xlib` GenFormBody(L154-161)及两处 GenAccordion(`web.xlib` L164、`flux-web.xlib` L177)直接访问 `formModel.layout.simpleTable`/`formModel.layout.groups`,无 null 防护。同仓其它实体页面的 `_gen` 基座 layout 均有字段内容(如 `_NopAuthDept.view.xml`),故仅此新页面触发。
 - **缺口三方对照材料已在档**:roadmap §2 全 38 WI todo;设计文档待做项(2026-09-27 提取,覆盖 `ai-dev/design/nop-code/` 下 9 份:`00-vision.md`、`01-architecture-baseline.md`、`query-api-design.md`、`search-integration-design.md`、`graph-analysis-design.md`、`graph-discovery-and-export-design.md`、`semantic-edge-design.md`、`flow-analysis-design.md`、`ai-e2e-acceptance-design.md`);survey §8.1 P0/P1/P2 建议清单。
-- **矩阵落点目录 `ai-dev/audits/nop-code/` 当前不存在**,mission 配置(`ai-dev/archived/missions-2026-11-22/nop-code-feature-completion.json`)指定 `auditsDir: ai-dev/audits/nop-code`、`plansDir: ai-dev/plans/nop-code`。
+- **矩阵落点目录 `ai-dev/archived/audits/2026-09/nop-code` 当前不存在**,mission 配置(`ai-dev/archived/missions-2026-11-22/nop-code-feature-completion.json`)指定 `auditsDir: ai-dev/archived/audits/2026-09/nop-code`、`plansDir: ai-dev/plans/nop-code`。
 
 ## Goals
 
 - roadmap 验收命令 `./mvnw test -pl nop-code -am -T 1C` 全绿(exit 0),含 nop-auth-web 与 nop-code-app。
-- `ai-dev/audits/nop-code/nop-code-feature-gap-matrix.md` 建立:每个 roadmap WI ↔ 设计文档出处 ↔ survey 建议编号 ↔ 范围外豁免登记,状态列与 roadmap 动态状态区一致。
+- `ai-dev/archived/audits/2026-09/nop-code/nop-code-feature-gap-matrix.md` 建立:每个 roadmap WI ↔ 设计文档出处 ↔ survey 建议编号 ↔ 范围外豁免登记,状态列与 roadmap 动态状态区一致。
 - 基线数字(测试总数/模块数/耗时)写入矩阵文档头部与当日 daily log。
 
 ## Non-Goals
@@ -42,7 +42,7 @@
 
 - `nop-frontend-support/nop-web/src/main/resources/_vfs/nop/web/xlib/web.xlib` GenFormBody + GenAccordion 中 `formModel.layout.*` 访问的 null 防护。
 - `nop-frontend-support/nop-web/src/main/resources/_vfs/nop/web/xlib/flux-web.xlib` 同位置的 null 防护。
-- 新建 `ai-dev/audits/nop-code/nop-code-feature-gap-matrix.md`。
+- 新建 `ai-dev/archived/audits/2026-09/nop-code/nop-code-feature-gap-matrix.md`。
 - 基线运行记录 + daily log。
 
 ### Out Of Scope
@@ -80,7 +80,7 @@ Exit Criteria:
 ### Phase 2 - 缺口跟踪矩阵
 
 Status: completed
-Targets: `ai-dev/audits/nop-code/nop-code-feature-gap-matrix.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-code/nop-code-feature-gap-matrix.md`
 
 - Item Types: `Proof`
 
@@ -91,7 +91,7 @@ Targets: `ai-dev/audits/nop-code/nop-code-feature-gap-matrix.md`
 
 Exit Criteria:
 
-- [x] 矩阵文件存在于 `ai-dev/audits/nop-code/nop-code-feature-gap-matrix.md`,38 WI 全覆盖
+- [x] 矩阵文件存在于 `ai-dev/archived/audits/2026-09/nop-code/nop-code-feature-gap-matrix.md`,38 WI 全覆盖
 - [x] 反向覆盖检查完成,无未登记孤儿条目(或孤儿条目已显式登记待裁决)
 - [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0(2026-09-27,No errors found)
 - [x] `ai-dev/logs/` 对应日期条目已更新

@@ -72,7 +72,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：三轮轨迹——首轮 FAIL（B-1 扫描恒空转、B-2 §八 7 无可执行断言、B-3 plan/日志未同步）、二轮（B-1/B-2 关闭，B-3 日志半项 + J-1 javadoc 失实）、三轮（B-3 落盘但 WI7 标题行尾重复一行机械残留）、四轮（机械修复后确认 CLOSED，最终 PASS）；证据落 ai-dev/audits/nop-stream-sql/wi11-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：三轮轨迹——首轮 FAIL（B-1 扫描恒空转、B-2 §八 7 无可执行断言、B-3 plan/日志未同步）、二轮（B-1/B-2 关闭，B-3 日志半项 + J-1 javadoc 失实）、三轮（B-3 落盘但 WI7 标题行尾重复一行机械残留）、四轮（机械修复后确认 CLOSED，最终 PASS）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi11-closure-audit.md
 - [x] audit 通过后 roadmap WI11 `todo` → `done`（括注单层一对）；`parseRoadmapMarkdown` 复核 31 工作项 + 7 里程碑、21 done、无静默丢弃
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 
@@ -110,7 +110,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，三轮独立实读实跑）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi11-closure-audit.md（三轮轨迹，最终 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi11-closure-audit.md（三轮轨迹，最终 PASS）
 - Evidence:
   - 语义标注两处三要素实读核验；TestContinuousGroupBy 3/3 隔离与 flow 全量 156 绿
   - B-1 修复自证（扫描声明计数=1 非空转）；B-2 探针实证（AT_LEAST_ONCE 来源 + STRICT 声明可捕获）

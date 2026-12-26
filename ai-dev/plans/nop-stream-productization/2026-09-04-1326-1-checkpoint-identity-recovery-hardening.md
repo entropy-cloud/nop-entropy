@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Mission: nop-stream-productization
 > Last Reviewed: 2026-09-04
-> Source: `ai-dev/audits/nop-stream-productization/2026-09-03-1951-open-audit-nop-stream-productization.md`（AR-1 [P0]、AR-10、AR-11）+ `ai-dev/audits/nop-stream-productization/2026-09-03-1951-multi-audit-nop-stream-productization.md`（F-01、F-02、F-03、F-06）
+> Source: `ai-dev/archived/audits/2026-09/nop-stream-productization/2026-09-03-1951-open-audit-nop-stream-productization.md`（AR-1 [P0]、AR-10、AR-11）+ `ai-dev/archived/audits/2026-09/nop-stream-productization/2026-09-03-1951-multi-audit-nop-stream-productization.md`（F-01、F-02、F-03、F-06）
 > Related: `2026-09-04-1326-2-dataplane-window-barrier-lifecycle.md`（{2}，本 plan 之后执行）、`2026-09-04-1326-3-connectors-trust-verification-surface.md`（{3}）
 > Execution Order: {1}（含唯一 P0；F-06 修复恢复 checkpoint 执行路径、AR-1 修复作业身份隔离，是 {2}/{3} 恢复类测试可信基线的前置）
 > Review: 三轮独立对抗性审查（fresh sessions `ses_f951920b1ffeXUwcKU9B1BSsRu` / `ses_f9509a13effeqYjCIi2iBvn3Jo` / `ses_f950110d4ffeWojS7dvuJjxhvo`）——首轮 1 Blocker（D4 键类通道缺失）+ 4 Major + 4 Minor 全修复；第二轮 9/9 RESOLVED + 新发现 1 Major（M-R2-1 合法恢复保全约束）+ 6 Minor 全修复；第三轮 M-R2-1/N1-N6 全 RESOLVED、无新 Blocker/Major，判定可 active。共识达成。

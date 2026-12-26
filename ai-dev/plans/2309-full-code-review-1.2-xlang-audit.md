@@ -21,7 +21,7 @@
 
 ## Goals
 
-- 报告 `ai-dev/audits/2026-09/2026-09-22-2020-code-review-full/1.2-xlang-structure-pipeline-audit.md`：摘要 + P0–P3 发现（编号 `P<级别>-1.2-<序号>`，file:line 证据 + 修复方向）+ 三维度结论 + 驳回/降级台账（保留在报告正文）+ 裁决。
+- 报告 `ai-dev/archived/audits/2026-09/2026-09/2026-09-22-2020-code-review-full/1.2-xlang-structure-pipeline-audit.md`：摘要 + P0–P3 发现（编号 `P<级别>-1.2-<序号>`，file:line 证据 + 修复方向）+ 三维度结论 + 驳回/降级台账（保留在报告正文）+ 裁决。
 - 维度 01：xlang 组内包依赖方向与分层（api/ast/compile/exec/backend 边界）、对 nop-core/nop-commons 兄弟模块的依赖合规。
 - 维度 02：巨型文件盘点（>1500 行手写）、生成物与手写边界、XLangASTOptimizer 拆分/保留/monitor 三选一裁定建议（供 R1.0，不强制拆）。
 - 维度 05：解析→编译→执行链连通性（parse/compile/exec/backend 接线；BuildExecutableProcessor 在链路中的位置与调用面）；`_vfs` xlang 相关注册面。

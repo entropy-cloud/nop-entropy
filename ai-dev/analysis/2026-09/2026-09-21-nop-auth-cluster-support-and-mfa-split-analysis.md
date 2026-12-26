@@ -137,7 +137,7 @@
   - Q2：拆接口——`IUserContextCache` 保留会话四方法，失败计数与验证码各自独立小接口；`IUserContextCache` 属跨模块公共 API，旧方法以委托过渡，不直接破坏签名。
   - Q3：原子递增定义为接口级原子方法（read-modify-write 语义）；local 实现内部消解锁，redis 实现用 `INosqlCounter`（`RedisMfaChallengeStore` INCRBY + PEXPIRE 先例）——纯 `ICache.compute` 默认实现跨网络不原子，不可直接承载。
 - 被否决的方案：直接在 `LoginServiceImpl` 内嵌 Redis 限流——否决原因：无接口抽象，与 `MfaStoreProvider` 既有装配模式不一致，且不解决 `NopAuthUserBizModel` 侧重复。
-- 后续工作：`ai-dev/design/auth/cluster-support-and-mfa-refactor.md`（契约）+ `ai-dev/plans/2274-nop-auth-cluster-support-and-mfa-split.md`（执行）。
+- 后续工作：`ai-dev/design/auth/cluster-support-and-mfa-refactor.md`（契约）+ `ai-dev/archived/plans/2026-09/2274-nop-auth-cluster-support-and-mfa-split.md`（执行）。
 
 ## Open Questions
 

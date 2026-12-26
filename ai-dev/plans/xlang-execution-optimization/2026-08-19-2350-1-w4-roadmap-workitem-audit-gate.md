@@ -15,7 +15,7 @@
 
 - 前置条件：W3-supplement 已 `done`（roadmap L30，2026-08-19 独立 closure audit CAN CLOSE）。若 W3 未完成，本 plan 不得启动（各 Phase 保持 `planned`，plan 挂起等待）
 - 审核对象（W3 交付物，live 已核对）：roadmap `ai-dev/backlog/xlang-execution-optimization-roadmap.md` 阶段二定稿块——I1-I12 条目（L44-85）+ 定稿口径块（L36-42，含对拍不变式/覆盖矩阵/粒度/共享 helper 纪律/编号映射表）+ ★ 里程碑行（L86）+ Stages 表（L131-142）+ Dependency graph（L147-158）
-- 方法论资产：openAuditPrompt = `ai-dev/skills/open-ended-adversarial-review-prompt.md`（`ai-dev/archived/missions-2026-11-22/xlang-execution-optimization.json` prompts.openAuditPrompt 已引用）；报告目录 `ai-dev/audits/xlang-execution-optimization/` 已存在（含 W2 的 5 份 design-review 报告 + README 索引）
+- 方法论资产：openAuditPrompt = `ai-dev/skills/open-ended-adversarial-review-prompt.md`（`ai-dev/archived/missions-2026-11-22/xlang-execution-optimization.json` prompts.openAuditPrompt 已引用）；报告目录 `ai-dev/archived/audits/2026-11/xlang-execution-optimization` 已存在（含 W2 的 5 份 design-review 报告 + README 索引）
 - W3 Closure 移交的 3 项 Minor（本 plan 显式审核输入，见 W3 plan Closure 段）：① I6 无独立范围行（标题引用 I3 类别）；② I3/I4/I6/I7/I8 无复用行（内部 helper 与平台复用未区分）；③ 冻结设计文档约 30 处旧 I 编号引用——已由 roadmap L42 编号映射表缓解，audit 须按映射解读并核验映射充分性（即 W2 round-5 移交 #17 的处置落点）
 - 比对基准（只读，非重审对象）：W2 定稿三组设计文档 `ai-dev/design/xlang-execution/`（00-vision + 01-architecture-baseline）、`ai-dev/design/xlang-java/`（01-architecture-baseline）、`ai-dev/design/xlang-truffle/`（00-vision + 02-architecture-baseline）——冻结不改
 - 复用锚点（"复用标注准确"维度的 live 基准）：W3 已 live 核对（当日 log）：`ScriptCompilerRegistry`、`ResourceComponentManager`、`JaninoScriptCompiler`/`EvalMethodInvoker`、`JdkJavaCompiler`、`GraalvmConfigGenerator`/`nop-vfs-index.txt`、`LexicalScopeAnalysis`、`nop-benchmark/nop-benchmark-xpl`、`exec/` 137 文件基线
@@ -38,7 +38,7 @@
 
 ## Goals
 
-- 独立 audit 至少 1 轮、报告落盘 `ai-dev/audits/xlang-execution-optimization/`，直到某轮 verdict=PASS（0 P0/P1）
+- 独立 audit 至少 1 轮、报告落盘 `ai-dev/archived/audits/2026-11/xlang-execution-optimization`，直到某轮 verdict=PASS（0 P0/P1）
 - 五维度逐维度明确结论；W3 移交的 3 项 Minor 逐项裁定（确认非阻塞或修复，不允许静默跳过）
 - gate 关闭记账：roadmap `W4-audit` `done` + 回链轮次报告；★「设计与计划就绪」里程碑 `done`；解冻记账（纪律 2 的解冻点达成，I 系列可起草）
 - 审计发现的非阻断项（P2/移交项）有明确归属（后续 I 系列 plan / 下次设计文档修订 / roadmap 修订）
@@ -58,7 +58,7 @@
 - 审计输入包组装（审核对象定稿块 + 三组设计基准 + 编号映射表 + 3 项 Minor 输入 + live 复用锚点清单 + W3 当日 log 裁定记录）、audit 子 agent 派发、报告落盘
 - FAIL 轮的 roadmap 修复（W3 回补修订；对象=roadmap 内 W3 交付物的相应区域，见「FAIL 处置」）与复审循环
 - roadmap `W4-audit` 条目回链/状态同步、★ 里程碑状态同步、解冻记账、`Last updated` 头刷新
-- `ai-dev/audits/xlang-execution-optimization/README.md` 索引补齐
+- `ai-dev/archived/audits/2026-11/xlang-execution-optimization/README.md` 索引补齐
 
 ### Out Of Scope
 
@@ -71,18 +71,18 @@
 ### Phase 1 - Round 1 独立 audit 派发、报告落盘与（如有）修复
 
 Status: completed
-Targets: `ai-dev/audits/xlang-execution-optimization/{执行日期}-roadmap-workitem-audit-round-1.md`（新建）、`ai-dev/backlog/xlang-execution-optimization-roadmap.md`（修复对象，仅 FAIL 时）
+Targets: `ai-dev/archived/audits/2026-11/xlang-execution-optimization{执行日期}-roadmap-workitem-audit-round-1.md`（新建）、`ai-dev/backlog/xlang-execution-optimization-roadmap.md`（修复对象，仅 FAIL 时）
 
 - Item Types: `Proof` | `Fix` | `Decision`
 
 - [x] 组装审计输入包：roadmap 定稿块（L34-86 + L131-158）+ 定稿口径块编号映射表（L42）+ 三组 architecture-baseline（比对基准声明为只读）+ W3 移交 3 项 Minor 清单 + live 复用锚点清单（W3 当日 log 所列 9 类锚点）+ W3 增删拆并裁定记录（当日 log）— 已组装进 round-1 派发 prompt（含行号定位、3 项 Minor 原文、9 类 live 锚点路径、W3 log 裁定记录指引）
 - [x] 派发独立子 agent（fresh session，task/session id 记录在案）执行 audit，prompt 声明本 plan「PASS/FAIL 判定口径」全节（五维度 + 开放式衔接 (a)-(g) + 分级 + 证据格式 + PASS 轮报告规格），审查动作至少覆盖：五维度逐条核对、3 项 Minor 逐项裁定、编号映射表抽验（抽样设计文档旧 I 编号引用并按映射解读，核验充分性）— 审查者 task id：`ses_fe538d7ceffeT2ljhmyr1y8beI`（fresh session，read-only + 唯一报告文件写入）
-- [x] round-1 报告落盘（含五维度逐维度结论 + 分级 findings + 3 项 Minor 处置 + 审查者 task/session 标识 + verdict 字段；若 round-1 verdict=PASS，报告须满足「PASS 轮报告规格」（显式 Verdict + P2 裁定表 + 移交后继清单）——见口径节，不得留待后续 Phase 补写）— `ai-dev/audits/xlang-execution-optimization/2026-08-20-roadmap-workitem-audit-round-1.md`，Verdict: **PASS（0 P0/P1，4 P2）**，含五维度逐维度 PASS、3 项 Minor 逐项裁定、映射表 10 处抽样抽验、live 锚点 13 项复核、依赖三处逐边核对+无环、遗留 P2 裁定表、移交后继清单
+- [x] round-1 报告落盘（含五维度逐维度结论 + 分级 findings + 3 项 Minor 处置 + 审查者 task/session 标识 + verdict 字段；若 round-1 verdict=PASS，报告须满足「PASS 轮报告规格」（显式 Verdict + P2 裁定表 + 移交后继清单）——见口径节，不得留待后续 Phase 补写）— `ai-dev/archived/audits/2026-11/xlang-execution-optimization/2026-08-20-roadmap-workitem-audit-round-1.md`，Verdict: **PASS（0 P0/P1，4 P2）**，含五维度逐维度 PASS、3 项 Minor 逐项裁定、映射表 10 处抽样抽验、live 锚点 13 项复核、依赖三处逐边核对+无环、遗留 P2 裁定表、移交后继清单
 - [x] 若 round-1 FAIL：全部 P0/P1 按「FAIL 处置」机制修复（roadmap 定稿块修订 + 当日 log 记"W3 回补修订轮"逐项理由），或书面裁定驳回（附理由）记入报告回应段；P2 修复或裁定归属 — 条件未成立（round-1 verdict=PASS，0 P0/P1）；4 项 P2 已在报告 §八逐条裁定归属，无需修复
 
 Exit Criteria:
 
-- [x] round-1 报告存在于 `ai-dev/audits/xlang-execution-optimization/`，五维度各有明确结论与证据定位（roadmap 行号 + live 锚点路径），含 verdict 与审查者标识 — 报告 §一（五维度逐维度，证据含 roadmap 行号/设计文档章节/live 路径）、Reviewer 含 task id `ses_fe538d7ceffeT2ljhmyr1y8beI`
+- [x] round-1 报告存在于 `ai-dev/archived/audits/2026-11/xlang-execution-optimization`，五维度各有明确结论与证据定位（roadmap 行号 + live 锚点路径），含 verdict 与审查者标识 — 报告 §一（五维度逐维度，证据含 roadmap 行号/设计文档章节/live 路径）、Reviewer 含 task id `ses_fe538d7ceffeT2ljhmyr1y8beI`
 - [x] W3 移交的 3 项 Minor 在报告中逐项有处置结论（确认非阻塞 / 判为缺陷并修复 / 判为缺陷记入修复计划），无静默跳过 — 报告 §三：①I6 类别同构引用→确认非阻塞；②I3/I4/I6/I7/I8 无复用行→确认非阻塞（口径块+Stages Reuse 列承载）；③旧 I 编号映射充分性→映射充分、缓解成立（§四抽验 10 处实证）
 - [x] round-1 的全部 P0/P1（如有）已修复或裁定驳回，修复落盘且报告回应段逐条对应；修复后 roadmap 三处依赖表述仍逐边一致（若涉依赖修订）— 条件未成立（0 P0/0 P1，无修复动作；roadmap 本 Phase 零修改）
 - [x] 设计文档零修改（`git diff ai-dev/design/` 为空，除非发现真正设计缺陷并走 finding 上报——此时本 Phase 不得静默处理）— `git diff ai-dev/design/` 为空（2026-08-20 实测）；`git diff missions/` 亦为空
@@ -91,7 +91,7 @@ Exit Criteria:
 ### Phase 2 - 复审循环至 PASS（round-1 已 PASS 时本 Phase 置 cancelled）
 
 Status: cancelled（round-1 已 PASS——按上方收缩处置执行；当日 log 已说明）
-Targets: `ai-dev/audits/xlang-execution-optimization/{执行日期}-roadmap-workitem-audit-round-N.md`（N≥2，按需新建）
+Targets: `ai-dev/archived/audits/2026-11/xlang-execution-optimization{执行日期}-roadmap-workitem-audit-round-N.md`（N≥2，按需新建）
 
 > **round-1 即 PASS 时的收缩处置（显式规则）**：本 Phase Status 改 `cancelled`；本 Phase 全部执行项与 Exit Criteria 逐项加注"round-1 已 PASS，本项不适用"后勾选（vacuous 满足，勾选注记即证据——否则 closure 时 `check-plan-checklist --strict` 会因未勾选项硬失败）；当日 log 一句说明。roadmap 未规定最少轮次，单轮 PASS 即可关 gate。cancelled 不阻碍 plan closure——依据 guide Closure Audit Rule 第 5 条"不再属于本 plan 的工作先显式标注取消原因"路径，取消原因已在本文显式标注。
 >
@@ -106,7 +106,7 @@ Targets: `ai-dev/audits/xlang-execution-optimization/{执行日期}-roadmap-work
 
 Exit Criteria:
 
-- [x] 磁盘上存在 verdict=PASS 的轮次报告（round-1 即 PASS 时按上方收缩处置执行：Phase 置 `cancelled`、逐项注记勾选、log 有说明）— `ai-dev/audits/xlang-execution-optimization/2026-08-20-roadmap-workitem-audit-round-1.md` verdict=PASS（0 P0/P1）；Phase 已置 cancelled；当日 log 有说明
+- [x] 磁盘上存在 verdict=PASS 的轮次报告（round-1 即 PASS 时按上方收缩处置执行：Phase 置 `cancelled`、逐项注记勾选、log 有说明）— `ai-dev/archived/audits/2026-11/xlang-execution-optimization/2026-08-20-roadmap-workitem-audit-round-1.md` verdict=PASS（0 P0/P1）；Phase 已置 cancelled；当日 log 有说明
 - [x] 相邻轮次之间都有修复/裁定记录（每轮 finding 在下一轮开始前已处置，无静默跳过）；round-1 即 PASS 时本项按收缩处置注记勾选（无后续轮次，无相邻关系可核）— round-1 已 PASS，无后续轮次、无相邻关系可核；round-1 自身的 4 项 P2 已逐条裁定归属（报告 §八），无静默跳过
 - [x] 每轮审查者均为独立 fresh session（各报告 task/session 标识互不相同）；round-1 即 PASS 时本项以 round-1 报告标识注记勾选 — 仅一轮（round-1），审查者标识 `ses_fe538d7ceffeT2ljhmyr1y8beI`（报告头部 + Phase 1 记录）
 - [x] PASS 轮报告含遗留 P2 裁定表与移交后继清单 — round-1 报告 §八（4 项 P2 逐条归属）+ §七（移交后继清单 6 类，含 live 代码发现=无）
@@ -115,7 +115,7 @@ Exit Criteria:
 ### Phase 3 - gate 收口、里程碑与解冻记账
 
 Status: completed
-Targets: `ai-dev/backlog/xlang-execution-optimization-roadmap.md`（W4-audit 条目 + ★ 里程碑 + Last updated 头）、`ai-dev/audits/xlang-execution-optimization/README.md`
+Targets: `ai-dev/backlog/xlang-execution-optimization-roadmap.md`（W4-audit 条目 + ★ 里程碑 + Last updated 头）、`ai-dev/archived/audits/2026-11/xlang-execution-optimization/README.md`
 
 - Item Types: `Follow-up`
 
@@ -169,7 +169,7 @@ Closure Audit Evidence:
 - Round-1 Auditor: 独立审计 sub-agent（fresh session，read-only + 唯一报告文件写入），task `ses_fe538d7ceffeT2ljhmyr1y8beI`
 - Evidence:
   - 每条 Exit Criterion / Closure Gate 验证结果：closure audit A1-A4（报告实体/规格/无跳轮/收缩处置合规）、B1（3 项 Minor 双处可查）、C1-C3（design/missions git diff 为空、无 I 系列 plan、无 ai-dev 外改动）、D1-D4（回链 live 有效/README 索引/P2 归属/log 在位）、E（check-doc-links EXIT=0；check-plan-checklist pre-closure EXIT=0 with expected 22 unchecked warnings）、F1-F2（exec/ 137 计数精确、9 锚点存在、设计文档旧编号抽查吻合）——全 PASS，verdict **CAN CLOSE（0 Blocker/0 Major/0 Minor）**
-  - PASS 轮报告：`ai-dev/audits/xlang-execution-optimization/2026-08-20-roadmap-workitem-audit-round-1.md`（Verdict: PASS（0 P0/P1），4 P2 裁定表 §八 + 移交后继清单 §七）
+  - PASS 轮报告：`ai-dev/archived/audits/2026-11/xlang-execution-optimization/2026-08-20-roadmap-workitem-audit-round-1.md`（Verdict: PASS（0 P0/P1），4 P2 裁定表 §八 + 移交后继清单 §七）
   - `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/xlang-execution-optimization/2026-08-19-2350-1-w4-roadmap-workitem-audit-gate.md --strict` closure 记账后复跑退出码 0（0 unchecked）
   - `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0（0 errors）
   - mission 门：`./mvnw test -pl :nop-xlang -am -T 1C` BUILD SUCCESS（456 tests / 0 failures / 2 skipped）

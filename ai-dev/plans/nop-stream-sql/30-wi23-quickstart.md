@@ -66,7 +66,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（fresh session）：**PASS**（0 Blocker/0 Major/1 Minor MIN-1 fraud 裁定与 Closure 回填随收口落笔）；证据落 ai-dev/audits/nop-stream-sql/wi23-closure-audit.md——三向反事实判红全可判、verify.sh step 1 reactor 实跑证实涵盖 nop-stream-sql 子模块
+- [x] 独立子 agent closure audit（fresh session）：**PASS**（0 Blocker/0 Major/1 Minor MIN-1 fraud 裁定与 Closure 回填随收口落笔）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi23-closure-audit.md——三向反事实判红全可判、verify.sh step 1 reactor 实跑证实涵盖 nop-stream-sql 子模块
 - [x] audit 通过后 roadmap WI23 `todo` → `done`；解析器断言成立：items=31/milestones=7/done=30/WI23=done
 - [x] Plan Status → `completed`；check-plan-checklist --strict 0；check-doc-links --strict 0
 
@@ -98,7 +98,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）
-- Evidence: ai-dev/audits/nop-stream-sql/wi23-closure-audit.md——PASS；三向反事实判红全可判；verify.sh step 1 reactor 实跑涵盖 nop-stream-sql [452/453]；sql 79/79 绿；doc-links 0；check-plan-checklist 0
+- Evidence: ai-dev/archived/audits/2026-10/nop-stream-sql/wi23-closure-audit.md——PASS；三向反事实判红全可判；verify.sh step 1 reactor 实跑涵盖 nop-stream-sql [452/453]；sql 79/79 绿；doc-links 0；check-plan-checklist 0
 
 Follow-up:
 

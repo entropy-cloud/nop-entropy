@@ -33,7 +33,7 @@
 
 ## Goals
 
-- 产出一份**有界的 lane 资格认定记录** `ai-dev/audits/nop-stream-independent-audit/environment-qualification.md`，采用 `@@LANE` 机器可解析块（格式见下方"Qualification Record Format"）。对资格目标 T1-T6 各登记一条 `@@LANE` 记录：`lane_id`、`frozen_strength`（映射到 `unit|in-process|multi-jvm`）、精确调用命令（含正确门禁 system property）、前置条件（外部服务如何 provision / classpath 是否就绪）、credential isolation / cleanup / timeout / artifact retention、owner、`status`（`qualified`/`blocked`）、`expected_positive_result`（实跑引用）或 `blocked_reason`+`rerun_condition`。
+- 产出一份**有界的 lane 资格认定记录** `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/environment-qualification.md`，采用 `@@LANE` 机器可解析块（格式见下方"Qualification Record Format"）。对资格目标 T1-T6 各登记一条 `@@LANE` 记录：`lane_id`、`frozen_strength`（映射到 `unit|in-process|multi-jvm`）、精确调用命令（含正确门禁 system property）、前置条件（外部服务如何 provision / classpath 是否就绪）、credential isolation / cleanup / timeout / artifact retention、owner、`status`（`qualified`/`blocked`）、`expected_positive_result`（实跑引用）或 `blocked_reason`+`rerun_condition`。
 - **如实裁定** T1-T6 与 live 现实的差异：T1 嵌入式/mocked → `qualified`（in-process/unit）；T5 PostgreSQL → `blocked: no gated test`；T6 真实 CDC → `blocked: only mocked test exists`；T2/T3/T4 → 按认定期是否能 provision 判 `qualified`/`blocked`。不得把嵌入式/mocked 测试冒充为外部集成资格。
 - 冻结**映射规则**：每个 `@@LANE` 的 `frozen_strength` 必须是 frozen 词表值之一；后续 domain audit 的 evidence row 的 `environment_class` 只能取某个 `qualified` lane 的 `frozen_strength`（或更低），不得升级。
 - 冻结**两条成文规则**（写入资格记录 + `evidence-schema.md` 增补段，不改 11 字段/7 分类词表）：
@@ -78,7 +78,7 @@ rerun_condition: <<only if blocked>>
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/environment-qualification.md`（6 条 `@@LANE` 记录 T1-T6）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/environment-qualification.md`（6 条 `@@LANE` 记录 T1-T6）。
 - `evidence-schema.md` 增补段（gated-evidence 规则 + required-lane/blocked-gate 规则 + lane 映射规则；不改字段/词表）。
 - `ai-dev/tools/check-nop-stream-audit-manifest.mjs` 新增 `qualification` 子命令 + 纳入 `all` 组合。
 
@@ -93,7 +93,7 @@ rerun_condition: <<only if blocked>>
 ### Phase 1 - Embedded & Always-Available Lanes (T1) + Rule Text
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/environment-qualification.md`（T1 记录）, `evidence-schema.md`（规则增补段）
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/environment-qualification.md`（T1 记录）, `evidence-schema.md`（规则增补段）
 
 - Item Types: `Proof | Decision`
 
@@ -114,7 +114,7 @@ Exit Criteria:
 ### Phase 2 - Multi-JVM Lane (T2) Qualification
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/environment-qualification.md`（T2 记录）
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/environment-qualification.md`（T2 记录）
 
 - Item Types: `Proof`
 
@@ -132,7 +132,7 @@ Exit Criteria:
 ### Phase 3 - Gated External-Service Lanes (T3 Kafka, T4 Pulsar) + Honest Reclassification (T5 PostgreSQL, T6 Debezium-CDC) + Validator
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/environment-qualification.md`（T3-T6 记录）, `ai-dev/tools/check-nop-stream-audit-manifest.mjs`（`qualification` 子命令 + `all` 组合）
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/environment-qualification.md`（T3-T6 记录）, `ai-dev/tools/check-nop-stream-audit-manifest.mjs`（`qualification` 子命令 + `all` 组合）
 
 - Item Types: `Proof | Decision`
 
@@ -158,7 +158,7 @@ Exit Criteria:
 ### Phase 4 - Qualification Record Freeze & Frozen-Schema Integrity Check
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/environment-qualification.md`（冻结）, `evidence-schema.md`（blocked-gate 规则最终化）
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/environment-qualification.md`（冻结）, `evidence-schema.md`（blocked-gate 规则最终化）
 
 - Item Types: `Decision | Proof`
 

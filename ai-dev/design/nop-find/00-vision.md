@@ -1,7 +1,7 @@
 # nop-find Vision
 
 **日期**：2026-10-10
-**状态**：定稿（对应计划 `ai-dev/plans/2379-nop-find-tool.md`）
+**状态**：定稿（对应计划 `ai-dev/archived/plans/2026-10/2379-nop-find-tool.md`）
 
 ---
 

@@ -2,7 +2,7 @@
 
 > Status: draft
 > Last Reviewed: 2026-11-10
-> Source: plan 2551（`ai-dev/plans/2551-cra-phase8.57-r4-17-service-auth-buffer-b.md`）Phase 1；批次定义 = batch-proposal.md §二 :132 R4-17 行；成员发现 = `ai-dev/audits/2026-10/2026-10-17-2353-deep-audit-nop-service-framework-hotpath-concurrency/`
+> Source: plan 2551（`ai-dev/archived/plans/2026-11/2551-cra-phase8.57-r4-17-service-auth-buffer-b.md`）Phase 1；批次定义 = batch-proposal.md §二 :132 R4-17 行；成员发现 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-17-2353-deep-audit-nop-service-framework-hotpath-concurrency`
 > PA：无 Protected Area（触碰面 nop-biz/nop-biz-auth-core/nop-graphql-core/nop-gateway/nop-auth-sso/nop-rpc-core 均非 PA；CL-025 已在 2550 落地不再触碰 nop-http-api 新 API 面——C4-003 只换延迟载体与加 timeout，不改 SPI）
 > 前置：R4-16（plan 2550）done——CL-025 断连原语与三站点检查点在位，C4-003 的取消传播 leg 已闭合。
 > 成员取证（fresh session @ 2026-11-10）：原样 7（C4-001/005/008、C8-003/007/008、C9-003）+ 部分覆盖 4（C4-003/004、C8-009、C9-005）+ 实质已修 1（C4-002）。

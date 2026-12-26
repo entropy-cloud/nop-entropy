@@ -3,7 +3,7 @@
 > Plan Status: completed
 > Last Reviewed: 2026-10-02
 > Source: ai-dev/backlog/nop-stream-sql-roadmap.md（WI1 行、§3.3、D3 裁定行、Cross-Cuting 2/4、FU-2）
-> Related: 先例 plan ai-dev/plans/2256-eql-arithmetic-precedence-fix.md（生成链路证据）
+> Related: 先例 plan ai-dev/archived/plans/2026-08/2256-eql-arithmetic-precedence-fix.md（生成链路证据）
 > Owner: 仓库 owner（2026-10-02 执行指令委托）
 >
 > 落点注（审查 B1 修正）：roadmap WI1 行写「BaseRule.g4 接受……命名窗口」，实测命名窗口子句的语法落点为 DMLStatement.g4 的 sqlQuerySelect 规则（BaseRule.g4 只含表达式层规则，无 SELECT 子句序列）；本 plan 按 live 代码修正落点，roadmap 行文本不回改（其「BaseRule.g4」应读作「EQL grammar」），WI24 收口时顺带核对。
@@ -131,7 +131,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：核验矩阵用例真实断言（含字段断言）、生成物未手改（diff 白名单核对 34 文件零越界）、unreservedWord_ 登记、回归结果；裁定 PASS；证据落 ai-dev/audits/nop-stream-sql/wi1-closure-audit.md 与 plan Closure 段
+- [x] 独立子 agent closure audit（不同 task_id）：核验矩阵用例真实断言（含字段断言）、生成物未手改（diff 白名单核对 34 文件零越界）、unreservedWord_ 登记、回归结果；裁定 PASS；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi1-closure-audit.md 与 plan Closure 段
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-orm-eql --severity high` 退出码 0（执行与 audit 双重复核）
 - [x] ai-dev/logs/ 当日条目更新（roadmap 状态变更三处同步）
 - [x] audit 通过后 roadmap WI1 `todo` → `done`（括注单层非嵌套、内容无任何圆括号字符）；解析器翻转后实测 items 31 milestones 7
@@ -172,7 +172,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与起草审查、执行均不同 task）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi1-closure-audit.md
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi1-closure-audit.md
 - Evidence:
   - 四能力 21/21 实测绿且字段断言真实（audit 逐用例比对测试源码，零 toSQL 往返）
   - fail-fast 双方向显式抛 nop.err.eql.invalid-window-frame，无静默跳过

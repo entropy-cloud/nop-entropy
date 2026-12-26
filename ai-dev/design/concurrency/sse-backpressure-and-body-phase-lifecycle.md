@@ -3,7 +3,7 @@
 **日期**：2026-10-25
 **范围**：`nop-network/nop-http/nop-http-api`（`AbstractServerEventSubscription` 共享基类——plan 2505 PA 裁定面；`HttpApiErrors` 新增 `ERR_HTTP_SSE_DEMAND_TIMEOUT` 错误码 + 复用既有 `ARG_TIMEOUT` 参数名）、`nop-network/nop-http/nop-http-client-jdk`（`JdkHttpClient` 下载读循环 + `ServerEventPublisher`）、`nop-network/nop-http/nop-http-client-apache`（`ServerEventPublisher`）
 **状态**：active
-**来源**：plan 2505（CRA Phase 8.11 / R2-02）Phase 1 PA 裁定项——本批 4.3-C6-004 修复面①（`waitForDemand` 超时语义）经 live 结构性核验叶内不可达，按 AGENTS.md plan-first 在批内闭环；本设计是该闭环的设计文档，同时承载 4.3-MA-02 族（C3-002/C3-003/C6-002/CL-026 同 diff）与 C6-004 面②③④的契约。发现事实源 = plan 2505 Current Baseline 成员表与 `ai-dev/audits/2026-10/2026-10-21-0610-deep-audit-nop-network-integration-concurrency/`
+**来源**：plan 2505（CRA Phase 8.11 / R2-02）Phase 1 PA 裁定项——本批 4.3-C6-004 修复面①（`waitForDemand` 超时语义）经 live 结构性核验叶内不可达，按 AGENTS.md plan-first 在批内闭环；本设计是该闭环的设计文档，同时承载 4.3-MA-02 族（C3-002/C3-003/C6-002/CL-026 同 diff）与 C6-004 面②③④的契约。发现事实源 = plan 2505 Current Baseline 成员表与 `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-0610-deep-audit-nop-network-integration-concurrency`
 **Last Reviewed**：2026-10-25 落笔（独立评审由协调方另行派发，评审结论回填本节）；评审修订（Major-1/Minor-3~6）落盘；增量复核 agent_b3456a7b **通过**（Major-1 gateway 行改写闭合发现，ARG_TIMEOUT 措辞随结论回填修正）
 
 ---

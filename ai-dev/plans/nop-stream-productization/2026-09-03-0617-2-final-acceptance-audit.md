@@ -4,12 +4,12 @@
 > Mission: nop-stream-productization
 > Work Item: item 18 产品化最终验收审计
 > Last Reviewed: 2026-09-03
-> Source: `ai-dev/backlog/nop-stream-productization-roadmap.md` item 18 + Stage 18（验收报告落 `ai-dev/audits/nop-stream-productization/`）；`ai-dev/analysis/2026-09/2026-09-01-competitor-productization-synthesis-and-p-req.md` §2.2（P-REQ-1..28 验收标准唯一权威清单）；`ai-dev/analysis/2026-09/2026-09-01-nop-stream-design-productization-gap-analysis.md`（D-GAP 裁定账本 + defer 条件）；items 6—17 各 plan Closure 节（met 主张来源，须 live 复核而非直接采信）
+> Source: `ai-dev/backlog/nop-stream-productization-roadmap.md` item 18 + Stage 18（验收报告落 `ai-dev/archived/audits/2026-09/nop-stream-productization`）；`ai-dev/analysis/2026-09/2026-09-01-competitor-productization-synthesis-and-p-req.md` §2.2（P-REQ-1..28 验收标准唯一权威清单）；`ai-dev/analysis/2026-09/2026-09-01-nop-stream-design-productization-gap-analysis.md`（D-GAP 裁定账本 + defer 条件）；items 6—17 各 plan Closure 节（met 主张来源，须 live 复核而非直接采信）
 > Related: `2026-09-03-0617-1-docs-productization.md`（item 17，本 plan 前置依赖——P-REQ-22..25 是本 plan 核验对象）；`2026-09-02-2216-2-stability-performance-exercise.md`（item 15，稳定性正向证据与 item 28/31 缺陷记录来源）
 
 ## Purpose
 
-对 nop-stream 产品化 roadmap 做最终独立验收：对照 P-REQ-1..28 全清单逐条核验（met / adjudicated-excluded / pending-followup 三态 + live 证据），完成全部 defer 项的 revisit 裁定，核对 D-GAP 裁定与 Follow-up 工作项（roadmap items 19—32）的归属完整性，产出验收报告落 `ai-dev/audits/nop-stream-productization/`——为 M4 里程碑（产品化达标）提供可审计的判定依据。
+对 nop-stream 产品化 roadmap 做最终独立验收：对照 P-REQ-1..28 全清单逐条核验（met / adjudicated-excluded / pending-followup 三态 + live 证据），完成全部 defer 项的 revisit 裁定，核对 D-GAP 裁定与 Follow-up 工作项（roadmap items 19—32）的归属完整性，产出验收报告落 `ai-dev/archived/audits/2026-09/nop-stream-productization`——为 M4 里程碑（产品化达标）提供可审计的判定依据。
 
 **执行顺序硬依赖：本 plan 必须在 item 17 plan（`2026-09-03-0617-1`）完成并关闭之后执行。**
 
@@ -26,14 +26,14 @@
 - **Follow-up 工作项账本**：roadmap items 19—32 全部 `todo` 且带来源标注；其中 item 31（item 28 证据锐化：跨 TM 通道 ~800—1000 条记录后数据面永久停摆 + 继发控制面失效）为 item 15 演练确认的**已知严重缺陷**，演练报告结论「分布式持续运行稳定性基线被 item 28 阻塞」；正向证据 = HA 租约 failover 严格轮转 + 50ms 节流档无死锁语义 + fencing 严格递增。验收报告必须如实区分「产品化要求（P-REQ）达成」与「已知缺陷有归属」两个维度。
 - **M4 派生状态**：M1/M2/M3 done，item 16 done；剩余条件 = items 17 + 18。
 - **三态模型与 roadmap 措辞的映射**：roadmap Stage 18 交付物原文为两态「met / adjudicated-excluded + 依据」+「未尽项 → Follow-up backlog（若为 P0 级则本 roadmap 不关闭）」；本 plan 的第三态 `pending-followup`（有归属的未尽项）是「未尽项 → Follow-up backlog」的落地形态，P1/P2 级未尽只要有归属即不阻塞 M4，P0 级未尽则触发「roadmap 不关闭」判定——此映射不是验收标准的重新解释，而是 roadmap 原文规则的显式化。
-- **验收报告落点**：`ai-dev/audits/nop-stream-productization/` 目录已存在且为空（本轮 `ls` 复核），本 plan 为首个落档者；`ai-dev/audits/README.md` 的月度子目录/命名规范与本 roadmap 指定目录不一致时，以 roadmap 指定目录优先并在报告头部记录豁免裁定；报告头部必须含 `> Audit Status: resolved`（定稿态），避免被 mission 引擎误计为 open audit。
+- **验收报告落点**：`ai-dev/archived/audits/2026-09/nop-stream-productization` 目录已存在且为空（本轮 `ls` 复核），本 plan 为首个落档者；`ai-dev/audits/README.md` 的月度子目录/命名规范与本 roadmap 指定目录不一致时，以 roadmap 指定目录优先并在报告头部记录豁免裁定；报告头部必须含 `> Audit Status: resolved`（定稿态），避免被 mission 引擎误计为 open audit。
 
 ## Goals
 
 - P-REQ-1..28 逐条终态判定表：每条含三态（met / adjudicated-excluded / pending-followup）+ 验收标准逐字对照 + live 证据锚点（P0 五条与每条「met」主张须 live repo 抽查再证实）。
 - 全部 defer 项 revisit 裁定完成：P-REQ-9、P-REQ-17、P-REQ-21、P-REQ-15/K8s——每条给出维持/升级/排除的判定与依据（引用触发条件当前状态）。
 - D-GAP 与 Follow-up 治理核对：roadmap items 19—32（含执行中按 Rules 追加的 Follow-up 项）逐条有归属/来源/状态且无「已确认缺陷无主」；P-REQ-26/27 的终态判定与处置完成（P-REQ-27 能力对照表补做或路由留痕）；P0 级未竟项检查（存在则显式声明「roadmap 不关闭」判定，预期为零）。
-- 验收报告落 `ai-dev/audits/nop-stream-productization/`，M4 写回建议（item 18 done + M4 done，随 closure audit 通过后执行）。
+- 验收报告落 `ai-dev/archived/audits/2026-09/nop-stream-productization`，M4 写回建议（item 18 done + M4 done，随 closure audit 通过后执行）。
 - 独立复核：验收报告初稿经 fresh session 子 agent 对抗性抽查（claims vs live repo）后才定稿。
 
 ## Non-Goals
@@ -47,7 +47,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-productization/` 下的最终验收报告（文件名模式 `YYYY-MM-DD-HHMM-final-acceptance-nop-stream-productization`（含 .md 后缀），头部含 `> Audit Status: resolved`）。
+- `ai-dev/archived/audits/2026-09/nop-stream-productization` 下的最终验收报告（文件名模式 `YYYY-MM-DD-HHMM-final-acceptance-nop-stream-productization`（含 .md 后缀），头部含 `> Audit Status: resolved`）。
 - P-REQ-1..28 状态表 + defer revisit 裁定 + Follow-up 治理核对 + M4 判定。
 - roadmap Work Items block 的两类写回：item 18 状态（done，经 closure audit）与 M4 里程碑；以及审计发现的无主缺口按 Rules 追加 Follow-up 工作项（自进化机制，仅追加不改既有项语义）。
 
@@ -61,7 +61,7 @@
 ### Phase 1 - 验收证据汇编与 P-REQ 逐条状态表（live 复核）
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-productization/`（报告草稿）
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-productization`（报告草稿）
 
 - Item Types: `Proof | Decision`
 
@@ -125,7 +125,7 @@ Exit Criteria:
 ### Phase 4 - 独立复核、报告定稿与 roadmap 写回
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-productization/`（文件名模式 `YYYY-MM-DD-HHMM-final-acceptance-nop-stream-productization`）、roadmap Work Items block
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-productization`（文件名模式 `YYYY-MM-DD-HHMM-final-acceptance-nop-stream-productization`）、roadmap Work Items block
 
 - Item Types: `Proof | Follow-up`
 
@@ -136,7 +136,7 @@ Targets: `ai-dev/audits/nop-stream-productization/`（文件名模式 `YYYY-MM-D
 
 Exit Criteria:
 
-- [x] 验收报告在 `ai-dev/audits/nop-stream-productization/` 落档（头部 `> Audit Status: resolved`），含独立复核证据（复核者标识 + 抽样发现 + 处置结果）
+- [x] 验收报告在 `ai-dev/archived/audits/2026-09/nop-stream-productization` 落档（头部 `> Audit Status: resolved`），含独立复核证据（复核者标识 + 抽样发现 + 处置结果）
 - [x] roadmap 写回完成（item 18/M4 + closure 仪式动作留痕；或显式记录「不满足关闭条件」及理由）
 - [x] 报告结论与 Phase 1—3 全部表格文本一致（无「表格 met、结论 pending」类矛盾）
 - [x] `node ai-dev/tools/check-doc-links.mjs --strict` exit 0（报告被链接/引用后）

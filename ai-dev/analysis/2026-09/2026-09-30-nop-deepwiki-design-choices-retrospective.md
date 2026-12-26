@@ -86,7 +86,7 @@ v2 33–158 万 token/页 → v3 26–258 万/页：**密度/深度导向的显�
 
 - 最终形态：五阶段确定性管线 + 形态六分法 + PLAN 路径锁定 + 松格式引用/blob 永久链接/双层机检的溯源体系 + 符号级图与真渲染校验 + 内容哈希增量；工程边界为 ai-dev/tools 唯一 pnpm 根、零项目外工具引用（mission driver AGE 模板唯一例外）。
 - 被否决方案：见 §10 表（RAG、外部大型依赖、MCP 旁路、git-wiki 模式、Process 抽象、单次建树）。
-- 后续工作：design 权威 = [00-overview](../../design/nop-deepwiki/00-overview.md) + [01-toolchain-absorption](../../design/nop-deepwiki/01-toolchain-absorption-design.md)；执行 = [plan 367](../../plans/367-nop-deepwiki-survey-absorption-and-density-upgrade.md)（P0 落地 + 密度重生成）。
+- 后续工作：design 权威 = [00-overview](../../design/nop-deepwiki/00-overview.md) + [01-toolchain-absorption](../../design/nop-deepwiki/01-toolchain-absorption-design.md)；执行 = [plan 367](../../archived/plans/2026-09/367-nop-deepwiki-survey-absorption-and-density-upgrade.md)（P0 落地 + 密度重生成）。
 
 ## Open Questions
 
@@ -101,6 +101,6 @@ v2 33–158 万 token/页 → v3 26–258 万/页：**密度/深度导向的显�
 - 差距分析：[v3 内容质量轴](2026-09-26-nop-deepwiki-gap-analysis.md)、[v4 多类型形态轴](../../../deepwiki/analysis/2026-09-26-multitype-gap-analysis.md)
 - 定位对比：[2026-08-04 docs-for-ai vs deepwiki](2026-08-04-docs-for-ai-vs-deepwiki-comparison.md)
 - 设计权威：`ai-dev/design/nop-deepwiki/`（README / 00-overview / 01-toolchain-absorption-design）
-- 执行计划：[plan 363（completed）](../../plans/363-nop-deepwiki-structure-and-consumption-upgrade.md)、[plan 367（active）](../../plans/367-nop-deepwiki-survey-absorption-and-density-upgrade.md)
+- 执行计划：[plan 363（completed）](../../archived/plans/2026-09/363-nop-deepwiki-structure-and-consumption-upgrade.md)、[plan 367（active）](../../archived/plans/2026-09/367-nop-deepwiki-survey-absorption-and-density-upgrade.md)
 - 开发日志：`ai-dev/logs/2026/09-25.md`（skill 创建）、`09-26.md`（v3/v4 迭代与终止判定）、`09-29.md`（链接基准升级 + nop-orm）、`09-30.md`（依赖收敛 + tools 统一）
 - 外部证据（本地检出）：`~/sources/deepwiki/`（openwiki、deepwiki-open、CodeWiki、OpenDeepWiki、RepoWiki、open-wiki、openwiki-shariqriazz、git-wiki）；`~/ai/`（GitNexus、Understand-Anything、codegraph、mind-expander、PageIndex）

@@ -4,7 +4,7 @@
 > 位置：按仓库 roadmap 惯例存放于 `ai-dev/backlog/`。书写约定：未来交付物路径用普通文本书写、不加反引号；已存在的文档路径用反引号，持续受 check-doc-links 保护。
 > Sources:
 > - `ai-dev/analysis/2026-10/2026-10-05-shardingsphere-vs-nop-orm-gap-analysis.md`（缺口核定 primary；SS master 裁剪事实与既有裁定清单）
-> - `ai-dev/plans/2318-orm-enc-assisted-query-columns.md`（可检索加密执行计划，draft，已过一轮对抗审查）
+> - `ai-dev/archived/plans/2026-10/2318-orm-enc-assisted-query-columns.md`（可检索加密执行计划，draft，已过一轮对抗审查）
 > - `ai-dev/design/nop-orm-sharding-strategy-design.md`（分片策略配置目标设计，草案）
 > - `ai-dev/design/nop-dao-readwrite-splitting-design.md`（读写分离目标设计，草案）
 > - `ai-dev/design/nop-orm-scope-and-non-goals.md`（XA/脱敏/读写分离归属等既有裁定）
@@ -39,8 +39,8 @@
 ### M0 — 计划与裁定门（无前置，可全部立即开工）
 
 - [x] WI0 plan 2318 独立复审并转 active：按 AGENTS.md Protected Area（ORM 模型语义扩展 plan-first）完成独立 plan audit（不复用起草 session），确认扩展属性路线、Phase 结构与 bulk-update 裁定记录完备；audit 发现的问题回 plan 修订后重审（Deliverable: audit 证据写入 plan 2318 + Plan Status 转 active；deps: 无；Item Type: Decision）——2026-10-05 完成：独立 auditor APPROVE（30 项 baseline 事实全 PASS、4 Minor 已修正入 plan），Plan Status 已转 active，证据见 plan 2318 头部 Draft Review Evidence
-- [x] WI1 读写分离执行 plan 起草：承载 `ai-dev/design/nop-dao-readwrite-splitting-design.md`，按 plan guide 走对抗审查（含想象性分析：openConnection 路径、statementKind 传播、主从分流在单测环境的测试形态）；ORM 侧改动边界（只读意图传播、无路由逻辑）写入 Non-Goals（Deliverable: 新 plan（编号顺延）过 draft review；deps: 无；Item Type: Decision）——2026-10-05 完成：ai-dev/plans/2319-dao-readwrite-splitting.md 两轮独立审查（第 1 轮 REJECT 修复 1 Blocker+2 Major，第 2 轮 APPROVE），Plan Status 已转 active
-- [x] WI2 分片策略配置执行 plan 起草：承载 `ai-dev/design/nop-orm-sharding-strategy-design.md`，含 selectShards 死面删除与缺分片键 fail-fast 的行为变更项、DDL N 表展开对 auto-upgrade 的回归面、TestOrmShardTable 既有测试的迁移（Deliverable: 新 plan 过 draft review；deps: 无；Item Type: Decision）——2026-10-06 完成：ai-dev/plans/2320-orm-sharding-strategy.md 两轮审查（第 1 轮 REJECT 2 Blocker+5 Major 修复；第 2 轮唯一残留 N1 修复后 active），Plan Status 已转 active
+- [x] WI1 读写分离执行 plan 起草：承载 `ai-dev/design/nop-dao-readwrite-splitting-design.md`，按 plan guide 走对抗审查（含想象性分析：openConnection 路径、statementKind 传播、主从分流在单测环境的测试形态）；ORM 侧改动边界（只读意图传播、无路由逻辑）写入 Non-Goals（Deliverable: 新 plan（编号顺延）过 draft review；deps: 无；Item Type: Decision）——2026-10-05 完成：ai-dev/archived/plans/2026-10/2319-dao-readwrite-splitting.md 两轮独立审查（第 1 轮 REJECT 修复 1 Blocker+2 Major，第 2 轮 APPROVE），Plan Status 已转 active
+- [x] WI2 分片策略配置执行 plan 起草：承载 `ai-dev/design/nop-orm-sharding-strategy-design.md`，含 selectShards 死面删除与缺分片键 fail-fast 的行为变更项、DDL N 表展开对 auto-upgrade 的回归面、TestOrmShardTable 既有测试的迁移（Deliverable: 新 plan 过 draft review；deps: 无；Item Type: Decision）——2026-10-06 完成：ai-dev/archived/plans/2026-10/2320-orm-sharding-strategy.md 两轮审查（第 1 轮 REJECT 2 Blocker+5 Major 修复；第 2 轮唯一残留 N1 修复后 active），Plan Status 已转 active
 
 ### M1 — 独立能力落地（三条线模块面不重叠，可并行）
 
@@ -55,7 +55,7 @@
 ### M3 — 分片执行引擎（分片域收口）
 
 - [x] WI7 执行引擎设计：多 querySpace 单 SQL 执行、连接与事务边界（与 best-effort 事务组的关系）、归并语义（排序/分组/聚合/分页）、跨分片 JOIN 边界、广播表重审（新 design 文档，拒绝项须含"是否维持不做"的再裁定）（Deliverable: design 文档过评审；deps: WI6；Item Type: Decision）——2026-10-06 完成：ai-dev/design/nop-orm-sharding-execution-engine-design.md，首轮评审 REJECT（B1 归并信息面/B2 多实体 fanout 静默缺行 + 5 Major）已按必改清单修订，设计转 active（串行 v1、写 fan-out 推迟 v2、归并分级含排序键未投影显式失败、跨分片 JOIN 显式失败、广播表维持拒绝并留 WI9 重审通道）
-- [x] WI8 执行引擎实施 plan 起草 + 实施：承载 WI7 设计（Deliverable: plan + 代码 + 归并正确性测试矩阵 + E2E；deps: WI7；Item Type: Feature）——2026-10-06 完成：ai-dev/plans/2321-orm-sharding-execution-engine.md（首轮审查 1 Blocker + 4 Minor 修订后 active）→ 实施完成 commit 125bd424b8（55+ 新测试，三模块回归绿，nop-core 零改动），独立 closure audit APPROVE（23/23 PASS），plan 标 completed
+- [x] WI8 执行引擎实施 plan 起草 + 实施：承载 WI7 设计（Deliverable: plan + 代码 + 归并正确性测试矩阵 + E2E；deps: WI7；Item Type: Feature）——2026-10-06 完成：ai-dev/archived/plans/2026-10/2321-orm-sharding-execution-engine.md（首轮审查 1 Blocker + 4 Minor 修订后 active）→ 实施完成 commit 125bd424b8（55+ 新测试，三模块回归绿，nop-core 零改动），独立 closure audit APPROVE（23/23 PASS），plan 标 completed
 
 ### M4 — 数据搬迁管道
 

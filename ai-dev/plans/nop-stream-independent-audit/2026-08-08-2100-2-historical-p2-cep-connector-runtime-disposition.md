@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-08
-> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 22); `ai-dev/audits/nop-stream-independent-audit/finding-corpus.md` (Shard 22, frozen); `ai-dev/audits/nop-stream-independent-audit/evidence-schema.md` (frozen, incl. Stage 18 Supplement); live repo HEAD
+> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 22); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/finding-corpus.md` (Shard 22, frozen); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/evidence-schema.md` (frozen, incl. Stage 18 Supplement); live repo HEAD
 > Mission: nop-stream-independent-audit
 > Work Item: 22. Historical P2 CEP/connector/runtime finding disposition
 > Related: Execution order `{2}` of 2 in this batch. **Hard dep on Stage 18 整体**（roadmap deps: 4,12,13,14,15,16,17,18,20）— Stage 18 provides the `disposition` validator infrastructure (`--shard`/`--strict`/`all` + `@@DISPOSITION` format + 5-value vocabulary + `roadmap-stage-<N>` sentinel). Stages 4/12/13/14/15/16/17/18/20 = done. Can run in parallel with Stage 21 (no mutual dependency). **Unblocks Stage 23** (documentation contract + readiness decision).
@@ -45,7 +45,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-22-hist-p2-cep-connector-runtime-disposition.md`（5 条 `@@DISPOSITION` 块 + header 统计）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-22-hist-p2-cep-connector-runtime-disposition.md`（5 条 `@@DISPOSITION` 块 + header 统计）。
 
 ### Out Of Scope
 
@@ -58,7 +58,7 @@
 ### Phase 1 - AR finding 裁决（1 条）与增量校验
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-22-hist-p2-cep-connector-runtime-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-22-hist-p2-cep-connector-runtime-disposition.md`
 
 - Item Types: `Proof`
 
@@ -76,7 +76,7 @@ Exit Criteria:
 ### Phase 2 - P2 finding 裁决（4 条）与全 shard 收口
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-22-hist-p2-cep-connector-runtime-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-22-hist-p2-cep-connector-runtime-disposition.md`
 
 - Item Types: `Proof`
 

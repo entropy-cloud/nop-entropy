@@ -109,7 +109,7 @@ Does not contain implementation details. Each `planned` stage is owned by its ex
 
 **Goal:** 系统审计 Flink 源码的关键包结构、核心类层次、设计模式和执行流程，为后续 nop-stream 逐项对比建立精确的 Flink baseline。
 
-_Deliverables output to:_ `ai-dev/plans/316-flink-source-audit.md`
+_Deliverables output to:_ `ai-dev/archived/plans/2026-07/316-flink-source-audit.md`
 
 **Deliverables:**
 - Flink streaming-api 源码映射：DataStream/KeyedStream/WindowedStream、Transformation 体系、TypeInformation
@@ -130,7 +130,7 @@ _Deliverables output to:_ `ai-dev/plans/316-flink-source-audit.md`
 
 **Goal:** 以执行审计的视角遍历 nop-stream 所有模块的实际代码，记录当前实现的真实状态、接口完整度、标称实现但实际 no-op 的组件、hollow implementation。
 
-_Deliverables output to:_ `ai-dev/plans/317-nopstream-live-audit.md`
+_Deliverables output to:_ `ai-dev/archived/plans/2026-07/317-nopstream-live-audit.md`
 
 **Deliverables:**
 - nop-stream-core 审计：DataStream API 实现度、Transformation 覆盖度、StreamGraph/JobGraph/PartitionedPlan 状态
@@ -418,30 +418,30 @@ graph TD
 
 ### `source-anchors.md` has zero nop-stream entries
 
-- **Source**: `ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md` (P2)
+- **Source**: `ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md` (P2)
 - **Description**: `source-anchors.md` (193 lines) has zero matches for "nop-stream" or any major nop-stream class.
 - **Recommendation**: Add anchor entries for `HeapInternalTimerService`, `JobGraphGenerator`, `ForwardPartitioner`, `WindowOperator`, `PendingCheckpoint`, `CheckpointCoordinator`, `CheckpointMetrics`, `StreamModel`, `WindowOperatorBuilder`, etc.
 
 ### `CheckpointMetricsSnapshot.toString()` omits `failureCause`
 
-- **Source**: `ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md` (P2)
+- **Source**: `ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-multi-audit-nop-stream-flink-comparison.md` (P2)
 - **Description**: `CheckpointMetricsSnapshot.toString()` at line 80-90 does not include the `failureCause` field.
 - **Recommendation**: Add `", failureCause='" + failureCause + '\''` to the `toString()` output.
 
 ### `WindowOperator` has empty else blocks (AR-5)
 
-- **Source**: `ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-open-audit-nop-stream-flink-comparison.md` (P2)
+- **Source**: `ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-open-audit-nop-stream-flink-comparison.md` (P2)
 - **Description**: `WindowOperator.java:606, 663` — empty `else {}` blocks after the `stateWindow == null` early return check.
 - **Recommendation**: Remove the empty `else {}` blocks as dead code.
 
 ### `OperatorChain.open()` javadoc contradicts implementation (AR-6)
 
-- **Source**: `ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-open-audit-nop-stream-flink-comparison.md` (P2)
+- **Source**: `ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-open-audit-nop-stream-flink-comparison.md` (P2)
 - **Description**: Javadoc at line 92-93 says "forward order" but implementation at lines 98-110 iterates in reverse.
 - **Recommendation**: Fix javadoc to match reverse-order implementation, or correct the loop direction if forward-order was intended.
 
 ### `PartitionPolicy` enum values `UNION` and `SINGLETON` are dead code (AR-7)
 
-- **Source**: `ai-dev/audits/nop-stream-flink-comparison/2026-07-24-2227-open-audit-nop-stream-flink-comparison.md` (P2)
+- **Source**: `ai-dev/archived/audits/2026-07/nop-stream-flink-comparison/2026-07-24-2227-open-audit-nop-stream-flink-comparison.md` (P2)
 - **Description**: `PartitionPolicy.java:10-18` declares `UNION` and `SINGLETON` but no production code ever sets them.
 - **Recommendation**: Either (a) remove `UNION` and `SINGLETON`, or (b) add `@Deprecated` javadoc noting they are reserved.

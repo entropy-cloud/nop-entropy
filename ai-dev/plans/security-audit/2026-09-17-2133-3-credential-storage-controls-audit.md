@@ -6,7 +6,7 @@
 > Work Item: 3. 凭证存储审计 (`nop-credential`)
 > Source: `ai-dev/backlog/security-audit-roadmap.md` (item 3, stages CRED-01..CRED-04)
 > Related: `ai-dev/plans/security-audit/2026-09-17-0831-1-core-framework-security-controls-audit.md`
-> (dependency gate), `ai-dev/plans/2026-08-17-0447-1-credential-phase2-security-audit.md`
+> (dependency gate), `ai-dev/archived/plans/2026-08/2026-08-17-0447-1-credential-phase2-security-audit.md`
 > (A1-audit precedent), `docs-for-ai/03-modules/nop-credential.md`,
 > `docs-for-ai/04-reference/safe-api-reference.md`
 
@@ -14,7 +14,7 @@
 
 - Before collecting evidence, read `ai-dev/audits/README.md` and
   `docs-for-ai/03-modules/nop-credential.md` completely. Reports use the mission
-  output directory `ai-dev/audits/security-audit/`; each report includes a summary
+  output directory `ai-dev/archived/audits/2026-10/security-audit`; each report includes a summary
   and BOTH CRITICAL/HIGH/MEDIUM/LOW and P0/P1/P2/P3 severity labels
   (P0=CRITICAL … P3=LOW, satisfying the audits-README P-scale rule).
 - Never persist real secret values, keys, tokens, or sensitive payloads in logs
@@ -49,7 +49,7 @@ adversarial review:
   gate (plan-2-strength, satisfied as of 2026-09-18): item 1 is `done`, its
   owner plan `2026-09-17-0831-1-core-framework-security-controls-audit.md` is
   `completed` with independent closure evidence recorded in `## Closure`, and
-  the five durable CORE reports exist under `ai-dev/audits/security-audit/`.
+  the five durable CORE reports exist under `ai-dev/archived/audits/2026-10/security-audit`.
   Item 2's audit is in progress in parallel (AUTH reports landed); item 3
   depends only on item 1 per the roadmap dependency graph.
 - CRED-01 encryption delegation to verify (not rebuild): `AESTextCipher`
@@ -139,7 +139,7 @@ adversarial review:
   constraint as deletion-bypass guard, admin-only query face with all 7
   standard mutations disabled, reference-count delete interception, and
   confirm no code path deletes usage rows outside the adjudicated channels.
-- Produce `ai-dev/audits/security-audit/` reports for CRED-01..CRED-04 with
+- Produce `ai-dev/archived/audits/2026-10/security-audit` reports for CRED-01..CRED-04 with
   severity-classified findings (CRITICAL/HIGH/MEDIUM/LOW), each with source
   anchor, rationale, and remediation suggestion, ready for roadmap item 9
   consolidation.
@@ -171,7 +171,7 @@ adversarial review:
   consumer-side resolution seams (`nop-integration/nop-integration-api`
   `CredentialResolutionSupport`, nop-ai `IAiModelCredentialResolver`) only
   where CRED-04 binding integrity is affected.
-- `ai-dev/audits/security-audit/` report files for CRED-01..CRED-04.
+- `ai-dev/archived/audits/2026-10/security-audit` report files for CRED-01..CRED-04.
 - Audit evidence collection: targeted greps (Java + `_vfs` resources such as
   `credential-defaults.beans.xml`, `app-kms-vault.beans.xml`,
   `nop-credential.action-auth.xml`, xmeta, ORM model), QA static analysis
@@ -203,7 +203,7 @@ Targets: `nop-credential/` (read-only), `_tmp/security-audit/` scratch outputs
 
 - [x] Dependency gate: confirm roadmap item 1 is `done`, its owner plan is
   `completed` with independent closure evidence, and the five durable CORE
-  reports exist under `ai-dev/audits/security-audit/`; record paths and
+  reports exist under `ai-dev/archived/audits/2026-10/security-audit`; record paths and
   results in the daily log before proceeding (plan-2-strength gate).
 - [x] Build the credential control inventory: enumerate classes implementing
   cipher/key-provider/ownership/RBAC/usage/OAuth-engine controls with paths
@@ -257,7 +257,7 @@ Exit Criteria:
 ### Phase 2 - Control-Effectiveness Review And Findings (CRED-01..CRED-04)
 
 Status: completed
-Targets: `ai-dev/audits/security-audit/` reports
+Targets: `ai-dev/archived/audits/2026-10/security-audit` reports
 
 - Item Types: `Proof | Decision | Follow-up`
 
@@ -289,7 +289,7 @@ Targets: `ai-dev/audits/security-audit/` reports
   query face + 7 disabled mutations (D4-06), delete interception via
   `prepareDeleteWithUsageCheck`, and enumerate all usage-row write paths to
   confirm none bypasses the SPI channel.
-- [x] Write one report per deliverable under `ai-dev/audits/security-audit/`
+- [x] Write one report per deliverable under `ai-dev/archived/audits/2026-10/security-audit`
   (naming pattern: `{date}-credential-audit-CRED-0N` where N=1..4), each
   with: scope, method, findings table (ID, severity, source anchor,
   description, remediation suggestion), and explicit "no finding" statements
@@ -302,7 +302,7 @@ Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [x] Four reports exist under `ai-dev/audits/security-audit/` (one per
+- [x] Four reports exist under `ai-dev/archived/audits/2026-10/security-audit` (one per
   CRED-01..CRED-04), each with findings table and repo-resolvable anchors.
 - [x] Every Phase 1 inventory entry appears in exactly one report
   classification; no control path left unclassified.
@@ -348,7 +348,7 @@ Targets: `ai-dev/backlog/security-audit-roadmap.md`, this plan
   activates, then `done` only after closure audit passes; do not touch other
   item statuses.
 - [x] Ensure report files are self-contained (no `_tmp/`-only evidence; copy
-  needed scratch data into `ai-dev/audits/security-audit/` reports) so item 9
+  needed scratch data into `ai-dev/archived/audits/2026-10/security-audit` reports) so item 9
   consolidation can consume them.
 
 Exit Criteria:
@@ -361,7 +361,7 @@ Exit Criteria:
   (`todo` → `planned` on activation, `done` only post-closure-audit) and no
   other item statuses changed.
 - [x] All audit evidence referenced by reports lives in committed
-  `ai-dev/audits/security-audit/` files, not solely in `_tmp/`.
+  `ai-dev/archived/audits/2026-10/security-audit` files, not solely in `_tmp/`.
 - [x] No owner-doc update required (adjudication changes no supported runtime
   behavior); roadmap status block is the only dynamic state touched.
 - [x] `ai-dev/logs/` entry updated.
@@ -395,7 +395,7 @@ Exit Criteria:
 
 - Classification: `watch-only residual`
 - Why Not Blocking Closure: adjudicated by
-  `ai-dev/plans/2026-08-17-0447-1-credential-phase2-security-audit.md` with
+  `ai-dev/archived/plans/2026-08/2026-08-17-0447-1-credential-phase2-security-audit.md` with
   recorded reasons and no re-open triggers armed; this plan records pointers
   only and re-verifies current live behavior where CRED findings overlap.
 - Successor Required: `no`

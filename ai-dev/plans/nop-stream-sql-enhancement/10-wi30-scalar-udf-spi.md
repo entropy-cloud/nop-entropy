@@ -71,7 +71,7 @@ Targets: `ai-dev/backlog/nop-stream-sql-enhancement-roadmap.md`
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit；证据落 ai-dev/audits/nop-stream-sql-enhancement/wi30-closure-audit.md 与本 plan Closure 段
+- [x] 独立子 agent closure audit；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql-enhancement/wi30-closure-audit.md 与本 plan Closure 段
 - [x] audit 通过后 roadmap WI30 状态行 `todo` → `done`（括注单层、内无 `）` 与 `)`）；重跑解析器核对 items 18 milestones 4
 - [x] plan Closure 段写入证据，Plan Status → `completed`，check-plan-checklist --strict 退出码 0，check-doc-links --strict 退出码 0，scan-hollow --severity high 退出码 0
 

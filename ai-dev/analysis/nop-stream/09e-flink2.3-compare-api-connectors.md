@@ -246,7 +246,7 @@ Flink 2.x 处于 **V1→V2 迁移中间态**，这本身是最有信息量的对
 
 - `ai-dev/design/nop-stream/00-vision.md`（定位校准）
 - `ai-dev/design/nop-stream/stream-dsl-design.md`、`graph-model-design.md`、`connector-design.md`
-- `ai-dev/audits/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/03-connectors-security.md`、`08-doc-contract-consistency.md`
+- `ai-dev/archived/audits/2026-09/2026-09/2026-09-30-0530-deep-audit-nop-stream-quality-r4/03-connectors-security.md`、`08-doc-contract-consistency.md`
 - `docs-for-ai/03-modules/nop-stream-connectors.md`、`nop-stream-user-guide.md`
 - 同族对比：`ai-dev/analysis/nop-stream/07-distributed-comparison.md`（执行面）、`03-checkpoint-comparison.md`、`08-gap-analysis.md`
 - Flink 2.3.0（本地 `/Users/abc/sources/flink`，commit `c0f8d1a1e09`）：`flink-datastream-api`（51 文件全 Experimental）、`flink-runtime/.../streaming/api/datastream/DataStream.java`（V1 主 API）、`flink-core/.../api/connector/sink2/`（Sink V2）、`flink-core/.../api/connector/source/`（Source V2）、`flink-connectors/flink-connector-base`、`flink-streaming-java/.../functions/sink/legacy/TwoPhaseCommitSinkFunction.java`、`docs/content/docs/dev/datastream-v2/`

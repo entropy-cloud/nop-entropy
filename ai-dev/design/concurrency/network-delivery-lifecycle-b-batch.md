@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-11
-> Source: `ai-dev/audits/2026-10/2026-10-21-0610-deep-audit-nop-network-integration-concurrency/`（10 原样 + 2 部分覆盖 + 2 已修 fresh-session 取证 @ 2026-11-11）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-0610-deep-audit-nop-network-integration-concurrency`（10 原样 + 2 部分覆盖 + 2 已修 fresh-session 取证 @ 2026-11-11）
 
 ## 〇、工单状态核正（重复立项防护）
 

@@ -3,7 +3,7 @@
 > Status: active
 > Date: 2026-10-10
 > 范围：`nop-persistence/nop-orm-eql`（文法/AST/语义分析/SQL 生成）、`nop-persistence/nop-dao`（方言能力位）、`nop-persistence/nop-orm`（语句种类与监听上报）
-> Related Plan: `ai-dev/plans/2380-eql-upsert-and-returning-grammar.md`
+> Related Plan: `ai-dev/archived/plans/2026-10/2380-eql-upsert-and-returning-grammar.md`
 > 上游裁决：`ai-dev/backlog/eql-cross-db-compat-roadmap.md`（「明确不做的事」将 UPSERT 排除出语法层 + ledger `MERGE`/`UPDATE..FROM` 行的 WI11 终裁「显式移出」，successor = 本设计）
 > 既有 upsert 设计：`2026-10-05-wi11-upsert-design.md`（`nop-dao` 批量 upsert 原语，与本文并存不互斥）
 
@@ -294,7 +294,7 @@ EQL 的 AST 模型由 `nop-persistence/nop-orm-eql/model/ast/io/nop/orm/eql/ast/
 | `ai-dev/backlog/eql-cross-db-compat-roadmap.md:51` | 「明确不做的事」中"不把 UPSERT 做进语法层"被本设计**按 successor 路径**修订；修订记录写回 roadmap ledger 行，不删原文 |
 | `ai-dev/design/eql-cross-db-compat/README.md` | 本文档登记进目录清单 |
 | `docs-for-ai/02-core-guides/eql-and-database-compatibility.md` | 实施落地后同步 upsert 语法、returning 能力矩阵、死标志台账三处 |
-| `ai-dev/plans/29-eql-wi11-dao-upsert-primitive.md` | 既有 DAO 原语执行计划，本设计的 Plan 2380 不重复其范围 |
+| `ai-dev/archived/plans/2026-10/29-eql-wi11-dao-upsert-primitive.md` | 既有 DAO 原语执行计划，本设计的 Plan 2380 不重复其范围 |
 
 ### 落地时的 roadmap 回写义务
 

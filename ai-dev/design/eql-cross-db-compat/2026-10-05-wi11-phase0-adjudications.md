@@ -2,14 +2,14 @@
 
 > Status: active
 > Date: 2026-10-05
-> Plan: `ai-dev/plans/29-eql-wi11-dao-upsert-primitive.md`
+> Plan: `ai-dev/archived/plans/2026-10/29-eql-wi11-dao-upsert-primitive.md`
 > Roadmap: `ai-dev/backlog/eql-cross-db-compat-roadmap.md` WI11 节（Work Item Status 已 `planned`，draft review 已通过）
 > 形态先例：`2026-10-03-wi0-gate-adjudications.md`（书面裁决授权模式）、`2026-10-04-wi10b-phase0-adjudications.md`（Phase 0 裁定文档形态）、plan 25 差异登记第 2 条（裁决人注记形态）
 > 本文档只记最终决策与被拒理由（Minimum Rules #14）；方法级签名以落地源码为唯一事实（Phase 1 契约文档写语义不写签名）。
 
 ## 0. 开工前置核验（硬前置 + 现场状态）
 
-- **WI10b 未回退**：`ai-dev/plans/23-eql-wi10b-in-list-gate-and-dead-flags.md` Plan Status `completed`（Completed: 2026-10-04）；roadmap Work Item Status WI10b 行 = `done`。roadmap WI11 行 = `planned`（draft review 已通过，`todo`→`planned` 流转已落）；WI11 硬前置只有 WI10b，无排队门。
+- **WI10b 未回退**：`ai-dev/archived/plans/2026-10/23-eql-wi10b-in-list-gate-and-dead-flags.md` Plan Status `completed`（Completed: 2026-10-04）；roadmap Work Item Status WI10b 行 = `done`。roadmap WI11 行 = `planned`（draft review 已通过，`todo`→`planned` 流转已落）；WI11 硬前置只有 WI10b，无排队门。
 - **工作树**：仅 2 个与本 WI 无关的 untracked 项（`.zcodeignore` 本地工具配置；`nop-code-web/.../NopCodeShardLedger/` 先前构建生成页面目录）+ 5 个构建副产物噪音已按执行指令还原（`git checkout --`，2026-10-05 实测）。无 `.g4`/`EqlParser` 未提交改动（本 WI 零文法触碰，该债与本 WI 无关）。
 - **基线锚点复核（2026-10-05 实测，符号定位）**：
   - 两枚举：`JdbcCheckpointStorage.UpsertDialect`（四值含 GENERIC）与 `JdbcTwoPhaseCommitSink.UpsertDialect`（三值）与 plan Current Baseline 逐项一致；checkpoint 侧三使用点（`storeCheckPoint`/`storeSavepoint`/`storeEpochManifest`）与 sink 首批缓存点（`resolveKeyedColumns` 内 `upsertDialect`/`upsertSql` volatile 写入）实测命中。
@@ -25,7 +25,7 @@
 | 项 | 内容 |
 |---|---|
 | 门禁 | 「AI Must Ask Before」第 1 条（新增 `nop-dao` public API；roadmap 门控矩阵 WI11 行明文 ask-first。`nop-dao` 非 AGENTS.md 字面 Protected Area，按更严自定门禁处理） |
-| 授权依据 | ① **用户对 roadmap 的执行指令**（WI11 在 roadmap 执行队列中，本次执行指令明确要求执行 plan 29 = WI11）；② **roadmap WI11 节证据链**（`ai-dev/audits/check/nop-dao.md` 的删除注记明文"未来实现 MySQL upsert 时应连同集成测试重新引入"，即 roadmap 自身已表达重引入意图；G-1..G-4 均不涉及 upsert 原语，无未覆盖的 Gate） |
+| 授权依据 | ① **用户对 roadmap 的执行指令**（WI11 在 roadmap 执行队列中，本次执行指令明确要求执行 plan 29 = WI11）；② **roadmap WI11 节证据链**（`ai-dev/archived/audits/2026-08/check/nop-dao.md` 的删除注记明文"未来实现 MySQL upsert 时应连同集成测试重新引入"，即 roadmap 自身已表达重引入意图；G-1..G-4 均不涉及 upsert 原语，无未覆盖的 Gate） |
 | 形态 | **平台负责人经执行指令授权、AI 基于证据链代拟结论、人可推翻**（照 plan 25 差异登记第 2 条 + WI0 gate 裁决文档 G-4 门先例） |
 | 推翻方式 | revert 原语+测试捆绑提交（独立提交可回滚）+ revert 迁移提交（stream 恢复私有实现，删除是纯 revert、无数据迁移面），并在本设计目录追加修订裁决 |
 | Required Evidence | owner doc（Phase 4，含 `IUpsertHandler` 2026-08-22 删除 → 重引入迁移说明）+ 回归测试（Phase 2/3：原语单测 + H2 三类真库集成测试） |

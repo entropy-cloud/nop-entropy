@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-09
-> Source: plan 2550（`ai-dev/plans/2550-cra-phase8.56-r4-16-service-ws-gateway-a.md`）Phase 1；批次定义 = batch-proposal.md §二 :131 R4-16 行；成员发现 = `ai-dev/audits/2026-10/2026-10-17-2353-deep-audit-nop-service-framework-hotpath-concurrency/`
+> Source: plan 2550（`ai-dev/archived/plans/2026-11/2550-cra-phase8.56-r4-16-service-ws-gateway-a.md`）Phase 1；批次定义 = batch-proposal.md §二 :131 R4-16 行；成员发现 = `ai-dev/archived/audits/2026-10/2026-10/2026-10-17-2353-deep-audit-nop-service-framework-hotpath-concurrency`
 > PA：nop-service-framework 批次表判「无」；**例外**：C3-010 的前置原语 CL-025（`IHttpServerContext` 断连观测）落在 `nop-http-api` = 跨模块公共 API = **plan-first**（本设计 + 回归面为其授权载体）。其余站点非 PA。
 > 前置：8.5（R1-04）/8.14（R2-05 SSO 异步化+准入池）/8.15（R2-06 BoundedWindowBuffer）均 done。
 >

@@ -2,7 +2,7 @@
 
 > Status: active
 > Last Reviewed: 2026-11-11
-> Source: `ai-dev/audits/2026-10/2026-10-21-0240-deep-audit-nop-cluster-concurrency/`（8 原样 + MA-09 部分覆盖 fresh-session 取证 @ 2026-11-11）；owner 裁决前置两项在本节落成（§五-3/§五-4 候选答案裁定，见裁定 C/F）
+> Source: `ai-dev/archived/audits/2026-10/2026-10/2026-10-21-0240-deep-audit-nop-cluster-concurrency`（8 原样 + MA-09 部分覆盖 fresh-session 取证 @ 2026-11-11）；owner 裁决前置两项在本节落成（§五-3/§五-4 候选答案裁定，见裁定 C/F）
 
 ## 〇、owner 裁决前置（batch-proposal L317 前置门——本节即裁决记录）
 

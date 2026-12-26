@@ -2,12 +2,12 @@
 
 > Plan Status: active
 > Last Reviewed: 2026-08-22
-> Source: `ai-dev/audits/check/SUMMARY.md`（修复进展两节）、fix-ai-check 分支 2026-08-21/22 修复批次
+> Source: `ai-dev/archived/audits/2026-08/check/SUMMARY.md`（修复进展两节）、fix-ai-check 分支 2026-08-21/22 修复批次
 > Related: 无前置 plan（P0 批次为直接执行，本 plan 承接其未覆盖的 P1/P2/P3）
 
 ## Purpose
 
-把 `ai-dev/audits/check/` 54 份单元报告中**剩余未处置的 P1/P2/P3 条目**全部收口：每条获得明确的终态裁定并在原报告中标注，修复项附带回归测试，非修复项写清理由，使后续任何复查不再产生状态歧义。
+把 `ai-dev/archived/audits/2026-08/check` 54 份单元报告中**剩余未处置的 P1/P2/P3 条目**全部收口：每条获得明确的终态裁定并在原报告中标注，修复项附带回归测试，非修复项写清理由，使后续任何复查不再产生状态歧义。
 
 ## Current Baseline
 
@@ -53,7 +53,7 @@
 ### Phase 1 - 持久层（nop-dao / db-migration / nop-orm / orm-periph / nop-orm-eql）
 
 Status: completed
-Targets: `ai-dev/audits/check/nop-dao.md`、`db-migration.md`、`nop-orm.md`、`orm-periph.md`、`nop-orm-eql.md`；对应 `nop-persistence/*` 模块代码与测试
+Targets: `ai-dev/archived/audits/2026-08/check/nop-dao.md`、`db-migration.md`、`nop-orm.md`、`orm-periph.md`、`nop-orm-eql.md`；对应 `nop-persistence/*` 模块代码与测试
 
 - Item Types: `Fix | Decision | Proof`
 

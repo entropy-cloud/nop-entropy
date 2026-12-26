@@ -93,7 +93,7 @@ Exit Criteria:
 ### Phase 2 - Control-Effectiveness Review (FILE-01/02, DATA-01, META-01)
 
 Status: completed
-Targets: `ai-dev/audits/security-audit/` reports
+Targets: `ai-dev/archived/audits/2026-10/security-audit` reports
 
 - Item Types: `Proof | Decision | Follow-up`
 

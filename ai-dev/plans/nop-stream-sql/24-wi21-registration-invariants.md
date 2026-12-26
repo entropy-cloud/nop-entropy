@@ -118,7 +118,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（fresh session）：七项逐一核验 + Anti-Hollow + 全量实跑——**PASS**（0 Blocker / 0 Major / 4 Minor）；证据落 ai-dev/audits/nop-stream-sql/wi21-closure-audit.md
+- [x] 独立子 agent closure audit（fresh session）：七项逐一核验 + Anti-Hollow + 全量实跑——**PASS**（0 Blocker / 0 Major / 4 Minor）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi21-closure-audit.md
 - [x] audit 通过后 roadmap WI21 `todo` → `done`（括注单层一对）；M3 → done；解析器复核断言成立：items=31、milestones=7、done=24、WI21=done、M3=done、WI17/WI18/WI19/WI20/WI22/WI23/WI24 仍 todo
 - [x] Plan Status → `completed`；check-plan-checklist --strict 0；check-doc-links --strict 0
 - [x] 00-vision §六 #1 授权条款回写执行注记（含 schemas 延伸授权补记）
@@ -150,7 +150,7 @@ Completed: 2026-10-03
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session，与实现者非同一 session）
-- Evidence: ai-dev/audits/nop-stream-sql/wi21-closure-audit.md——七项逐条 PASS（红→绿探针独立复现、门 A 红态 nothing-was-thrown 实证、五模块全量 1668/160/381/136/1232 计数勾稽、门禁全 0）；4 Minor 已随收口修复（MIN-1 死防御移位、MIN-2 三子声明改写、MIN-3 勾选收敛、MIN-4 清理）
+- Evidence: ai-dev/archived/audits/2026-10/nop-stream-sql/wi21-closure-audit.md——七项逐条 PASS（红→绿探针独立复现、门 A 红态 nothing-was-thrown 实证、五模块全量 1668/160/381/136/1232 计数勾稽、门禁全 0）；4 Minor 已随收口修复（MIN-1 死防御移位、MIN-2 三子声明改写、MIN-3 勾选收敛、MIN-4 清理）
 - 授权核验：00-vision §六 #1 schemas 延伸授权补记落档
 
 Follow-up:

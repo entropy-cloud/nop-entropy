@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-14
-> Source: `ai-dev/audits/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` — Dim09-01 [P1], Dim14-02 [P1]
+> Source: `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` — Dim09-01 [P1], Dim14-02 [P1]
 > Related: `AGENTS.md`（两层错误策略）；design `ai-dev/design/nop-datav/schedule-report-design.md`（§3 runInNewSession 意图）
 
 ## Purpose

@@ -58,7 +58,7 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`（domain evidence rows，manifest 域 b/c/f/g 范围内的 XDSL/flow-model source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`（domain evidence rows，manifest 域 b/c/f/g 范围内的 XDSL/flow-model source anchor + test lane）。**文件名必须是 `*.evidence.md` 且为 audit dir 直系子文件。**
 - 支持/拒绝 XDSL 节点矩阵文本（写入证据文件头部，仅矩阵/判据不改 frozen 字段/词表）。
 
 ### Out Of Scope
@@ -74,7 +74,7 @@
 ### Phase 1 - Supported XDSL Transform Node Inventory & Source-to-Sink Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`
 
 - Item Types: `Proof`
 
@@ -94,7 +94,7 @@ Exit Criteria:
 ### Phase 2 - XDSL → Java/Graph Trace & Topology/Stable-Identity Equivalence Evidence
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`
 
 - Item Types: `Proof`
 
@@ -113,7 +113,7 @@ Exit Criteria:
 ### Phase 3 - Unsupported XDSL Node Fail-Fast Coverage Matrix
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`
 
 - Item Types: `Decision | Proof`
 
@@ -133,7 +133,7 @@ Exit Criteria:
 ### Phase 4 - Production-Wiring Gap, Demo Dangling Transforms & Checkpoint Config Unused Fields Disposition
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-7-xdsl-streammodel-entry.evidence.md`
 
 - Item Types: `Decision | Proof`
 

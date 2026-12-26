@@ -76,7 +76,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：判定 PASS——判别机制推演成立、自建序列与先例逐行一致、DSL checkpoint 声明载荷开关核实（gate 三段 live 代码）、§三 #8 合规（pom 零 dao diff）、门禁全过；4 项 Minor 非阻塞（M-1 计数已更正、M-2 恒真探针已删、M-3/M-4 记账）；证据落 ai-dev/audits/nop-stream-sql/wi14-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：判定 PASS——判别机制推演成立、自建序列与先例逐行一致、DSL checkpoint 声明载荷开关核实（gate 三段 live 代码）、§三 #8 合规（pom 零 dao diff）、门禁全过；4 项 Minor 非阻塞（M-1 计数已更正、M-2 恒真探针已删、M-3/M-4 记账）；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi14-closure-audit.md
 - [x] audit 通过后 roadmap WI14 `todo` → `done`（括注单层无嵌套）；`parseRoadmapMarkdown` 复核 31 工作项 + 7 里程碑、18 done、无静默丢弃
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 
@@ -114,7 +114,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi14-closure-audit.md（判定 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi14-closure-audit.md（判定 PASS）
 - Evidence:
   - 判别机制推演成立（restore 失效/直接重载/未换代三种反事实各有断言失败路径）
   - custom 自建序列与 ProcessOperator.open() 先例逐行一致（含行号吻合）

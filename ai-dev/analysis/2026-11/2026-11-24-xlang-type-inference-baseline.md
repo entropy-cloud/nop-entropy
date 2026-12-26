@@ -3,7 +3,7 @@
 > Status: open
 > Date: 2026-11-24
 > Commit: `ae218f9362d336d05dabf9759e5dc6b18b268544`
-> Plan: `ai-dev/plans/2590-xlang-type-inference-t1-baseline-scan.md`
+> Plan: `ai-dev/archived/plans/2026-11/2590-xlang-type-inference-t1-baseline-scan.md`
 > Roadmap: `ai-dev/backlog/xlang-type-inference-default-on-roadmap.md`（T1 交付物）
 > 复跑命令：`bash ai-dev/tools/type-inference-baseline/run-scan.sh <name>`
 

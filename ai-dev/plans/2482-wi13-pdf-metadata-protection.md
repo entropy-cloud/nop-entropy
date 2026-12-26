@@ -3,7 +3,7 @@
 > Plan Status: active
 > Last Reviewed: 2026-10-19
 > Source: `ai-dev/backlog/nop-pdf-report-export-roadmap.md`（WI13，deps WI12）
-> Related: `ai-dev/plans/2481-wi12-pdf-assembly-api.md`
+> Related: `ai-dev/archived/plans/2026-10/2481-wi12-pdf-assembly-api.md`
 > Review: R1 对抗性审查完成（无 Blocker；5 Major + 5 Minor 全部吸收）；见修订记录
 > 前置条件：WI12 代码已提交且 plan 2481 完成收口（同 PdfDoc.java 文件面，R1-Major-5）
 

@@ -70,7 +70,7 @@ Targets: plan 与 roadmap
 
 - Item Types: `Proof`
 
-- [x] 独立子 agent closure audit（不同 task_id）：判定 PASS——19 处锚点实测一致（超 6 处下限）、结构纪律合规、路由完整性可指、四份义务文档齐备性成立、引用义务按「产出可被引用的设计」语义达成；证据落 ai-dev/audits/nop-stream-sql/wi15-closure-audit.md
+- [x] 独立子 agent closure audit（不同 task_id）：判定 PASS——19 处锚点实测一致（超 6 处下限）、结构纪律合规、路由完整性可指、四份义务文档齐备性成立、引用义务按「产出可被引用的设计」语义达成；证据落 ai-dev/archived/audits/2026-10/nop-stream-sql/wi15-closure-audit.md
 - [x] audit 通过后 roadmap WI15 `todo` → `done`（括注单层无嵌套）；`parseRoadmapMarkdown` 复核 31 工作项 + 7 里程碑、17 done、无静默丢弃
 - [x] Plan Status → `completed`；check-plan-checklist --strict 退出码 0；check-doc-links --strict 退出码 0
 
@@ -100,7 +100,7 @@ Completed: 2026-10-02
 Closure Audit Evidence:
 
 - Reviewer / Agent: 独立子 agent（fresh session）
-- Audit Session: 证据落档 ai-dev/audits/nop-stream-sql/wi15-closure-audit.md（判定 PASS）
+- Audit Session: 证据落档 ai-dev/archived/audits/2026-10/nop-stream-sql/wi15-closure-audit.md（判定 PASS）
 - Evidence:
   - 19 处锚点 live 一致（UnionTransformation/八项校验/三注册表/SPI 全序/双 _module 布局/九类型名）
   - 结构纪律合规（无 Proposed/演进叙事/类签名展开）

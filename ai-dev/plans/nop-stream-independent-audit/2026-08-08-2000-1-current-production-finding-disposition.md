@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-08
-> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 18); `ai-dev/audits/nop-stream-independent-audit/finding-corpus.md` (Shard 18, frozen); `ai-dev/audits/nop-stream-independent-audit/evidence-schema.md` (frozen); live repo HEAD
+> Source: `ai-dev/backlog/nop-stream-independent-audit-roadmap.md` (Stage 18); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/finding-corpus.md` (Shard 18, frozen); `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/evidence-schema.md` (frozen); live repo HEAD
 > Mission: nop-stream-independent-audit
 > Work Item: 18. Current production finding disposition
 > Related: Execution order `{1}` of 3 in this batch. Unblocks Stages 19–22 (all depend on 18). Depends on Stages 1–4：Stage 4 = `done`（corpus/schema frozen）；Stages 2/3 = `done`（roadmap）。Stage 1 roadmap item 仍标 `planned`，但其 plan 文件 `2026-08-04-2300-1-coordinator-runtime-concurrency-recovery-hardening.md` 已 `completed`（含 closure-audit evidence）；本计划将逐条 live 复验确认其 owned finding 是否真已修复（plan-completed ≠ finding-fixed），不假定 roadmap 状态。3 份 remediation plan `2026-08-04-2300-{1,2,3}` 均 `completed`。Consumes revalidation evidence already produced by Stages 6–17 (all `done`).
@@ -47,9 +47,9 @@
 
 ### In Scope
 
-- `ai-dev/audits/nop-stream-independent-audit/stage-18-current-production-disposition.md`（42 条 `@@DISPOSITION` 块 + header 统计）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-18-current-production-disposition.md`（42 条 `@@DISPOSITION` 块 + header 统计）。
 - `ai-dev/tools/check-nop-stream-audit-manifest.mjs` 新增 `disposition` 子命令（含 `--shard`/`--strict`/`all` 接线 + 阳性对照）。
-- `ai-dev/audits/nop-stream-independent-audit/evidence-schema.md` 追加 "Stage 18 Supplement" 段落（`@@DISPOSITION` 格式 + 5-value 词表 + 字段依赖规则 + 两套词表关系说明）。
+- `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/evidence-schema.md` 追加 "Stage 18 Supplement" 段落（`@@DISPOSITION` 格式 + 5-value 词表 + 字段依赖规则 + 两套词表关系说明）。
 - disposition 汇总统计写入 `stage-18-*.md` 文件 header（**不回写** frozen 的 `finding-corpus.md`，避免破坏其 frozen 语义；如需 corpus 侧汇总，由 Stage 23 文档收口时统一处理）。
 
 ### Out Of Scope
@@ -73,7 +73,7 @@ Targets: `ai-dev/tools/check-nop-stream-audit-manifest.mjs`（新增 `dispositio
   - **带 `--strict`（completeness 模式）**：在 partial 模式基础上，额外要求 `--shard N` 内**每个** finding ID 恰好有一条 `@@DISPOSITION`（completeness + no-dup）。用于 Phase 3 / Closure Gates。
   - **无 `--shard`（如 `all` 模式调用）**：只校验已有行合法性（同 partial），不跨 shard 强制 completeness。
   - 校验规则：(a) `disposition` 值在 `revalidated | stale | active/successor owner | residual-risk | blocked` 内；(b) 字段依赖 — `active/successor owner`→`owner_plan` 非空且为仓库内存在的 plan 路径 **或** `roadmap-stage-<N>` sentinel（指向一个非 `done` 的 roadmap stage 作为 successor owner；validator 读取 `nop-stream-independent-audit-roadmap.md` Work Items 验证该 stage 非 `done`）；`residual-risk`→`residual_rationale` 非空；`blocked`→`blocked_lane` 非空且为已注册 lane；`revalidated`→`revalidation_evidence` 非空；`stale`→`stale_rationale` 非空；(c) `finding_id`/`severity`/`source_anchor` 与冻结 corpus 一致。
-- [x] 定义 disposition 文件发现机制：validator 扫描 `ai-dev/audits/nop-stream-independent-audit/stage-*-disposition.md`（与 evidence checker 扫描 `*.evidence.md` 同模式）。
+- [x] 定义 disposition 文件发现机制：validator 扫描 `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-*-disposition.md`（与 evidence checker 扫描 `*.evidence.md` 同模式）。
 - [x] 修改 `all` 子命令，使其包含 `disposition` checker（现有 `all` 仅跑 manifest+corpus+evidence+qualification 4 个 checker；`all` 模式下 disposition checker 以无 `--shard` 的 partial 模式运行，不跨 shard 强制 completeness）。
 - [x] 阳性对照：`self-test` 扩展覆盖 `disposition` 子命令（已知坏输入：缺 finding、词表外值、`active/successor owner` 缺 owner_plan、`residual-risk` 缺 rationale、重复 ID、owner_plan 路径不存在、`roadmap-stage-N` 指向已 done 的 stage、`--strict` 模式下 shard N 缺 finding — 均须非零退出码失败）。
 
@@ -92,7 +92,7 @@ Exit Criteria:
 ### Phase 2 - P0/P1/AR finding 裁决（19 条）
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-18-current-production-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-18-current-production-disposition.md`
 
 - Item Types: `Proof`
 
@@ -113,7 +113,7 @@ Exit Criteria:
 ### Phase 3 - P2 finding 裁决（23 条）与全 shard 收口
 
 Status: completed
-Targets: `ai-dev/audits/nop-stream-independent-audit/stage-18-current-production-disposition.md`
+Targets: `ai-dev/archived/audits/2026-09/nop-stream-independent-audit/stage-18-current-production-disposition.md`
 
 - Item Types: `Proof`
 

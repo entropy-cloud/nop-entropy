@@ -1,7 +1,7 @@
 # Cycle 3 / I6 输入统计（I5 全量验证结果，唯一落点）
 
 > Status: active（I6 收口输入，2026-08-13 I5 实测）
-> Source: plan `ai-dev/plans/2026-08-13-1040-1-nop-stream-invariants-cycle3-I5-full-verification.md` Phase 1 实测；surefire 报告 + mjs 工具输出
+> Source: plan `ai-dev/archived/plans/2026-08/2026-08-13-1040-1-nop-stream-invariants-cycle3-I5-full-verification.md` Phase 1 实测；surefire 报告 + mjs 工具输出
 > Note: 本文件是 I6 收口统计的**唯一落点**；`gate-inventory.json` 仅作门禁过程记录，不承担统计；`cycle3-I1-input.md` 为 Cycle 3 起点统计（I1 落档），不回写。
 
 ## 门禁总数（JUnit 门禁 11 个测试类，112 tests，0 failures）

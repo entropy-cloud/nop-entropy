@@ -2,7 +2,7 @@
 
 > Plan Status: completed
 > Last Reviewed: 2026-08-14
-> Source: `ai-dev/audits/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` — Dim14-01 [P1], Dim07-01 [P1], Dim16-01 [P1]
+> Source: `ai-dev/archived/audits/2026-08/nop-datav/2026-08-10-1516-multi-audit-nop-datav.md` — Dim14-01 [P1], Dim07-01 [P1], Dim16-01 [P1]
 > Related: design `ai-dev/design/nop-datav/permission-sharing-design.md`（§310 状态机 / §318 cancel 轮询 / §322-326 重启恢复）
 
 ## Purpose
