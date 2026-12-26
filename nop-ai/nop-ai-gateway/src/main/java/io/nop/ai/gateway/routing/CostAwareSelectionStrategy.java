@@ -5,6 +5,7 @@ import io.nop.ai.core.model.ModelClassCandidate;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.ai.core.NopAiCoreErrors;
 import io.nop.ai.core.NopAiCoreException;
+import io.nop.ai.gateway.cost.ICostMetrics;
 
 import java.util.List;
 import java.util.Set;
@@ -23,6 +24,11 @@ import java.util.Set;
  * per-attempt selectCoveredCandidate/resolveCredential 已承载授权，本策略只做
  * 「健康过滤 + 预算过滤 + 成本排序」，attempted 跳过沿用接口既有契约。</p>
  *
+ * <p><b>预算过滤口径（R4）</b>：经 cost 视图 {@code walletRemainingCredit}（装饰器装配点
+ * 由 QuotaWalletManager 双周期取紧填充）——{@code est > remaining(null=不限) → 剔除}；
+ * 与 {@code QuotaWalletManager.checkCredit/isCovered} 同源口径（remaining = limit-used，
+ * 数学等价 used+est>limit），判定注释互指防漂移。视图 null = 无钱包 → 恒覆盖直通。</p>
+ *
  * <p><b>健康优先锚点</b>：成本比较只在剔除后的 pool 上进行——健康永不次位于成本。</p>
  *
  * <p><b>cost 视图退化（R3）</b>：视图 null / costCreditEstimate null → costOf=0
@@ -34,35 +40,19 @@ import java.util.Set;
  */
 public class CostAwareSelectionStrategy implements ISelectionStrategy {
 
-    /**
-     * 预算覆盖判定（R4：与 QuotaWalletManager.checkCredit 同源口径；null = 无钱包视图
-     * → 恒覆盖直通）。
-     */
-    public interface BudgetCoverage {
-        boolean isCovered(String userId, Long estimatedCost);
+    private ICostMetrics costMetrics;
+
+    /** metrics optional 注入（beans ioc:optional ref；null = skipped-budget 不打）。 */
+    public void setCostMetrics(ICostMetrics costMetrics) {
+        this.costMetrics = costMetrics;
     }
 
-    private final String userId;
-    private final BudgetCoverage budgetCoverage;
-    private final SkippedBudgetListener skippedBudgetListener;
-
-    /**
-     * 预算剔除通知（plan 2686 Phase 2：{@code selection.skipped-budget} 指标挂点；
-     * null = 不打点——观测面独立控制面，异常由实现方 WARN 不外泄）。
-     */
-    public interface SkippedBudgetListener {
-        void onSkippedBudget(String provider, String model);
+    public CostAwareSelectionStrategy() {
+        this(null);
     }
 
-    public CostAwareSelectionStrategy(String userId, BudgetCoverage budgetCoverage) {
-        this(userId, budgetCoverage, null);
-    }
-
-    public CostAwareSelectionStrategy(String userId, BudgetCoverage budgetCoverage,
-                                      SkippedBudgetListener skippedBudgetListener) {
-        this.userId = userId;
-        this.budgetCoverage = budgetCoverage;
-        this.skippedBudgetListener = skippedBudgetListener;
+    public CostAwareSelectionStrategy(ICostMetrics costMetrics) {
+        this.costMetrics = costMetrics;
     }
 
     @Override
@@ -93,10 +83,21 @@ public class CostAwareSelectionStrategy implements ISelectionStrategy {
             if (!health.allowCall(candidate)) {
                 continue;
             }
-            // 预算过滤（R4）：双周期任一超限 → 剔除（skipped-budget 打点）。
-            Long est = costEstimateOf(health, candidate);
-            if (budgetCoverage != null && !budgetCoverage.isCovered(userId, est)) {
-                notifySkippedBudget(candidate);
+            IModelClassHealth.CostHealthView view = health.costViewOf(candidate);
+            Long est = view == null ? null : view.getCostCreditEstimate();
+            Long remaining = view == null ? null : view.getWalletRemainingCredit();
+            // 预算过滤（R4）：est > remaining（null=不限）→ 剔除 + skipped-budget 打点；
+            // 与 QuotaWalletManager.checkCredit/isCovered 同源口径（remaining=limit-used）。
+            if (remaining != null && est != null && est > remaining) {
+                if (costMetrics != null) {
+                    try {
+                        costMetrics.onSkippedBudget(candidate.getProvider(), candidate.getModel());
+                    } catch (Throwable t) {
+                        // 打点异常不外泄（观测面独立控制面纪律；WARN 形态照拦截器先例）
+                        org.slf4j.LoggerFactory.getLogger(CostAwareSelectionStrategy.class)
+                                .warn("nop.ai.gateway.cost skipped-budget metric recording failed, ignored", t);
+                    }
+                }
                 continue;
             }
             long costOf = est == null ? 0L : est; // 视图 null → costOf=0（退化声明序）
@@ -107,23 +108,5 @@ public class CostAwareSelectionStrategy implements ISelectionStrategy {
             }
         }
         return best; // pool 空 → null（调用方 fail-loud ERR_AI_MODEL_CLASS_SATURATED）
-    }
-
-    private static Long costEstimateOf(IModelClassHealth health, ModelClassCandidate candidate) {
-        IModelClassHealth.CostHealthView view = health.costViewOf(candidate);
-        return view == null ? null : view.getCostCreditEstimate();
-    }
-
-    private void notifySkippedBudget(ModelClassCandidate candidate) {
-        if (skippedBudgetListener == null) {
-            return;
-        }
-        try {
-            skippedBudgetListener.onSkippedBudget(candidate.getProvider(), candidate.getModel());
-        } catch (Throwable t) {
-            // 打点异常不外泄（观测面纪律；WARN 由实现方承载——此处兜底防选择路径被观测面打断）
-            org.slf4j.LoggerFactory.getLogger(CostAwareSelectionStrategy.class)
-                    .warn("nop.ai.gateway.cost skipped-budget metric recording failed, ignored", t);
-        }
     }
 }

@@ -18,4 +18,11 @@ public interface ICostMetrics {
      * 打点，单点覆盖双闸——review F8）。enabled=false 不打。
      */
     void onRejected(String user, String reason);
+
+    /**
+     * 预算剔除候选计数（plan 2686 C5 Phase 2，设计 D9：
+     * {@code nop.ai.gateway.cost.selection.skipped-budget}，tags provider/model；
+     * reason 维度不加——D9 表）。enabled=false 不打。
+     */
+    void onSkippedBudget(String provider, String model);
 }

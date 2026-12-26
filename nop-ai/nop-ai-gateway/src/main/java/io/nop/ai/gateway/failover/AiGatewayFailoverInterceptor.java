@@ -717,7 +717,15 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         ChatOptionsBuilder options = new ChatOptionsBuilder();
         options.provider = resolvePrimaryProvider();
         options.model = model;
-        ModelClassRouter router = ModelClassRouter.forRequest(null, options.build(), strategy, breaker, registry);
+        // plan 2686 C5（R3 装配三要素①）：cost-aware 健康视图装饰器构造点（生产点 1/2）——
+        // userId 来源 userIdOf(svcCtx)；wallet ioc:optional 注入；estIn = D5.1 输入折算
+        // （入口 messages 序列化字符数 / chars-per-token）。enabled=false 或 wallet 未装配
+        // → 装饰器视图恒 null（退化声明序，R6）。装饰器转发 healthOf+allowCall 两方法
+        // （review r2 Major-1：allowCall 承载 OPEN→HALF_OPEN 迁移，不可只覆写 healthOf）。
+        io.nop.ai.gateway.routing.IModelClassHealth health =
+                costAwareHealthView(userIdOf(svcCtx), messagesOf(svcCtx));
+        ModelClassRouter router = ModelClassRouter.forRequest(null, options.build(), strategy,
+                breaker, registry, health);
         // 403 抛出层裁定（评审 Blocker）：绑定/entitlement 预检在 attempt 循环之前的
         // non-switchable 快路径执行（构造 router 后、首次 selection 前的公共位置）；异常为
         // NopException + 建议 httpStatus 403，直出 WI3 error mapper 出口，不经
@@ -794,6 +802,20 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             }
             throw e;
         }
+    }
+
+    /**
+     * cost-aware 健康视图装配（plan 2686 C5 R3）：wallet 未装配 / enabled=false → null
+     * （router 内部缺省 CandidateHealthProvider，逐位不变）。
+     */
+    io.nop.ai.gateway.routing.IModelClassHealth costAwareHealthView(String userId, Object messages) {
+        if (quotaWalletManager == null || !io.nop.ai.gateway.cost.CostMetricsImpl.costEnabled()) {
+            return null;
+        }
+        long estIn = io.nop.ai.gateway.cost.CostCalculator.estimateInputTokens(messages);
+        return new io.nop.ai.gateway.routing.CostAwareHealthView(
+                new io.nop.ai.gateway.routing.CandidateHealthProvider(breaker, registry),
+                userId, quotaWalletManager, estIn);
     }
 
     /**

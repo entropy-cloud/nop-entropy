@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- plan 2686 C5 IoC wiring test: mirrors the production nopAiCostAwareSelectionStrategy
+     bean definition from ai-gateway-defaults.beans.xml (same class, same ioc:type,
+     same optional costMetrics ref omitted in the isolated container) — verifies the
+     strategy bean resolves as ISelectionStrategy and is really consumed by the
+     ModelClassRouter walk (rule #23, Anti-Hollow). -->
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns:ioc="ioc">
+
+    <bean id="nopAiCostAwareSelectionStrategy"
+          class="io.nop.ai.gateway.routing.CostAwareSelectionStrategy"
+          ioc:type="io.nop.ai.gateway.routing.ISelectionStrategy"/>
+</beans>

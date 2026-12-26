@@ -26,6 +26,7 @@ public class CostMetricsImpl implements ICostMetrics {
 
     public static final String NAME_REQUEST_CREDIT = "nop.ai.gateway.cost.request.credit";
     public static final String NAME_REJECTED_TOTAL = "nop.ai.gateway.cost.rejected.total";
+    public static final String NAME_SKIPPED_BUDGET = "nop.ai.gateway.cost.selection.skipped-budget";
 
     private final MeterRegistry registry;
 
@@ -65,6 +66,15 @@ public class CostMetricsImpl implements ICostMetrics {
         }
         record(() -> registry.counter(NAME_REJECTED_TOTAL,
                 "user", nvl(user), "reason", nvl(reason)).increment());
+    }
+
+    @Override
+    public void onSkippedBudget(String provider, String model) {
+        if (!costEnabled()) {
+            return; // enabled=false 不打（既有守卫同构）
+        }
+        record(() -> registry.counter(NAME_SKIPPED_BUDGET,
+                "provider", nvl(provider), "model", nvl(model)).increment());
     }
 
     private static String nvl(String value) {

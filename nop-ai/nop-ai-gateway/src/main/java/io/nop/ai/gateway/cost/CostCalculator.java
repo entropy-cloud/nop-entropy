@@ -146,6 +146,29 @@ public final class CostCalculator {
         return slot.getBegin() + "-" + slot.getEnd() + "×" + mult;
     }
 
+    // ===== plan 2686 C5：per-candidate 单请求 cost 视图估价（CostAwareHealthView 装配）=====
+
+    /**
+     * 单候选单次请求 credit 估价（cost 视图 costCreditEstimate 填充，plan 2686 C5）：
+     * {@code (estIn×inputPrice + estOut×outputPrice)/1000 × 当前 slot 倍率 × scale}
+     * （slot 时点 = 当前时刻 + 配置时区，与记账/预估同口径）。
+     *
+     * @return credit；无价格表 → null（无成本透明）
+     */
+    public static Long candidateRequestCredit(String provider, String model,
+                                              long estInTokens, long estOutTokens) {
+        PricingConfigHelper.ResolvedPricing pricing = PricingConfigHelper
+                .resolvePricing(provider, model);
+        if (pricing == null) {
+            return null;
+        }
+        double multiplier = PricingConfigHelper.resolveSlotMultiplier(
+                pricing.getSlots(), LocalDateTime.now(costTimeZone()));
+        return Math.round((estInTokens * pricing.getInputPrice()
+                + estOutTokens * pricing.getOutputPrice())
+                / TOKENS_PER_UNIT * multiplier * costScale());
+    }
+
     // ===== plan 2685 C4 Phase 1：D5.1 预估成本粗判（钱包闸输入，单点函数）=====
 
     /**
@@ -192,7 +215,7 @@ public final class CostCalculator {
         return max;
     }
 
-    static long estimateInputTokens(Object messages) {
+    public static long estimateInputTokens(Object messages) {
         if (messages == null) {
             return 0L;
         }
@@ -208,6 +231,27 @@ public final class CostCalculator {
         }
         long len = json == null ? 0L : json.length();
         return (len + charsPerToken - 1) / charsPerToken; // ceil
+    }
+
+    /**
+     * quotaUnit 键读取点（plan 2686 C5 R2 裁定）：缺省/非法 → token（非法 WARN 回退）；
+     * 合法 credit → WARN（credit 窗口执行属 C7，当前仍按 token 闸——不静默死配置）。
+     * 读取点 + 语义注释 + 单测钉子，无执行分支（R2：不引入空壳）。
+     */
+    public static String quotaUnit() {
+        String v = AppConfig.getConfigProvider()
+                .getConfigValue(CostConfigs.CFG_AI_GATEWAY_COST_QUOTA_UNIT.getName(),
+                        CostConfigs.CFG_AI_GATEWAY_COST_QUOTA_UNIT.getDefaultValue());
+        if (StringHelper.isEmpty(v) || "token".equals(v)) {
+            return "token";
+        }
+        if ("credit".equals(v)) {
+            LOG.warn("nop.ai.gateway.cost.quota-unit=credit:credit-quota-window-not-in-c5,"
+                    + "fallthrough=token-gate (C7)");
+            return "credit";
+        }
+        LOG.warn("nop.ai.gateway.cost-invalid-quota-unit:v={},fallback=token", v);
+        return "token";
     }
 
     private static int charsPerToken() {

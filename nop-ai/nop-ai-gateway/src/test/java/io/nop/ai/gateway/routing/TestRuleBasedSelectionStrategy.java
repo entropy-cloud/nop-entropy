@@ -263,7 +263,7 @@ public class TestRuleBasedSelectionStrategy extends JunitBaseTestCase {
         options.setModel("deepseek-v4");
         options.setProvider("test-accounts");
         ModelClassRouter router = ModelClassRouter.forRequest(new ChatRequest(), options,
-                strategy("rule-selection/preferred"), breaker, registry);
+                strategy("rule-selection/preferred"), breaker, registry, null);
 
         ModelClassCandidate selected = router.selectNext();
         assertNotNull(selected);
@@ -282,7 +282,7 @@ public class TestRuleBasedSelectionStrategy extends JunitBaseTestCase {
         options.setModel("deepseek-v4");
         options.setProvider("test-accounts");
         ModelClassRouter router = ModelClassRouter.forRequest(new ChatRequest(), options,
-                strategy("rule-selection/preferred"), breaker, registry);
+                strategy("rule-selection/preferred"), breaker, registry, null);
 
         assertTrue(router.hasRoutingGroup());
         assertEquals("tier-v4", router.getModelClassId());

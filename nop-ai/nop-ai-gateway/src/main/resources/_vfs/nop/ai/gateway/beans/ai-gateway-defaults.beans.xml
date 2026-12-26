@@ -170,6 +170,23 @@
         </ioc:condition>
     </bean>
 
+    <!-- plan 2686 C5：成本感知选择策略（opt-in 非 default——缺省网关仍
+         DefaultSelectionStrategy，R6）。部署 wire：将本 bean（或
+         nopAiRuleBasedSelectionStrategy）注入 nopChatServiceFailoverAdapter /
+         nopAiGatewayFailoverInterceptor 的 strategy property（注释先例 L236）。
+         钱包闸/价格视图依赖 wallet + metrics（均 ioc:optional——精简 classpath
+         下策略退化为声明序，R6 零回归）。 -->
+    <bean id="nopAiCostAwareSelectionStrategy"
+          class="io.nop.ai.gateway.routing.CostAwareSelectionStrategy"
+          ioc:type="io.nop.ai.gateway.routing.ISelectionStrategy">
+        <property name="costMetrics">
+            <ref bean="nopAiCostMetrics" ioc:optional="true"/>
+        </property>
+        <ioc:condition>
+            <on-class>io.nop.ai.gateway.routing.CostAwareSelectionStrategy</on-class>
+        </ioc:condition>
+    </bean>
+
     <!-- W8 failover observability metrics (plan 2026-08-15-1615-1, OBS-01): default
          IFailoverMetrics implementation over micrometer (GlobalMeterRegistry, nop-job
          IJobWorkerMetrics precedent). Contract table lives in
@@ -221,6 +238,11 @@
     <bean id="nopChatServiceFailoverAdapter"
           class="io.nop.ai.gateway.failover.ChatServiceFailoverAdapter"
           autowire-candidate="false">
+        <!-- plan 2686 C5：cost-aware health 视图装饰器的钱包依赖（ioc:optional；
+             userId=null 语义——价格排序生效、预算过滤退化直通，R3 生产点 2/2 声明）。 -->
+        <property name="quotaWalletManager">
+            <ref bean="nopAiQuotaWalletManager" ioc:optional="true"/>
+        </property>
         <property name="delegate">
             <ref bean="nopChatService"/>
         </property>
@@ -235,7 +257,8 @@
         </property>
         <!-- strategy omitted: null = DefaultSelectionStrategy (deployments that
              want rule-based selection wire nopAiRuleBasedSelectionStrategy here;
-             a deployment-level choice, not the gateway default) -->
+             cost-aware budget/price ordering wires nopAiCostAwareSelectionStrategy
+             (plan 2686 C5) — a deployment-level choice, not the gateway default) -->
         <property name="bufferSize" value="@cfg:nop.ai.gateway.failover.buffer-size|10"/>
         <property name="bufferTimeMs" value="@cfg:nop.ai.gateway.failover.buffer-time-ms|1000"/>
         <property name="retryBudget" value="@cfg:nop.ai.gateway.failover.retry-budget|2"/>

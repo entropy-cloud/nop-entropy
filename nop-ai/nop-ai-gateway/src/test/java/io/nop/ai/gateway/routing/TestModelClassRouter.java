@@ -59,7 +59,7 @@ public class TestModelClassRouter extends JunitBaseTestCase {
         options.setModel(model);
         options.setProvider(provider);
         return ModelClassRouter.forRequest(new ChatRequest(), options, new DefaultSelectionStrategy(),
-                breaker, registry);
+                breaker, registry, null);
     }
 
     private void tripOpen(String modelKey) {
@@ -200,7 +200,7 @@ public class TestModelClassRouter extends JunitBaseTestCase {
         ChatOptions options = new ChatOptions();
         options.setModel("sat-model");
         options.setProvider("test-sat");
-        ModelClassRouter router = ModelClassRouter.forRequest(new ChatRequest(), options, recording, breaker, registry);
+        ModelClassRouter router = ModelClassRouter.forRequest(new ChatRequest(), options, recording, breaker, registry, null);
 
         registry.acquire("test-sat", null);
         registry.acquire("test-sat", null);
@@ -221,7 +221,7 @@ public class TestModelClassRouter extends JunitBaseTestCase {
         options.setModel("deepseek-v4");
         options.setProvider("test-accounts");
         ModelClassRouter router = ModelClassRouter.forRequest(new ChatRequest(), options,
-                new DefaultSelectionStrategy(), breaker, registry);
+                new DefaultSelectionStrategy(), breaker, registry, null);
 
         // 解析 + 归属：模型类就位。
         assertTrue(router.hasRoutingGroup());

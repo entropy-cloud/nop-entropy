@@ -253,6 +253,21 @@ public class QuotaWalletManager {
         if (estimatedCost == null) {
             return true;
         }
+        Long remaining = remainingCreditOf(userId);
+        // remaining null = 无受限周期 = 不限直通；est > remaining ⟺ used+est>limit（同 checkCredit）
+        return remaining == null || estimatedCost <= remaining;
+    }
+
+    /**
+     * 当前周期剩余 credit（plan 2686 C5 cost 视图填充）：双周期（day/month）各算
+     * {@code limit - used}（limit null 周期不受限不参与），取<b>较紧者（min）</b>。
+     *
+     * @return 剩余 credit；无受限周期（无行/limit null，fixed 不折算）→ <b>null</b>
+     * = 不限直通。与 {@link #checkCredit}/{@link #isCovered} 同源口径（本方法为
+     * remaining 视角，used+est>limit ⟺ est>remaining），互指注释防漂移。
+     */
+    public Long remainingCreditOf(String userId) {
+        Long min = null;
         for (String periodType : new String[]{PERIOD_DAY, PERIOD_MONTH}) {
             String periodStart = periodStartOf(userId, periodType);
             Long limit = creditLimitOf(userId, periodType);
@@ -260,11 +275,12 @@ public class QuotaWalletManager {
                 continue;
             }
             long used = ensureCreditUsed(userId, periodType, periodStart);
-            if (used + estimatedCost > limit) {
-                return false;
+            long remaining = limit - used;
+            if (min == null || remaining < min) {
+                min = remaining;
             }
         }
-        return true;
+        return min;
     }
 
     /**

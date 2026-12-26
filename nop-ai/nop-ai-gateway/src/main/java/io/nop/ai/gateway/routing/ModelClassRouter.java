@@ -68,10 +68,21 @@ public final class ModelClassRouter {
      */
     public ModelClassRouter(ChatRequest request, ChatOptions options, ISelectionStrategy strategy,
                             ICircuitBreaker breaker, ConcurrencyRegistry registry) {
+        this(request, options, strategy, breaker, registry, null);
+    }
+
+    /**
+     * health 可注入变体（plan 2686 C5 review Blocker 裁定 (a)）：cost-aware 装饰器
+     * （CostAwareHealthView）经本入参注入 per-request health 视图；health null =
+     * 缺省行为逐位不变（内部 new CandidateHealthProvider(breaker, registry)）。
+     */
+    public ModelClassRouter(ChatRequest request, ChatOptions options, ISelectionStrategy strategy,
+                            ICircuitBreaker breaker, ConcurrencyRegistry registry,
+                            IModelClassHealth health) {
         this.request = request != null ? request : new ChatRequest();
         this.options = options != null ? options : new ChatOptions();
         this.strategy = strategy != null ? strategy : new DefaultSelectionStrategy();
-        this.health = new CandidateHealthProvider(breaker, registry);
+        this.health = health != null ? health : new CandidateHealthProvider(breaker, registry);
         this.modelClass = LlmConfigHelper.resolveModelClass(this.options.getModel());
         this.inClassCandidates = LlmConfigHelper.resolveModelClassCandidates(modelClass);
     }
@@ -82,7 +93,16 @@ public final class ModelClassRouter {
     public static ModelClassRouter forRequest(ChatRequest request, ChatOptions options,
                                               ISelectionStrategy strategy, ICircuitBreaker breaker,
                                               ConcurrencyRegistry registry) {
-        return new ModelClassRouter(request, options, strategy, breaker, registry);
+        return forRequest(request, options, strategy, breaker, registry, null);
+    }
+
+    /**
+     * health 可注入变体（plan 2686 C5）：见可注入构造器 javadoc。
+     */
+    public static ModelClassRouter forRequest(ChatRequest request, ChatOptions options,
+                                              ISelectionStrategy strategy, ICircuitBreaker breaker,
+                                              ConcurrencyRegistry registry, IModelClassHealth health) {
+        return new ModelClassRouter(request, options, strategy, breaker, registry, health);
     }
 
     /**

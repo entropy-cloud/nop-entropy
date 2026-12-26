@@ -78,6 +78,16 @@ public class ChatServiceFailoverAdapter implements IChatService {
     private ISelectionStrategy strategy;
     private ThresholdBreaker breaker;
     private ConcurrencyRegistry registry;
+
+    /**
+     * 订阅钱包记账（plan 2684/2686 C3/C5；null-safe——adapter 无 IGatewayContext，
+     * userId=null：价格排序生效、预算过滤退化直通，R3 装配三要素②生产点声明）。
+     */
+    private io.nop.ai.gateway.wallet.QuotaWalletManager quotaWalletManager;
+
+    public void setQuotaWalletManager(io.nop.ai.gateway.wallet.QuotaWalletManager quotaWalletManager) {
+        this.quotaWalletManager = quotaWalletManager;
+    }
     private IFailoverMetrics metrics;
     private int bufferSize = DEFAULT_BUFFER_SIZE;
     private long bufferTimeMs = DEFAULT_BUFFER_TIME_MS;
@@ -427,7 +437,18 @@ public class ChatServiceFailoverAdapter implements IChatService {
 
     private ModelClassRouter routerFor(ChatRequest request) {
         ChatOptions options = request != null ? request.getOptions() : null;
-        return ModelClassRouter.forRequest(request, options, strategy, breaker, registry);
+        // plan 2686 C5（R3 装配三要素①生产点 2/2）：adapter 无 IGatewayContext →
+        // userId=null（wallet 未装配语义）——价格排序仍生效、预算过滤退化直通（R3 声明）。
+        io.nop.ai.gateway.routing.IModelClassHealth health =
+                quotaWalletManager != null
+                        && io.nop.ai.gateway.cost.CostMetricsImpl.costEnabled()
+                ? new io.nop.ai.gateway.routing.CostAwareHealthView(
+                        new io.nop.ai.gateway.routing.CandidateHealthProvider(breaker, registry),
+                        null, quotaWalletManager,
+                        io.nop.ai.gateway.cost.CostCalculator.estimateInputTokens(
+                                request != null ? request.getMessages() : null))
+                : null;
+        return ModelClassRouter.forRequest(request, options, strategy, breaker, registry, health);
     }
 
     /**

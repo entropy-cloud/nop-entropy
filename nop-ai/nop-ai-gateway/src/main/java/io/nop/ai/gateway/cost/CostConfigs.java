@@ -45,4 +45,13 @@ public interface CostConfigs {
      */
     IConfigReference<Boolean> CFG_AI_GATEWAY_COST_ENABLED =
             varRef(s_loc, "nop.ai.gateway.cost.enabled", Boolean.class, false);
+
+    /**
+     * 虚拟 key 配额计量（D10/R2 裁定）：缺省 {@code token}；值域 token/credit；非法值
+     * WARN 回退 token；合法值 {@code credit} 在 C5 阶段亦 WARN——credit 窗口执行属 C7，
+     * 当前仍按 token 闸（checkQuota token 闸不重定义），credit 额度由钱包闸承载；
+     * 不静默死配置。per-key quotaUnit 字段留 C7。
+     */
+    IConfigReference<String> CFG_AI_GATEWAY_COST_QUOTA_UNIT =
+            varRef(s_loc, "nop.ai.gateway.cost.quota-unit", String.class, "token");
 }

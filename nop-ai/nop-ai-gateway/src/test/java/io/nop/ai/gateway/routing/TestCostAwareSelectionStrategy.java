@@ -53,7 +53,7 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
     private static final ChatRequest REQUEST = new ChatRequest();
 
     /** 内存 stub：健康（available）+ 可选 cost 视图（按 candidate 名映射）。 */
-    private static class StubHealth implements IModelClassHealth {
+    static class StubHealth implements IModelClassHealth {
         final Map<String, Boolean> available = new HashMap<>();
         final Map<String, Boolean> saturated = new HashMap<>();
         final Map<String, CostHealthView> views = new HashMap<>();
@@ -90,20 +90,20 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
     @Test
     void select_lowestCost_wins_andTieBreakDeclarationOrder() {
         StubHealth health = new StubHealth();
-        health.views.put("a:b", new CostHealthView(300L, null));
-        health.views.put("b:c", new CostHealthView(100L, null));
-        health.views.put("c:d", new CostHealthView(200L, null));
+        health.views.put("a:b", new CostHealthView(300L, 999_999L));
+        health.views.put("b:c", new CostHealthView(100L, 999_999L));
+        health.views.put("c:d", new CostHealthView(200L, 999_999L));
 
         List<ModelClassCandidate> candidates = List.of(
                 candidate("a", "b"), candidate("b", "c"), candidate("c", "d"));
 
-        ModelClassCandidate selected = new CostAwareSelectionStrategy("u1",
-                (u, est) -> true).select(REQUEST, candidates, health, new HashSet<>());
+        ModelClassCandidate selected = new CostAwareSelectionStrategy()
+                .select(REQUEST, candidates, health, new HashSet<>());
         assertEquals("b:c", StubHealth.name(selected), "①价差 → 选最低价");
 
         // 同价 → 声明序首位
-        health.views.put("a:b", new CostHealthView(100L, null));
-        selected = new CostAwareSelectionStrategy("u1", (u, est) -> true)
+        health.views.put("a:b", new CostHealthView(100L, 999_999L));
+        selected = new CostAwareSelectionStrategy()
                 .select(REQUEST, candidates, health, new HashSet<>());
         assertEquals("a:b", StubHealth.name(selected), "①同价 tie-break 声明序");
     }
@@ -115,7 +115,7 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
         health.available.put("a:b", false);
         health.views.put("b:c", new CostHealthView(500L, null));
 
-        ModelClassCandidate selected = new CostAwareSelectionStrategy("u1", (u, est) -> true)
+        ModelClassCandidate selected = new CostAwareSelectionStrategy()
                 .select(REQUEST, List.of(candidate("a", "b"), candidate("b", "c")),
                         health, new HashSet<>());
         assertEquals("b:c", StubHealth.name(selected),
@@ -130,15 +130,17 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
         List<ModelClassCandidate> candidates = List.of(
                 candidate("a", "b"), candidate("b", "c"));
 
-        // 双周期任一超限 → 剔除（这里 month 超限、day 覆盖 → 仍剔）
-        CostAwareSelectionStrategy.BudgetCoverage monthOver =
-                (u, est) -> est == null || est <= 500L;
-        assertNull(new CostAwareSelectionStrategy("u1", monthOver)
+        // 预算过滤口径（R4）：est > remaining（剩余额度）→ 剔除；remaining 装配自
+        // QuotaWalletManager 双周期取紧（同 checkCredit 数学等价）
+        health.views.put("a:b", new CostHealthView(600L, 500L)); // est 600 > remaining 500 → 剔
+        health.views.put("b:c", new CostHealthView(600L, 400L)); // est 600 > remaining 400 → 剔
+        assertNull(new CostAwareSelectionStrategy()
                         .select(REQUEST, candidates, health, new HashSet<>()),
                 "③双候选均超限 → pool 空 → null");
 
-        // limit null / 无钱包（coverage 恒 true）→ 直通选声明序首位
-        ModelClassCandidate selected = new CostAwareSelectionStrategy("u1", (u, est) -> true)
+        // limit null / 无钱包（remaining null = 不限）→ 直通选声明序首位
+        health.views.put("a:b", new CostHealthView(600L, null));
+        ModelClassCandidate selected = new CostAwareSelectionStrategy()
                 .select(REQUEST, candidates, health, new HashSet<>());
         assertEquals("a:b", StubHealth.name(selected), "③limit null/无钱包直通");
     }
@@ -149,7 +151,7 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
         List<ModelClassCandidate> candidates = List.of(
                 candidate("c", "d"), candidate("a", "b"), candidate("b", "c"));
 
-        ModelClassCandidate costAware = new CostAwareSelectionStrategy("u1", (u, est) -> true)
+        ModelClassCandidate costAware = new CostAwareSelectionStrategy()
                 .select(REQUEST, candidates, health, new HashSet<>());
         ModelClassCandidate defaultSel = new DefaultSelectionStrategy()
                 .select(REQUEST, candidates, health, new HashSet<>());
@@ -162,7 +164,7 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
         health.available.put("a:b", false);
         List<ModelClassCandidate> candidates = List.of(candidate("a", "b"));
 
-        assertNull(new CostAwareSelectionStrategy("u1", (u, est) -> true)
+        assertNull(new CostAwareSelectionStrategy()
                 .select(REQUEST, candidates, health, new HashSet<>()), "⑤pool 空 → null");
 
         // router 既有饱和 fail-loud 语义复用（零改动）：真实 router 游走——
@@ -171,7 +173,7 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
         ChatOptions options = new ChatOptions();
         options.setModel("deepseek-v4"); // fixture: tier-v4 members
         ModelClassRouter router = ModelClassRouter.forRequest(null, options,
-                new CostAwareSelectionStrategy("u1", (u, est) -> true), null, null);
+                new CostAwareSelectionStrategy(), null, null, null);
         router.getInClassCandidates().forEach(router.getAttempted()::add);
         NopException ex = assertThrows(NopException.class, router::selectNext);
         assertEquals(ERR_AI_MODEL_CLASS_SATURATED.getErrorCode(), ex.getErrorCode(),
@@ -188,16 +190,14 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
 
         Set<ModelClassCandidate> attempted = new HashSet<>();
         attempted.add(candidate("a", "b"));
-        ModelClassCandidate selected = new CostAwareSelectionStrategy("u1", (u, est) -> true)
+        ModelClassCandidate selected = new CostAwareSelectionStrategy()
                 .select(REQUEST, candidates, health, attempted);
         assertEquals("b:c", StubHealth.name(selected), "⑥attempted 跳过不重复返回");
     }
 
     @Test
     void nullHealth_failsFast() {
-        assertThrows(NopException.class, () -> new CostAwareSelectionStrategy("u1", (u, est) -> true)
-                .select(REQUEST, List.of(candidate("a", "b")), null, new HashSet<>()));
-        NopException ex = assertThrows(NopException.class, () -> new CostAwareSelectionStrategy("u1", (u, est) -> true)
+        NopException ex = assertThrows(NopException.class, () -> new CostAwareSelectionStrategy()
                 .select(REQUEST, List.of(candidate("a", "b")), null, new HashSet<>()));
         assertEquals(NopAiCoreErrors.ERR_AI_AGENT_INVALID_ARG.getErrorCode(), ex.getErrorCode());
     }

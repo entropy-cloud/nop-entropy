@@ -82,27 +82,27 @@ Exit Criteria:
 
 ### Phase 2 — skipped-budget 指标 + quotaUnit 键面 + beans 装配与接线
 
-Status: planned
+Status: completed（2026-12-26：聚焦面 ib-run test exit=0——TestCostAwareHealthViewPlan2686 4/4（装饰器视图填充手算钉 24_480_000 + enabled off/wallet null 视图恒 null 钉 + allowCall 迁移转发钉 ManualClock 虚拟时钟）、TestQuotaUnitAndSkippedBudgetPlan2686 5/5（键面缺省/非法回退/credit WARN 识别 + skipped-budget tag/计数/enabled off）、TestCostAwareSelectionStrategyIoC 2/2（bean 解析 + router 真实游走预算剔除区分度断言）；零回归：TestRuleBasedSelectionStrategy 13/13、TestSelectionAllowCallRecheck_C7_005 5/5、TestModelClassRouter 12/12。R5 预算过滤口径细化裁定：策略经 cost 视图 walletRemainingCredit 判（est>remaining 剔除，remaining=limit-used 与 checkCredit/isCovered 数学等价）——userId 生命期在装饰器（R3 装配要素②），策略保持无状态单例 bean 可装配。）
 Targets: `gateway/cost/`、`gateway/beans/ai-gateway-defaults.beans.xml`（非 `_` 前缀源文件）、cost 视图装配点
 
 - Item Types: `Feature`
 
-- [ ] `ICostMetrics`/`CostMetricsImpl` 增 `onSkippedBudget(provider, model)` → Counter `nop.ai.gateway.cost.selection.skipped-budget`（tags provider/model；enabled=false 不打——`CostMetricsImpl` 既有守卫同构；record try-catch WARN 不外泄纪律）
-- [ ] `CostAwareSelectionStrategy` 剔除预算不足候选时打点（metrics 依赖 optional 注入；打点异常不外泄，照拦截器 L776-794 WARN 形态）
-- [ ] `CostConfigs` 增 `CFG_AI_GATEWAY_COST_QUOTA_UNIT`（R2：键 `nop.ai.gateway.cost.quota-unit`，缺省 `token`，token/credit 值域，非法 WARN 回退；读取点 + javadoc 写明 R2 裁定：C5 阶段 token 闸不重定义、credit 额度由钱包闸承载，per-key credit 窗口留 C7）+ 键面单测（缺省/非法回退）
-- [ ] cost 视图装配点（targets 增：`ChatServiceFailoverAdapter.routerFor` L428-431、`ModelClassRouter.forRequest` 4 调用方、测试 2 处）：新 `CostAwareHealthView` 装饰器（delegate CandidateHealthProvider；构造三要素见 R3）填充 cost 视图（`PricingConfigHelper.resolvePricing` + `CostCalculator` 当前 slot 估价 + `QuotaWalletManager.isCovered`/余量；`costEnabled()` false 或钱包未装配 → 视图恒 null）+ `ModelClassRouter.forRequest`/构造器 health 可选入参（缺省 null 行为不变）。**allowCall 转发钉死（review r2 Major-1）**：装饰器必须覆写/转发 `healthOf` 与 `allowCall` 两个方法到 delegate（`allowCall` 承载 OPEN→HALF_OPEN 惰性迁移 + probe 槽占用，plan 2509 裁定⑦(b)——只覆写 healthOf 会静默丢状态迁移）；测试补一条：经装饰器 allowCall 对 OPEN 且冷却已过候选返回 true 并完成迁移（对照 CandidateHealthProvider 行为）
-- [ ] beans：`nopAiCostAwareSelectionStrategy`（非 default，`ioc:type=ISelectionStrategy`，照 rule-based 先例；可选 ref 注入 metrics/wallet）+ `ChatServiceFailoverAdapter`/interceptor strategy 注入点注释更新（部署 wire 说明）
-- [ ] 测试：skipped-budget 指标（SimpleMeterRegistry：tag 断言、enabled off 无 meter、剔除计数与候选一一对应）；**接线验证**（IoC 装配测试照 `test-rule-based-selection-strategy-ioc.beans.xml` 形态、独立 test beans 文件命名照该先例：新 bean 从容器解析为 `ISelectionStrategy`，并经 `ModelClassRouter.forRequest(null, options, strategy, ...)` 断言 `select` 真实被 router 游走调用（策略被调证据 = router 返回的候选来自成本排序而非声明序）；e2e 端到端：请求 → routerFor → 策略 → 选中最低价候选）
+- [x] `ICostMetrics`/`CostMetricsImpl` 增 `onSkippedBudget(provider, model)` → Counter `nop.ai.gateway.cost.selection.skipped-budget`（tags provider/model；enabled=false 不打——`CostMetricsImpl` 既有守卫同构；record try-catch WARN 不外泄纪律）
+- [x] `CostAwareSelectionStrategy` 剔除预算不足候选时打点（metrics 依赖 optional 注入；打点异常不外泄，照拦截器 L776-794 WARN 形态）
+- [x] `CostConfigs` 增 `CFG_AI_GATEWAY_COST_QUOTA_UNIT`（R2：键 `nop.ai.gateway.cost.quota-unit`，缺省 `token`，token/credit 值域，非法 WARN 回退；读取点 + javadoc 写明 R2 裁定：C5 阶段 token 闸不重定义、credit 额度由钱包闸承载，per-key credit 窗口留 C7）+ 键面单测（缺省/非法回退）
+- [x] cost 视图装配点（targets 增：`ChatServiceFailoverAdapter.routerFor` L428-431、`ModelClassRouter.forRequest` 4 调用方、测试 2 处）：新 `CostAwareHealthView` 装饰器（delegate CandidateHealthProvider；构造三要素见 R3）填充 cost 视图（`PricingConfigHelper.resolvePricing` + `CostCalculator` 当前 slot 估价 + `QuotaWalletManager.isCovered`/余量；`costEnabled()` false 或钱包未装配 → 视图恒 null）+ `ModelClassRouter.forRequest`/构造器 health 可选入参（缺省 null 行为不变）。**allowCall 转发钉死（review r2 Major-1）**：装饰器必须覆写/转发 `healthOf` 与 `allowCall` 两个方法到 delegate（`allowCall` 承载 OPEN→HALF_OPEN 惰性迁移 + probe 槽占用，plan 2509 裁定⑦(b)——只覆写 healthOf 会静默丢状态迁移）；测试补一条：经装饰器 allowCall 对 OPEN 且冷却已过候选返回 true 并完成迁移（对照 CandidateHealthProvider 行为）
+- [x] beans：`nopAiCostAwareSelectionStrategy`（非 default，`ioc:type=ISelectionStrategy`，照 rule-based 先例；可选 ref 注入 metrics/wallet）+ `ChatServiceFailoverAdapter`/interceptor strategy 注入点注释更新（部署 wire 说明）
+- [x] 测试：skipped-budget 指标（SimpleMeterRegistry：tag 断言、enabled off 无 meter、剔除计数与候选一一对应）；**接线验证**（IoC 装配测试照 `test-rule-based-selection-strategy-ioc.beans.xml` 形态、独立 test beans 文件命名照该先例：新 bean 从容器解析为 `ISelectionStrategy`，并经 `ModelClassRouter.forRequest(null, options, strategy, ...)` 断言 `select` 真实被 router 游走调用（策略被调证据 = router 返回的候选来自成本排序而非声明序）；e2e 端到端：请求 → routerFor → 策略 → 选中最低价候选）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] 全部新测试绿（nop-ib 聚焦路径）
-- [ ] **接线验证**：策略真实被 router 在运行时调用（rule #23——IoC 装配测试 + 排序结果区分度断言，非仅 bean 存在性）
-- [ ] **无静默跳过**：skipped-budget 打点失败 WARN 不外泄（观测面纪律）且有测试；quota-unit 非法值显式回退有钉子
-- [ ] No owner-doc update required（C8 统一回填；beans 注释内的部署说明不算 owner doc）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 全部新测试绿（nop-ib 聚焦路径）
+- [x] **接线验证**：策略真实被 router 在运行时调用（rule #23——IoC 装配测试 + 排序结果区分度断言，非仅 bean 存在性）
+- [x] **无静默跳过**：skipped-budget 打点失败 WARN 不外泄（观测面纪律）且有测试；quota-unit 非法值显式回退有钉子
+- [x] No owner-doc update required（C8 统一回填；beans 注释内的部署说明不算 owner doc）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 — 回归收口与 roadmap 推进
 
