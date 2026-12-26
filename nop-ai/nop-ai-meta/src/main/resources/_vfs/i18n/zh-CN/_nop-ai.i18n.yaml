@@ -415,6 +415,7 @@ prop:
     NopAiUsageAggregate:
       accountKey: 账号键
       completionTokens: Completion Tokens
+      costCredit: Cost Credit
       createTime: 创建时间
       createdBy: 创建人
       id: 主键

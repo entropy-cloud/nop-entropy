@@ -75,5 +75,9 @@
               queryable="true" sortable="true" insertable="false" updatable="false">
             <schema domain="updateTime" type="java.sql.Timestamp"/>
         </prop>
+        <prop name="costCredit" displayName="Cost Credit" propId="15" i18n-en:displayName="Cost Credit" queryable="true"
+              sortable="true" insertable="true" updatable="true">
+            <schema type="java.lang.Long"/>
+        </prop>
     </props>
 </meta>

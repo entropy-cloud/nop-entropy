@@ -427,6 +427,7 @@ prop:
       createTime: Create Time
       updatedBy: Updated By
       updateTime: Update Time
+      costCredit: Cost Credit
     NopAiUserAccount:
       id: Id
       userId: User Id

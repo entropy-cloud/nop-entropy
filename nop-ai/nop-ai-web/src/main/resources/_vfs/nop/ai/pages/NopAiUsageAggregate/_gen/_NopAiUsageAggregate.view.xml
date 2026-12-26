@@ -53,6 +53,9 @@
 
                 <!--修改时间-->
                 <col id="updateTime" mandatory="true" sortable="true"/>
+
+                <!--Cost Credit-->
+                <col id="costCredit" ui:number="true" sortable="true"/>
             </cols>
         </grid>
         <grid id="pick-list" x:prototype="list" x:abstract="true"/>
@@ -67,6 +70,7 @@
  totalTokens[Total Tokens] requestCount[请求次数]
  createdBy[创建人] createTime[创建时间]
  updatedBy[修改人] updateTime[修改时间]
+ costCredit[Cost Credit] 
 </layout>
         </form>
         <form id="add" editMode="add" title="新增-AI用量聚合" i18n-en:title="Add AI Usage Aggregate" x:prototype="edit"/>
@@ -80,6 +84,7 @@
  completionTokens[Completion Tokens]
  totalTokens[Total Tokens]
  requestCount[请求次数]
+ costCredit[Cost Credit]
 </layout>
         </form>
         <form id="query" editMode="query" title="查询条件" i18n-en:title="Query Condition" x:abstract="true"/>

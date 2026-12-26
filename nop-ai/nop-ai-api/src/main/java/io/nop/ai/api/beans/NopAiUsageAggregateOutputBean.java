@@ -209,4 +209,18 @@
         }
 
 
+        private Long _costCredit;
+
+    
+        @PropMeta(propId=15)
+    
+        public Long getCostCredit(){
+            return _costCredit;
+        }
+
+        public void setCostCredit(Long value){
+            this._costCredit = value;
+        }
+
+
     }
