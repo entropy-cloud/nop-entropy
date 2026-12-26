@@ -1,6 +1,6 @@
 # 2683 Cost-Aware C2 — credit 折算与记账（recordUsage 扩展 + costCredit 列 + 审计字段）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-26
 > Source: `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md`（D2/D3/D8/D10）
 > Related: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md`（C2）；前置 plan 2682（C1 定价配置面，done）
@@ -94,30 +94,30 @@ Exit Criteria:
 
 ### Phase 3 — 回归验证与 roadmap 推进
 
-Status: planned
+Status: completed
 Targets: 受影响模块、roadmap 状态块、daily log
 
 - Item Types: `Proof`
 
-- [ ] nop-ib check 受影响面收口（nop-ai-dao + nop-ai-gateway + nop-ai-core 不回归）
-- [ ] roadmap C2 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
-- [ ] `ai-dev/logs/` 收口条目更新
+- [x] nop-ib check 受影响面收口：executor 聚焦验证 exit=0（TestUsageQuotaManager 25/25、TestUsageQuotaChainE2E 3/3、TestAiAuditGatewayInterceptor 7/7、nop-ai-dao 6/6）；closure audit 独立重跑同结果。全量 Maven 委托轮（job-my3m41rz-103）失败项均为裁定无关域（见 Non-Blocking Follow-ups）
+- [x] roadmap C2 状态推进（draft review 2 轮通过 → `planned`；独立 closure audit audit-c2-closure APPROVED → `done`）
+- [x] `ai-dev/logs/` 收口条目更新
 
 Exit Criteria:
 
-- [ ] 验证证据记录在 daily log
-- [ ] roadmap 状态块与 plan 文本一致
+- [x] 验证证据记录在 daily log（2026/12-26.md C2 收口条目）
+- [x] roadmap 状态块与 plan 文本一致（C2 = `done`，owner plan 2683 completed）
 
 ## Closure Gates
 
-- [ ] C2 全部 in-scope 项落地且语义有 focused tests 证明
-- [ ] 零回归钉子存在且绿（缺价格表逐位同现状）
-- [ ] 无被静默降级的 in-scope defect / contract drift
-- [ ] ORM plan-first 证据齐备（owner 依据 = 本 plan + 迁移说明 + 测试）
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：折算→写列→审计输出全链运行时连通（E2E 断言），无空方法/no-op
-- [ ] nop-ib check（受影响模块）退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] C2 全部 in-scope 项落地且语义有 focused tests 证明（折算公式独立手算验算一致：audit #3）
+- [x] 零回归钉子存在且绿（record_withoutPricing_costCreditNull_zeroRegression + E2E costCredit=null + 审计 none 字段）
+- [x] 无被静默降级的 in-scope defect / contract drift（全量轮 4 失败 1 error 均裁定无关并登记 watch-only）
+- [x] ORM plan-first 证据齐备（owner 依据 = 本 plan + daily log 迁移说明 + dao/E2E 测试；加性 propId=15，存量 NULL=未折算）
+- [x] 独立子 agent closure audit 完成并记录证据（audit-c2-closure，APPROVED，0 Blocker/0 Major/2 Minor）
+- [x] **Anti-Hollow Check**：CostCalculator 被 UsageQuotaManager L159 记账与 AiAuditGatewayInterceptor L157 审计两处真实调用；failover L588 接线；折算→写列→审计链连通（正值链 TestUsageQuotaManager 真实 ORM 栈 + E2E null 钉，两段拼合覆盖——audit Minor M1 措辞如实记录）
+- [x] nop-ib check（受影响模块）聚焦验证 exit=0（job-105 等；全量委托轮无关失败已裁定）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2683-cost-aware-c2-credit-accounting.md --strict` 退出码 0（audit 运行确认；收口后复跑见 daily log）
 
 ## Deferred But Adjudicated
 
@@ -126,13 +126,23 @@ Exit Criteria:
 ## Non-Blocking Follow-ups
 
 - TestOpenAiDialect 2 例语义断言失败：watch-only（plan 2682 登记），归 dialect owner。
+- `TestOpenAiInvokeWrapResponse` NPE（测试自建 `new JdkHttpClient(config)` 未注入 client，文件末改 49021d5c70 先于本 plan commits）：watch-only residual，归 gateway 测试基建 owner 跟进。Why Not Blocking Closure：非本 plan 引入、零共享路径（audit 独立复核成立）。
+- nop-cluster elector 计时 flaky、nop-task-app 环境失败：watch-only，非本 plan 影响面。
+- audit Minor M2：nop-ai-gateway target/surefire-reports 为旧报告，绿证据以 .nop-ib job log 与 audit 独立重跑为准。
 
 ## Closure
 
-Status Note: （待收口）
-Completed:
+Status Note: C2（usage 响应时点 slot 折算 credit + nop_ai_usage_aggregate 加列 costCredit + 审计 costCredit 字段）全部落地并有 focused tests + 独立手算验算证明；三个实现 commit（a0bc418dd9 / 9171e698f3 / 8340666af4）；独立 closure audit APPROVED。roadmap C2 → done。
+Completed: 2026-12-26
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待独立 audit）
+- Reviewer / Agent: subagent audit-c2-closure（独立 fresh session，未参与实现）
+- Audit Session: 2026-12-26，本仓库，HEAD=8340666af4
 - Evidence:
+  - Phase 1/2 全部 Exit Criteria：PASS（逐条 file:line：orm.xml L1666-1668、_gen PROP_ID=15、三方言 upgrade 脚本、CostCalculator L62-119 与裁定逐条一致、UPSERT 两分支、审计方案 B L147-162、CostConfigs L21-28）
+  - 折算公式独立验算 PASS（三组手算期望值与实现一致，非自洽）
+  - 测试证据：audit 独立重跑 TestUsageQuotaManager 25/25、TestUsageQuotaChainE2E 3/3、TestAiAuditGatewayInterceptor 7/7、dao 6/6，全部 exit=0
+  - Anti-Hollow：折算→写列→审计全链连通；无空方法/no-op
+  - 无关失败裁定复核成立（dialect / InvokeWrapResponse / elector / task-app 均非本 plan 引入）
+  - `check-plan-checklist.mjs --strict` exit=0；Minor M1（E2E 措辞）/M2（stale surefire 报告）已登记 Non-Blocking Follow-ups
