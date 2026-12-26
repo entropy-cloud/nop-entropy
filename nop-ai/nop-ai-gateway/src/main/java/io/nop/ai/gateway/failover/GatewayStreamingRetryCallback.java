@@ -6,6 +6,7 @@ import io.nop.ai.core.dialect.LlmDialectFactory;
 import io.nop.ai.core.model.LlmModel;
 import io.nop.ai.core.model.ModelClassCandidate;
 import io.nop.ai.gateway.routing.ModelClassRouter;
+import io.nop.ai.gateway.credential.UserModelCredential;
 import io.nop.ai.core.service.LlmConfigHelper;
 import io.nop.api.core.beans.ApiRequest;
 import io.nop.api.core.exceptions.NopException;
@@ -57,11 +58,17 @@ final class GatewayStreamingRetryCallback implements IStreamingRetryCallback {
         ErrorClassification cls = ChatServiceFailoverAdapter.classifyStreamError(error, failedCandidate);
         IFailoverMetrics metrics = interceptor.getMetrics();
         int attempt = request.getIntProperty(PROP_ATTEMPT, 1);
+        // modelClassId 源自 onRequest 注入的 router（CACHE_STATE_LOST 原地重发同样需要 per-attempt 键）
+        ModelClassRouter router = (ModelClassRouter) context.getAttribute(ATTR_ROUTER);
+        String modelClassId = router != null ? router.getModelClassId() : null;
         if (cls == ErrorClassification.CACHE_STATE_LOST) {
             // 原地重试语义：不触发账号切换，重发同一候选一次，预算同样计数（防御分支）。
             if (attempt <= interceptor.getRetryBudget()) {
                 request.setProperty(PROP_ATTEMPT, attempt + 1);
-                HttpRequest retryRequest = buildHttpRequest(request, failedCandidate);
+                UserModelCredential credential = interceptor.resolveCredential(context, modelClassId,
+                        failedCandidate);
+                interceptor.sinkCandidate(request, failedCandidate, attempt + 1, credential);
+                HttpRequest retryRequest = buildHttpRequest(request, failedCandidate, credential);
                 if (metrics != null) {
                     metrics.onResubscribe(failedCandidate.getProvider(), failedCandidate.getModel(),
                             failedCandidate.getAccountKey());
@@ -81,31 +88,35 @@ final class GatewayStreamingRetryCallback implements IStreamingRetryCallback {
             // 预算耗尽 → null = 断流报错（fail-loud，不静默）。
             return null;
         }
-        ModelClassRouter router = (ModelClassRouter) context.getAttribute(ATTR_ROUTER);
+        if (router == null) {
+            // 防御分支（正常路径不可达：ACTIVE 请求必有 ATTR_ROUTER）：不静默重试。
+            return null;
+        }
         ModelClassCandidate next;
         try {
-            next = FailoverProbeSupport.selectNextWithProbe(interceptor.getBreaker(), interceptor.getRegistry(),
-                    router, false, interceptor.resolvePrimaryProvider(), metrics);
+            next = interceptor.selectCoveredCandidate(router, false, context);
         } catch (NopException e) {
             // 全池饱和：不重试（原错误信号断流，fail-loud）。
             return null;
         }
         // B-10 per-attempt 状态传播：sinkCandidate 同步更新 properties（新 apiStyle/model）供
         // onStreamElement 反向转换 + 首次 base 覆盖读取。
-        interceptor.sinkCandidate(request, next, attempt + 1);
+        UserModelCredential credential = interceptor.resolveCredential(context, modelClassId, next);
+        interceptor.sinkCandidate(request, next, attempt + 1, credential);
         if (metrics != null) {
             // 切换计数（新候选）+ 重订阅计数（重执行回调返回非 null = 重订阅发生）。
             metrics.onSwitchAttempt(next.getProvider(), next.getModel(), next.getAccountKey());
             metrics.onResubscribe(next.getProvider(), next.getModel(), next.getAccountKey());
         }
-        return buildHttpRequest(request, next);
+        return buildHttpRequest(request, next, credential);
     }
 
     /**
      * 按选中候选重建 HttpRequest（M-3：fetch + 映射链重跑留在 nop-gateway 缓冲层内部，
      * 本回调只产出请求）。
      */
-    private HttpRequest buildHttpRequest(ApiRequest<?> request, ModelClassCandidate candidate) {
+    private HttpRequest buildHttpRequest(ApiRequest<?> request, ModelClassCandidate candidate,
+                                         UserModelCredential credential) {
         LlmModel config = AiGatewayFailoverInterceptor.loadLlmConfigOrNull(candidate.getProvider());
         if (config == null) {
             // P2 round-4 裁定 A：provider 无配置（config==null）→ 无法重建 URL/headers，
@@ -116,13 +127,21 @@ final class GatewayStreamingRetryCallback implements IStreamingRetryCallback {
         }
         // 请求体 = converter 转换产物（读当前 properties——新 dialect/model/真实 config）
         ApiRequest<?> converted = interceptor.getConverter().toBackendRequest(request);
-        String apiKey = candidate.getAccountKey();
+        // resolver 输出仅为 per-attempt 认证凭据源（评审 Major 裁定）；未产出时既有回退链不变。
+        String apiKey = credential != null ? credential.getAccountKey() : null;
+        if (StringHelper.isEmpty(apiKey)) {
+            apiKey = candidate.getAccountKey();
+        }
         if (StringHelper.isEmpty(apiKey)) {
             // 主账号：凭证链回退（W6 语义：备用账号 apiKey 直接下沉 accountKey）。
             apiKey = LlmConfigHelper.resolveApiKey(candidate.getProvider());
         }
         ILlmDialect dialect = LlmDialectFactory.getDialect(config.getApiStyle());
         String baseUrl = candidate.getAccountBaseUrl();
+        if (credential != null && credential.getAccountBaseUrl() != null) {
+            // baseUrl 非记账键，允许 resolver 输出覆盖（评审 Major 裁定）。
+            baseUrl = credential.getAccountBaseUrl();
+        }
         if (StringHelper.isEmpty(baseUrl)) {
             baseUrl = config.getBaseUrl();
         }

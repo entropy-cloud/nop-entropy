@@ -11,6 +11,8 @@ alter table nop_ai_channel_session add NOP_TENANT_ID VARCHAR2(32) DEFAULT '0' NO
 
 alter table nop_ai_gateway_token add NOP_TENANT_ID VARCHAR2(32) DEFAULT '0' NOT NULL;
 
+alter table nop_ai_user_account add NOP_TENANT_ID VARCHAR2(32) DEFAULT '0' NOT NULL;
+
 alter table nop_ai_project_config add NOP_TENANT_ID VARCHAR2(32) DEFAULT '0' NOT NULL;
 
 alter table nop_ai_requirement add NOP_TENANT_ID VARCHAR2(32) DEFAULT '0' NOT NULL;
@@ -62,6 +64,9 @@ alter table nop_ai_channel_session add constraint PK_nop_ai_channel_session prim
 
 alter table nop_ai_gateway_token drop constraint PK_nop_ai_gateway_token;
 alter table nop_ai_gateway_token add constraint PK_nop_ai_gateway_token primary key (NOP_TENANT_ID, ID);
+
+alter table nop_ai_user_account drop constraint PK_nop_ai_user_account;
+alter table nop_ai_user_account add constraint PK_nop_ai_user_account primary key (NOP_TENANT_ID, ID);
 
 alter table nop_ai_project_config drop constraint PK_nop_ai_project_config;
 alter table nop_ai_project_config add constraint PK_nop_ai_project_config primary key (NOP_TENANT_ID, ID);

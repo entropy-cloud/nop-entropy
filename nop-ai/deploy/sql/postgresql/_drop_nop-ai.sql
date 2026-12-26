@@ -5,6 +5,7 @@ drop table  if exists  nop_ai_model;
 drop table  if exists  nop_ai_prompt_template;
 drop table  if exists  nop_ai_channel_session;
 drop table  if exists  nop_ai_gateway_token;
+drop table  if exists  nop_ai_user_account;
 drop table  if exists  nop_ai_project_config;
 drop table  if exists  nop_ai_requirement;
 drop table  if exists  nop_ai_session;

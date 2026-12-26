@@ -4,6 +4,8 @@ import io.nop.api.core.beans.ApiRequest;
 import io.nop.api.core.beans.ApiResponse;
 import io.nop.api.core.util.FutureHelper;
 import io.nop.gateway.core.context.IGatewayContext;
+import io.nop.gateway.core.auth.GatewayTokenIdentity;
+import io.nop.gateway.core.auth.IGatewayTokenResolver;
 import io.nop.gateway.core.interceptor.IGatewayInterceptor;
 import io.nop.gateway.core.interceptor.IGatewayInvocation;
 import java.util.Map;
@@ -57,7 +59,22 @@ public class OpenAiModelsGatewayInterceptor implements IGatewayInterceptor {
             throw new IllegalStateException(
                     "OpenAiModelsGatewayInterceptor requires an injected OpenAiModelsAggregator");
         }
-        Map<String, Object> wire = aggregator.listModels();
+        Map<String, Object> wire = aggregator.listModels(userIdOf(svcCtx));
         return FutureHelper.success(ApiResponse.success(wire));
+    }
+
+    /**
+     * userId 来源（§3.4 契约）：请求 context 的 userPrincipal attribute；缺失（auth 未接管）
+     * = null = 不过滤（AllowAll 形态零回归）。plan 2673 WI5 Phase 2。
+     */
+    static String userIdOf(IGatewayContext svcCtx) {
+        if (svcCtx == null) {
+            return null;
+        }
+        Object principal = svcCtx.getAttribute(IGatewayTokenResolver.ATTR_USER_PRINCIPAL);
+        if (principal instanceof GatewayTokenIdentity) {
+            return ((GatewayTokenIdentity) principal).getUserId();
+        }
+        return null;
     }
 }

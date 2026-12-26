@@ -44,11 +44,13 @@
 - **装配**：`io.nop.ai.gateway.login.ChannelLoginApiBizModel`（`ai-gateway-defaults.beans.xml`，FQCN id + `ioc:type="@bean:id"`）；`IChannelBindProvider` 实现按类型 collect-beans 自动收集（无提供者时 `loginByScan` 首次调用显式失败，不静默）。
 - **暴露**：BizModel 薄入口 + Processor 承载编排（审计 AI-7 拆分）。
 
-## 多用户接入（设计已定，实现随路线图推进）
+## 多用户接入（WI4/WI5 已落地，WI6/WI7 随路线图推进）
 
 外部 agent 以「网关 URL + token」接入：token 为虚拟 key 或 Keycloak JWT，网关解析用户后按 (user, model) 换取真实凭据并过滤授权后端。三个 SPI（token 解析 / user 凭据解析 / 候选过滤）与失败语义、拦截器挂载链、Responses 语义子集、部署约束——设计文档 03-multi-user-access-design.md（位于 ai-dev/design/nop-ai-gateway/ 目录，platform-dev 文档，非 docs-for-ai 路由）为权威来源。
 
 token resolver 链已落地（plan 2672 WI4）：`IGatewayTokenResolver` 下沉 nop-gateway，`nopAiAuthGatewayInterceptor` 按注册序尝试；部署配置面 `nop.gateway.ai-auth.multi-user` / `nop.gateway.ai-auth.token-table.enabled` / `nop.gateway.ai-auth.valid-keys` 与 JWT（`nop.gateway.ai-auth.jwt.*`）——契约以 03-multi-user-access-design.md 为准。
+
+user 凭据/候选过滤 SPI 已落地（plan 2673 WI5）：`IUserModelCredentialResolver`（DB 表 `nop_ai_user_account` 主实现 + 外部发证接口 HTTP 适配器，配置 `nop.gateway.ai-auth.credential-service.*`）与 `IUserModelEntitlement`（缺省 AllowAll），消费点 = failover 拦截器预检快路径（403 fail-closed）与 per-attempt 认证头下沉、`/v1/models` 用户收缩——契约以 03-multi-user-access-design.md 为准。
 
 ## 连带依赖清单
 

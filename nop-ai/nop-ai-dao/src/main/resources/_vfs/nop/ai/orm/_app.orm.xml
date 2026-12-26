@@ -1357,5 +1357,57 @@
                 </index>
             </indexes>
         </entity>
+        <entity className="io.nop.ai.dao.entity.NopAiUserAccount" createTimeProp="createTime" createrProp="createdBy"
+                displayName="用户后端账号绑定" name="io.nop.ai.dao.entity.NopAiUserAccount" registerShortName="true"
+                tableName="nop_ai_user_account" updateTimeProp="updateTime" updaterProp="updatedBy"
+                versionProp="version" i18n-en:displayName="User Account Binding" ext:icon="tablet-alt">
+            <columns>
+                <column code="id" displayName="主键" mandatory="true" name="id" precision="36" primary="true" propId="1"
+                        stdDataType="string" stdSqlType="VARCHAR" tagSet="seq" ui:show="X" i18n-en:displayName="Id"/>
+                <column code="user_id" comment="用户身份（token 链解析出的 userId）" displayName="用户ID" mandatory="true"
+                        name="userId" precision="64" propId="2" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="User Id"/>
+                <column code="provider" comment="后端 provider 名" displayName="Provider" mandatory="true" name="provider"
+                        precision="64" propId="3" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Provider"/>
+                <column code="model_class" comment="模型类（路由组 id）" displayName="模型类" mandatory="true" name="modelClass"
+                        precision="100" propId="4" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Model Class"/>
+                <column code="model" comment="精确模型名（null=类级绑定：类内全部模型生效）" displayName="模型名" name="model" precision="100"
+                        propId="5" stdDataType="string" stdSqlType="VARCHAR" i18n-en:displayName="Model"/>
+                <column code="account_key" comment="该后端账号的真实 apiKey（机密）" displayName="账号Key" mandatory="true"
+                        name="accountKey" precision="255" propId="6" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Account Key"/>
+                <column code="account_base_url" comment="后端账号 baseUrl 覆盖（null=provider 根 baseUrl）"
+                        displayName="账号BaseUrl" name="accountBaseUrl" precision="255" propId="7" stdDataType="string"
+                        stdSqlType="VARCHAR" i18n-en:displayName="Account Base Url"/>
+                <column code="priority" comment="同键多行 tie-break：最高者优先" displayName="优先级" name="priority" propId="8"
+                        stdDataType="int" stdSqlType="INTEGER" i18n-en:displayName="Priority"/>
+                <column code="enabled" comment="启停（停用即拒绝，fail-closed；全停用 = 一律拒绝不回退）" displayName="启用" mandatory="true"
+                        name="enabled" propId="9" stdDataType="boolean" stdSqlType="BOOLEAN"
+                        i18n-en:displayName="Enabled"/>
+                <column code="version" displayName="数据版本" domain="version" mandatory="true" name="version" propId="10"
+                        stdDataType="int" stdSqlType="INTEGER" i18n-en:displayName="Version"/>
+                <column code="created_by" displayName="创建人" domain="createdBy" mandatory="true" name="createdBy"
+                        precision="50" propId="11" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Created By"/>
+                <column code="create_time" displayName="创建时间" domain="createTime" mandatory="true" name="createTime"
+                        propId="12" stdDataType="timestamp" stdSqlType="TIMESTAMP" i18n-en:displayName="Create Time"/>
+                <column code="updated_by" displayName="修改人" domain="updatedBy" mandatory="true" name="updatedBy"
+                        precision="50" propId="13" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Updated By"/>
+                <column code="update_time" displayName="修改时间" domain="updateTime" mandatory="true" name="updateTime"
+                        propId="14" stdDataType="timestamp" stdSqlType="TIMESTAMP" i18n-en:displayName="Update Time"/>
+            </columns>
+            <comment>AI网关用户×后端账号绑定（多用户凭证解析主数据）</comment>
+            <indexes>
+                <index name="uk_nop_ai_user_account" unique="true">
+                    <column name="userId"/>
+                    <column name="provider"/>
+                    <column name="modelClass"/>
+                    <column name="model"/>
+                </index>
+            </indexes>
+        </entity>
     </entities>
 </orm>

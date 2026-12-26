@@ -59,7 +59,14 @@ public class OpenAiGatewayErrorResponseMapper implements IGatewayErrorResponseMa
         Throwable cause = error;
         while (cause != null) {
             if (cause instanceof NopException) {
-                Object status = ((NopException) cause).getParam(NopAiCoreErrors.ARG_HTTP_STATUS);
+                NopException ex = (NopException) cause;
+                if (ex.getStatus() > 0) {
+                    // plan 2673 WI5：多用户 403 预检经 ErrorCode.define(403,...) 携带建议
+                    // httpStatus（IException.getStatus()，03-design §3.2 跨层状态码契约）——
+                    // 直出真实 status，不经 ErrorClassification。
+                    return ex.getStatus();
+                }
+                Object status = ex.getParam(NopAiCoreErrors.ARG_HTTP_STATUS);
                 if (status instanceof Number && ((Number) status).intValue() > 0) {
                     return ((Number) status).intValue();
                 }

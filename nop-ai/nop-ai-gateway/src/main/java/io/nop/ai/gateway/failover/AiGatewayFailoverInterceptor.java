@@ -1,6 +1,7 @@
 package io.nop.ai.gateway.failover;
 
 import io.nop.api.core.time.CoreMetrics;
+import io.nop.ai.core.model.ModelClassModel;
 import io.nop.ai.api.chat.ErrorClassification;
 import io.nop.ai.core.NopAiCoreErrors;
 import io.nop.ai.core.NopAiCoreException;
@@ -10,9 +11,14 @@ import io.nop.ai.core.model.ApiStyle;
 import io.nop.ai.core.model.LlmModel;
 import io.nop.ai.core.reliability.ThresholdBreaker;
 import io.nop.ai.gateway.routing.ConcurrencyRegistry;
+import io.nop.ai.gateway.routing.IUserModelEntitlement;
+import io.nop.ai.gateway.credential.IUserModelCredentialResolver;
+import io.nop.ai.gateway.credential.UserModelCredential;
 import io.nop.ai.gateway.routing.ISelectionStrategy;
 import io.nop.ai.core.model.ModelClassCandidate;
 import io.nop.ai.gateway.routing.ModelClassRouter;
+import io.nop.ai.gateway.error.NopAiGatewayErrors;
+import io.nop.ai.gateway.routing.NopAiRoutingErrors;
 import io.nop.ai.core.service.LlmConfigHelper;
 import io.nop.api.core.beans.ApiRequest;
 import io.nop.api.core.beans.ApiResponse;
@@ -21,6 +27,8 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.util.FutureHelper;
 import io.nop.commons.util.StringHelper;
 import io.nop.gateway.conversion.IBackendMessageConverter;
+import io.nop.gateway.core.auth.GatewayTokenIdentity;
+import io.nop.gateway.core.auth.IGatewayTokenResolver;
 import io.nop.gateway.core.context.IGatewayContext;
 import io.nop.gateway.core.interceptor.IGatewayInterceptor;
 import io.nop.gateway.core.interceptor.IGatewayInvocation;
@@ -32,6 +40,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -92,6 +101,8 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
     private IFailoverMetrics metrics;
     private int retryBudget = ChatServiceFailoverAdapter.DEFAULT_RETRY_BUDGET;
     private String primaryProvider;
+    private IUserModelCredentialResolver credentialResolver;
+    private IUserModelEntitlement entitlement;
 
     /**
      * 可选：选择策略（null = 默认策略 {@code DefaultSelectionStrategy}，经 ModelClassRouter）。
@@ -150,6 +161,29 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         this.primaryProvider = primaryProvider;
     }
 
+    /**
+     * user 维度凭证解析器（plan 2673 WI5 Phase 3；null = 未装配 → 整条 user 凭证路径
+     * 零改动，既有 candidate.accountKey → resolveApiKey 回退链不变）。
+     */
+    public void setCredentialResolver(IUserModelCredentialResolver credentialResolver) {
+        this.credentialResolver = credentialResolver;
+    }
+
+    public IUserModelCredentialResolver getCredentialResolver() {
+        return credentialResolver;
+    }
+
+    /**
+     * user 维度候选授权过滤（plan 2673 WI5 Phase 2；null = AllowAll 形态零回归）。
+     */
+    public void setEntitlement(IUserModelEntitlement entitlement) {
+        this.entitlement = entitlement;
+    }
+
+    public IUserModelEntitlement getEntitlement() {
+        return entitlement;
+    }
+
     public ISelectionStrategy getStrategy() {
         return strategy;
     }
@@ -188,14 +222,14 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             // 每次 attempt 下沉 properties 供其消费）。判定与 RouteExecutor:76 同构（F2）。
             return request;
         }
-        ModelClassRouter router = routerFor(request);
+        ModelClassRouter router = routerFor(request, svcCtx);
         if (!router.hasRoutingGroup()) {
             // 无路由组：直通零回归（不转换、不计数、不挂载）。
             return request;
         }
-        ModelClassCandidate candidate = FailoverProbeSupport.selectNextWithProbe(
-                breaker, registry, router, true, resolvePrimaryProvider(), metrics);
-        sinkCandidate(request, candidate, 1);
+        ModelClassCandidate candidate = selectCoveredCandidate(router, true, svcCtx);
+        UserModelCredential credential = resolveCredential(svcCtx, router.getModelClassId(), candidate);
+        sinkCandidate(request, candidate, 1, credential);
         if (metrics != null) {
             // 接管计数（流式首次候选下沉）。
             metrics.onTakeover(candidate.getProvider(), candidate.getModel(), candidate.getAccountKey());
@@ -225,7 +259,7 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             // 流式路径不走 invoke（RouteExecutor:76-77 直接 executeStreaming）；防御性直通。
             return invocation.proceedInvoke(request, svcCtx);
         }
-        ModelClassRouter router = routerFor(request);
+        ModelClassRouter router = routerFor(request, svcCtx);
         if (!router.hasRoutingGroup()) {
             // 无路由组：直通零回归（不选择、不计数、不重试）。
             return invocation.proceedInvoke(request, svcCtx);
@@ -243,8 +277,7 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             candidate = fixedCandidate;
         } else {
             try {
-                candidate = FailoverProbeSupport.selectNextWithProbe(
-                        breaker, registry, router, attempt == 0, resolvePrimaryProvider(), metrics);
+                candidate = selectCoveredCandidate(router, attempt == 0, svcCtx);
             } catch (NopException e) {
                 // 全池饱和 fail-loud（主动路径不记熔断、不耗预算——W6 D5b/D6）。
                 return FutureHelper.reject(e);
@@ -266,7 +299,8 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             // attempt > 0 且非 CACHE_STATE_LOST 原地重发（fixedCandidate 非 null）→ 已切换至新候选。
             metrics.onSwitchAttempt(candidate.getProvider(), candidate.getModel(), candidate.getAccountKey());
         }
-        sinkCandidate(request, candidate, attempt + 1);
+        UserModelCredential credential = resolveCredential(svcCtx, router.getModelClassId(), candidate);
+        sinkCandidate(request, candidate, attempt + 1, credential);
         long startNanos = CoreMetrics.nanoTime();
         CompletionStage<ApiResponse<?>> stage;
         try {
@@ -513,13 +547,28 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
      * baseUrl 覆盖（nop-gateway 键，首次尝试 base 替换消费——B-14）+ 接管标记。
      */
     void sinkCandidate(ApiRequest<?> request, ModelClassCandidate candidate, int attempt) {
+        sinkCandidate(request, candidate, attempt, null);
+    }
+
+    /**
+     * 目标候选信息下沉（properties 通道，B-9）+ per-attempt 凭据（plan 2673 WI5 Phase 3）：
+     * credential 仅消费于 accountBaseUrl 覆盖（baseUrl 非记账键，评审 Major 裁定）与
+     * {@link #sinkAuthHeader} 认证头；PROP_ACCOUNT_KEY 恒为 candidate 键（禁覆写裁定）。
+     */
+    void sinkCandidate(ApiRequest<?> request, ModelClassCandidate candidate, int attempt,
+                       UserModelCredential credential) {
         request.setProperty(PROP_PROVIDER, candidate.getProvider());
         request.setProperty(PROP_MODEL, candidate.getModel());
         request.setProperty(PROP_ACCOUNT_KEY, candidate.getAccountKey());
         request.setProperty(PROP_ATTEMPT, attempt);
         request.setProperty(PROP_ACTIVE, true);
-        if (candidate.getAccountBaseUrl() != null) {
-            request.setProperty(GatewayStreamingConstants.PROP_BASE_URL, candidate.getAccountBaseUrl());
+        String accountBaseUrl = candidate.getAccountBaseUrl();
+        if (credential != null && credential.getAccountBaseUrl() != null) {
+            // accountBaseUrl 允许 resolver 输出覆盖（baseUrl 非记账键，评审 Major 裁定）。
+            accountBaseUrl = credential.getAccountBaseUrl();
+        }
+        if (accountBaseUrl != null) {
+            request.setProperty(GatewayStreamingConstants.PROP_BASE_URL, accountBaseUrl);
         } else {
             request.removeProperty(GatewayStreamingConstants.PROP_BASE_URL);
         }
@@ -530,7 +579,7 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         } else {
             request.removeProperty(PROP_API_STYLE);
         }
-        sinkAuthHeader(request, candidate);
+        sinkAuthHeader(request, candidate, credential);
     }
 
     /**
@@ -557,13 +606,23 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
      * 同样保持客户端头 + WARN（可观测，非静默）。
      */
     private void sinkAuthHeader(ApiRequest<?> request, ModelClassCandidate candidate) {
+        sinkAuthHeader(request, candidate, null);
+    }
+
+    private void sinkAuthHeader(ApiRequest<?> request, ModelClassCandidate candidate,
+                                UserModelCredential credential) {
         LlmModel config = loadLlmConfigOrNull(candidate.getProvider());
         if (config == null) {
             LOG.warn("nop.ai.gateway.failover.llm-config-unavailable:provider={},sink-auth-header-skipped",
                     candidate.getProvider());
             return;
         }
-        String apiKey = candidate.getAccountKey();
+        // resolver 输出仅为 per-attempt 认证凭据源（评审 Major 裁定）：优先消费 credential，
+        // 未产出时维持既有 candidate.accountKey → resolveApiKey 回退链不变（零回归）。
+        String apiKey = credential != null ? credential.getAccountKey() : null;
+        if (StringHelper.isEmpty(apiKey)) {
+            apiKey = candidate.getAccountKey();
+        }
         if (StringHelper.isEmpty(apiKey)) {
             apiKey = LlmConfigHelper.resolveApiKey(candidate.getProvider());
         }
@@ -580,7 +639,7 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         }
     }
 
-    ModelClassRouter routerFor(ApiRequest<?> request) {
+    ModelClassRouter routerFor(ApiRequest<?> request, IGatewayContext svcCtx) {
         if (breaker == null || registry == null) {
             // D8 契约：必须注入进程共享单例（缺省构造会静默退化为 per-call 局部状态）。
             throw new NopAiCoreException(NopAiCoreErrors.ERR_AI_AGENT_INVALID_ARG)
@@ -591,7 +650,111 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         ChatOptionsBuilder options = new ChatOptionsBuilder();
         options.provider = resolvePrimaryProvider();
         options.model = model;
-        return ModelClassRouter.forRequest(null, options.build(), strategy, breaker, registry);
+        ModelClassRouter router = ModelClassRouter.forRequest(null, options.build(), strategy, breaker, registry);
+        // 403 抛出层裁定（评审 Blocker）：绑定/entitlement 预检在 attempt 循环之前的
+        // non-switchable 快路径执行（构造 router 后、首次 selection 前的公共位置）；异常为
+        // NopException + 建议 httpStatus 403，直出 WI3 error mapper 出口，不经
+        // ErrorClassification（不进 selection/attempt 分类机制，零 attempt 消费）。
+        if (router.hasRoutingGroup()) {
+            precheckMultiUserAccess(svcCtx, router);
+        }
+        return router;
+    }
+
+    /**
+     * 绑定/entitlement 预检（non-switchable 快路径）：userId 来自请求 context 的
+     * userPrincipal attribute（§3.4 契约）；userId null（本地适配器形态 / auth 未接管）
+     * = 全部直通零回归。
+     */
+    private void precheckMultiUserAccess(IGatewayContext svcCtx, ModelClassRouter router) {
+        String userId = userIdOf(svcCtx);
+        if (userId == null) {
+            return;
+        }
+        if (credentialResolver != null) {
+            // 多用户模式无绑定 / 全停用 → 403（fail-closed；实现内部按部署模式判别，
+            // 单用户模式直通零回归）。
+            credentialResolver.checkAccess(userId);
+        }
+        if (entitlement != null) {
+            List<ModelClassCandidate> filtered = entitlement.filter(userId, router.getInClassCandidates());
+            if (filtered.isEmpty()) {
+                // 过滤后候选为空 → 403 拒绝不静默放行（§3.2）。
+                throw new NopException(NopAiGatewayErrors.ERR_AI_GATEWAY_ENTITLEMENT_EMPTY)
+                        .param(NopAiGatewayErrors.ARG_USER_ID, userId)
+                        .param(NopAiGatewayErrors.ARG_MODEL_CLASS, router.getModelClassId());
+            }
+        }
+    }
+
+    /**
+     * 覆盖感知选择（评审 Major 裁定）：多用户模式下 resolver 未覆盖的候选 = 从候选集排除
+     * 继续游走（{@code router.getAttempted()} 标记 + 重选；DefaultSelectionStrategy 跳过
+     * 已尝试集）。排除不触达后端、不耗 attempt 预算、不记熔断失败。全部候选未覆盖 →
+     * router 饱和 fail-loud（ERR_AI_MODEL_CLASS_SATURATED——「完全无绑定」的 403 由
+     * 预检快路径承担，游走耗尽属饱和语义）。
+     */
+    ModelClassCandidate selectCoveredCandidate(ModelClassRouter router, boolean active, IGatewayContext svcCtx) {
+        String userId = userIdOf(svcCtx);
+        if (userId == null || credentialResolver == null) {
+            return FailoverProbeSupport.selectNextWithProbe(breaker, registry, router, active,
+                    resolvePrimaryProvider(), metrics);
+        }
+        int maxWalks = router.getInClassCandidates().size();
+        String primaryProvider = resolvePrimaryProvider();
+        if (primaryProvider != null) {
+            maxWalks += LlmConfigHelper.resolveProviderChainCandidates(primaryProvider).size();
+        }
+        for (int walk = 0; walk <= maxWalks; walk++) {
+            ModelClassCandidate candidate = FailoverProbeSupport.selectNextWithProbe(breaker, registry, router,
+                    active, resolvePrimaryProvider(), metrics);
+            if (resolveCredential(svcCtx, router.getModelClassId(), candidate) != null) {
+                return candidate;
+            }
+            // 未覆盖候选：排除并继续游走。
+            router.getAttempted().add(candidate);
+        }
+        // 防御边界（正常路径不可达：全未覆盖时 selectNext 先抛饱和）：fail-loud 不静默。
+        throw new NopException(NopAiRoutingErrors.ERR_AI_MODEL_CLASS_SATURATED)
+                .param(NopAiRoutingErrors.ARG_MODEL_CLASS, router.getModelClassId());
+    }
+
+    /**
+     * per-attempt 凭据解析（Phase 3）：仅产出认证凭据源（消费点 = sinkAuthHeader）；
+     * userId 缺失 / resolver 未装配 = null（既有回退链零回归）。
+     */
+    UserModelCredential resolveCredential(IGatewayContext svcCtx, String modelClassId,
+                                         ModelClassCandidate candidate) {
+        String userId = userIdOf(svcCtx);
+        if (userId == null || credentialResolver == null) {
+            return null;
+        }
+        return credentialResolver.resolve(userId, candidate.getProvider(), candidate.getModel(),
+                effectiveModelClass(candidate.getModel(), modelClassId));
+    }
+
+    /**
+     * per-attempt resolver 键（评审 Major）：modelClass = 对候选 model 经 resolveModelClass
+     * 重算；重算失败（候选 model 不归属任何类）沿用原始请求 modelClass。
+     */
+    static String effectiveModelClass(String candidateModel, String originalModelClass) {
+        ModelClassModel recomputed = LlmConfigHelper.resolveModelClass(candidateModel);
+        return recomputed != null ? recomputed.getId() : originalModelClass;
+    }
+
+    /**
+     * userId 来源（§3.4 契约）：请求 context 的 {@code nop.gateway.ai-auth.userPrincipal}
+     * attribute（IGatewayTokenResolver.ATTR_USER_PRINCIPAL，WI4 写入点）；缺失 = null。
+     */
+    static String userIdOf(IGatewayContext svcCtx) {
+        if (svcCtx == null) {
+            return null;
+        }
+        Object principal = svcCtx.getAttribute(IGatewayTokenResolver.ATTR_USER_PRINCIPAL);
+        if (principal instanceof GatewayTokenIdentity) {
+            return ((GatewayTokenIdentity) principal).getUserId();
+        }
+        return null;
     }
 
     String resolvePrimaryProvider() {

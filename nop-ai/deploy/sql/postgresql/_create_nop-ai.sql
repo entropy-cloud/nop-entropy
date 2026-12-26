@@ -78,8 +78,8 @@ CREATE TABLE nop_ai_channel_session(
   constraint PK_nop_ai_channel_session primary key (id)
 );
 
-create unique index uk_nop_ai_channel_session_channel on nop_ai_channel_session (channel_type,channel_id) ;
 create index ix_nop_ai_channel_session_engine on nop_ai_channel_session (session_id) ;
+create unique index uk_nop_ai_channel_session_channel on nop_ai_channel_session (channel_type,channel_id) ;
 CREATE TABLE nop_ai_gateway_token(
   id VARCHAR(36) NOT NULL ,
   token_hash VARCHAR(64) NOT NULL ,
@@ -97,6 +97,25 @@ CREATE TABLE nop_ai_gateway_token(
 );
 
 create unique index uk_nop_ai_gateway_token_hash on nop_ai_gateway_token (token_hash) ;
+CREATE TABLE nop_ai_user_account(
+  id VARCHAR(36) NOT NULL ,
+  user_id VARCHAR(64) NOT NULL ,
+  provider VARCHAR(64) NOT NULL ,
+  model_class VARCHAR(100) NOT NULL ,
+  model VARCHAR(100)  ,
+  account_key VARCHAR(255) NOT NULL ,
+  account_base_url VARCHAR(255)  ,
+  priority INT4  ,
+  enabled BOOLEAN NOT NULL ,
+  version INT4 NOT NULL ,
+  created_by VARCHAR(50) NOT NULL ,
+  create_time TIMESTAMP NOT NULL ,
+  updated_by VARCHAR(50) NOT NULL ,
+  update_time TIMESTAMP NOT NULL ,
+  constraint PK_nop_ai_user_account primary key (id)
+);
+
+create unique index uk_nop_ai_user_account on nop_ai_user_account (user_id,provider,model_class,model) ;
 CREATE TABLE nop_ai_project_config(
   id VARCHAR(36) NOT NULL ,
   project_id VARCHAR(36) NOT NULL ,
@@ -237,8 +256,8 @@ CREATE TABLE nop_ai_session_message(
   constraint PK_nop_ai_session_message primary key (id)
 );
 
-create unique index uk_nop_ai_session_msg_seq on nop_ai_session_message (session_id,seq) ;
 create index ix_nop_ai_session_msg_role on nop_ai_session_message (session_id,role) ;
+create unique index uk_nop_ai_session_msg_seq on nop_ai_session_message (session_id,seq) ;
 CREATE TABLE nop_ai_session_input(
   id VARCHAR(36) NOT NULL ,
   session_id VARCHAR(36) NOT NULL ,
@@ -288,8 +307,8 @@ CREATE TABLE nop_ai_todo(
   constraint PK_nop_ai_todo primary key (id)
 );
 
-create unique index uk_nop_ai_todo_pos on nop_ai_todo (session_id,position) ;
 create index ix_nop_ai_todo_status on nop_ai_todo (session_id,status) ;
+create unique index uk_nop_ai_todo_pos on nop_ai_todo (session_id,position) ;
 CREATE TABLE nop_ai_event(
   id VARCHAR(36) NOT NULL ,
   session_id VARCHAR(36) NOT NULL ,
@@ -301,8 +320,8 @@ CREATE TABLE nop_ai_event(
   constraint PK_nop_ai_event primary key (id)
 );
 
-create unique index uk_nop_ai_event_seq on nop_ai_event (session_id,seq) ;
 create index ix_nop_ai_event_time on nop_ai_event (session_id,create_time) ;
+create unique index uk_nop_ai_event_seq on nop_ai_event (session_id,seq) ;
 CREATE TABLE nop_ai_chat_response(
   id VARCHAR(36) NOT NULL ,
   request_id VARCHAR(36) NOT NULL ,
@@ -540,6 +559,36 @@ CREATE TABLE nop_ai_test_result(
       COMMENT ON COLUMN nop_ai_gateway_token.updated_by IS '修改人';
                     
       COMMENT ON COLUMN nop_ai_gateway_token.update_time IS '修改时间';
+                    
+      COMMENT ON TABLE nop_ai_user_account IS '用户后端账号绑定';
+                
+      COMMENT ON COLUMN nop_ai_user_account.id IS '主键';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.user_id IS '用户ID';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.provider IS 'Provider';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.model_class IS '模型类';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.model IS '模型名';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.account_key IS '账号Key';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.account_base_url IS '账号BaseUrl';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.priority IS '优先级';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.enabled IS '启用';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.version IS '数据版本';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.created_by IS '创建人';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.create_time IS '创建时间';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.updated_by IS '修改人';
+                    
+      COMMENT ON COLUMN nop_ai_user_account.update_time IS '修改时间';
                     
       COMMENT ON TABLE nop_ai_project_config IS '项目配置';
                 

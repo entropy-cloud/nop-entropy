@@ -78,8 +78,8 @@ CREATE TABLE nop_ai_channel_session(
   constraint PK_nop_ai_channel_session primary key (ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create unique index uk_nop_ai_channel_session_channel on nop_ai_channel_session (CHANNEL_TYPE,CHANNEL_ID) ;
 create index ix_nop_ai_channel_session_engine on nop_ai_channel_session (SESSION_ID) ;
+create unique index uk_nop_ai_channel_session_channel on nop_ai_channel_session (CHANNEL_TYPE,CHANNEL_ID) ;
 CREATE TABLE nop_ai_gateway_token(
   ID VARCHAR(36) NOT NULL    COMMENT '主键',
   TOKEN_HASH VARCHAR(64) NOT NULL    COMMENT 'Token哈希',
@@ -97,6 +97,25 @@ CREATE TABLE nop_ai_gateway_token(
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
 create unique index uk_nop_ai_gateway_token_hash on nop_ai_gateway_token (TOKEN_HASH) ;
+CREATE TABLE nop_ai_user_account(
+  ID VARCHAR(36) NOT NULL    COMMENT '主键',
+  USER_ID VARCHAR(64) NOT NULL    COMMENT '用户ID',
+  PROVIDER VARCHAR(64) NOT NULL    COMMENT 'Provider',
+  MODEL_CLASS VARCHAR(100) NOT NULL    COMMENT '模型类',
+  MODEL VARCHAR(100) NULL    COMMENT '模型名',
+  ACCOUNT_KEY VARCHAR(255) NOT NULL    COMMENT '账号Key',
+  ACCOUNT_BASE_URL VARCHAR(255) NULL    COMMENT '账号BaseUrl',
+  PRIORITY INTEGER NULL    COMMENT '优先级',
+  ENABLED BOOLEAN NOT NULL    COMMENT '启用',
+  VERSION INTEGER NOT NULL    COMMENT '数据版本',
+  CREATED_BY VARCHAR(50) NOT NULL    COMMENT '创建人',
+  CREATE_TIME DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)  NOT NULL    COMMENT '创建时间',
+  UPDATED_BY VARCHAR(50) NOT NULL    COMMENT '修改人',
+  UPDATE_TIME DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)  NOT NULL    COMMENT '修改时间',
+  constraint PK_nop_ai_user_account primary key (ID)
+)CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
+
+create unique index uk_nop_ai_user_account on nop_ai_user_account (USER_ID,PROVIDER,MODEL_CLASS,MODEL) ;
 CREATE TABLE nop_ai_project_config(
   ID VARCHAR(36) NOT NULL    COMMENT '主键',
   PROJECT_ID VARCHAR(36) NOT NULL    COMMENT '项目ID',
@@ -237,8 +256,8 @@ CREATE TABLE nop_ai_session_message(
   constraint PK_nop_ai_session_message primary key (ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create unique index uk_nop_ai_session_msg_seq on nop_ai_session_message (SESSION_ID,SEQ) ;
 create index ix_nop_ai_session_msg_role on nop_ai_session_message (SESSION_ID,ROLE) ;
+create unique index uk_nop_ai_session_msg_seq on nop_ai_session_message (SESSION_ID,SEQ) ;
 CREATE TABLE nop_ai_session_input(
   ID VARCHAR(36) NOT NULL    COMMENT '主键',
   SESSION_ID VARCHAR(36) NOT NULL    COMMENT '会话ID',
@@ -288,8 +307,8 @@ CREATE TABLE nop_ai_todo(
   constraint PK_nop_ai_todo primary key (ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create unique index uk_nop_ai_todo_pos on nop_ai_todo (SESSION_ID,POSITION) ;
 create index ix_nop_ai_todo_status on nop_ai_todo (SESSION_ID,STATUS) ;
+create unique index uk_nop_ai_todo_pos on nop_ai_todo (SESSION_ID,POSITION) ;
 CREATE TABLE nop_ai_event(
   ID VARCHAR(36) NOT NULL    COMMENT '主键',
   SESSION_ID VARCHAR(36) NOT NULL    COMMENT '会话ID',
@@ -301,8 +320,8 @@ CREATE TABLE nop_ai_event(
   constraint PK_nop_ai_event primary key (ID)
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
-create unique index uk_nop_ai_event_seq on nop_ai_event (SESSION_ID,SEQ) ;
 create index ix_nop_ai_event_time on nop_ai_event (SESSION_ID,CREATE_TIME) ;
+create unique index uk_nop_ai_event_seq on nop_ai_event (SESSION_ID,SEQ) ;
 CREATE TABLE nop_ai_chat_response(
   ID VARCHAR(36) NOT NULL    COMMENT '主键',
   REQUEST_ID VARCHAR(36) NOT NULL    COMMENT '请求ID',
@@ -398,6 +417,8 @@ CREATE TABLE nop_ai_test_result(
    ALTER TABLE nop_ai_channel_session COMMENT '信道会话映射';
                 
    ALTER TABLE nop_ai_gateway_token COMMENT '网关虚拟key';
+                
+   ALTER TABLE nop_ai_user_account COMMENT '用户后端账号绑定';
                 
    ALTER TABLE nop_ai_project_config COMMENT '项目配置';
                 

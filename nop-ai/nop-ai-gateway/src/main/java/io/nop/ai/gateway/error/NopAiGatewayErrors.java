@@ -12,6 +12,8 @@ public interface NopAiGatewayErrors {
     String ARG_CLASSIFICATION = "classification";
     String ARG_MSG = "msg";
     String ARG_PATH = "path";
+    String ARG_USER_ID = "userId";
+    String ARG_MODEL_CLASS = "modelClass";
 
     /**
      * OpenAI error wire 出口收到未知/缺失的 {@link io.nop.ai.api.chat.ErrorClassification}：
@@ -54,4 +56,35 @@ public interface NopAiGatewayErrors {
      */
     ErrorCode ERR_AI_GATEWAY_JWT_CONFIG_MISSING = define(401, "nop.err.ai.gateway.jwt-config-missing",
             "API key is invalid or expired");
+
+    /**
+     * plan 2673 WI5：多用户模式下用户在 nop_ai_user_account 无任何绑定行 →
+     * fail-closed 403 拒绝（03-design §3.1.1：多用户无绑定 = 撤销授权，不回退平台默认）。
+     * 预检快路径抛出（attempt 循环前，non-switchable，不经 ErrorClassification），
+     * 经 nopGatewayErrorResponseMapper_<routeId> 出口直出 OpenAI error wire。
+     */
+    ErrorCode ERR_AI_GATEWAY_USER_NO_BINDING = define(403, "nop.err.ai.gateway.user-no-binding",
+            "No backend account binding for user: {userId}", ARG_USER_ID);
+
+    /**
+     * plan 2673 WI5：用户有绑定行但全部停用 → 一律拒绝不回退（03-design §3.2：
+     * 回退会越权到未授权后端）。预检快路径 403，形态同 user-no-binding。
+     */
+    ErrorCode ERR_AI_GATEWAY_USER_BINDING_DISABLED = define(403, "nop.err.ai.gateway.user-binding-disabled",
+            "All backend account bindings are disabled for user: {userId}", ARG_USER_ID);
+
+    /**
+     * plan 2673 WI5：entitlement 过滤后候选为空 → 403 拒绝不静默放行（03-design §3.2）。
+     * 预检快路径抛出（attempt 循环前，non-switchable）。
+     */
+    ErrorCode ERR_AI_GATEWAY_ENTITLEMENT_EMPTY = define(403, "nop.err.ai.gateway.entitlement-empty",
+            "No authorized backend candidates for user: {userId}, model class: {modelClass}",
+            ARG_USER_ID, ARG_MODEL_CLASS);
+
+    /**
+     * plan 2673 WI5：外部发证接口适配器 fail-closed（超时 / 非 2xx / 坏 JSON /
+     * 响应缺 accountKey）→ 拒绝，不降级放行（03-design §3.2）。
+     */
+    ErrorCode ERR_AI_GATEWAY_CREDENTIAL_SERVICE_FAILED = define(403, "nop.err.ai.gateway.credential-service-failed",
+            "Credential service rejected or failed for user {userId}: {msg}", ARG_USER_ID, ARG_MSG);
 }

@@ -277,6 +277,15 @@
         <property name="retryBudget" value="@cfg:nop.ai.gateway.failover.retry-budget|2"/>
         <!-- primary provider for provider-chain extension; default = nop.ai.service.default-llm -->
         <property name="primaryProvider" value="@cfg:nop.ai.gateway.failover.primary-provider|"/>
+        <!-- plan 2673 WI5：user 凭证/授权注入点（null-safe——未装配时整条 user 凭证路径
+             零改动）。DB resolver 依赖 nop-ai-dao 实体（条件注册），ioc:optional ref 保证
+             精简 classpath 下容器仍可构建；AllowAll entitlement 恒注册（零回归缺省）。 -->
+        <property name="credentialResolver">
+            <ref bean="nopAiDbUserModelCredentialResolver" ioc:optional="true"/>
+        </property>
+        <property name="entitlement">
+            <ref bean="nopAiAllowAllUserModelEntitlement"/>
+        </property>
         <ioc:condition>
             <on-class>io.nop.gateway.core.interceptor.IGatewayInterceptor</on-class>
         </ioc:condition>
@@ -326,7 +335,12 @@
 
     <!-- /v1/models 聚合组件：model-class 配置 members 并集（D4 空态 = 200 + 空 list）。 -->
     <bean id="nopAiOpenAiModelsAggregator"
-          class="io.nop.ai.gateway.models.OpenAiModelsAggregator"/>
+          class="io.nop.ai.gateway.models.OpenAiModelsAggregator">
+        <!-- plan 2673 WI5 Phase 2：/v1/models 出口按用户收缩（缺省 AllowAll 行为不变）。 -->
+        <property name="entitlement">
+            <ref bean="nopAiAllowAllUserModelEntitlement"/>
+        </property>
+    </bean>
 
     <!-- /v1/models 聚合服务挂接：invoke 短路返回聚合 wire（route xpl-fn 类型解析缺口，
          见 plan 2671 执行偏差记录）。 -->
@@ -376,6 +390,49 @@
             <on-class>com.nimbusds.jose.jwk.JWK</on-class>
             <if-property name="nop.gateway.ai-auth.multi-user" value="true"
                          enableIfMissing="false"/>
+        </ioc:condition>
+    </bean>
+
+    <!-- plan 2673 WI5：user 凭证/授权 SPI（03-multi-user-access-design.md §3.2）。
+         装配裁定：autowire-candidate=false + 显式装配（先例 nopChatServiceFailoverAdapter，
+         防 IChatService 式多候选冲突；这两个 SPI 仅被 failover 拦截器 / models 聚合器
+         显式 ref 消费）。 -->
+
+    <!-- user 凭证 DB 主实现：查 nop_ai_user_account（model-first 生成实体），miss 按部署
+         模式判别（单用户回退平台默认 / 多用户 fail-closed）。条件同 nopChannelSessionStore：
+         nop-ai-dao 实体类缺席（精简测试 classpath）时跳过注册，消费方 ioc:optional ref 容忍
+         缺席（user 凭证路径整体退化为既有零回归链）。cacheTtlMs/multiUser 经
+         AiAuthConfigs 配置读取点动态消费（nop.gateway.ai-auth.credential-cache-ttl-ms /
+         nop.gateway.ai-auth.multi-user）。daoProvider/ormTemplate 为 @Inject 字段注入
+         （VirtualKeyTokenResolver 同款）。 -->
+    <bean id="nopAiDbUserModelCredentialResolver"
+          class="io.nop.ai.gateway.credential.DbUserModelCredentialResolver"
+          ioc:type="io.nop.ai.gateway.credential.IUserModelCredentialResolver"
+          autowire-candidate="false">
+        <ioc:condition>
+            <on-class>io.nop.ai.dao.entity.NopAiUserAccount</on-class>
+        </ioc:condition>
+    </bean>
+
+    <!-- 缺省 entitlement：AllowAll（零回归语义，恒注册）。 -->
+    <bean id="nopAiAllowAllUserModelEntitlement"
+          class="io.nop.ai.gateway.routing.AllowAllUserModelEntitlement"
+          ioc:type="io.nop.ai.gateway.routing.IUserModelEntitlement"
+          autowire-candidate="false"/>
+
+    <!-- 外部发证接口 HTTP 适配器（IUserModelCredentialResolver 第二实现，fail-closed）。
+         注册不等于生效：部署须显式把本 bean 接入消费方 credentialResolver 注入点，
+         且配置 nop.gateway.ai-auth.credential-service.url（缺省空 = 调用即 fail-closed 抛错，
+         不静默直通）；timeout-ms 默认 3000，cache-ttl-ms 默认 60000（评审 Minor 契约）。 -->
+    <bean id="nopAiHttpUserModelCredentialResolver"
+          class="io.nop.ai.gateway.credential.HttpUserModelCredentialResolver"
+          ioc:type="io.nop.ai.gateway.credential.IUserModelCredentialResolver"
+          autowire-candidate="false">
+        <property name="url" value="@cfg:nop.gateway.ai-auth.credential-service.url|"/>
+        <property name="timeoutMs" value="@cfg:nop.gateway.ai-auth.credential-service.timeout-ms|3000"/>
+        <property name="cacheTtlMs" value="@cfg:nop.gateway.ai-auth.credential-service.cache-ttl-ms|60000"/>
+        <ioc:condition>
+            <on-class>io.nop.http.api.client.IHttpClient</on-class>
         </ioc:condition>
     </bean>
 

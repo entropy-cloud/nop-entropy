@@ -77,6 +77,14 @@ flowchart LR
 
 新增错误码沿用 `NopAiGatewayErrors` 的 `ErrorCode.define` 形态，落新增命名段 `nop.err.ai.gateway.*`（区别于既有 channel-login/channel 段），英文消息，`.param(...)` 携带上下文。
 
+**落地补节（plan 2673 WI5，实现层裁定的当前结论）**：
+
+- **403 抛出层**：绑定预检（`IUserModelCredentialResolver.checkAccess`：无绑定 / 全停用）与 entitlement 过滤为空 → 403 在 attempt 循环之前的 non-switchable 快路径抛出（消费点 = `AiGatewayFailoverInterceptor` 构造 router 后、首次 selection 前；`NopException` 携带建议 httpStatus，经 `nopGatewayErrorResponseMapper_<routeId>` 出口直出 OpenAI error wire，不经 ErrorClassification、零 attempt 消费）。本地适配器形态（无 userPrincipal）预检直通零改动。
+- **per-attempt 匹配键**：resolver 键 = 候选 provider + model + 原始请求 modelClass（候选 model 经 `resolveModelClass` 重算失败沿用原始）；表查询三级回退（(userId, provider, model) 精确 → (userId, provider, modelClass, model NULL) 类级 → 部署模式判别）。`uk (userId, provider, modelClass, model)` 下同键行唯一，`priority` 为层间/防并列 tie-break（最高者胜）；可空 model 的类级绑定 (userId, provider, modelClass) 至多一行由 `NopAiUserAccountBizModel` 写入校验承担（标准 SQL 唯一索引对 NULL 不去重）。多用户模式未覆盖候选 = 排除继续游走（`router.getAttempted()` 标记），游走耗尽属饱和语义，非 403。
+- **缓存**：键 (userId, modelClass, model)，命中限同 provider 复用（防跨 provider 串号）；TTL = `nop.gateway.ai-auth.credential-cache-ttl-ms`（默认 60000），平台默认回退结果同 TTL。
+- **外部发证接口适配器**：POST JSON（userId/modelClass/model）→ 响应（accountKey / accountBaseUrl? / validUntilMs?）；配置 `nop.gateway.ai-auth.credential-service.url / timeout-ms（默认 3000）/ cache-ttl-ms（默认 60000）`；url 为空即调用 = fail-closed 抛错；无列表能力 → `checkAccess` 契约为直通（per-candidate fail-closed 由 resolve 游走期执行）。
+- **部署模式配置读取点**：`nop.gateway.ai-auth.multi-user`（默认 false）Java 侧经 `AiAuthConfigs.CFG_AI_AUTH_MULTI_USER` 动态读取。
+
 ### 3.3 两种 token 形态
 
 **虚拟 key（`VirtualKeyTokenResolver`）**：

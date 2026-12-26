@@ -61,73 +61,73 @@
 
 ### Phase 1 - ORM 表 nop_ai_user_account + IUserModelCredentialResolver（DB 实现 + 缓存 + 部署模式判别）
 
-Status: in progress
+Status: completed
 Targets: `nop-ai/model/nop-ai.orm.xml`、`nop-ai/nop-ai-dao`（生成实体）、`nop-ai/nop-ai-gateway`（SPI 接口 + DB 实现 + beans 装配）
 
 - Item Types: `Feature`
 
-- [ ] model-first 落 `nop_ai_user_account` 表：列 userId、provider、modelClass、model（可空 = 类级绑定）、accountKey、accountBaseUrl、priority、enabled + 审计列（version/createdBy/createTime/updatedBy/updateTime），唯一键 (userId, provider, modelClass, model)，先例 `nop-ai/model/nop-ai.orm.xml:1479`（`NopAiGatewayToken`）；跑 codegen 重生成 `_gen` 实体，不手改生成文件
-- [ ] 定义 `IUserModelCredentialResolver` 接口（nop-ai-gateway，签名以 03-design §3.2 契约为准：解析结果携带 `validUntil`）
-- [ ] DB 实现：user 维度优先查询绑定行（启停/优先级生效）→ miss 按部署模式判别（单用户回退平台默认 `IAiModelCredentialResolver` 既有路径；多用户 403 拒绝，错误码落 `NopAiGatewayErrors` 形态 `nop.err.ai.gateway.*` 新段）；user 有绑定但全部停用 → 拒绝不回退
-- [ ] 解析缓存：键 `(userId, modelClass, model)`，结果携带 `validUntil`，TTL 配置化；回退结果的 TTL 取配置默认值（03-design §3.2/§3.5）
-- [ ] 新增部署模式配置读取点（`nop.gateway.ai-auth.multi-user`，默认 false）——现状该配置仅存在于 beans `<if-property>` 条件（beans.xml:377），无 Java 侧读取点
-- [ ] beans 装配：新 bean `autowire-candidate=false` + 显式装配/条件注册（先例 beans.xml:221-223、:344-410），既有 `IChatService` 按类型注入方不受影响
-- [ ] DAO/BizModel 层落地（管理面 CRUD 页面留 WI7，本计划不出 xbiz 页面）
+- [x] model-first 落 `nop_ai_user_account` 表：列 userId、provider、modelClass、model（可空 = 类级绑定）、accountKey、accountBaseUrl、priority、enabled + 审计列（version/createdBy/createTime/updatedBy/updateTime），唯一键 (userId, provider, modelClass, model)，先例 `nop-ai/model/nop-ai.orm.xml:1479`（`NopAiGatewayToken`）；跑 codegen 重生成 `_gen` 实体，不手改生成文件（已生成 `NopAiUserAccount`/`_gen/_NopAiUserAccount`/`INopAiUserAccountBiz`/`_app.orm.xml`/deploy SQL）
+- [x] 定义 `IUserModelCredentialResolver` 接口（nop-ai-gateway，签名以 03-design §3.2 契约为准：解析结果携带 `validUntil`）——`io.nop.ai.gateway.credential`（接口 + `UserModelCredential` + `checkAccess` 预检契约）
+- [x] DB 实现：user 维度优先查询绑定行（启停/优先级生效）→ miss 按部署模式判别（单用户回退平台默认 `resolveApiKey` 既有路径；多用户返回 null（候选未覆盖）/`checkAccess` 403 拒绝，错误码 `nop.err.ai.gateway.user-no-binding` / `user-binding-disabled`）；user 有绑定但全部停用 → 拒绝不回退——`DbUserModelCredentialResolver`
+- [x] 解析缓存：键 `(userId, modelClass, model)`，结果携带 `validUntil`，TTL 配置化（`nop.gateway.ai-auth.credential-cache-ttl-ms`，默认 60000）；回退结果的 TTL 取同一配置默认值（03-design §3.2/§3.5；缓存命中限同 provider 复用防串号）
+- [x] 新增部署模式配置读取点（`nop.gateway.ai-auth.multi-user`，默认 false）——`AiAuthConfigs.CFG_AI_AUTH_MULTI_USER`（config varRef，动态读取）
+- [x] beans 装配：新 bean `autowire-candidate=false` + 显式装配/条件注册（先例 beans.xml:221-223、:344-410），既有 `IChatService` 按类型注入方不受影响（DB resolver 门控 `on-class NopAiUserAccount`，消费方 `ioc:optional` ref）
+- [x] DAO/BizModel 层落地（管理面 CRUD 页面留 WI7，本计划不出 xbiz 页面）——`NopAiUserAccountBizModel`（nop-ai-service，写入校验可空 model 类级绑定去重）
 
 Exit Criteria:
 
-- [ ] `nop_ai_user_account` 实体经 model-first codegen 生成，DDL 可在 H2 上建表（复用 `TestVirtualKeyAuthChainE2E` 的 ORM 测试基建形态）；不手改 `_gen` 文件
-- [ ] 单元测试覆盖：user 绑定命中（含优先级/启停语义）、无绑定单用户回退、无绑定多用户 403、有绑定全停用拒绝、`validUntil` 过期重解析、回退结果 TTL（rule #25：逐项列出新增测试 → 新行为映射）
-- [ ] **接线验证**（rule #23）：resolver 实现被消费方（路由/failover 链）在运行时调用的计数/标志断言（形态同 `TestVirtualKeyAuthChainE2E.CountingResolver`）
-- [ ] **无静默跳过**（rule #24）：多用户无绑定与全停用路径显式抛 `NopException`（`nop.err.ai.gateway.*` 错误码），不返回 null 也不回退
-- [ ] 零回归证据：`nop.gateway.ai-auth.multi-user` 缺省（false）时既有测试（routing/failover/auth 全量）不变绿；`nopChatService` `IChatService` 按类型注入行为不变
-- [ ] owner-doc：`ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` 如有实现层偏差需回写；`docs-for-ai/03-modules/nop-ai-gateway.md` 多用户接入节 ≤3 行摘要对账（链接不复制）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `nop_ai_user_account` 实体经 model-first codegen 生成，DDL 可在 H2 上建表（复用 `TestVirtualKeyAuthChainE2E` 的 ORM 测试基建形态）；不手改 `_gen` 文件（`TestDbUserModelCredentialResolver` 真实 ORM/H2 建表 + 全链测试）
+- [x] 单元测试覆盖：user 绑定命中（含精确/类级/启停语义）、无绑定单用户回退、无绑定多用户 403、有绑定全停用拒绝、`validUntil` 过期重解析、回退结果 TTL（`TestDbUserModelCredentialResolver` 10 case，rule #25 映射见测试名）
+- [x] **接线验证**（rule #23）：resolver 实现被消费方（路由/failover 链）在运行时调用的计数/标志断言（`TestMultiUserCredentialChainE2E.CountingCredentialResolver`：resolve/checkAccess 计数断言）
+- [x] **无静默跳过**（rule #24）：多用户无绑定与全停用路径显式抛 `NopException`（`nop.err.ai.gateway.user-no-binding` / `user-binding-disabled` 403），不返回 null 也不回退（`TestDbUserModelCredentialResolver.noBinding_multiUser_*` / `allBindingsDisabled_*`）
+- [x] 零回归证据：`nop.gateway.ai-auth.multi-user` 缺省（false）时既有测试（routing/failover/auth 全量）不红；`nopChatService` `IChatService` 按类型注入行为不变（nop-ai-gateway 全模块 361 tests / 1 error，唯一失败 `TestOpenAiInvokeWrapResponse` 为 12-24 已登记预先存在失败，与本计划无关）
+- [x] owner-doc：`ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §3.2 落地补节已回写（403 抛出层/per-attempt 键/缓存/provider 防串号/HTTP 适配器契约/配置读取点）；`docs-for-ai/03-modules/nop-ai-gateway.md` 多用户接入节 ≤3 行摘要对账（链接不复制）
+- [x] `ai-dev/logs/` 对应日期条目已更新（2026-12-24）
 
 ### Phase 2 - IUserModelEntitlement（AllowAll 缺省 + HTTP 发证适配器）接入候选链
 
-Status: planned
+Status: completed
 Targets: `nop-ai/nop-ai-gateway`（SPI 接口 + 两个实现 + `ModelClassRouter` 候选链接入 + `OpenAiModelsAggregator` 用户过滤）
 
 - Item Types: `Feature`
 
-- [ ] 定义 `IUserModelEntitlement` 接口（nop-ai-gateway，`filter(user, candidates)` 契约，03-design §3.2）
-- [ ] 缺省实现 AllowAll（零回归，条件注册模式同 Phase 1）
-- [ ] 接入候选链 + 预检快路径（403 抛出层裁定）：entitlement/绑定预检在 attempt 循环前执行，过滤后候选为空 → 403（`nop.err.ai.gateway.*`）在 non-switchable 快路径抛出，不进 selection/attempt 分类机制；userId 来源 = 请求 context 的 `nop.gateway.ai-auth.userPrincipal` attribute（`IGatewayTokenResolver.java:32`），本地适配器形态（无 userPrincipal）= AllowAll 直通零改动
-- [ ] `/v1/models` 出口按 entitlement 过滤（消费 `OpenAiModelsAggregator.java:33` 预留点，缺省 AllowAll 行为不变）
-- [ ] 第二实现：外部发证接口 HTTP 适配器（HTTP 契约失败按 fail-closed 拒绝；超时/非 2xx/响应非法均拒绝）
-- [ ] beans 装配：`autowire-candidate=false` + 显式装配，模式同 Phase 1
+- [x] 定义 `IUserModelEntitlement` 接口（nop-ai-gateway，`filter(user, candidates)` 契约，03-design §3.2）——`io.nop.ai.gateway.routing.IUserModelEntitlement`
+- [x] 缺省实现 AllowAll（零回归，条件注册模式同 Phase 1）——`AllowAllUserModelEntitlement`（恒注册，userId null 原样放行）
+- [x] 接入候选链 + 预检快路径（403 抛出层裁定）：绑定/entitlement 预检在 `AiGatewayFailoverInterceptor.routerFor`（构造 router 后、首次 selection/attempt 循环前的公共位置）执行，过滤后候选为空 → 403（`nop.err.ai.gateway.entitlement-empty`）在 non-switchable 快路径抛出，不进 selection/attempt 分类机制；userId 来源 = 请求 context 的 `nop.gateway.ai-auth.userPrincipal` attribute（`IGatewayTokenResolver.java:32`），本地适配器形态（无 userPrincipal）= 直通零改动
+- [x] `/v1/models` 出口按 entitlement 过滤（消费 `OpenAiModelsAggregator` 预留点：`listModels(userId)` + entitlement 注入；`OpenAiModelsGatewayInterceptor` 透传 userPrincipal；缺省 AllowAll 行为不变）
+- [x] 第二实现：外部发证接口 HTTP 适配器（HTTP 契约失败按 fail-closed 拒绝；超时/非 2xx/坏 JSON/缺 accountKey 均拒绝）——`HttpUserModelCredentialResolver`（配置键 `nop.gateway.ai-auth.credential-service.url/timeout-ms/cache-ttl-ms` 经 beans `@cfg:` 注入）
+- [x] beans 装配：`autowire-candidate=false` + 显式装配，模式同 Phase 1（HTTP 适配器注册 ≠ 生效：部署显式接入消费方且 url 非空，否则调用即 fail-closed）
 
 Exit Criteria:
 
-- [ ] 单元测试：AllowAll 缺省行为、过滤命中/过滤为空 403、HTTP 适配器 fail-closed（超时/5xx/坏响应三态）、`/v1/models` 按用户收缩（rule #25）
-- [ ] **接线验证**（rule #23）：`ModelClassRouter` 运行时确实调用 entitlement 过滤（计数/标志断言），非仅 bean 存在
-- [ ] **无静默跳过**（rule #24）：过滤为空与 HTTP 适配器失败路径显式抛错，无吞异常/返回空集合放行
-- [ ] 零回归证据：无 userPrincipal（本地适配器形态）与缺省 AllowAll 下既有 routing/failover/E2E 测试不变绿
-- [ ] owner-doc：03-design 若有实现偏差回写；`docs-for-ai/03-modules/nop-ai-gateway.md` 摘要对账
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 单元测试：AllowAll 缺省行为（`TestAllowAllUserModelEntitlement`）、过滤命中/过滤为空 403（`TestMultiUserCredentialChainE2E.entitlementEmpty_rejected403_zeroBackendHit`）、HTTP 适配器 fail-closed（超时/5xx/坏 JSON/缺 accountKey 四态，`TestHttpUserModelCredentialResolver`）、`/v1/models` 按用户收缩（`TestOpenAiModelsEntitlementFilter`，rule #25）
+- [x] **接线验证**（rule #23）：entitlement 过滤在路由阶段被运行时调用（`entitlementEmpty_rejected403_zeroBackendHit`：计数 resolver 零调用 + entitlement 过滤为空 403 + 零后端触达——执行注记：接入点 = failover 拦截器构造 router 后的预检快路径（403 抛出层裁定要求），非 `ModelClassRouter` 内部，语义等同「候选链接入」）
+- [x] **无静默跳过**（rule #24）：过滤为空与 HTTP 适配器失败路径显式抛错（`nop.err.ai.gateway.entitlement-empty` / `credential-service-failed`），无吞异常/返回空集合放行
+- [x] 零回归证据：无 userPrincipal（本地适配器形态）与缺省 AllowAll 下既有 routing/failover/E2E 测试不红（nop-ai-gateway 全模块回归 + `noPrincipal_keepsLegacyChain_zeroRegression` 钉子）
+- [x] owner-doc：03-design §3.2 落地补节已回写；`docs-for-ai/03-modules/nop-ai-gateway.md` 摘要对账（同 Phase 1）
+- [x] `ai-dev/logs/` 对应日期条目已更新（2026-12-24）
 
 ### Phase 3 - failover per-attempt 动态凭据 + 端到端/接线测试
 
-Status: planned
+Status: completed
 Targets: `nop-ai/nop-ai-gateway`（`AiGatewayFailoverInterceptor` 凭据来源动态化 + E2E 测试）
 
 - Item Types: `Feature`
 
-- [ ] failover 改造：换候选时每个 attempt 经 `IUserModelCredentialResolver` 取凭据，填充 `ChatOptions.accountKey/accountBaseUrl`（对应 `sinkCandidate` 的 `AiGatewayFailoverInterceptor.java:515-534` properties 下沉与 `:559-581` 认证头下沉；`toChatOptions` 消费点 `ModelClassRouter.java:164-171`）。**机制不变**：选择/切换/重试/熔断/`ConcurrencyRegistry` 记账全部保持现状
-- [ ] 无路由组直通路径与无 resolver 注册路径保持现状（零回归；缺省注册形态下回退语义与 Phase 1 一致）
-- [ ] 端到端测试（rule #22）：带 userPrincipal 的请求 → entitlement 过滤 → per-attempt 动态凭据 → `ChatOptions`/properties 填充 → stub 后端收到对应账号凭据的完整链；**两个测试用户路由到不同 stub 后端账号**（stub 候选即可；真实本地多后端实测留 WI6 E-2.5）
-- [ ] 多用户模式 E2E 反例：无绑定用户 → 403 OpenAI error wire（复用 WI3 error mapper 出口形态），**零后端触达 + 零 attempt 消费断言**（failover 消费计数 = 0，403 抛出层裁定）
+- [x] failover 改造：换候选时每个 attempt 经 `IUserModelCredentialResolver` 取凭据（`sinkCandidate`/`sinkAuthHeader` 增 credential 消费；认证头优先 resolver 输出 → candidate.accountKey → resolveApiKey 既有链；accountBaseUrl 允许 resolver 覆盖）。**机制不变**：选择/切换/重试/熔断/`ConcurrencyRegistry` 记账全部保持现状（PROP_ACCOUNT_KEY 恒为 candidate 键——禁覆写 ChatOptions.accountKey 裁定在网关形态天然成立，网关路径不构造 ChatOptions；本地适配器 `ChatServiceFailoverAdapter` user 恒 null，零改动）
+- [x] 无路由组直通路径与无 resolver 注册路径保持现状（零回归；userId null / resolver 未装配时 selection/sink 既有链不变；覆盖感知选择 `selectCoveredCandidate` 仅在 userId+resolver 在场时生效，多用户未覆盖候选经 `router.getAttempted()` 排除继续游走）
+- [x] 端到端测试（rule #22）：带 userPrincipal 的请求 → entitlement 过滤 → per-attempt 动态凭据 → properties/认证头填充 → stub 后端收到对应账号凭据的完整链；**两个测试用户路由到不同 stub 后端账号**（stub 候选即可；真实本地多后端实测留 WI6 E-2.5）
+- [x] 多用户模式 E2E 反例：无绑定用户 → 403 OpenAI error wire（复用 WI3 error mapper 出口形态；`OpenAiGatewayErrorResponseMapper` 补 `NopException.getStatus()` 建议 httpStatus 直读），**零后端触达 + 零 attempt 消费断言**（failover 消费计数 = 0，403 抛出层裁定）
 
 Exit Criteria:
 
-- [ ] **端到端验证**（rule #22）：上述双用户分账链与 403 反例测试全绿，测试落 `nop-ai/nop-ai-gateway/src/test`（形态对齐 `TestVirtualKeyAuthChainE2E`）
-- [ ] **接线验证**（rule #23）：per-attempt resolver 调用计数断言——切换候选的 attempt 2 确实重新解析凭据（非仅 attempt 1 一次）
-- [ ] **无双写断言**（动态凭据裁定）：同一 attempt 内 resolver 输出只进 sinkAuthHeader 认证头，PROP_ACCOUNT_KEY/ConcurrencyRegistry 键保持 candidate 键不变（registry 调用点零改动源码确认 + 测试断言记账键 == candidate.accountKey）
-- [ ] **无静默跳过**（rule #24）：动态凭据缺失/解析失败路径显式失败（错误响应或抛错），不静默保持客户端头以外的不一致状态
-- [ ] 零回归证据：既有 failover 拦截器测试（`TestAiGatewayFailoverInterceptor*` 全量）与 `TestVirtualKeyAuthChainE2E` 不改断言即绿；`ConcurrencyRegistry` 键仍为 `(provider, accountKey)`（代码 + 既有 `TestConcurrencyRegistry` 不变）
-- [ ] owner-doc：03-design 与 `docs-for-ai/03-modules/nop-ai-gateway.md` 最终对账（若 Phase 1/2 已更新且无新偏差，写明 `No owner-doc update required` + 理由）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] **端到端验证**（rule #22）：双用户分账链（`twoUsers_routeToDifferentBackendAccounts_viaBindings`：u1/u2 不同绑定 key → 不同 stub 后端 Authorization）与 403 反例（`multiUserNoBinding_rejected403Wire_zeroBackendHit_zeroAttemptConsumed`：零后端触达 + 零 per-attempt 消费）全绿，测试落 `nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/TestMultiUserCredentialChainE2E`（形态对齐 `TestVirtualKeyAuthChainE2E`）
+- [x] **接线验证**（rule #23）：per-attempt resolver 调用计数断言——切换候选后再次解析（`attemptSwitch_reResolvesCredential_perAttempt_keepsRegistryKeyOnCandidate`：RESOLVE_COUNT ≥ 2 + attempt 1 精确绑定凭据 / 切换后类级绑定凭据）
+- [x] **无双写断言**（动态凭据裁定）：resolver 输出只进 sinkAuthHeader 认证头（`sinkCandidate_credentialOnlyIntoAuthHeader_noDoubleWrite`：PROP_ACCOUNT_KEY == candidate.accountKey、credential 仅在 Authorization/baseUrl）+ E2E 末 attempt 记账键 ≠ resolver 凭据键；`ConcurrencyRegistry` 调用点源码零改动（本计划未触碰 acquire/release 键）
+- [x] **无静默跳过**（rule #24）：动态凭据缺失/解析失败路径显式失败（HTTP 适配器 fail-closed 四态抛 `credential-service-failed`；DB 未覆盖候选 = 排除游走、耗尽 = 饱和 fail-loud，均不静默保持不一致状态）
+- [x] 零回归证据：既有 failover 拦截器测试（`TestAiGatewayFailoverInterceptor*` 全量）与 `TestVirtualKeyAuthChainE2E` 不改断言即绿（全模块 361 tests / 1 预先存在失败）；`ConcurrencyRegistry` 键仍为 `(provider, accountKey)`（源码零改动 + 既有 `TestConcurrencyRegistry` 绿）
+- [x] owner-doc：03-design 与 `docs-for-ai/03-modules/nop-ai-gateway.md` 最终对账（Phase 1/2 已回写，Phase 3 无新增偏差）
+- [x] `ai-dev/logs/` 对应日期条目已更新（2026-12-24）
 
 ## Closure Gates
 
