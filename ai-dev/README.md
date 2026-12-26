@@ -30,6 +30,30 @@
 | `lessons/` | 经验教训索引 | `README.md` |
 | `skills/` | 可复用的审计/review prompt 模板（含 `invariant-loop-audit-prompt.md` 不变式闭环方法论） | — |
 | `references/` | 外部论文/资料存档（PDF + Markdown） | `references/README.md` |
+| `issues/` | 未决问题来件（外部报告与 AI 自动发现；未决时登记，路由/退出见契约） | `issues/00-issue-writing-guide.md` |
+| `handbook/` | 内部工程手册（runbook、走查、现场手册、领域教程、查询路由；只链接规则） | `handbook/README.md` |
+| `registries/` | 人工维护、机器可读的权威登记数据（schema + validator） | `registries/README.md` |
+| `generated/` | 由 docs/registries 派生的只读索引与报告（可重生成、不手改） | `generated/README.md` |
+| `age-guides/` | AGE 方法指南路由索引（各目录 `00-*-guide.md` 仍是本地格式权威） | `age-guides/README.md` |
+
+## AGE 0.2 分类映射（nop-entropy 适配）
+
+| AGE 0.2 角色 | nop-entropy `ai-dev/` 位置 | 说明 |
+| --- | --- | --- |
+| `age-guides/` | `age-guides/README.md` + 各目录 `00-*-guide.md` | 方法指南路由集中索引；每目录的本地编写指南保持原位与权威 |
+| `context/` | 仓库根 `AGENTS.md` + `ai-dev/README.md` | 最小必读与路由在根上下文；不另建 context 目录 |
+| `roadmaps/` | `backlog/` | 保留 `backlog/` 名称；mission 的 `roadmapPath` 契约指向此处 |
+| `plans/` | `plans/` | 同名 |
+| `requirements/` + `design/` + `architecture/` | `design/` | 需求规格、架构决策与使用契约同置 `design/`（按子系统分目录） |
+| `issues/` | `issues/` | AGE 0.2 未决问题来件契约 `issues/00-issue-writing-guide.md` |
+| `handbook/` | `handbook/` | 项目内部工程手册；规则链接到 `design/` 与 `AGENTS.md` |
+| `references/` | `references/` | 外部收集资料 |
+| `skills/` | `skills/` | 可复用审计/review prompt 货架 |
+| `registries/` | `registries/` | 权威机器可读登记数据（schema + validator） |
+| `generated/` | `generated/` | 派生只读索引/报告 |
+| `input/` | `inputs/` | 保留 `inputs/` 名称（既有输入归档） |
+| `audits/` `analysis/` `bugs/` `discussions/` `lessons/` `logs/` `testing/` | 同名 | 直接映射 |
+| legacy | `archive/` `archived/` `articles/` | 历史遗留形态；fix-on-touch，不批量迁移 |
 
 ## 约定
 

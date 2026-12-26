@@ -50,6 +50,11 @@ HARD RULE: 本文件必须被全文阅读，不允许只阅读截断的片段
 | Write or update daily dev log | `ai-dev/logs/00-log-writing-guide.md` | — |
 | 记录人工测试发现 / 手工验收结论 | `ai-dev/testing/README.md` | `ai-dev/bugs/00-bug-fix-note-writing-guide.md`（根因明确后升级为 bug 笔记） |
 | Write a bug fix note | `ai-dev/bugs/00-bug-fix-note-writing-guide.md` | — |
+| Record or triage an unresolved issue | `ai-dev/issues/00-issue-writing-guide.md` | `ai-dev/README.md` AGE 0.2 分类映射 |
+| Write an internal engineering handbook page | `ai-dev/handbook/README.md` | `ai-dev/design/00-design-writing-guide.md`（规则只在 design/AGENTS） |
+| Add authoritative machine-readable registry data | `ai-dev/registries/README.md` | its schema + validator under `ai-dev/tools/` or `tools/` |
+| Add a derived read-only index/report | `ai-dev/generated/README.md` | regeneration command |
+| Find the AGE method guide index for ai-dev | `ai-dev/age-guides/README.md` | per-dir `00-*-guide.md` |
 | Write an analysis | `ai-dev/analysis/00-analysis-writing-guide.md` | — |
 | Write a design doc | `ai-dev/design/00-design-writing-guide.md` | `ai-dev/design/README.md` |
 | Write or update skills | Check existing skills under `ai-dev/skills/` first | — |
@@ -123,6 +128,12 @@ After completing any significant **CODE CHANGE**, you MUST:
 | `audits/` | 代码和设计审计记录 | 执行代码审计时 | `ai-dev/audits/README.md` |
 | `lessons/` | 经验教训索引 | 踩坑后总结 | `ai-dev/lessons/README.md` |
 | `skills/` | 可复用的 AI 审计/review prompt 模板（含 `invariant-loop-audit-prompt.md` 不变式闭环审计方法论） | 需要标准化审计流程时；同族缺陷反复复发时用 invariant-loop | `ai-dev/audits/README.md` 中的 prompt 对照表 |
+| `issues/` | 未决问题来件（外部报告与 AI 自动发现；无 live progress） | 未决问题发现时、且尚无 roadmap WI/fixing plan 承载 | `ai-dev/issues/00-issue-writing-guide.md` |
+| `handbook/` | 内部工程手册（runbook、走查、现场手册、领域教程） | 项目内部操作型知识形成时 | `ai-dev/handbook/README.md` |
+| `registries/` | 人工维护的权威机器可读登记数据 | 首次引入有 schema+validator 的 registry 时 | `ai-dev/registries/README.md` |
+| `generated/` | 派生只读索引/报告 | 需要可重生成输出时 | `ai-dev/generated/README.md` |
+| `age-guides/` | AGE 方法指南路由索引 | 查找/新增方法指南时 | `ai-dev/age-guides/README.md` |
+| `backlog/` · `design/` · `inputs/` | 适配名：roadmaps / requirements+design+architecture / input | 同 AGE 对应角色 | 见 `ai-dev/README.md` 分类映射 |
 
 **所有 AI 开发计划必须写在 `ai-dev/plans/` 下，禁止写入 `docs/plans/`。**
 
