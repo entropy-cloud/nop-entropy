@@ -145,3 +145,20 @@ Exit Criteria:
 ## Risks And Rollback
 
 - R2 守卫放宽若在执行中发现破坏 C5 零回归硬承诺（`CostAwareSelectionStrategy` 现网部署语义），回退形态 = 恢复 `wallet == null` 整体 null 守卫并在本 plan 登记裁定翻转（「闲时优先」部署需同时装配钱包），示例规则测试改用带钱包 fixture——不静默半落地。
+
+## Closure
+
+Status Note: C6（规则 DSL 输入视图扩展：costCreditEstimate/walletRemainingCredit/costSlotMultiplier/costSlotTag 4 键投影 + 「闲时优先 X」纯 XML 规则 + R2 守卫放宽与 design D6 reconcile）全部落地并有 focused tests 证明；实现 commits（5eaebdb6a1 / ff6d71ad58）；独立 closure audit APPROVED（含条件，条件已满足）。roadmap C6 → done。
+Completed: 2026-12-26
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: subagent audit-c6-closure（独立 fresh session，未参与实现）
+- Audit Session: 2026-12-26，本仓库
+- Evidence:
+  - Phase 1/2 全部 Exit Criteria：PASS（逐条 file:line：CostHealthView 字段 IModelClassHealth L50-91、守卫放宽 CostAwareHealthView L72-99、单一时源 L77、buildInputs L229-238、javadoc 契约 L33-41、示例规则 computed offPeakIndex、design D6 两维覆盖核实——无价格表维 D3+R3 costOf=0 退化、无钱包维 D6 新句预算透明）
+  - Anti-Hollow：装饰器→costViewOf→buildInputs→规则命中全链区分度断言（cost on 选 index1/m2 ≠ 声明序）；无空断言/no-op
+  - 测试证据（audit fresh 重跑）：36 用例 exit=0（5/5、13/13、7/7、4/4、2/2、5/5）
+  - 零回归：enabled=false 缺省逐位同 C5 状态
+  - audit 条件（类级 javadoc 旧守卫语义漂移）已在收口 commit 内修正（comment-only）；Minor 2 项 watch-only
+  - `check-plan-checklist.mjs --strict` 退出码 0（收口后复跑见 daily log）
