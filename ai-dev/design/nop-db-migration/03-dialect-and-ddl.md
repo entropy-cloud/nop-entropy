@@ -45,6 +45,7 @@
 | 能力位 | 为什么必须由引擎分流 | 缺省 |
 |---|---|---|
 | `supportDdlTransaction` | 决定失败时是回滚事务还是进入检查点/补偿协议 | `false` |
+| `alterColumnRequiresFullDefinition` | 整列定义改列 pre-check：true = 改 nullability/default 必须携带新类型，缺 newType 在计划阶段响亮失败（消费点 `AlterColumnHandler`，WI16 Phase 2 起取代名字前缀集合） | `false`（true 面：mysql 族/oracle 族/mssql [文档]；false 面：h2 族 [H2 实测]、postgres 族/duckdb [文档]、db2/dm/es/tdengine [未实测，翻转归 WI17]） |
 | `supportIfExists`（若模板无法封装） | 账本/守卫对象的引导建表与删除 | `false` |
 | `supportAlterColumn` | 不支持时在计划阶段拒绝，而不是生成错误 DDL | 按模板可达性 |
 
@@ -101,11 +102,12 @@ flowchart LR
 
 - `CreateView` / `DropView`（视图体作为编译后的 SQL 文本参数传入；基础形态 `CREATE VIEW ... AS` / `DROP VIEW [IF EXISTS]`）
 - `RenameTable`（基础模板类型化不支持；`ddl_h2.xlib` 实测覆盖，`ddl_h2gis.xlib` 经继承获得同一覆盖）
+- `RenameColumn`（WI16 plan 2678 D4a：基础模板类型化不支持；`ddl_{mysql,mariadb,postgresql,oracle,h2,duckdb}.xlib` 逐文件覆盖真实语法，h2gis 继承 h2；`ddl_mysql5.7.xlib` 显式覆盖回类型化不支持，阻断经 mysql 继承静默翻转）
 - `CreateSequence` / `DropSequence`（经 `IDialect` 序列方法渲染；`supportSequence=false` 的方言，如 mysql，类型化失败）
 - `AddForeignKey` / `DropForeignKey`（基础形态 `ALTER TABLE ... ADD/DROP CONSTRAINT ... FOREIGN KEY ... REFERENCES ...`）
 - `AddUniqueKey` / `DropUniqueKey`（已存在，与 `createTable` 内联唯一键共用同一 xlib 方言事实源，一致性金样 `testUniqueKeyInlineAndStandaloneConsistency`）
 
-标签中的方言差异（例如 `ALTER TABLE ... RENAME COLUMN` vs `ALTER TABLE ... CHANGE COLUMN`）只在 `ddl_{dialect}.xlib` 中表达；基础 `ddl.xlib` 定义通用形态。
+标签中的方言差异（例如 `ALTER TABLE ... RENAME COLUMN` vs `ALTER TABLE ... CHANGE COLUMN`）只在 `ddl_{dialect}.xlib` 中表达；基础 `ddl.xlib` 定义通用形态（`RenameTable`/`RenameColumn` 除外：无通用形态，最小实现即类型化不支持）。
 
 **`RenameTable` 的最小实现与失败语义**：`DdlSqlCreator.renameTable(tableName, newTableName)` 是唯一入口。基础 `ddl.xlib` 没有可移植的改名语法，因此**抛类型化的“不支持”**（nop-dao `ERR_SQL_FEATURE_NOT_SUPPORTED`，`sqlText=renameTable`），绝不渲染猜测 SQL；已实测方言在 `ddl_{dialect}.xlib` 覆盖为真实语法（当前为 H2 的 `ALTER TABLE ... RENAME TO ...`）。调用方（迁移引擎/账本升级）把该模板错误翻译为 `ERR_DB_MIGRATION_DIALECT_UNSUPPORTED`，携带 `dialect` 与 `capability=renameTable`；无覆盖方言不回落其他方言模板。其余方言的模板由 WI15 复用该最小实现补全。
 

@@ -146,7 +146,9 @@
          无 RETURNING 子句（全文法零出现）⇒ ReturningFor{Insert,Delete} 不配置（缺省 false）。
          mysql5.7 继承本值（5.7 已有 ON DUPLICATE KEY UPDATE）。 -->
     <!-- MySQL 族的 DDL 隐式提交：supportDdlTransaction 永远 false，不得声称可回滚。 -->
-    <features supportSequence="false" supportReturningForUpdate="false" supportLateral="true" supportFullJoin="false"
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=true [文档]——MySQL MODIFY [COLUMN]
+         语法要求完整列定义，改 nullability/default 必须携带新类型（取代旧名字前缀集合）。 -->
+    <features alterColumnRequiresFullDefinition="true" supportSequence="false" supportReturningForUpdate="false" supportLateral="true" supportFullJoin="false"
               supportRollup="false" supportCube="false"
               supportUpsert="true" supportDdlTransaction="false"/>
 

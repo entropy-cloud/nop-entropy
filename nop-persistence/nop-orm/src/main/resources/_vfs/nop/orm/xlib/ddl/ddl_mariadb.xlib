@@ -8,5 +8,13 @@
                 <c:unit><![CDATA[ AUTO_INCREMENT]]></c:unit>
             </source>
         </AutoIncrementClause>
+
+        <!-- WI16 plan 2678 D4(a)：mariadb（10.5+）改列名语法，逐文件独立覆盖
+             （本文件直接 extends 基础 ddl.xlib）。 -->
+        <RenameColumn>
+            <source>
+                <c:unit>alter table ${dialect.normalizeTableName(tableName)} rename column ${dialect.normalizeColumnName(colName)} to ${dialect.normalizeColumnName(newName)} </c:unit>
+            </source>
+        </RenameColumn>
     </tags>
 </lib>

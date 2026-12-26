@@ -166,8 +166,10 @@
             1205,3572,1213
         </errorCode>
     </errorCodes>
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false [未实测，保守缺省]——
+         真库取证后翻转，归 WI17。 -->
 
-    <features supportSequence="false" supportDdlTransaction="false"/>
+    <features alterColumnRequiresFullDefinition="false" supportSequence="false" supportDdlTransaction="false"/>
 
     <sqls escapeSlash="true">
         <validationQuery>select server_status()</validationQuery>

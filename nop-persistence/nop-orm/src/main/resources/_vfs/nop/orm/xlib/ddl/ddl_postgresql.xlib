@@ -9,6 +9,13 @@
             </source>
         </AutoIncrementClause>
 
+        <!-- WI16 plan 2678 D4(a)：postgresql 改列名语法，逐文件独立覆盖。 -->
+        <RenameColumn>
+            <source>
+                <c:unit>alter table ${dialect.normalizeTableName(tableName)} rename column ${dialect.normalizeColumnName(colName)} to ${dialect.normalizeColumnName(newName)} </c:unit>
+            </source>
+        </RenameColumn>
+
         <!-- WI15 plan 2677 Phase 3：postgresql 的 DROP INDEX 按索引名单独解析，
              不接受 MySQL 的 ON TABLE 子句。 -->
         <DropIndex>

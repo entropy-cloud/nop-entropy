@@ -421,14 +421,25 @@
             </source>
         </ModifyColumn>
 
+        <!--
+          WI16 plan 2678 D4(a)：最小 RenameColumn 能力（RenameTable 先例同形态）。
+          基础模板没有对所有方言都成立的改列名语法，因此投类型化的“不支持”错误，
+          绝不渲染猜测 SQL；已实测方言在 ddl_{dialect}.xlib 中覆盖本标签（mysql/
+          mariadb/postgresql/oracle/h2/duckdb；h2gis 继承 h2）。调用方（迁移
+          renameColumn handler）把该错误翻译为携带 capability 的迁移层统一错误。
+        -->
         <RenameColumn outputMode="text">
             <attr name="tableName" type="String"/>
             <attr name="colName" type="String"/>
             <attr name="newName" type="String"/>
             <attr name="dialect" type="io.nop.dao.dialect.IDialect"/>
-
             <source>
-                <c:unit>alter table ${dialect.normalizeTableName(tableName)} rename column ${dialect.normalizeColumnName(colName)} to ${dialect.normalizeColumnName(newName)} </c:unit>
+                <c:script>
+                    import io.nop.api.core.exceptions.NopException;
+                    import io.nop.dao.DaoErrors;
+                    throw new NopException(DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED)
+                        .param(DaoErrors.ARG_SQL_TEXT, "renameColumn");
+                </c:script>
             </source>
         </RenameColumn>
 

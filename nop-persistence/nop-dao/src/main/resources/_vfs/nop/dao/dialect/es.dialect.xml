@@ -12,8 +12,10 @@ elastic search support
     <jdbcUrlPattern>xx</jdbcUrlPattern>
 
     <paginationHandler>io.nop.dao.dialect.pagination.LimitOffsetPaginationHandler</paginationHandler>
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false [未实测，保守缺省]——
+         真库取证后翻转，归 WI17。 -->
 
-    <features supportDdlTransaction="false"/>
+    <features alterColumnRequiresFullDefinition="false" supportDdlTransaction="false"/>
 
     <reservedKeywords>
         xx

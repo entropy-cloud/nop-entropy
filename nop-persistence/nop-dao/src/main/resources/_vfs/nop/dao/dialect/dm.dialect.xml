@@ -63,8 +63,10 @@
             -6101,-6102
         </errorCode>
     </errorCodes>
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false [未实测，保守缺省]——
+         真库取证后翻转，归 WI17。 -->
 
-    <features supportSequence="true" supportReturningForUpdate="true" supportDdlTransaction="false"/>
+    <features alterColumnRequiresFullDefinition="false" supportSequence="true" supportReturningForUpdate="true" supportDdlTransaction="false"/>
 
     <sqls escapeSlash="true">
         <!-- 达梦特有的SQL语法可以在这里定义 -->

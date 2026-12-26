@@ -2,7 +2,9 @@
          xmlns:x="/nop/schema/xdsl.xdef"
 >
     <!-- 显式覆盖，不靠继承：PostgreSQL 在真库 DDL 回滚证据取得前保持 false。 -->
-    <features supportDdlTransaction="false"/>
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false [文档]——同 postgresql
+         （PG 族独立 SET/DROP 子句）。 -->
+    <features alterColumnRequiresFullDefinition="false" supportDdlTransaction="false"/>
 
     <geometryTypeHandler>io.nop.orm.geo.dialect.postgis.PostgisGeometryTypeHandler</geometryTypeHandler>
 

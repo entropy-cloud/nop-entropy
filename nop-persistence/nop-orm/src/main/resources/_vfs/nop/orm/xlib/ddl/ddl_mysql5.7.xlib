@@ -7,5 +7,18 @@
 -->
 <lib x:schema="/nop/schema/xlib.xdef" x:extends="ddl_mysql.xlib" xmlns:x="/nop/schema/xdsl.xdef">
     <tags>
+        <!-- WI16 plan 2678 D4 2a：mysql5.7 的 CHANGE COLUMN 需要完整列定义（change
+             模型不携带类型），显式覆盖 RenameColumn 为类型化“不支持”，阻断从
+             ddl_mysql.xlib 静默继承 RENAME COLUMN（空 tags 不能阻止继承）。 -->
+        <RenameColumn>
+            <source>
+                <c:script>
+                    import io.nop.api.core.exceptions.NopException;
+                    import io.nop.dao.DaoErrors;
+                    throw new NopException(DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED)
+                        .param(DaoErrors.ARG_SQL_TEXT, "renameColumn");
+                </c:script>
+            </source>
+        </RenameColumn>
     </tags>
 </lib>

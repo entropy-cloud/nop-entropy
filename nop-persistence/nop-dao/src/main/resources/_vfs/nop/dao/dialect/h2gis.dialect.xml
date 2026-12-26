@@ -2,6 +2,8 @@
          xmlns:x="/nop/schema/xdsl.xdef"
 >
     <!-- 显式覆盖，不靠继承：h2 的 supportDdlTransaction 永远 false（DDL 隐式提交）。 -->
-    <features supportDdlTransaction="false"/>
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false——继承 h2 的
+         WI15 实测语义（H2 族按面变更），显式写不靠继承。 -->
+    <features alterColumnRequiresFullDefinition="false" supportDdlTransaction="false"/>
 
 </dialect>

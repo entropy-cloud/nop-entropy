@@ -24,6 +24,7 @@ import io.nop.db.migration.api.MigrationStatementKind;
 import io.nop.db.migration.api.ReplayClass;
 import io.nop.db.migration.api.Reversibility;
 import io.nop.db.migration.model.AddColumnChange;
+import io.nop.db.migration.model.AlterColumnChange;
 import io.nop.db.migration.model.ColumnDefinition;
 import io.nop.db.migration.model.CreateTableChange;
 import io.nop.db.migration.model.CustomChange;
@@ -46,6 +47,7 @@ import java.util.Set;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EMPTY_STATEMENT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EQL_CONTENT_NOT_AVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HANDLER_CLASS_MISMATCH;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_DEFAULT_VALUE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -113,6 +115,57 @@ class TestMigrationRendererPhase1 extends AbstractMigrationTestCase {
         assertEquals("2.3.4", ddl.getVersion());
         assertEquals(5, ddl.getChangeOrder());
         assertEquals(DdlKind.CREATE_TABLE, ddl.getDdlKind());
+    }
+
+    /**
+     * 2678 WI16 Phase 1 / D1③：legacy 裸缺省值经 live 渲染路径（MigrationDdlAdapter
+     * → xlib）原样透传——原 db-migration 死代码 renderDefaultValue 专属测试的等价语义迁移。
+     */
+    @Test
+    void testLegacyRawDefaultIsPassedThroughUnchanged() {
+        CreateTableChange change = createTable("ct-raw-default");
+        change.getColumns().get(0).setDefaultValue("'x'");
+
+        List<MigrationStatement> statements = renderer.render(change, "1.0.0", 0);
+
+        String sql = ((DdlStatement) statements.get(0)).getSql();
+        assertTrue(sql.contains("'x'"), "legacy raw default must pass through unchanged: " + sql);
+    }
+
+    /**
+     * 2678 WI16 Phase 1 / D1③：legacy 裸缺省值的注入防护经 live 渲染路径类型化失败。
+     */
+    @Test
+    void testInvalidLegacyRawDefaultIsRejectedTyped() {
+        CreateTableChange change = createTable("ct-bad-default");
+        change.getColumns().get(0).setDefaultValue("1; drop table t");
+
+        NopException e = assertThrows(NopException.class, () -> renderer.render(change, "1.0.0", 0));
+        assertEquals(ERR_DB_MIGRATION_INVALID_DEFAULT_VALUE.getErrorCode(), e.getErrorCode());
+    }
+
+    /**
+     * 2678 WI16 Phase 1 / D1③：alterColumn 的新缺省值走同一 live 渲染路径，
+     * 经方言字面量方法输出（原死代码 renderNewDefaultValue 的等价语义）。
+     */
+    @Test
+    void testAlterColumnTypedNewDefaultRendersDialectLiteral() {
+        AlterColumnChange change = new AlterColumnChange();
+        change.setId("ac-new-default");
+        change.setType("alterColumn");
+        change.setTableName("t_default_probe");
+        change.setColumnName("c");
+        change.setNewType(StdSqlType.VARCHAR);
+        change.setNewDefaultString("x");
+
+        List<MigrationStatement> statements = renderer.render(change, "1.0.0", 0);
+
+        StringBuilder sql = new StringBuilder();
+        for (MigrationStatement statement : statements) {
+            sql.append(((DdlStatement) statement).getSql()).append('\n');
+        }
+        assertTrue(sql.toString().contains(dialect.getStringLiteral("x")),
+                "typed new default must render via the dialect literal method: " + sql);
     }
 
     @Test

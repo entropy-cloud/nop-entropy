@@ -88,6 +88,17 @@
         (4) 多库验证矩阵与 owner doc 同步；(5) 不得仅凭 H2 或其它隐式提交方言的证据翻转。
         与已废弃的 supportTransaction 不同：后者是未接线的旧位（见上），不能表达「DDL 可回滚」。
         消费点：迁移引擎按本能力位决定迁移单元走事务回滚还是检查点协议。
+    @alterColumnRequiresFullDefinition (Plan 2678 WI16 Phase 2) 该方言的 ALTER COLUMN/MODIFY
+        是否替换整列定义：true = 改 nullability/default 时必须携带新类型（整列定义语义），
+        false = 支持按面子句（SET/DROP NOT NULL、SET/DROP DEFAULT）独立变更。
+        取值矩阵（plan 2678 D2）：mysql 族（mysql/mariadb，mysql5.7 继承）/oracle 族（含
+        oracle-reverse）/mssql = true [文档]；h2 族（WI15 H2 实测）/postgres 族/duckdb = false [文档]；
+        db2/dm/es/tdengine = false [未实测，保守缺省，翻转归 WI17 真库矩阵]。
+        缺省 false（未配置 = 不要求整列定义，保守缺省，绝无 null→true）。
+        G-9 翻转判据：任何取值翻转须有真库 T3 取证（依据五条缺一不可，见
+        ai-dev/design/nop-db-migration/03-dialect-and-ddl.md §八），归 WI17 执行。
+        消费点：nop-db-migration AlterColumnHandler pre-check（能力位 true 且变更缺 newType
+        即响亮失败），取代已废除的精确名前缀集合 FULL_DEFINITION_DIALECT_PREFIXES。
     -->
     <!-- WI12（plan 38 交付⑤）：supportValuesTableSource = FROM (VALUES …) 表源能力位。缺省 false = 编译含 VALUES 表源的查询时编译期报错（feature=valuesTableSource）。h2(+h2gis)/postgresql(+postgis+duckdb)/mssql 配置 true [文档]；mysql 族/oracle 族/db2/dm/tdengine 不配置（响亮或未取证）。 -->
     <features xdef:name="DialectFeatures" xdef:mandatory="true"
@@ -110,6 +121,7 @@
               supportUpsert="boolean"
               supportReturningForInsert="boolean" supportReturningForDelete="boolean"
               supportDdlTransaction="boolean"
+              alterColumnRequiresFullDefinition="boolean"
     />
     <!-- WI5（plan 2665）：supportDdlTransaction = 该方言的 DDL 能否在显式事务中回滚。
          缺省 false；隐式提交方言（MySQL 族/Oracle 族/H2 族）永不 true；生产方言只有在

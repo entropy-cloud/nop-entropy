@@ -50,9 +50,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * change and a lead decision), {@code DEBT} (exactly frozen, owned by WI16, only shrinks)
  * and everything else is forbidden. Both frozen maps are asserted with set equality, so a
  * new branch, a changed set member and a whitelist entry that no longer matches all fail.
- * {@code DEBT} is recorded as two file-level records (the plan's count) whose per-unit
- * expression maps are exact: this is not a whole-file exemption, because any new unit or
- * expression in a debt file fails.
+ * {@code DEBT} is empty since WI16 plan 2678 Phase 3 paid the last two entries
+ * (AlterColumnHandler / RenameColumnHandler); the bucket only shrinks, so it stays empty.
  *
  * <p>Red proofs run on synthetic trees in {@code @TempDir}: a new {@code case "db2"}, a new
  * set member, a new {@code getName()} call, a removed whitelist entry and a debt entry
@@ -166,11 +165,11 @@ class TestDialectNameBranchBoundary {
         DebtEntry reasonless = new DebtEntry("WI16", "  ", Map.of("family", Set.of("case:h2")));
         DebtEntry empty = new DebtEntry("WI16", "reason", Map.of());
 
-        assertFalse(validateRegistry(ALLOWED_BY_DESIGN, Map.of("executor/DdlSyntax.java", ownerless))
+        assertFalse(validateRegistry(ALLOWED_BY_DESIGN, Map.of("render/SyntheticDebtProbe.java", ownerless))
                 .isEmpty());
-        assertFalse(validateRegistry(ALLOWED_BY_DESIGN, Map.of("executor/DdlSyntax.java", reasonless))
+        assertFalse(validateRegistry(ALLOWED_BY_DESIGN, Map.of("render/SyntheticDebtProbe.java", reasonless))
                 .isEmpty());
-        assertFalse(validateRegistry(ALLOWED_BY_DESIGN, Map.of("executor/DdlSyntax.java", empty))
+        assertFalse(validateRegistry(ALLOWED_BY_DESIGN, Map.of("render/SyntheticDebtProbe.java", empty))
                 .isEmpty());
     }
 
@@ -232,41 +231,6 @@ class TestDialectNameBranchBoundary {
 
     private static Map<String, DebtEntry> debt() {
         Map<String, DebtEntry> map = new LinkedHashMap<>();
-        Map<String, Set<String>> ddlSyntax = new LinkedHashMap<>();
-        ddlSyntax.put("field:FAMILY_MYSQL", Set.of("literal:mysql"));
-        ddlSyntax.put("field:FAMILY_ORACLE", Set.of("literal:oracle"));
-        ddlSyntax.put("field:FAMILY_MSSQL", Set.of("literal:mssql"));
-        ddlSyntax.put("field:FAMILY_H2", Set.of("literal:h2"));
-        ddlSyntax.put("field:MYSQL_LIKE", Set.of("set:MYSQL_LIKE{mariadb,mysql,mysql5.7}"));
-        ddlSyntax.put("field:POSTGRES_LIKE", Set.of("set:POSTGRES_LIKE{postgis,postgresql}"));
-        ddlSyntax.put("family", Set.of(
-                "call:dialect.getName()", "case:h2", "case:h2gis", "case:mssql", "case:oracle",
-                "set:MYSQL_LIKE{mariadb,mysql,mysql5.7}", "set:POSTGRES_LIKE{postgis,postgresql}"));
-        map.put("executor/DdlSyntax.java", new DebtEntry("WI16",
-                "dialect-family DDL syntax selection; 03-dialect-and-ddl.md §9 rejects "
-                        + "getName() family branches; WI16 replaces them with dialect capability bits",
-                ddlSyntax));
-
-        Map<String, Set<String>> renameColumn = new LinkedHashMap<>();
-        renameColumn.put("field:SUPPORTED_DIALECTS", Set.of(
-                "set:SUPPORTED_DIALECTS{duckdb,h2,mariadb,mysql,oracle,postgresql}"));
-        renameColumn.put("checkDialectSupported", Set.of(
-                "call:dialect.getName()",
-                "set:SUPPORTED_DIALECTS{duckdb,h2,mariadb,mysql,oracle,postgresql}"));
-        map.put("render/RenameColumnHandler.java", new DebtEntry("WI16",
-                "dialect capability decision by exact name; 00-vision.md A2 requires capability bits; "
-                        + "WI16 replaces it",
-                renameColumn));
-
-        Map<String, Set<String>> alterColumn = new LinkedHashMap<>();
-        alterColumn.put("field:FULL_DEFINITION_DIALECT_PREFIXES", Set.of(
-                "literal:mariadb", "literal:mssql", "literal:mysql", "literal:oracle"));
-        alterColumn.put("isFullDefinitionDialect", Set.of("call:dialect.getName()"));
-        map.put("render/AlterColumnHandler.java", new DebtEntry("WI16",
-                "F3 (plan 2677 Phase 3) residual family dispatch: the full-definition alterColumn "
-                        + "behavior check runs pre-render by exact-name prefixes; plan D7 registers "
-                        + "it as WI16 input (dialect capability bit)",
-                alterColumn));
         return map;
     }
 
@@ -371,10 +335,6 @@ class TestDialectNameBranchBoundary {
         assertEquals(longCount(result.root), result.files.size());
         assertTrue(result.findings.size() >= ALLOWED_BY_DESIGN.size(),
                 "the gate found fewer branches than the frozen whitelist: " + result.findings.keySet());
-        assertTrue(result.findings.containsKey("executor/DdlSyntax.java#family"),
-                "the known DdlSyntax debt must be observable; findings=" + result.findings.keySet());
-        assertTrue(result.findings.containsKey("render/RenameColumnHandler.java#checkDialectSupported"),
-                "the known RenameColumnHandler debt must be observable; findings=" + result.findings.keySet());
         for (String allowed : ALLOWED_BY_DESIGN.keySet()) {
             assertTrue(result.findings.containsKey(allowed),
                     "whitelisted branch must be observable: " + allowed);

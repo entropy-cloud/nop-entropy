@@ -32,7 +32,9 @@
          RETURNING：H2 文档全库无该子句 ⇒ 缺省 false。h2gis 继承本值。 -->
     <!-- H2 的 DDL 是隐式提交的（事务内建表后 rollback，表仍存在）：supportDdlTransaction 永远 false，
          不得声称可回滚，也不得把 H2 的 DDL 当作「失败零残留」的证据。 -->
-    <features supportSequence="true" supportNullsFirst="true" useGetStringForDate="true"
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false [WI15 H2 实测]——
+         ALTER COLUMN ... ALTER ... SET/DROP 可按面变更。 -->
+    <features alterColumnRequiresFullDefinition="false" supportSequence="true" supportNullsFirst="true" useGetStringForDate="true"
               supportILike="true" supportExecuteLargeUpdate="true" supportReturningForUpdate="false"
               supportValuesTableSource="true" supportWindowFrameRows="true" supportWindowFrameRange="true"
               supportWindowFrameGroups="true"

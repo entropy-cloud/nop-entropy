@@ -115,7 +115,9 @@
     <!-- Plan 2380 Phase 2：supportUpsert=true。[文档] MariaDB 10.2 承诺基线即有 INSERT ...
          ON DUPLICATE KEY UPDATE。RETURNING 自 MariaDB 13.0 起且仅单表，承诺基线 10.2 不含 ⇒ 缺省 false。 -->
     <!-- MySQL 族：DDL 隐式提交，supportDdlTransaction 永远 false（不可回滚）。 -->
-    <features supportSequence="true" supportReturningForUpdate="false" supportLateral="false" supportFullJoin="false"
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=true [文档]——MariaDB MODIFY [COLUMN]
+         同 MySQL 族，要求完整列定义。 -->
+    <features alterColumnRequiresFullDefinition="true" supportSequence="true" supportReturningForUpdate="false" supportLateral="false" supportFullJoin="false"
               supportRollup="false" supportCube="false"
               supportUpsert="true" supportDdlTransaction="false"/>
 

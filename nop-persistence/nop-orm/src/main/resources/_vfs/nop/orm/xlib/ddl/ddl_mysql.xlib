@@ -9,6 +9,13 @@
             </source>
         </AutoIncrementClause>
 
+        <!-- WI16 plan 2678 D4(a)：MySQL 8+ 改列名语法（取代 handler 的精确名集合门）。 -->
+        <RenameColumn>
+            <source>
+                <c:unit>alter table ${dialect.normalizeTableName(tableName)} rename column ${dialect.normalizeColumnName(colName)} to ${dialect.normalizeColumnName(newName)} </c:unit>
+            </source>
+        </RenameColumn>
+
         <AddComment>
             <source>
                 <thisLib:TableComment table="${table}" xpl:return="tableComment"/>

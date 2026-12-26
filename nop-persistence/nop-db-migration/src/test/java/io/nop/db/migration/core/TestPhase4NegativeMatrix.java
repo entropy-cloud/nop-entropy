@@ -129,7 +129,7 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
                         DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode()),
                 new DialectNegative("rename-column-mssql.migration.xml", ChangeTypes.RENAME_COLUMN,
                         "mssql", "renameColumn", "neg-rename-column-mssql",
-                        DbMigrationErrors.ERR_DB_MIGRATION_RENAME_COLUMN_UNSUPPORTED_DIALECT.getErrorCode()),
+                        DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode()),
                 new DialectNegative("alter-column-mysql-missing-type.migration.xml", ChangeTypes.ALTER_COLUMN,
                         "mysql", "alterColumn", "neg-alter-column-mysql",
                         DbMigrationErrors.ERR_DB_MIGRATION_EXECUTION_FAILED.getErrorCode()),
@@ -352,9 +352,11 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
     private static Map<String, String> dialectNa() {
         Map<String, String> map = new LinkedHashMap<>();
         map.put(ChangeTypes.CREATE_TABLE,
-                "dialect-conditional rendering (auto increment, comment) is DdlSyntax, handed to WI16");
+                "dialect-conditional rendering (auto increment, comment) lives in the xlib"
+                        + " templates and dialect capability bits, handed to WI16");
         map.put(ChangeTypes.ADD_COLUMN,
-                "dialect-conditional rendering (auto increment, comment) is DdlSyntax, handed to WI16");
+                "dialect-conditional rendering (auto increment, comment) lives in the xlib"
+                        + " templates and dialect capability bits, handed to WI16");
         for (String type : List.of(ChangeTypes.DROP_TABLE, ChangeTypes.DROP_COLUMN,
                 ChangeTypes.CREATE_INDEX, ChangeTypes.DROP_INDEX, ChangeTypes.CREATE_VIEW,
                 ChangeTypes.DROP_VIEW)) {

@@ -26,8 +26,6 @@ import io.nop.orm.ddl.DdlSqlCreator;
 import io.nop.orm.ddl.model.DdlColumnDef;
 
 import java.util.ArrayList;
-import java.util.Locale;
-import java.util.Set;
 import java.util.List;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
@@ -45,14 +43,6 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTION_F
  */
 public class AlterColumnHandler implements IMigrationChangeHandler {
     public static final String CAPABILITY = "alterColumn";
-
-    /**
-     * F3/WI16 登记项：整列定义（full column definition）改列形态的方言精确前缀
-     * 集合（MODIFY/ALTER COLUMN 替换整列定义，nullability/default 变更必须携带
-     * 新类型）。这是模板无法封装的 pre-render 行为分流，按 D7 登记 WI16 输入
-     * （能力位显式化），本 Phase 以精确名集合表达（RenameColumnHandler 先例）。
-     */
-    static final Set<String> FULL_DEFINITION_DIALECT_PREFIXES = Set.of("mysql", "mariadb", "oracle", "mssql");
 
     @Override
     public String getChangeType() {
@@ -133,7 +123,7 @@ public class AlterColumnHandler implements IMigrationChangeHandler {
     public static List<String> buildAlterColumnSqls(AlterColumnChange change, IDialect dialect) {
         Boolean newNullable = change.getNewNullable();
         // F3 前置校验（适配器渲染之前）：整列定义方言改 nullability/default 必须带新类型
-        if (isFullDefinitionDialect(dialect) && change.getNewType() == null
+        if (requiresFullColumnDefinition(dialect) && change.getNewType() == null
                 && (newNullable != null || hasNewDefault(change))) {
             throw new NopException(ERR_DB_MIGRATION_EXECUTION_FAILED)
                     .param(ARG_TABLE_NAME, change.getTableName())
@@ -159,20 +149,16 @@ public class AlterColumnHandler implements IMigrationChangeHandler {
     }
 
     /**
-     * 整列定义改列形态的方言判定（WI16 输入：未来以能力位显式声明）。
+     * WI16 Phase 3：整列定义改列形态由方言能力位 {@code alterColumnRequiresFullDefinition}
+     * 显式声明（dialect.xdef 声明 + 各 dialect.xml 显式取值，经方言模型装载路径取值），
+     * 精确名前缀集合已删除；能力位未配置归一 false（保守缺省，不拦截）。
      */
-    static boolean isFullDefinitionDialect(IDialect dialect) {
-        String name = dialect == null ? null : dialect.getName();
-        if (name == null) {
+    static boolean requiresFullColumnDefinition(IDialect dialect) {
+        if (dialect == null || dialect.getDialectModel() == null) {
             return false;
         }
-        String lower = name.toLowerCase(Locale.ROOT);
-        for (String prefix : FULL_DEFINITION_DIALECT_PREFIXES) {
-            if (lower.startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
+        return Boolean.TRUE.equals(dialect.getDialectModel().getFeatures()
+                .getAlterColumnRequiresFullDefinition());
     }
 
     @Override

@@ -11,6 +11,13 @@
             </source>
         </RenameTable>
 
+        <!-- WI16 plan 2678 D4(a)：H2 改列名语法（h2gis 经继承获得本覆盖）。 -->
+        <RenameColumn>
+            <source>
+                <c:unit>alter table ${dialect.normalizeTableName(tableName)} rename column ${dialect.normalizeColumnName(colName)} to ${dialect.normalizeColumnName(newName)} </c:unit>
+            </source>
+        </RenameColumn>
+
         <!-- H2 字段定义语法: https://www.h2database.com/html/grammar.html#column_definition -->
         <ColCommentDef>
             <source>

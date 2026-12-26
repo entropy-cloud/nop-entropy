@@ -333,8 +333,10 @@ public class DdlSqlCreator {
 
     /**
      * WI15 Phase 3：改列名入口（基础 {@code ddl.xlib} 的 {@code RenameColumn} 标签）。
-     * 方言适配门（如 mssql 的 sp_rename、mysql5.7 需要完整列定义）由调用方（迁移
-     * renameColumn handler）用精确方言名集合先行判定，此处只负责单一渲染事实。
+     * WI16 plan 2678 D4(a)：方言适配门完全在 xlib 层表达——基础标签对未覆盖方言投
+     * 类型化“不支持”（{@code ERR_SQL_FEATURE_NOT_SUPPORTED}），已实测方言在
+     * {@code ddl_{dialect}.xlib} 覆盖真实语法（mysql5.7 显式关断防继承），调用方只做
+     * 错误翻译，不再用方言名集合先行判定。
      */
     public String renameColumn(String tableName, String colName, String newName) {
         return renderTag("RenameColumn",

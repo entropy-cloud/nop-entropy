@@ -10,6 +10,8 @@ package io.nop.orm.ddl;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.type.StdSqlType;
 import io.nop.core.lang.sql.SQL;
+import io.nop.dao.dialect.DialectManager;
+import io.nop.dao.dialect.IDialect;
 import io.nop.core.reflect.IClassModel;
 import io.nop.core.reflect.IFunctionModel;
 import io.nop.core.reflect.ReflectionManager;
@@ -100,6 +102,40 @@ public class TestDdlSqlCreator extends AbstractJdbcTestCase {
         IClassModel classModel = ReflectionManager.instance().getClassModel(DdlSqlCreator.class);
         IFunctionModel fn = classModel.getMethodsByName("createTables").getUniqueMethod(2);
         assertNotNull(fn);
+    }
+
+    /**
+     * 2678 WI16 Phase 1 / D1③：类型化缺省值经方言字面量方法渲染（原
+     * nop-db-migration 已删除死代码 renderDefaultValue 的等价语义金样，
+     * 落在 live xlib 渲染路径上）。
+     */
+    @Test
+    public void testTypedDefaultsRenderThroughDialectLiterals() {
+        IDialect dialect = DialectManager.instance().getDialect("h2");
+
+        java.util.List<DdlColumnDef> cols = new ArrayList<>();
+        cols.add(new DdlColumnDef("id", StdSqlType.VARCHAR, 32, 0, false, null, false, null, null, null));
+        cols.add(new DdlColumnDef("c_s", StdSqlType.VARCHAR, 100, 0, true, "abc", false, null, null, null));
+        cols.add(new DdlColumnDef("c_n", StdSqlType.INTEGER, null, 0, true, 42, false, null, null, null));
+        cols.add(new DdlColumnDef("c_b", StdSqlType.BOOLEAN, null, 0, true, Boolean.TRUE, false, null, null, null));
+        cols.add(new DdlColumnDef("c_d", StdSqlType.DATE, null, 0, true,
+                java.time.LocalDate.of(2020, 1, 2), false, null, null, null));
+        cols.add(new DdlColumnDef("c_dt", StdSqlType.DATETIME, null, 0, true,
+                java.time.LocalDateTime.of(2020, 1, 2, 3, 4, 5), false, null, null, null));
+        DdlTableDef table = new DdlTableDef("my_default_probe", null, null, false, cols,
+                Collections.singletonList("id"), Collections.emptyList(),
+                Collections.emptyList(), Collections.emptyList());
+
+        String sql = DdlSqlCreator.forDialect("h2").createTable(table, false);
+        assertTrue(sql.contains(dialect.getStringLiteral("abc")), "string default literal: " + sql);
+        assertTrue(sql.contains(dialect.getValueLiteral(42)), "numeric default literal: " + sql);
+        assertTrue(sql.contains(dialect.getBooleanValueLiteral(true)), "boolean default literal: " + sql);
+        assertTrue(sql.contains(dialect.getDateLiteral(java.time.LocalDate.of(2020, 1, 2))),
+                "date default literal: " + sql);
+        assertTrue(sql.contains(dialect.getDateTimeLiteral(java.time.LocalDateTime.of(2020, 1, 2, 3, 4, 5))),
+                "datetime default literal: " + sql);
+
+        jdbcTemplate.executeMultiSql(new SQL(sql));
     }
 
     /**

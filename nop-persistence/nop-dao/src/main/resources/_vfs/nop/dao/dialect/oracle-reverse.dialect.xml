@@ -4,7 +4,9 @@
          xmlns:x="/nop/schema/xdsl.xdef"
 >
     <!-- 显式覆盖，不靠继承：oracle 族的 supportDdlTransaction 永远 false（DDL 隐式提交）。 -->
-    <features supportDdlTransaction="false"/>
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=true [文档]——同 oracle 族
+         （旧前缀 startsWith("oracle") 行为保持）。 -->
+    <features alterColumnRequiresFullDefinition="true" supportDdlTransaction="false"/>
 
     <sqlDataTypes>
         <sqlDataType name="DATE" stdSqlType="DATETIME"/>

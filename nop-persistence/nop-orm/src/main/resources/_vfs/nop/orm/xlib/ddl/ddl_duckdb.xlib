@@ -9,5 +9,12 @@
                 <c:unit>drop index ${dialect.escapeSQLName(index.name)}</c:unit>
             </source>
         </DropIndex>
+
+        <!-- WI16 plan 2678 D4(a)：duckdb 改列名语法，逐文件独立覆盖。 -->
+        <RenameColumn>
+            <source>
+                <c:unit>alter table ${dialect.normalizeTableName(tableName)} rename column ${dialect.normalizeColumnName(colName)} to ${dialect.normalizeColumnName(newName)} </c:unit>
+            </source>
+        </RenameColumn>
     </tags>
 </lib>

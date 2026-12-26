@@ -18,6 +18,13 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     
     /**
      *  
+     * xml name: alterColumnRequiresFullDefinition
+     * 
+     */
+    private java.lang.Boolean _alterColumnRequiresFullDefinition ;
+    
+    /**
+     *  
      * xml name: supportBatchUpdate
      * 
      */
@@ -260,6 +267,25 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
      * 
      */
     private java.lang.Boolean _useGetStringForDate ;
+    
+    /**
+     * 
+     * xml name: alterColumnRequiresFullDefinition
+     *  
+     */
+    
+    public java.lang.Boolean getAlterColumnRequiresFullDefinition(){
+      return _alterColumnRequiresFullDefinition;
+    }
+
+    
+    public void setAlterColumnRequiresFullDefinition(java.lang.Boolean value){
+        checkAllowChange();
+        
+        this._alterColumnRequiresFullDefinition = value;
+           
+    }
+
     
     /**
      * 
@@ -941,6 +967,7 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     protected void outputJson(IJsonHandler out){
         super.outputJson(out);
         
+        out.putNotNull("alterColumnRequiresFullDefinition",this.getAlterColumnRequiresFullDefinition());
         out.putNotNull("supportBatchUpdate",this.getSupportBatchUpdate());
         out.putNotNull("supportBatchUpdateCount",this.getSupportBatchUpdateCount());
         out.putNotNull("supportCube",this.getSupportCube());
@@ -987,6 +1014,7 @@ public abstract class _DialectFeatures extends io.nop.core.resource.component.Ab
     protected void copyTo(DialectFeatures instance){
         super.copyTo(instance);
         
+        instance.setAlterColumnRequiresFullDefinition(this.getAlterColumnRequiresFullDefinition());
         instance.setSupportBatchUpdate(this.getSupportBatchUpdate());
         instance.setSupportBatchUpdateCount(this.getSupportBatchUpdateCount());
         instance.setSupportCube(this.getSupportCube());

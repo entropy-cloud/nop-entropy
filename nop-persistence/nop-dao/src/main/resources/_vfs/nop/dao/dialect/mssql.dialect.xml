@@ -103,7 +103,9 @@
 
     <!-- WI7b（plan 37）：supportRollup/supportCube=true——MS Learn GROUP BY (Transact-SQL)
          确认 ROLLUP/CUBE；GROUPING ( <column_expression> ) 单参（多列用 GROUPING_ID，不注册）。 -->
-    <features supportSequence="true" supportOutputForUpdate="true"
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=true [文档]——MSSQL ALTER COLUMN
+         必须重申数据类型（整列定义语义）。 -->
+    <features alterColumnRequiresFullDefinition="true" supportSequence="true" supportOutputForUpdate="true"
               supportRollup="true" supportCube="true"
               supportValuesTableSource="true" supportDdlTransaction="false"/>
 

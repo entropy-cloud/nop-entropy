@@ -8,6 +8,7 @@
 package io.nop.db.migration.render;
 
 import io.nop.api.core.exceptions.NopException;
+import io.nop.dao.DaoErrors;
 import io.nop.dao.dialect.IDialect;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.ChangeTypes;
@@ -25,36 +26,24 @@ import io.nop.orm.ddl.DdlSqlCreator;
 import io.nop.commons.util.StringHelper;
 
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
-import static io.nop.db.migration.DbMigrationErrors.ARG_COLUMN_NAME;
-import static io.nop.db.migration.DbMigrationErrors.ARG_DIALECT_NAME;
-import static io.nop.db.migration.DbMigrationErrors.ARG_NEW_COLUMN_NAME;
-import static io.nop.db.migration.DbMigrationErrors.ARG_TABLE_NAME;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_RENAME_COLUMN_UNSUPPORTED_DIALECT;
+import static io.nop.dao.DaoErrors.ARG_SQL_TEXT;
 
 /**
  * Native {@code renameColumn} handler.
  *
- * <p>Dialect dispatch is by exact dialect name: {@code mysql5.7} is a distinct
- * dialect whose CHANGE syntax needs the complete column type (not carried by
- * the change model), and mssql uses sp_rename. Unsupported or unknown dialects
- * fail closed with a structured error instead of silently rewriting the change
- * semantics. WI15 plan 2677 Phase 3: the DDL text comes exclusively from the
- * nop-orm {@link DdlSqlCreator} (xlib {@code RenameColumn} tag) via
- * {@link MigrationDdlAdapter}.</p>
+ * <p>WI16 plan 2678 Phase 3 (D4a): the exact-name gate in this handler is
+ * deleted; dialect coverage is expressed exclusively in the xlib layer — the base
+ * {@code RenameColumn} tag fails closed with {@code ERR_SQL_FEATURE_NOT_SUPPORTED},
+ * covered dialects ({@code mysql/mariadb/postgresql/oracle/h2/duckdb}, h2gis via h2)
+ * override the tag with real syntax, and {@code mysql5.7} explicitly overrides it back
+ * to the typed failure so it cannot silently inherit the mysql form. The handler only
+ * translates the template error into the unified capability error via
+ * {@link RenderSupport#dialectUnsupported} (D5). The DDL text comes exclusively from
+ * the nop-orm {@link DdlSqlCreator} via {@link MigrationDdlAdapter}.</p>
  */
 public class RenameColumnHandler implements IMigrationChangeHandler {
     public static final String CAPABILITY = "renameColumn";
-
-    /**
-     * Exact dialect names that support {@code ALTER TABLE ... RENAME COLUMN}.
-     * Deliberately a standalone exact-name set: the MySQL family also
-     * contains mysql5.7, which must be rejected here.
-     */
-    public static final Set<String> SUPPORTED_DIALECTS = Set.of(
-            "mysql", "mariadb", "postgresql", "oracle", "h2", "duckdb");
 
     @Override
     public String getChangeType() {
@@ -88,15 +77,23 @@ public class RenameColumnHandler implements IMigrationChangeHandler {
         if (StringHelper.isBlank(renameColumn.getNewColumnName())) {
             throw RenderSupport.fieldRequired(context, change, "newColumnName");
         }
-        requireDialectSupported(context, renameColumn);
     }
 
     @Override
     public RenderOutcome render(DbChangeModel change, MigrationRenderContext context) {
         RenameColumnChange renameColumn = (RenameColumnChange) change;
-        requireDialectSupported(context, renameColumn);
-        return RenderOutcome.of(List.of(RenderSupport.ddl(context, change, DdlKind.RENAME_COLUMN,
-                buildRenameColumnSql(renameColumn, context.getDialect()), null)));
+        String sql;
+        try {
+            sql = buildRenameColumnSql(renameColumn, context.getDialect());
+        } catch (NopException e) {
+            e = RenderSupport.unwrapTemplateError(e);
+            if (DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode().equals(e.getErrorCode())) {
+                throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
+            }
+            throw e;
+        }
+        return RenderOutcome.of(List.of(
+                RenderSupport.ddl(context, change, DdlKind.RENAME_COLUMN, sql, null)));
     }
 
     /**
@@ -122,35 +119,14 @@ public class RenameColumnHandler implements IMigrationChangeHandler {
     }
 
     public static String buildRenameColumnSql(RenameColumnChange change, IDialect dialect) {
-        checkDialectSupported(dialect, change);
+        if (dialect == null) {
+            // no dialect selected: fail closed with the same typed template error
+            // instead of guessing a dialect-specific form
+            throw new NopException(DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED)
+                    .param(ARG_SQL_TEXT, CAPABILITY);
+        }
         String[] pair = MigrationDdlAdapter.renameColumnPairOf(change);
         return DdlSqlCreator.forDialect(dialect).renameColumn(pair[0], pair[1], pair[2]);
-    }
-
-    public static void checkDialectSupported(IDialect dialect, RenameColumnChange change) {
-        String name = dialect == null ? null : dialect.getName();
-        if (name == null || !SUPPORTED_DIALECTS.contains(name.toLowerCase(Locale.ROOT))) {
-            throw new NopException(ERR_DB_MIGRATION_RENAME_COLUMN_UNSUPPORTED_DIALECT)
-                    .param(ARG_DIALECT_NAME, name)
-                    .param(ARG_TABLE_NAME, change.getTableName())
-                    .param(ARG_COLUMN_NAME, change.getColumnName())
-                    .param(ARG_NEW_COLUMN_NAME, change.getNewColumnName());
-        }
-    }
-
-    /**
-     * The handler boundary: the dedicated dialect error of the SQL builder is
-     * translated into the unified capability error, keeping it as the cause.
-     */
-    private static void requireDialectSupported(MigrationRenderContext context, RenameColumnChange change) {
-        try {
-            checkDialectSupported(context.getDialect(), change);
-        } catch (NopException e) {
-            if (ERR_DB_MIGRATION_RENAME_COLUMN_UNSUPPORTED_DIALECT.getErrorCode().equals(e.getErrorCode())) {
-                throw RenderSupport.dialectUnsupported(context, CAPABILITY, e);
-            }
-            throw e;
-        }
     }
 
     @Override

@@ -11,8 +11,10 @@
     <paginationHandler>io.nop.dao.dialect.pagination.LimitOffsetPaginationHandler</paginationHandler>
 
     <jsonTypeHandler>io.nop.dao.dialect.json.DefaultJsonTypeHandler</jsonTypeHandler>
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=false —— 合并基线显式写缺省值，
+         不靠继承（对齐 supportDdlTransaction 先例）；消费点 nop-db-migration AlterColumnHandler。 -->
 
-    <features
+    <features alterColumnRequiresFullDefinition="false"
             supportExecuteLargeUpdate="false" supportLargeMaxRows="false"
             supportTransaction="true" supportSavePoint="true"
             supportBatchUpdate="true" supportSequence="false" supportTruncateTable="true"

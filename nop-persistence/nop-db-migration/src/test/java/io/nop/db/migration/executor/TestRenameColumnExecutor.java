@@ -1,6 +1,7 @@
 package io.nop.db.migration.executor;
 
 import io.nop.api.core.exceptions.NopException;
+import io.nop.dao.DaoErrors;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.dao.dialect.DialectManager;
 import io.nop.dao.dialect.IDialect;
@@ -113,12 +114,11 @@ public class TestRenameColumnExecutor {
         NopException ex = assertThrows(NopException.class,
             () -> new RenameColumnExecutor().buildRenameColumnSql(change(), dialect),
             "dialect " + dialectName + " must fail closed");
-        assertTrue(ex.getErrorCode().contains("rename-column-unsupported-dialect"),
-            ex.getErrorCode());
-        assertEquals(dialectName, ex.getParam("dialectName"));
-        assertEquals("tbl", ex.getParam("tableName"));
-        assertEquals("old_col", ex.getParam("columnName"));
-        assertEquals("new_col", ex.getParam("newColumnName"));
+        // WI16 plan 2678 D4(a): the name gate is gone; the xlib layer fails closed
+        // with the typed feature error (mysql5.7 explicitly overrides, mssql hits
+        // the minimal base tag)
+        assertEquals(DaoErrors.ERR_SQL_FEATURE_NOT_SUPPORTED.getErrorCode(), ex.getErrorCode());
+        assertEquals("renameColumn", ex.getParam("sqlText"));
 
         assertEquals(Reversibility.EXACT,
             DefaultChangeContracts.declarationsFor(ChangeTypes.RENAME_COLUMN).getReversibility(),

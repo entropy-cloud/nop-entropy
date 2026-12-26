@@ -107,7 +107,9 @@
          （23ai SELECT 文法 CUBE/GROUPING SETS 多处出现）与 GROUPING(expr) 单参。
          裁定矩阵见 ai-dev/design/eql-cross-db-compat/2026-10-04-wi7b-phase0-adjudications.md §5。 -->
     <!-- Oracle 族的 DDL 隐式提交：supportDdlTransaction 永远 false，不得声称可回滚。 -->
-    <features supportSequence="true" supportNullsFirst="true" useAsInFrom="false"
+    <!-- Plan 2678 WI16 Phase 2: alterColumnRequiresFullDefinition=true [文档]——Oracle
+         ALTER TABLE ... MODIFY 需完整列定义。 -->
+    <features alterColumnRequiresFullDefinition="true" supportSequence="true" supportNullsFirst="true" useAsInFrom="false"
               supportSomeSubQuery="true" supportReturningForUpdate="false"
               supportRollup="true" supportCube="true" supportDdlTransaction="false" />
 
