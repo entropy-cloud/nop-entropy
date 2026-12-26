@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans-2.5.xsd" xmlns:ioc="ioc">
+
+    <!-- /v1/models 错误映射已由 wi3-g2.beans.xml 注册（2671 先例），此处不重复。 -->
+    <bean id="wi4E3UserPrincipalLogInterceptor"
+          class="io.nop.spring.gateway.e3.UserPrincipalLogInterceptor"
+          ioc:type="io.nop.gateway.core.interceptor.IGatewayInterceptor"/>
+
+</beans>

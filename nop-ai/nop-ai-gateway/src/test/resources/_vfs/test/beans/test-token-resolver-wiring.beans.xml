@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans-2.5.xsd" xmlns:ioc="ioc">
+
+    <!-- plan 2672 WI4 E-3 live-defect regression fixture：导入真实
+         gateway-defaults.beans.xml（含 nopAiAuthGatewayInterceptor 的
+         ioc:collect-beans tokenResolvers 装配），用两个「仅声明 ioc:type 接口、
+         无 only-concrete-classes 豁免」的 resolver bean 复现部署面语义。
+         缺陷背景：only-concrete-classes="true" 会把 ioc:type-only bean
+         （beanTypes = 接口 → isConcreteClass()=false）过滤掉，部署面 resolver
+         链恒为空、静默降级到 validKeys 白名单。 -->
+
+    <import resource="/nop/gateway/beans/gateway-defaults.beans.xml"/>
+
+    <!-- gateway-defaults 的 AiFailoverGatewayInterceptor 按 by-type autowire IHttpClient，
+         测试容器无 nopHttpClient（nop-http-client-jdk 不在本测试 classpath 装配面），
+         提供测试 stub 满足装配（同 nop-ai-core deepwiki StubHttpClient 先例）。 -->
+    <bean id="testStubHttpClient"
+          class="io.nop.ai.gateway.auth.TestStubHttpClient"
+          ioc:type="io.nop.http.api.client.IHttpClient"/>
+
+
+    <bean id="testVkTokenResolver"
+          class="io.nop.ai.gateway.auth.TestResolverImpls$StubVirtualKeyResolver"
+          ioc:type="io.nop.gateway.core.auth.IGatewayTokenResolver"
+          ioc:sort-order="100"/>
+
+    <bean id="testJwtTokenResolver"
+          class="io.nop.ai.gateway.auth.TestResolverImpls$StubJwtResolver"
+          ioc:type="io.nop.gateway.core.auth.IGatewayTokenResolver"
+          ioc:sort-order="200"/>
+
+</beans>

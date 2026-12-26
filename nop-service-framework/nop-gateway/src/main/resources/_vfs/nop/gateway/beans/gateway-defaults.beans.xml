@@ -49,14 +49,19 @@
          未配置时为空集合 = 拒绝所有请求（fail-closed）。禁止在此硬编码任何默认 key（CWE-798）。
          tokenResolvers 按 ioc:collect-beans 收集全容器 IGatewayTokenResolver 实现
          （plan 2672 WI4：实现在 nop-ai-gateway，按 ioc:sort-order 决定链注册序）；
-         无任何实现注册时为空列表 = 纯 validKeys 白名单行为（单用户零回归）。 -->
+         无任何实现注册时为空列表 = 纯 validKeys 白名单行为（单用户零回归）。
+         E-3 实测缺陷修复（2026-12-24）：不得加 only-concrete-classes="true"——resolver
+         实现经 ioc:type 声明为接口类型，BeanDefinition.isConcreteClass() 只看 beanTypes
+         （ioc:type 覆盖后 = 接口，不含实现类），接口类型 → isConcreteClass()=false →
+         被该开关过滤，部署面 resolver 链恒为空（G-2 式 live 缺陷，E-3 C1 用例捕获；
+         回归钉子 = nop-ai-gateway TestTokenResolverBeansWiring）。 -->
     <bean id="nopAiAuthGatewayInterceptor"
           class="io.nop.gateway.core.interceptor.AiAuthGatewayInterceptor"
           ioc:default="true">
         <property name="validKeys" value="@cfg:nop.gateway.ai-auth.valid-keys|" />
         <property name="tokenResolvers">
             <ioc:collect-beans by-type="io.nop.gateway.core.auth.IGatewayTokenResolver"
-                               ioc:ignore-depends="true" only-concrete-classes="true" />
+                               ioc:ignore-depends="true" />
         </property>
     </bean>
 

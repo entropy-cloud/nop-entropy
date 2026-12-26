@@ -1,0 +1,19 @@
+version: "3.8"
+
+# plan 2672 WI4 Phase 4 (E-3): local Keycloak as JWT issuer for the nop gateway.
+# Host port 8090 (8080 is occupied on the shared host).
+# Tokens issued with issuer http://127.0.0.1:8090/realms/e3 (KC_HOSTNAME pinned).
+services:
+  keycloak-e3:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: keycloak-e3
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: "http://127.0.0.1:8090"
+      KC_HTTP_PORT: "8080"
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./realm-e3.json:/opt/keycloak/data/import/realm-e3.json:ro

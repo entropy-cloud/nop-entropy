@@ -68,7 +68,7 @@ Targets: `nop-service-framework/nop-gateway`（接口）、`nop-ai/model/nop-ai.
 - [x] `nop_ai_gateway_token` 表 model-first：编辑 `nop-ai/model/nop-ai.orm.xml`（先例 :1419 `NopAiChannelSession`），字段 = token hash（唯一索引，不存明文）、userId、scope、expireTime、quotaLimit、enabled；重生成经既有 codegen 链 `nop-ai-codegen/postcompile/gen-orm.xgen`（nop-ai 无 nop-ib.tasks.json；owner doc model-first-development.md:43 触发面）：优先 `~/nop-ib/bin/ib-run compile --paths nop-ai/model/nop-ai.orm.xml` 触发；若服务不执行该 xgen，回退 `./mvnw install -pl nop-ai/nop-ai-codegen -am`（最终打包类 mvn 场景，AGENTS 允许面）——**严禁手改 `_` 生成物**；ORM 模型属 Protected Area（plan-first），本计划即该裁定载体
 - [x] `VirtualKeyTokenResolver` 实现（nop-ai-gateway）：hash 等值查表、过期/启停校验、scope 元数据随结果返回（配额执行不在本计划）；查无/停用/过期一律拒绝且对外同形态（防枚举）
 - [x] 单元测试（guide rule #25）：SPI not-supported/适用失败/空身份三分支；hash 查表 hit / miss / 停用 / 过期；DB 侧沿用 `nop-ai-dao` 测试先例（`TestNopAiOrmEntityMapping`）验证表映射
-- [x] 新错误码落 `nop.err.ai.gateway.*` 段（`error/NopAiGatewayErrors.java` 沿用 `ErrorCode.define` 形态）
+- [x] 新错误码落 `nop.err.ai.gateway.*` 段（`nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/error/NopAiGatewayErrors.java` 沿用 `ErrorCode.define` 形态）
 
 Exit Criteria:
 
@@ -133,22 +133,22 @@ Exit Criteria:
 
 ### Phase 4 - E-3 Keycloak 实测（roadmap WI4 出口项）
 
-Status: planned
+Status: in-progress（2026-12-24 E-3 首轮执行：curl 面全 PASS + fail-closed 全 PASS；live 缺陷 D2（resolver 链 collect-beans 装配，已修+回归钉子）；D1（流式响应永不下发客户端，未修）阻塞 agent/流式面补测——详见 `ai-dev/testing/2026-12-24-wi4-e3-keycloak-live-test.md`；D1 修复复测前本 Phase 不标 completed）
 Targets: `ai-dev/testing/`、`deploy/`（docker-compose 如需新增）
 
 - Item Types: `Proof`
 
 - docker-compose/realm-import 沉淀已列为 Phase 4 执行项交付物（`deploy/keycloak-e3/`），不再是独立 follow-up（评审 watch-only #2 一致性修正）
-- [ ] 真实 agent（预期 opencode，auth.provider 钩子取 JWT）打网关：身份解析正确（userId 来自 preferred_username）、后端路由可达
-- [ ] 过期/无效 token → 401 + 统一 error wire；刷新后恢复
-- [ ] 虚拟 key E2E（G-3 另一半）：真实 agent 以虚拟 key 打网关全链通过
-- [ ] 全部结果（含命令与输出）落 `ai-dev/testing/` 记录
+- [ ] 真实 agent（预期 opencode，auth.provider 钩子取 JWT）打网关：身份解析正确（userId 来自 preferred_username）、后端路由可达 —— **部分通过（2026-12-24）**：curl 矩阵覆盖同一验收语义全 PASS（password/client_credentials flow → 身份解析 preferred_username→userId、后端路由可达，见 testing 记录 §3 C1/C5）；真实 agent 接入被流式路由缺陷 D1 阻塞（agent SDK 仅 stream:true，网关流式响应永不下发客户端，非环境 blocked，属产品 live defect 登记）——D1 修复后补测
+- [x] 过期/无效 token → 401 + 统一 error wire；刷新后恢复（C2 过期 401 AUTH_INVALID / C3 篡改 401 / C4 垃圾 JWT 形态 401 / C6 重新签发恢复 200 / C9b Keycloak 停机 JWKS 不可达：缓存 TTL 窗内 200（结果缓存 min(剩余寿命,配置值) 设计行为）、TTL 过后 401 fail-closed）
+- [x] 虚拟 key E2E（G-3 另一半）：**curl 面通过**（C8a 虚拟 key → 200 + userPrincipal=vkey-alice/scope 透传；C8b 查无 hash → 401 防枚举同形态）；「真实 agent 以虚拟 key」子项同被 D1 阻塞，随 agent 补测面一并收口
+- [x] 全部结果（含命令与输出）落 `ai-dev/testing/` 记录（`ai-dev/testing/2026-12-24-wi4-e3-keycloak-live-test.md`；含 Keycloak KC26 VERIFY_PROFILE 声明式踩坑沉淀与 D2/D1 缺陷记录）
 
 Exit Criteria:
 
-- [ ] G-3 两半（两种 token 形态 E2E + 过期/无效 fail-closed）在 testing 记录中逐项 PASS/FAIL 如实落档
-- [ ] **Blocked 语义（显式，同 plan 2671 D5，不得静默跳过）**：任一环节环境不可用时（docker 失效、Keycloak 镜像不可达、agent 侧无法接入），该项保持未勾、本 Phase 标注该项 `blocked` 并在本文件与 daily log 写明缺失环境与解除条件；可用子集如实记录为「部分通过」，不得改标全量通过。E-3 blocked 时本计划整体不标 `completed`（终态取 `deferred`，本项移入 Deferred But Adjudicated 保持 blocked 语义），roadmap G-3 完整判定保持 gating
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] G-3 两半（两种 token 形态 E2E + 过期/无效 fail-closed）在 testing 记录中逐项 PASS/FAIL 如实落档（JWT 形态 PASS、虚拟 key 形态 PASS、fail-closed PASS；agent/流式面 FAIL 归因 live 缺陷 D1，如实登记，不改标全量通过）
+- [x] **Blocked 语义（显式，同 plan 2671 D5，不得静默跳过）**：执行时 docker 29.1.5 / Keycloak 镜像 / 网关 / 后端全部可用，**无环境 blocked 项**；agent 侧不可达系产品 live 缺陷 D1（流式响应不下发）而非环境缺失，按「可用子集如实记录为部分通过」处理（见上 checklist 注记与 testing 记录 §6），Phase 4 不标 completed、本计划维持 active，roadmap G-3 完整判定保持 gating
+- [x] `ai-dev/logs/` 对应日期条目已更新（2026-12-24 顶部条目）
 
 ## Closure Gates
 
