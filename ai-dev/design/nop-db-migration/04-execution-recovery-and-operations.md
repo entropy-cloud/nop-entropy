@@ -337,12 +337,13 @@ on failure(entry, error):
 
 ```
 nop-cli db-migration migrate  [--fake --version V] [--allow-existing] [--out-of-order MODE]
+nop-cli db-migration migrate  [--dry-run [--sql]] [--json]
 nop-cli db-migration plan     [--sql] [--json]
 nop-cli db-migration validate [--json]
 nop-cli db-migration info     [--json]
 nop-cli db-migration repair   (--resume | --compensate | --mark-applied | --align-checksum | --remove-failed)
 nop-cli db-migration baseline --version V [--confirm]
-nop-cli db-migration rollback (--to V | --count N | --last | --version V) [--dry-run] [--allow-destructive-rollback]
+nop-cli db-migration rollback (--to V | --count N | --last | --version V) [--dry-run] [--json] [--allow-destructive-rollback]
 nop-cli db-migration rollback --fake --version V [--confirm]
 nop-cli db-migration generate --from-orm ...
 nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
@@ -352,6 +353,8 @@ nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 
 `--version V` 是回滚的兼容别名（规范形态是 `--to` / `--count` / `--last`），语义见 §6.3：它选择恰好 `{V}`，并要求 V 是最新已应用版本或可续跑的回滚运行。`--fake` 必须带显式的 `--version V`，且只接受这一个选择器（`--confirm` 用于取消 `SUCCEEDED+fake` 行）；`migrate --fake` 同样要求显式 `--version V`（§7.6）。
 
+`plan --sql` 是 `plan` 的渲染开关（不是独立格式）：默认只输出分类，带 `--sql` 时额外输出可执行迁移的有序语句。文本格式固定：首行 `-- db-migration plan: querySpace=<qs> dialect=<dialect>`；每个有语句的迁移一行版本注释，每个变更一行变更注释（含 replayClass / atomicity / reversibility），随后按固定顺序输出 `-- guard:`、`-- inverse:`、`-- risk:`（逃生舱另有 `-- escape-hatch:`）；SQL 原文逐行输出且不追加终止符；参数非空时紧跟一行 `-- params: <JSON 数组>`，空参数不输出该行；每个语句块后空一行；不可预览的变更只输出变更头与 `-- NOT PREVIEWABLE: <reason>`。被阻断的待执行迁移输出 `-- blocked: version=… reason=…`，乱序被忽略的输出 `-- skipped(out-of-order): …`，其余视图由末尾一行分类计数注释汇总，因此没有任何条目被静默省略。渲染失败按迁移记录为类型化问题、停止该迁移的后续变更、其他迁移继续，命令退出码非零。
+
 退出码：`0` 成功；`1` 校验/阻塞/失败；`2` 用法错误；`3` 需要人工修复（`DIRTY`）。具体错误码由 `DbMigrationErrors` 定义。`baseline` 与 fake 变体在存在任意残留（`RUNNING` / `ROLLING_BACK` / `DIRTY`）时以 `MIGRATION_DIRTY` 失败（退出码 3），其余前置条件拒绝为 1。
 
 诊断命令的 JSON 输出（`--json`）与文本输出是同一结构化模型：
@@ -359,6 +362,15 @@ nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 - `validate`：`{querySpace, problems:[{code, severity, version, message, detail, source, repairActions}], errorCount, warningCount, outOfOrderPolicy}`。问题条目只含判定证据（版本、问题码、严重级、来源、可用修复动作），不含 before-image 内容或数据值；文本形态是逐行 `[SEVERITY] CODE version=… detail=…` 加 `errors=N warnings=M` 汇总。
 - `info`：逐版本记录的数组，每条含 `version`、`type`、`state`（§7.2 的推导状态）、`ledgerState`（账本原始 token）、`applied`、flags、`installedOn`、`executionTime`、`description`、`checksum`、`checksumVersion`、`errorCode`、`errorMessage`、`repairActions`（§7.5 的单一动作词表，仅暴露可用动作、永不自动选择）。推导状态不存储。
 - `validate` 的退出码：无 ERROR（含仅 WARN）为 `0`；ERROR 恰为 `DIRTY_MIGRATION` 为 `3`；其他 ERROR（含 `FAILED_MIGRATION` / `RUNNING_MIGRATION`）为 `1`；用法错误为 `2`。`info` 不使用 `3`。多 querySpace 按最严重值合并。
+
+`plan` / `migrate` / `rollback` 的 JSON 文档（WI14，`schemaVersion: 1`）与文本输出是同一结果模型的两个视图（`toJsonMap()` 在模型上实现，CLI 只打印）：`--json` 与 `--sql` 是正交开关（`--json` 时 `statements` 为空数组且 `rendered=false`）。每个 querySpace 恰好一行 JSON 文档；所有键恒在，缺失值为 `null` 或空数组。布尔 `dryRun` 一律不存在，统一用 `mode`：`plan` / `dry-run` / `apply` / `rollback` / `rollback-dry-run`（`command` + `mode` 共同区分文档）。
+
+- `plan` / `migrate --dry-run`（同一 shape）：`{schemaVersion, querySpace, command, mode, dialect, timeZone, success, errorCode, errorMessage, exitCode, baselineVersion, outOfOrderPolicy, takeover:{existingTables, allowed, unprovable}, entries:[…], summary, problems, errorCount, warningCount}`。entry 按版本比较器升序（repeatable 最后），携带 `state`/`ledgerState`/`action`/`reason`/`selected`/`executable`/`wouldSkip`/`wouldMarkRan`/`equivalenceDomain`/`equivalenceReason`/`problemCodes`（只引用 `problems`，不复制 detail）与 `changes`（`guard` / `inverseSummary` / `riskFlags` / `previewable` / `statements`）。`takeover` 报告只读接管探测结果；`plan` 不持锁也不探测 schema，其视图为空表列表 + `--allow-existing` 标志（不伪造表名）。
+- `migrate` / `rollback` 真实执行：`{schemaVersion, querySpace, command, mode, timeZone, success, errorCode, errorMessage, exitCode, executedCount, totalExecutionTime, outOfOrderPolicy, outOfOrderVersions, outOfOrderSkippedVersions, outOfOrderExecutedVersions, baselineSkippedVersions, precheck, diagnostics, records}`；`precheck` 复用未改动的 validate JSON 对象（无 precheck 时为 `null`）；record 的 `installedOn` 从 history 行填充。
+- `rollback --dry-run`：复用 `RollbackPlan`，输出 `{schemaVersion, querySpace, command:"rollback", mode:"rollback-dry-run", success, errorCode, errorMessage, exitCode, executable, notes, findings, entries:[{version, position, forwardChangeId, forwardChangeType, forwardState, inverseChangeId, inverseChangeType, destructive, beforeImageStatus, problem}]}`。`rollback --sql`（逆语句预览）本 WI 不做。
+- 失败文档（抛异常失败与结果型失败同形，stdout 只输出该文档，人类可读错误行在 stderr）：`{schemaVersion, querySpace, command, mode, success:false, errorCode, errorMessage, exitCode}`；`exitCode` 是该 querySpace 的退出码（进程再按最严重值合并）。
+
+时间编码按值类型：`java.util.Date`（record 的 `installedOn`）是瞬时值，直接格式化为 ISO-8601 UTC（`YYYY-MM-DDTHH:MM:SSZ`）；`LocalDateTime`（账本列、plan/dry-run entry 的 `installedOn`）按命令启动时捕获的平台时区解释后转 UTC，文档级 `timeZone` 记录该时区 id。取不到的时间写 `null`，不伪造。`validate` / `info` 的既有 JSON 形状**不变**（保持 `LocalDateTime.toString()`、无时区、无 `schemaVersion`）；差异由本节说明。所有文档不含 before-image 内容、连接串或凭据；`params` 只是语句模型的有序绑定值。
 
 ### 8.3 API
 
@@ -370,6 +382,8 @@ nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 
 EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql` 允许多条 DDL/DML；两者都不允许 `COMMIT` / `ROLLBACK` / 事务或连接状态控制语句。违反者在计划阶段被类型化拒绝，不进入执行队列。
 
+事务/连接状态控制的判定是 token-aware 的，不是子串匹配：先跳过空白、注释、字符串字面量与引号标识符，只看语句的首个有效 token，并只对需要第二/第三 token 的形式继续读。拒绝形式：`COMMIT`、`ROLLBACK`（含 `ROLLBACK TO SAVEPOINT`）、`SAVEPOINT`、`RELEASE`、`BEGIN`、`END`、`ABORT`；`START TRANSACTION`；`SET AUTOCOMMIT` / `SET TRANSACTION` / `SET SESSION CHARACTERISTICS`；`LOCK TABLE[S]` / `UNLOCK TABLE[S]`。普通 `SET <db parameter>`、`CREATE TABLE ...`、`SELECT ...` 不拒绝；`INSERT ... VALUES ('COMMIT')`、`-- COMMIT` 注释、`CREATE TABLE "commit" (...)`、`CASE ... END`、`CREATE TABLE end (...)`、`SELECT end FROM t` 均不误拒。作用面是 `sql` 逃生舱 payload（`source=SQL`），多语句 payload 按执行侧同一拆分逐条校验。错误为 `ERR_DB_MIGRATION_TRANSACTION_CONTROL_STATEMENT`，参数为 `version`、`changeId`、`statementIndex`、`keyword`（只带违规关键字，不带 SQL 文本）。校验位于预览与执行共用的渲染 seam，因此 `plan --sql` 与真实 `migrate` 对同一 payload 给出同一错误，且执行侧在第一条语句执行前失败。
+
 ### 8.5 写入口与整轮锁登记
 
 写账本或执行 DDL 的入口必须持整轮迁移锁；只读入口不持排他锁：
@@ -378,6 +392,10 @@ EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql
 - **非命令（不持整轮锁）**：锁与引擎配置 setter、执行器与前置检查注册、bean 生命周期、只读查询与账本读取门禁（`plan` / `validate` / `info` / `rollback --dry-run`）。
 
 新增公共入口时必须显式登记为其中一类并写明理由；未登记的公共方法视为契约缺口，由覆盖测试失败，不允许默认归类。`repair` / `baseline` 等命令实现落地时按其登记类别接入同一锁包装。
+
+`migrate --dry-run` 的实现形态：引擎入口 `migrateDryRun(MigrationContext)` 显式登记为**命令**（持整轮锁），经典 `migrate` 入口对 dry-run 上下文类型化拒绝并指向该入口。其执行顺序镜像 `migrate` 去除一切写：取锁 → 只读结构/升级门（在残留扫描之前：marker 未 `DONE` → `LEDGER_UPGRADE_INCOMPLETE`；一般结构不匹配 → `LEDGER_SCHEMA_MISMATCH`，均为只读 `inspect()`）→ resolve → 只读接管探测（同一 `ExistingSchemaProbe` 与 `--allow-existing` 语义，不写基线行）→ **不引导账本** → 只读残留分类（阻断退出码 3，不 finalize、不写 `DIRTY`）→ 同一锁内预检（同一判定器与同一阻断集合）→ 逐迁移 `migrateOne` 控制流只读镜像（单元决策 `SKIP` 跳过、`ERROR` 同码类型化失败；`runOn=ALWAYS` 重放门只读；前置条件 `HALT` 停整轮且 fail-fast 不可越过、`MARK_RAN` 记 `wouldMarkRan` 不写不渲染并继续、`CONTINUE`/`WARN` 结构化诊断继续；守卫 `SATISFIED` 记 `wouldSkip` 不渲染、`CONFLICT` 同码类型化失败；单元失败（渲染失败/守卫冲突）记该迁移失败后按 `failFast && failOnError` 决定是否停整轮）。全程零账本写入、零迁移/业务数据库写入、零 before-image；锁载体自身的平台簿记（资源锁行/守卫表租约）是唯一允许的写入目标。`--fake` 与 `--dry-run` 在 CLI 与引擎两级类型化互斥。
+
+`plan` 的只读门禁语义：读主库的 resolved×ledger 快照，跑与 `validate` 相同的单一判定器，以十二状态推导七类视图和唯一的 `{action, reason, executable}`；不引导账本、不求值守卫或前置条件、不执行语句、不捕获 before-image、不写任何行。它不取整轮锁，因此结果可能与其他进程的迁移并发过期；需要锁内精确时使用 `migrate --dry-run`（持锁，见上）。
 
 ## 九、可观测性
 

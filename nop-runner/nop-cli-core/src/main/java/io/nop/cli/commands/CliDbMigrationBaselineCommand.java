@@ -41,9 +41,10 @@ public class CliDbMigrationBaselineCommand extends AbstractDbMigrationCommand im
             }
             return runForQuerySpaces(querySpace -> {
                 MigrationResult result = engine().baseline(version, confirm, newContext(querySpace));
-                printResult(querySpace, result);
-                return result != null && result.isSuccess()
-                        ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                boolean success = result != null && result.isSuccess();
+                int exitCode = success ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                printResult(querySpace, result, exitCode);
+                return exitCode;
             });
         });
     }

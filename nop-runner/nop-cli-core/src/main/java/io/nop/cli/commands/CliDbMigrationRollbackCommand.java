@@ -8,6 +8,7 @@
 package io.nop.cli.commands;
 
 import io.nop.db.migration.core.MigrationContext;
+import io.nop.db.migration.core.MigrationJson;
 import io.nop.db.migration.core.MigrationResult;
 import io.nop.db.migration.core.RollbackPlan;
 import io.nop.db.migration.core.RollbackSelection;
@@ -63,6 +64,10 @@ public class CliDbMigrationRollbackCommand extends AbstractDbMigrationCommand im
             description = "Confirm cancelling a SUCCEEDED+fake row")
     protected boolean confirm;
 
+    @CommandLine.Option(names = "--json",
+            description = "Print one JSON document line per querySpace (plan D6/M5)")
+    protected boolean json;
+
     @Override
     public Integer call() {
         if (fake) {
@@ -80,6 +85,10 @@ public class CliDbMigrationRollbackCommand extends AbstractDbMigrationCommand im
         if (selection == null) {
             return CommandLine.ExitCode.USAGE;
         }
+        if (json) {
+            startJson("rollback", dryRun ? MigrationJson.MODE_ROLLBACK_DRY_RUN
+                    : MigrationJson.MODE_ROLLBACK);
+        }
         return run(() -> {
             if (!prepare()) {
                 return DbMigrationExitCodes.FAILURE;
@@ -90,20 +99,23 @@ public class CliDbMigrationRollbackCommand extends AbstractDbMigrationCommand im
                     context.setFake(true);
                     context.setFakeConfirmed(confirm);
                     MigrationResult result = engine().rollback(version, context);
-                    printResult(querySpace, result);
-                    return result != null && result.isSuccess()
-                            ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                    boolean success = result != null && result.isSuccess();
+                    int exitCode = success ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                    printResult(querySpace, result, exitCode);
+                    return exitCode;
                 }
                 if (dryRun) {
                     RollbackPlan plan = engine().planRollback(selection, context);
-                    printPlan(querySpace, plan);
-                    return plan.isExecutable()
+                    int exitCode = plan.isExecutable()
                             ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                    printPlan(querySpace, plan, exitCode);
+                    return exitCode;
                 }
                 MigrationResult result = engine().rollback(selection, context);
-                printResult(querySpace, result);
-                return result != null && result.isSuccess()
-                        ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                boolean success = result != null && result.isSuccess();
+                int exitCode = success ? DbMigrationExitCodes.SUCCESS : DbMigrationExitCodes.FAILURE;
+                printResult(querySpace, result, exitCode);
+                return exitCode;
             });
         });
     }
@@ -136,7 +148,12 @@ public class CliDbMigrationRollbackCommand extends AbstractDbMigrationCommand im
         return RollbackSelection.last();
     }
 
-    private void printPlan(String querySpace, RollbackPlan plan) {
+    private void printPlan(String querySpace, RollbackPlan plan, int exitCode) {
+        if (json) {
+            // rollback --dry-run --json reuses the RollbackPlan model (M5)
+            out.println(plan.toJson(querySpace, exitCode));
+            return;
+        }
         out.println("[db-migration] querySpace=" + querySpace + " dry-run=true");
         for (String note : plan.getNotes()) {
             out.println("[db-migration]   note: " + note);
@@ -156,5 +173,24 @@ public class CliDbMigrationRollbackCommand extends AbstractDbMigrationCommand im
             out.println("[db-migration]   finding: " + finding);
         }
         out.println("[db-migration] executable=" + plan.isExecutable());
+    }
+
+    @Override
+    protected void printResult(String querySpace, MigrationResult result, int exitCode) {
+        if (json) {
+            if (result == null) {
+                printJsonFailure(querySpace, DbMigrationExitCodes.FAILURE,
+                        "DB_MIGRATION_EXECUTION_FAILED", "no result returned");
+                return;
+            }
+            if (!result.isSuccess()) {
+                printJsonFailure(querySpace, result);
+                return;
+            }
+            out.println(result.toJson(querySpace, "rollback", MigrationJson.MODE_ROLLBACK,
+                    exitCode, jsonZone));
+            return;
+        }
+        super.printResult(querySpace, result, exitCode);
     }
 }

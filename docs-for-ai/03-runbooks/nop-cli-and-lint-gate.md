@@ -165,7 +165,8 @@ git config core.hooksPath .githooks
 `nop-cli db-migration` 是数据库迁移引擎的 CLI 入口。它只注册引擎已经实现的操作，命令树：
 
 ```
-nop-cli db-migration migrate [--fake --version V] [--allow-existing] [--out-of-order MODE]
+nop-cli db-migration migrate [--dry-run [--sql]] [--fake --version V] [--allow-existing] [--out-of-order MODE]
+nop-cli db-migration plan
 nop-cli db-migration validate [--json] [--out-of-order MODE]
 nop-cli db-migration info [--json]
 nop-cli db-migration baseline --version V [--confirm]
@@ -200,15 +201,21 @@ nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 
 `info` 是只读诊断：不持整轮迁移锁、不建账本、不写任何行。它按设计 04 §7.2 输出 12 个推导状态（已解析集合 × 账本，不存储重复状态）：文本为对齐表（version / type / state / applied / installedOn / ms / flags / errorCode / actions），`--json` 为同一模型的结构化数组（含 `repairActions`）；账本原始 token 保留在 `ledgerState`。正常退出码 0，读取/一致性失败（含未知账本 token）退出码 1，用法错误 2。
 
+`plan` 是只读预览（设计 01 §5.2）：不持整轮迁移锁、不建账本、不写任何行、不执行任何语句。它读取与 `validate` 相同的 resolved×ledger 快照并跑同一判定器，把 12 个推导状态映射为七类视图（待执行 / 已应用 / 失败 / 缺失 / 乱序 / 基线 / 忽略）加显式的 `none`（无迁移模型的账本孤儿），每个版本键恰好一个 `{action, reason, executable}`：`executable` 当且仅当该版本被选中、单元决策为执行且没有阻断问题。文本逐版本一行（version / type / state / action / reason / executable / selected / flags / description / problems），末尾一行摘要计数（七类 + `none`、单独计数的 `running`、`blocked` 与派生的 `attention`）。退出码与 `validate` 相同：无 ERROR 为 0，ERROR 恰为 `DIRTY_MIGRATION` 为 3，其他 ERROR 为 1，用法错误为 2。账本结构不匹配（含 v1 形态）只报告 `LEDGER_SCHEMA_MISMATCH` 问题，不抛裸 SQL 错误。`--sql` 是正交的语句预览开关；`--json` 输出与文本同一结果模型的 JSON 文档（`schemaVersion: 1`，`mode: "plan"`，`timeZone` 记录时间编码时区，`takeover` 为只读接管探测视图），每个 querySpace 恰好一行、所有键恒在；`--sql` 与 `--json` 可组合。完整 schema（含 `migrate --dry-run` / 真实 `migrate` / `rollback` 文档与失败文档形状）见设计 04 §8.2。
+
 `baseline` 接管存量库：`baseline --version V [--confirm]` 在 V 处写一条 `MARKED_RAN` + `baseline=true` + `type=BASELINE` 的历史行（不分配 APPLY attempt、不写 change 行、`fake` 保持 null），有效基线（该行与 `nop.db.migration.baseline-version` 的最大值）以下/等于的迁移被接管，不执行也不落种子行。`--version` 必填；提高基线需 `--confirm`，降低基线类型化拒绝。任意残留（`RUNNING` / `ROLLING_BACK` / `DIRTY`）退出码 3，其余前置条件拒绝为 1。
 
 非空 schema 且账本不存在时，`migrate` 默认拒绝（`nop.err.db-migration.existing-schema-without-ledger`），提示先 `baseline` 或显式 `--allow-existing`。`--allow-existing` 只跳过该保护，不写基线行；探测只覆盖迁移脚本引用的表（尽力而为，无可探测表时 WARN 后放行）。
 
+`migrate --dry-run` 是锁内精确预览（设计 04 §8.5，引擎入口 `migrateDryRun` 登记为 COMMAND）：它持有整轮迁移锁、读取锁内最新账本，复用与真实执行同一套接管探测（含 `--allow-existing`）、只读残留分类、锁内预检、单一选择函数、全函数单元决策、前置条件求值器与守卫求值器，并按需（`--sql`）用与执行相同的渲染器工厂渲染语句。它不引导账本、不写任何账本行（无种子行、无 `RUNNING`、无 change/history 行、无 `MARKED_RAN`、不 reset）、不捕获 before-image；遇残留只读分类并阻断（退出码 3，不 finalize、不写 `DIRTY`）。账本结构问题在残留扫描前只读探测：升级 marker 未到 `DONE` → `LEDGER_UPGRADE_INCOMPLETE`；一般结构不匹配（无 marker 的 v1 账本）→ `LEDGER_SCHEMA_MISMATCH`，均为类型化拒绝。每个条目报告等价域 `IN/OUT`（`equivalenceDomain`/`equivalenceReason`）：域内语句与真实执行逐条一致（由测试比对），域外（跨变更状态依赖 / 依赖账本的前置条件 / 依赖前序变更对象的守卫 / 逻辑 schema 投影）显式标注且不声称等价。退出码：预览完成且无阻断 0；`MIGRATION_DIRTY`（残留）3；其他类型化失败/渲染失败 1；用法错误 2。`--sql` 只能与 `--dry-run` 同用；`--fake` 与 `--dry-run` 互斥（CLI 与引擎两级校验）。锁载体自身的平台簿记（资源锁行/守卫表租约）是 dry-run 唯一允许的写入目标（资源锁载体在 H2 上无表）。`plan` 与 dry-run 的分工：`plan` 不持锁、不求值前置条件/守卫，适合离线审阅；`migrate --dry-run` 持锁求值，适合应用前最后检查。
+
 `migrate --fake --version V` 只写一条 `SUCCEEDED+fake` 历史行（`fake=true`，分配一个 APPLY attempt，不写 change 行、不执行 DDL/DML），版本必须显式给出且不在基线范围内；`rollback --fake --version V [--confirm]` 只取消标记（`SUCCEEDED+fake → PENDING` 或非 baseline 的 `MARKED_RAN → PENDING`），不执行逆操作。两个变体在存在任意残留（`RUNNING` / `ROLLING_BACK` / `DIRTY`）时退出码 3；取消 `SUCCEEDED+fake` 行需要 `--confirm`。`--fake` 只接受 `--version` 选择器，不能与 `--dry-run` / `--to` / `--count` / `--last` / `--allow-destructive-rollback` 同时使用。
+
+`--json`（`migrate` / `rollback`）：切换为每个 querySpace 一行 JSON 文档，与文本同一结果模型（plan D6，WI14）。真实执行 `mode` 为 `apply` / `rollback`，`rollback --dry-run --json` 复用 `RollbackPlan`（`mode: "rollback-dry-run"`）。失败（抛异常或结果型失败）输出同形的失败文档 `{schemaVersion, querySpace, command, mode, success:false, errorCode, errorMessage, exitCode}`（stdout 只含该文档；人类可读错误行在 stderr）。时间一律 ISO-8601 UTC（`Z`），`timeZone` 记录编码时区；`mode` 取代布尔 `dryRun`。`validate --json` / `info --json` 的形状不变。`rollback --sql` 未注册（登记为 deferred）。
 
 `repair` 每次只执行一个显式动作（`--resume` / `--compensate` / `--mark-applied` / `--align-checksum` / `--remove-failed`），必须带 `--version V`；`--mark-applied` / `--align-checksum` / `--remove-failed` 需要 `--confirm`，`--compensate` 在需要时另需 `--allow-destructive`。`validate` / `info` 的 `repairActions` 给出该版本可用的动作（残留码来自恢复门，非残留码来自唯一的显式分类器），但从不自动选择：缺动作或给多个动作仍是用法错误（退出码 2）。`--mark-applied` 写入的是 `SUCCEEDED+fake` 行，可用 `rollback --fake --version V --confirm` 取消；`LEDGER_SCHEMA_MISMATCH` 没有 repair 动作，只能用 `upgrade-ledger`。
 
-尚未注册的子命令：`plan`、`generate`。调用未注册的命令或选项是用法错误（退出码 2），不会返回成功。
+尚未注册的子命令：`generate`。调用未注册的命令或选项是用法错误（退出码 2），不会返回成功。
 
 ## 6. 已知问题与陷阱
 

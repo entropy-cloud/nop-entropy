@@ -122,10 +122,10 @@ flowchart TB
 
 ### 5.2 `plan` / `validate` / `info`
 
-- `plan` 是**只读**命令：解析、校验、渲染，但不写账本、不执行。输出 `MigrationPlan`（待执行/已应用/失败/缺失/乱序/基线/忽略），每条变更带渲染后的语句、重放分类、守卫、逆计划摘要与风险标记。
+- `plan` 是**只读**命令：解析、校验、按需渲染，但不写账本、不执行、不引导账本、不捕获 before-image。它以 `info` 的十二状态为唯一状态词表，把每个版本键映射为七类视图（待执行/已应用/失败/缺失/乱序/基线/忽略）加显式 `NONE`（没有迁移模型的账本孤儿）；每个版本键恰好一个 `{action, reason, executable}`，`executable` 当且仅当该版本被选中、单元决策为执行且无阻断问题。摘要用统一词表：七类 + `none` 计数、单独计数的 `running`（`RUNNING`/`ROLLING_BACK`）、派生的 `attention`。每条变更带重放分类、原子性、可逆性、守卫声明、逆计划摘要与风险标记；`plan` 不求值守卫、不评估前置条件，需要锁内精确性时用 `migrate --dry-run`。账本结构不匹配（含 v1 形态）只作为 `LEDGER_SCHEMA_MISMATCH` 问题报告，不渲染 SQL。
 - `validate` 是**只读**命令：只产生结构化问题清单，不修库、不改账本。并发迁移期间的结果是快照；`migrate` 在锁内会重新校验，不把快照当授权。
 - `info` 把账本状态与已解析迁移合并为逐条 `MigrationInfo`（状态、checksum、安装时间、耗时、错误摘要），供 CLI 表格/JSON 输出。
-- `plan --sql` 与 `migrate --dry-run` 的区别：前者离线快照，后者在锁内、基于最新账本渲染，二者共用同一个 `IMigrationRenderer`（A9）。
+- `plan --sql` 与 `migrate --dry-run` 的区别：前者离线快照，后者在锁内、基于最新账本渲染，二者共用同一个 `IMigrationRenderer`（A9）。dry-run 的精确语义：持整轮锁（登记为 COMMAND 的 `migrateDryRun` 入口），复用与真实执行同一套接管探测、只读残留分类、锁内预检、单元决策、前置条件与守卫求值，只渲染不执行、零账本/零数据库写入（锁载体自身的平台簿记除外）；遇残留只读分类并阻断，不 finalize、不写 `DIRTY`。dry-run 对每个条目报告等价域：`IN` 表示其语句序列与真实执行逐条一致（由测试比对）；`OUT` 命名排除类别（跨变更状态依赖 / 依赖账本的前置条件 / 依赖前序变更对象的守卫 / 逻辑 schema 投影），域外条目仍显示但不声称等价。`--fake` 与 `--dry-run` 在 CLI 与引擎两级类型化互斥。
 
 ### 5.3 `rollback`
 

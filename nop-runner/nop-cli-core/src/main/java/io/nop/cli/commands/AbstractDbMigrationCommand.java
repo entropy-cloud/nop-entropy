@@ -10,7 +10,9 @@ package io.nop.cli.commands;
 import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.core.lang.json.JsonTool;
 import io.nop.db.migration.api.IMigrationEngine;
+import io.nop.db.migration.core.MigrationJson;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationContextFactory;
 import io.nop.db.migration.core.MigrationEntryConfig;
@@ -63,6 +65,17 @@ public abstract class AbstractDbMigrationCommand {
 
     protected PrintStream out = System.out;
     protected PrintStream err = System.err;
+
+    /**
+     * The {@code --json} mode of the WI14 commands (plan D6/D11): when set, every
+     * querySpace prints exactly one JSON document line and a failure prints the failure
+     * document of M6 instead of leaving stdout without a document. The text commands
+     * never set it, so their output is unchanged.
+     */
+    protected boolean jsonOutput;
+    protected String jsonCommand;
+    protected String jsonMode;
+    protected java.time.ZoneId jsonZone;
 
     public void setContextFactory(MigrationContextFactory contextFactory) {
         this.contextFactory = contextFactory;
@@ -198,9 +211,13 @@ public abstract class AbstractDbMigrationCommand {
                 exitCode = DbMigrationExitCodes.merge(exitCode, action.apply(querySpace));
             } catch (NopException e) {
                 printError(querySpace, e);
-                exitCode = DbMigrationExitCodes.merge(exitCode, DbMigrationExitCodes.exitCodeFor(e));
+                int thrown = DbMigrationExitCodes.exitCodeFor(e);
+                printJsonFailure(querySpace, thrown, e);
+                exitCode = DbMigrationExitCodes.merge(exitCode, thrown);
             } catch (RuntimeException e) {
                 printError(querySpace, e);
+                printJsonFailure(querySpace, DbMigrationExitCodes.FAILURE,
+                        e.getClass().getSimpleName(), e);
                 exitCode = DbMigrationExitCodes.merge(exitCode, DbMigrationExitCodes.FAILURE);
             }
             if (exitCode != DbMigrationExitCodes.SUCCESS && failFast) {
@@ -210,7 +227,72 @@ public abstract class AbstractDbMigrationCommand {
         return exitCode;
     }
 
-    protected void printResult(String querySpace, MigrationResult result) {
+    /**
+     * The failure document of a thrown failure (M6): the same shape as a result-type
+     * failure, on stdout, one line for this querySpace. The human-readable error line
+     * stays on stderr. A text command ({@code jsonOutput == false}) prints nothing here.
+     */
+    protected void printJsonFailure(String querySpace, int exitCode, String errorCode,
+                                    String errorMessage) {
+        if (!jsonOutput) {
+            return;
+        }
+        out.println(JsonTool.stringify(failureDoc(querySpace, exitCode, errorCode, errorMessage)));
+    }
+
+    /**
+     * The failure document of a result-type failure (M6): {@code success=false} with a
+     * non-empty {@code errorCode} and this querySpace's exit code, the same shape as the
+     * thrown-failure document. The process exit code is still merged by the caller.
+     */
+    /**
+     * The thrown-failure document carrying the exception object itself, so the full
+     * detail is preserved (the message is derived inside, not at the catch site).
+     */
+    protected void printJsonFailure(String querySpace, int exitCode, NopException e) {
+        String errorCode = DbMigrationExitCodes.errorCodeOf(e) == null
+                ? e.getClass().getSimpleName() : DbMigrationExitCodes.errorCodeOf(e);
+        printJsonFailure(querySpace, exitCode, errorCode, e.getMessage());
+    }
+
+    /** The thrown-failure document for a non-typed runtime exception. */
+    protected void printJsonFailure(String querySpace, int exitCode, String errorCode,
+                                    RuntimeException e) {
+        printJsonFailure(querySpace, exitCode, errorCode, e.getMessage());
+    }
+
+    protected void printJsonFailure(String querySpace, MigrationResult result) {
+        String errorCode = result.getErrorCode();
+        printJsonFailure(querySpace, DbMigrationExitCodes.FAILURE,
+                errorCode == null || errorCode.isEmpty() ? "DB_MIGRATION_EXECUTION_FAILED" : errorCode,
+                result.getErrorMessage());
+    }
+
+    /** The fixed failure document of M6 (LinkedHashMap key order). */
+    private java.util.Map<String, Object> failureDoc(String querySpace, int exitCode,
+                                                     String errorCode, String errorMessage) {
+        java.util.Map<String, Object> doc = new java.util.LinkedHashMap<>();
+        doc.put("schemaVersion", MigrationJson.SCHEMA_VERSION);
+        doc.put("querySpace", querySpace);
+        doc.put("command", jsonCommand);
+        doc.put("mode", jsonMode);
+        doc.put("success", false);
+        doc.put("errorCode", errorCode == null || errorCode.isEmpty()
+                ? "DB_MIGRATION_EXECUTION_FAILED" : errorCode);
+        doc.put("errorMessage", errorMessage);
+        doc.put("exitCode", exitCode);
+        return doc;
+    }
+
+    /** Declares the {@code --json} mode of this invocation (plan D6/D11). */
+    protected void startJson(String command, String mode) {
+        this.jsonOutput = true;
+        this.jsonCommand = command;
+        this.jsonMode = mode;
+        this.jsonZone = java.time.ZoneId.systemDefault();
+    }
+
+    protected void printResult(String querySpace, MigrationResult result, int exitCode) {
         out.println("[db-migration] querySpace=" + querySpace);
         if (result == null) {
             out.println("[db-migration] no result returned");

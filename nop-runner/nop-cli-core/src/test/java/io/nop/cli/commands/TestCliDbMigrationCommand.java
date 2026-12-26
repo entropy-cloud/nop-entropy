@@ -30,6 +30,7 @@ import io.nop.db.migration.core.MigrationRepairRequest;
 import io.nop.db.migration.core.MigrationRepairResult;
 import io.nop.db.migration.core.MigrationOutOfOrderPolicy;
 import io.nop.db.migration.core.MigrationResult;
+import io.nop.db.migration.core.MigrationPlanResult;
 import io.nop.db.migration.core.MigrationValidationResult;
 import io.nop.db.migration.core.RollbackPlan;
 import io.nop.db.migration.core.RollbackSelection;
@@ -142,10 +143,10 @@ class TestCliDbMigrationCommand {
 
         CommandLine dbMigration = harness.commandLine.getSubcommands().get("db-migration");
         assertNotNull(dbMigration, "db-migration must be a nop-cli subcommand");
-        assertEquals(Set.of("migrate", "validate", "info", "baseline", "rollback", "repair",
-                        "upgrade-ledger"),
+        assertEquals(Set.of("migrate", "plan", "validate", "info", "baseline", "rollback",
+                        "repair", "upgrade-ledger"),
                 dbMigration.getSubcommands().keySet(),
-                "only the implemented commands are registered; plan/fake/generate belong to later work items");
+                "only the implemented commands are registered; generate belongs to a later work item");
     }
 
     @Test
@@ -153,7 +154,7 @@ class TestCliDbMigrationCommand {
         RecordingMigrationEngine engine = new RecordingMigrationEngine();
         CliHarness harness = harness(engine, recordingFactory());
 
-        int exitCode = harness.commandLine.execute("db-migration", "plan");
+        int exitCode = harness.commandLine.execute("db-migration", "generate");
 
         assertEquals(2, exitCode, "an unimplemented command is a usage error, never a successful no-op");
         assertTrue(engine.calls.isEmpty(), "nothing reached the engine");
@@ -218,7 +219,30 @@ class TestCliDbMigrationCommand {
                 "--version is only valid with --fake");
         assertEquals(2, harness.commandLine.execute("db-migration", "migrate",
                         "--fake", "--version", "1.0", "--dry-run"),
-                "--dry-run is not a registered migrate option: fake and dry-run can not be combined");
+                "fake and dry-run are mutually exclusive (plan D11/m6)");
+        assertTrue(engine.calls.isEmpty());
+    }
+
+    @Test
+    void testMigrateDryRunDelegatesToTheLockPreciseEntry() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        RecordingContextFactory contextFactory = recordingFactory();
+        CliHarness harness = harness(engine, contextFactory);
+
+        assertEquals(0, harness.commandLine.execute("db-migration", "migrate", "--dry-run", "--sql"));
+
+        assertEquals(List.of("migrateDryRun"), engine.calls);
+        assertTrue(engine.lastMigrateContext.isDryRun());
+        assertTrue(engine.lastMigrateContext.isSqlPreview(), "--sql switches the render on");
+    }
+
+    @Test
+    void testMigrateSqlWithoutDryRunIsAUsageError() {
+        RecordingMigrationEngine engine = new RecordingMigrationEngine();
+        CliHarness harness = harness(engine, recordingFactory());
+
+        assertEquals(2, harness.commandLine.execute("db-migration", "migrate", "--sql"),
+                "--sql is only valid together with --dry-run (plan D11)");
         assertTrue(engine.calls.isEmpty());
     }
 
@@ -949,7 +973,7 @@ class TestCliDbMigrationCommand {
     }
 
     /** Test double of the facade: records the command and can fail with a given error. */
-    static final class RecordingMigrationEngine implements IMigrationEngine {
+    static class RecordingMigrationEngine implements IMigrationEngine {
         final List<String> calls = new ArrayList<>();
         MigrationContext lastMigrateContext;
         MigrationContext lastRollbackContext;
@@ -959,9 +983,16 @@ class TestCliDbMigrationCommand {
         MigrationValidationResult validateResult =
                 new MigrationValidationResult("default", List.of(), MigrationOutOfOrderPolicy.DEFAULT);
         MigrationInfoResult infoResult = new MigrationInfoResult("default", List.of());
+        io.nop.db.migration.core.MigrationPlanResult planResult =
+                new io.nop.db.migration.core.MigrationPlanResult("default", List.of(), null,
+                        validateResult);
+        io.nop.db.migration.core.MigrationPlanResult dryRunResult =
+                new io.nop.db.migration.core.MigrationPlanResult("default", List.of(), null,
+                        validateResult);
         RuntimeException migrateFailure;
         RuntimeException validateFailure;
         RuntimeException infoFailure;
+        RuntimeException planFailure;
         RuntimeException rollbackFailure;
         RuntimeException repairFailure;
         RuntimeException baselineFailure;
@@ -975,6 +1006,16 @@ class TestCliDbMigrationCommand {
                 throw migrateFailure;
             }
             return migrateResult;
+        }
+
+        @Override
+        public MigrationPlanResult migrateDryRun(MigrationContext context) {
+            calls.add("migrateDryRun");
+            lastMigrateContext = context;
+            if (migrateFailure != null) {
+                throw migrateFailure;
+            }
+            return dryRunResult;
         }
 
         @Override
@@ -993,6 +1034,15 @@ class TestCliDbMigrationCommand {
                 throw infoFailure;
             }
             return infoResult;
+        }
+
+        @Override
+        public io.nop.db.migration.core.MigrationPlanResult plan(MigrationContext context) {
+            calls.add("plan");
+            if (planFailure != null) {
+                throw planFailure;
+            }
+            return planResult;
         }
 
         @Override

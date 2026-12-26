@@ -77,6 +77,8 @@ flowchart LR
 
 语句是纯数据：不含执行器、回调、连接或渲染器。它是预览与执行共用的唯一中间表示（A9）：`plan --sql`、`migrate --dry-run` 与真实执行看到的是同一组语句，执行期不得重新渲染。
 
+预览对语句的消费方式：`plan --sql` 按执行顺序（版本顺序、changeset 顺序、语句顺序）逐条呈现渲染器返回的语句，SQL 文本与有序参数原样输出（不补/删终止符、不做参数替换、不改大小写或空白），参数以 JSON 数组编码；不另建渲染器、不复制 SQL。每个变更同时给出语句属性（guard 声明、逆摘要、风险标记、逃生舱来源/unsafe/multiStatement）与 `replayClass` / `atomicity` / `reversibility`；`customChange`（XPL）与 execution-only probe 没有语句模型，必须输出显式的不可预览标记，而不是省略。`sql` 逃生舱的每条语句（多语句 payload 按执行侧同一拆分逐条）都经过 §8.4 的共享边界校验，预览与执行得到同一类型化错误。
+
 `DmlStatement` 单独存在的原因：数据变更既不能伪装成 DDL（它不是结构变更），也不能在 WI18 之前伪装成 `EqlStatement`（本基线没有 EQL 运行时）。把「已渲染 DML」显式建模，才能在保留现有字面量渲染行为的同时，让参数列表与 legacy 谓词风险成为可审阅的语句属性。
 
 ### 4.2 DDL 输入模型

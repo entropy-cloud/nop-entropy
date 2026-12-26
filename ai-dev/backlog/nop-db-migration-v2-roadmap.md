@@ -42,7 +42,7 @@
 - **WI11** 逆变更注册表 + before-image 捕获 + `rollback` 命令与回滚账本: `done`
 - **WI12** 前置条件 v2（嵌套、`onFail` 四值、`MARK_RAN`、`eqlCheck`、未知类型响亮失败）: `done`
 - **WI13** `validate` / `info` / `baseline` / out-of-order / `repair` / fake: `done`
-- **WI14** `plan` / dry-run / SQL 预览 / JSON 输出（与执行共用渲染器）: `todo`
+- **WI14** `plan` / dry-run / SQL 预览 / JSON 输出（与执行共用渲染器）: `done`
 - **WI15** nop-orm DDL 输入模型 + 迁移模型适配 + 缺失 xlib 标签（视图/改名/序列/外键/唯一键）: `todo`
 - **WI16** 方言能力面清理：消灭名字分支、补齐能力位、不支持能力响亮失败: `todo`
 - **WI17** 多库验证：渲染金样 + 能力一致性 + docker 真库矩阵 + CI: `todo`
@@ -52,7 +52,7 @@
 - **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `todo`
 - **WI22** 加固与收口：性能、安全审查、多 querySpace、全量回归、独立 closure audit: `todo`
 - ★ **里程碑：M1 可信执行**（WI0 + WI1 + WI2 + WI3 + WI4 + WI5 + WI6 + WI7 + WI8 + WI9 + WI10 全部 done）: `done`
-- ★ **里程碑：M2 可逆可诊断**（M1 + WI11 + WI12 + WI13 + WI14 全部 done）: `todo`
+- ★ **里程碑：M2 可逆可诊断**（M1 + WI11 + WI12 + WI13 + WI14 全部 done）: `done`
 - ★ **里程碑：M3 方言中立与 EQL**（M2 + WI15 + WI16 + WI17 + WI18 全部 done）: `todo`
 - ★ **里程碑：M4 闭环产品化**（M3 + WI19 + WI20 + WI21 + WI22 全部 done）: `todo`
 
