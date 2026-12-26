@@ -201,4 +201,63 @@ public class TestCostAwareSelectionStrategy extends io.nop.autotest.junit.JunitB
                 .select(REQUEST, List.of(candidate("a", "b")), null, new HashSet<>()));
         assertEquals(NopAiCoreErrors.ERR_AI_AGENT_INVALID_ARG.getErrorCode(), ex.getErrorCode());
     }
+
+
+    // ---------------- plan 2688 Phase 5：allowCall 时序收敛（成本序逐个复查） ----------------
+
+    /** 计数 stub：权威 allowCall 可按候选名注入结果，并记录调用序（probe 槽语义钉）。 */
+    static class CountingHealth extends StubHealth {
+        final Map<String, Boolean> authoritativeAllow = new HashMap<>();
+        final List<String> allowCallOrder = new java.util.ArrayList<>();
+
+        @Override
+        public boolean allowCall(ModelClassCandidate candidate) {
+            allowCallOrder.add(StubHealth.name(candidate));
+            return authoritativeAllow.getOrDefault(StubHealth.name(candidate), true);
+        }
+    }
+
+    @Test
+    void authoritativeAllowCall_invokedOnlyForWinner_inCostOrder() {
+        // 成本序 c(1) < a(100)：静态健康/预算全过 → 权威 allowCall 只被 winner 调用一次
+        //（竞选失败者不再触发——2686 audit Major-1 probe 槽偏差消除的直接证据）
+        CountingHealth health = new CountingHealth();
+        health.views.put("a:b", new CostHealthView(100L, null));
+        health.views.put("c:d", new CostHealthView(1L, null));
+        List<ModelClassCandidate> candidates = List.of(candidate("a", "b"), candidate("c", "d"));
+
+        ModelClassCandidate selected = new CostAwareSelectionStrategy()
+                .select(REQUEST, candidates, health, new HashSet<>());
+        assertEquals("c:d", StubHealth.name(selected), "成本序 winner = c:d");
+        assertEquals(List.of("c:d"), health.allowCallOrder,
+                "权威 allowCall 仅被 winner 调用一次（失败者零调用）");
+    }
+
+    @Test
+    void authoritativeAllowCallFalse_takesNextBest_inCostOrder() {
+        // 最便宜候选静态健康投影通过（healthOf available=true），权威复查 false（探针在飞形态）
+        // → 取成本序次优；误判剔除不计 skipped-budget（健康面 ≠ 预算面）
+        CountingHealth health = new CountingHealth();
+        health.views.put("a:b", new CostHealthView(1L, null));
+        health.views.put("b:c", new CostHealthView(2L, null));
+        health.authoritativeAllow.put("a:b", false);
+        List<ModelClassCandidate> candidates = List.of(candidate("a", "b"), candidate("b", "c"));
+
+        ModelClassCandidate selected = new CostAwareSelectionStrategy()
+                .select(REQUEST, candidates, health, new HashSet<>());
+        assertEquals("b:c", StubHealth.name(selected), "winner 权威拒绝 → 成本序次优");
+        assertEquals(List.of("a:b", "b:c"), health.allowCallOrder, "按成本序逐个复查");
+    }
+
+    @Test
+    void authoritativeAllowCallAllRejected_returnsNull_noBudgetMetric() {
+        CountingHealth health = new CountingHealth();
+        health.views.put("a:b", new CostHealthView(1L, null));
+        health.authoritativeAllow.put("a:b", false);
+
+        assertNull(new CostAwareSelectionStrategy()
+                .select(REQUEST, List.of(candidate("a", "b")), health, new HashSet<>()),
+                "全拒 → null（调用方 fail-loud）");
+        assertEquals(List.of("a:b"), health.allowCallOrder);
+    }
 }

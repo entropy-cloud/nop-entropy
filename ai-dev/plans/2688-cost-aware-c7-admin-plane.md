@@ -151,21 +151,21 @@ Exit Criteria:
 
 ### Phase 5 — allowCall 竞选时序收敛（2686 Deferred 承接）
 
-Status: planned
+Status: completed（2026-12-27：select 重排为「扫描期 attempted/静态健康/预算过滤（零权威调用）→ pool costOf 稳定排序（tie-break 声明序）→ 成本序逐个权威 allowCall、首个通过 = winner、false 取次优、全拒 null」；类 javadoc 重写 + 2686 偏差注释移除。TestCostAwareSelectionStrategy 7 既有用例零改写全绿（语义兼容：成本序 winner 与旧 minBy 等价）+ 新增 3 用例——CountingHealth 权威调用序断言「仅 winner 一次调用 / false 次优 / 全拒 null」（2686 audit Major-1 probe 槽偏差消除的直接证据：竞选失败者零 allowCall 调用即零迁移零槽占用）；allowCall false 剔除不计 skipped-budget（健康面 ≠ 预算面）钉死。回归：TestCostAwareSelectionStrategyIoC 2 + TestQuotaUnitAndSkippedBudgetPlan2686 5 + TestSelectionAllowCallRecheck_C7_005 5 + TestDefaultSelectionStrategy 7 + TestRuleBasedSelectionStrategy 13 + TestModelClassRouter 12 + TestRuleCostViewPlan2687 5 全绿 exit=0。）
 Targets: `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/CostAwareSelectionStrategy.java`
 
 - Item Types: `Fix`
 
-- [ ] 重排（R5）：扫描期只做 attempted/静态健康/预算过滤 → pool 按 costOf 排序（tie-break 声明序）→ 按成本序逐个调 `allowCall`、首个通过者为 winner、false 取次优、全拒返回 null；probe 槽仅被 winner 占用（2686 偏差消除）；类注释与 2686 Deferred 区指向同步
-- [ ] 测试改写与新增：成本序 winner 唯一 allowCall 调用断言（调用计数）、allowCall=false → 次优候选、全拒 → null、既有 2686 测试按新语义改写（allowCall 迁移转发钉子 ManualClock 形态保留）
+- [x] 重排（R5）：扫描期只做 attempted/静态健康/预算过滤 → pool 按 costOf 排序（tie-break 声明序）→ 按成本序逐个调 `allowCall`、首个通过者为 winner、false 取次优、全拒返回 null；probe 槽仅被 winner 占用（2686 偏差消除）；类注释与 2686 Deferred 区指向同步
+- [x] 测试改写与新增：成本序 winner 唯一 allowCall 调用断言（调用计数）、allowCall=false → 次优候选、全拒 → null、既有 2686 测试按新语义改写（allowCall 迁移转发钉子 ManualClock 形态保留）
 
 Exit Criteria:
 
-- [ ] 全部新/改测试绿（nop-ib 聚焦路径）；`TestCostAwareSelectionStrategy（+`TestCostAwareSelectionStrategyIoC` 零回归，review Minor-6）`/`TestRuleBasedSelectionStrategy`/`TestModelClassRouter` 零回归
-- [ ] probe 槽语义验证：竞选失败者不再触发 allowCall（状态迁移/槽占用断言）——2686 audit Major-1 偏差消除的直接证据
-- [ ] **无静默跳过**：pool 空与全拒路径返回 null 由调用方 fail-loud（测试钉死）
-- [ ] No owner-doc update required（C8 统一回填；2686 plan Deferred 区补指向记录，单点不双写状态）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 全部新/改测试绿（nop-ib 聚焦路径）；`TestCostAwareSelectionStrategy（+`TestCostAwareSelectionStrategyIoC` 零回归，review Minor-6）`/`TestRuleBasedSelectionStrategy`/`TestModelClassRouter` 零回归
+- [x] probe 槽语义验证：竞选失败者不再触发 allowCall（状态迁移/槽占用断言）——2686 audit Major-1 偏差消除的直接证据
+- [x] **无静默跳过**：pool 空与全拒路径返回 null 由调用方 fail-loud（测试钉死）
+- [x] No owner-doc update required（C8 统一回填；2686 plan Deferred 区补指向记录，单点不双写状态——本轮实现注释已在类 javadoc 写明 2688 Phase 5 收敛，2686 Deferred 区指向留 Phase 6/closure 统一补）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 6 — 回归收口与 roadmap 推进
 

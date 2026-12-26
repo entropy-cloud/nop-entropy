@@ -7,6 +7,8 @@ import io.nop.ai.core.NopAiCoreErrors;
 import io.nop.ai.core.NopAiCoreException;
 import io.nop.ai.gateway.cost.ICostMetrics;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
@@ -14,11 +16,19 @@ import java.util.Set;
  * 成本感知选择策略（plan 2686 C5，Cost-Aware D6/R5；opt-in 非 default，照
  * {@code RuleBasedSelectionStrategy} 先例——缺省网关仍 {@code DefaultSelectionStrategy}）。
  *
- * <p><b>排序语义（R5，D6 伪代码钉死）</b>：pool = candidates.filter(非 attempted)
- * .filter(健康可用——并发饱和/熔断 OPEN 且 allowCall false 跳过，跳过不记失败)
- * .filter(budgetCovers)；pool 空 → 返回 <b>null</b>（调用方 {@code ModelClassRouter}
- * 既有 {@code ERR_AI_MODEL_CLASS_SATURATED} fail-loud 零改动复用）；selected =
- * pool 内 costOf 最小者，tie-break = 声明序（稳定序）。</p>
+ * <p><b>排序语义（R5，plan 2688 收敛后）</b>：pool = candidates.filter(非 attempted)
+ * .filter(静态健康投影——并发饱和/熔断 OPEN 且 allowCall 投影 false 跳过，跳过不记失败)
+ * .filter(budgetCovers)；pool 按 costOf 升序稳定排序（tie-break = 声明序）后<b>按成本序
+ * 逐个调权威 {@code health.allowCall}</b>，首个通过者 = winner；false → 取次优（照
+ * {@code DefaultSelectionStrategy} L47-56 语义在成本序上的镜像）；全部被拒 → 返回
+ * <b>null</b>（调用方 {@code ModelClassRouter} 既有 {@code ERR_AI_MODEL_CLASS_SATURATED}
+ * fail-loud 零改动复用）。</p>
+ *
+ * <p><b>allowCall 时序收敛（plan 2688 Phase 5，2686 audit Major-1 Fix）</b>：扫描期只做
+ * attempted/静态健康/预算过滤（<b>不调用权威 allowCall</b>），权威调用点唯一 = 排序后
+ * 逐个复查——probe 槽只被「将真正被选中的候选」占用，竞选失败者不再迁移 OPEN→HALF_OPEN
+ * （2686 扫描期偏差消除）。allowCall=false 的剔除发生在预算面之后、属健康面复查，
+ * <b>不计 skipped-budget</b>（预算过滤与权威复查职责分明）。</p>
  *
  * <p><b>R1 裁定</b>：授权过滤不双重实现——预检快路径 entitlement.filter + 游走期
  * per-attempt selectCoveredCandidate/resolveCredential 已承载授权，本策略只做
@@ -66,8 +76,9 @@ public class CostAwareSelectionStrategy implements ISelectionStrategy {
             throw new NopAiCoreException(NopAiCoreErrors.ERR_AI_AGENT_INVALID_ARG)
                     .param(NopAiCoreErrors.ARG_MSG, "CostAwareSelectionStrategy: health view must not be null");
         }
-        ModelClassCandidate best = null;
-        long bestCost = Long.MAX_VALUE;
+        // 扫描期只做 attempted 跳过 + 静态健康投影 + 预算过滤（不调用权威 allowCall——
+        // plan 2688 Phase 5 时序收敛：权威调用点唯一 = 排序后逐个复查）。
+        List<ModelClassCandidate> pool = new ArrayList<>(candidates.size());
         for (ModelClassCandidate candidate : candidates) {
             if (attempted != null && attempted.contains(candidate)) {
                 continue; // attempted 跳过（接口既有契约）
@@ -77,13 +88,7 @@ public class CostAwareSelectionStrategy implements ISelectionStrategy {
                 continue; // 并发饱和：跳过（不记失败）
             }
             if (!ch.isAvailable() && !ch.isAllowCall()) {
-                continue; // 熔断 OPEN 且冷却未满：跳过（不记失败）
-            }
-            // 权威状态迁移 allowCall（plan 2509 裁定⑦(b)）：扫描期逐候选调用——与 CandidateHealthProvider
-            // 「选中后、返回前唯一调用点」契约存在 probe 槽占用偏差（竞选失败者亦迁移），已登记
-            // plan 2686 Deferred But Adjudicated（audit Major-1），待 C7/独立 plan 收敛为仅 winner 调用。
-            if (!health.allowCall(candidate)) {
-                continue;
+                continue; // 熔断 OPEN 且冷却未满（allowCall 投影 false，纯读不迁移）：跳过（不记失败）
             }
             IModelClassHealth.CostHealthView view = health.costViewOf(candidate);
             Long est = view == null ? null : view.getCostCreditEstimate();
@@ -102,13 +107,22 @@ public class CostAwareSelectionStrategy implements ISelectionStrategy {
                 }
                 continue;
             }
-            long costOf = est == null ? 0L : est; // 视图 null → costOf=0（退化声明序）
-            if (best == null || costOf < bestCost) {
-                best = candidate;
-                bestCost = costOf;
-                // tie-break 声明序：严格小于才替换（相等保声明序首位）
+            pool.add(candidate);
+        }
+        // 成本序稳定排序（tie-break = 声明序）；视图 null/est null → costOf=0（退化声明序）。
+        pool.sort(java.util.Comparator.comparingLong(c -> {
+            IModelClassHealth.CostHealthView v = health.costViewOf(c);
+            Long est = v == null ? null : v.getCostCreditEstimate();
+            return est == null ? 0L : est;
+        }));
+        // 权威 allowCall 逐个复查（唯一调用点）：首个通过者 = winner（probe 槽只被 winner 占用）；
+        // false → 次优；全拒 → null（调用方 fail-loud）。allowCall false 剔除属健康面复查，
+        // 不计 skipped-budget（预算面 ≠ 健康面）。
+        for (ModelClassCandidate candidate : pool) {
+            if (health.allowCall(candidate)) {
+                return candidate;
             }
         }
-        return best; // pool 空 → null（调用方 fail-loud ERR_AI_MODEL_CLASS_SATURATED）
+        return null; // pool 空 / 全拒 → 调用方 fail-loud ERR_AI_MODEL_CLASS_SATURATED
     }
 }
