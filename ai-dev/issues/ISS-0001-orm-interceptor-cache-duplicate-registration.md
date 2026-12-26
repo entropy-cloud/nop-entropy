@@ -1,7 +1,7 @@
 ---
 id: ISS-0001
 title: ib fork 测试环境 GlobalCacheRegistry 不随 CoreInitialization 销毁清理，OrmSessionFactoryBean 重复 init 触发 orm-interceptor-cache duplicate-registration 连锁失败
-status: open
+status: exited
 severity: major
 source:
   kind: auto-discovered
@@ -19,6 +19,12 @@ links:
   - ai-dev/plans/2684-cost-aware-c3-quota-wallet.md
   - ai-dev/plans/2683-cost-aware-c2-credit-accounting.md
 ---
+
+## 处置（exited / fixed，2026-12-27）
+
+- 修复：`GlobalCacheRegistry` 重复注册改「替换 + WARN + 旧 cache clear」（原 dup 即抛致 init 级联）+ 新增 `unregisterAll()`；`NopIbTestEnvResetter.resetBefore` reinitialize 前显式清注册条目（仅测试重置路径）。Bug 笔记：`ai-dev/bugs/2026-12/2026-12-27-ib-fork-orm-cache-duplicate-registration-fix.md`。
+- 验证：`ib-run test -pl :nop-ai-service --class TestNopAiBizModelEntityCrud,TestAiModelCredentialResolver` 修复前 22 例连锁红 → exit=0；`-pl :nop-ai-service` 全模块 59/59（修复前 46 用例红 22）；nop-commons `TestGlobalCacheRegistry` 3 用例新语义钉；gateway 聚焦面（TestUsageQuotaManager 28 / TestUsageQuotaChainE2E / TestCostAwareStreamingChainE2E / TestQuotaWalletManager）exit=0。
+- 遗留（watch-only）：`SessionFactoryImpl.close()` 对半初始化 bean 的 NPE 为二次烟（dup 消除后不再触发），未单独修；同型 makeCacheEntry+register 模式（data-auth-cache 等）受益于 register 语义修复，未逐一回归。
 
 ## 分诊备注（2026-12-26，coordinator）
 
