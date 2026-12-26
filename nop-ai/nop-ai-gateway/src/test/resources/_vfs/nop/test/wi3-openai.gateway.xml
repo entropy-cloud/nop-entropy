@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<gateway x:schema="/nop/schema/gateway.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!--
+    plan 2671 WI3 OpenAI 兼容入口路由载体（D1 裁定：nop-gateway 独立网关形态，复用
+    nop-spring-gateway 先例形态 /nop/main/app.gateway.xml；测试经内嵌 GatewayConfigs 装载
+    等价 VFS 路径）。挂载链 = 03-multi-user-access-design.md §3.4：auth → failover →
+    OpenAI error wire（顺序即 xml 声明序；proceedOnError 逆序 → error wire 拦截器最先
+    看到异常）。MOUNT CONTRACT：拦截器/converter/mapper 均为显式声明，非仅 bean 注册。
+      - /v1/chat/completions  按 body.stream 分列两条 route：stream=true → 流式（缓冲开）；
+        其余 → 非流式（OPENAI_ENTRY converter：上游非 2xx → OpenAI error wire，不走
+        OBS-02 success 直通）
+      - /v1/models            GET，inject 聚合组件（D4：空配置 = 200 + {"object":"list","data":[]}）
+    错误映射扩展点按 GatewayHandler bean 命名约定 nopGatewayErrorResponseMapper_<routeId>
+    挂接（auth 拒绝/路由失败 → OpenAI wire；未声明的路由保持平台错误 wire 零回归）。
+    -->
+
+    <interceptors>
+        <interceptor id="wi3-ai-auth" bean="nopAiAuthGatewayInterceptor">
+            <!-- /v1/models 不 skip：auth 覆盖 /v1/**，聚合对所有通过 auth 者一致（D2/D4） -->
+            <match path="/v1/**"/>
+        </interceptor>
+
+        <interceptor id="wi3-ai-failover" bean="nopAiGatewayFailoverInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+
+        <!-- 必须最后挂载：proceedOnError 逆序执行，本拦截器最先看到异常并做流式语义二分 -->
+        <interceptor id="wi3-openai-error-wire" bean="nopAiOpenAiErrorWireInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+
+        <!-- /v1/models 聚合服务短路挂接（route <invoke><source> xpl-fn 类型解析平台缺口，
+             见 plan 2671 执行偏差记录）：invoke 阶段返回聚合 wire、不触达后端 -->
+        <interceptor id="wi3-openai-models" bean="nopAiOpenAiModelsGatewayInterceptor">
+            <match path="/v1/models"/>
+        </interceptor>
+    </interceptors>
+
+    <routes>
+        <!-- /v1/chat/completions：流式/非流式按 body.stream 条件分派（streaming.enabled t-expr，
+             F2 判定同构——RouteExecutor 与 failover isStreamingEnabled 同一求值面）。
+             执行偏差记录：计划字面要求「流式与非流式两条 route（match <when> 分列）」——
+             gateway.xdef 的 <when> xpl-fn 签名带类型标注（request:ApiRequest），xlang 类型
+             解析对未注册 import 的 ApiRequest fail（nop.err.xlang.unresolved-type），测试与
+             生产 compile scope 均不可达；按平台既有条件分派机制收敛为单 route + 条件
+             <streaming>，流式/非流式两条 wire 路径由测试分列钉住。非流式 OPENAI_ENTRY
+             converter（error wire 出口，D3）；unwrapResponse=true → 客户端收到裸 wire。 -->
+        <route id="openai-chat" unwrapResponse="true" backendMessageConverter="OPENAI_ENTRY">
+            <match path="/v1/chat/completions" httpMethod="POST"/>
+            <invoke url="${'http://wi3-backend-stub' + '/v1/chat/completions'}"/>
+            <streaming enabled="${svcCtx.request.data != null and svcCtx.request.data.stream == true}"
+                       contentType="text/event-stream"
+                       bufferEnabled="true" bufferSize="10" bufferTimeMs="1000"/>
+        </route>
+
+        <!-- /v1/models 聚合（GET）：聚合由 wi3-openai-models 拦截器 invoke 短路承载
+             （聚合组件 bean 注入该拦截器），路由 unwrapResponse=true → 裸 models wire -->
+        <route id="openai-models" unwrapResponse="true">
+            <match path="/v1/models" httpMethod="GET"/>
+        </route>
+    </routes>
+
+</gateway>

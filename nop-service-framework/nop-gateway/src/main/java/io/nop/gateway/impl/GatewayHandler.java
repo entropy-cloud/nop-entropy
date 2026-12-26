@@ -11,11 +11,13 @@ import io.nop.api.core.beans.ApiRequest;
 import io.nop.api.core.beans.ApiResponse;
 import io.nop.api.core.context.ContextProvider;
 import io.nop.api.core.convert.ConvertHelper;
+import io.nop.api.core.ioc.BeanContainer;
 import io.nop.api.core.rpc.IRpcServiceInvoker;
 import io.nop.commons.functional.IAsyncFunctionInvoker;
 import io.nop.core.exceptions.ErrorMessageManager;
 import io.nop.gateway.GatewayRejectException;
 import io.nop.gateway.core.context.IGatewayContext;
+import io.nop.gateway.core.error.IGatewayErrorResponseMapper;
 import io.nop.gateway.core.executor.*;
 import io.nop.gateway.core.interceptor.IGatewayInterceptor;
 import io.nop.gateway.model.GatewayInterceptorModel;
@@ -55,6 +57,13 @@ import java.util.stream.Collectors;
  */
 public class GatewayHandler {
     private static final Logger LOG = LoggerFactory.getLogger(GatewayHandler.class);
+
+    /**
+     * 最小错误响应映射扩展点（plan 2671 WI3 Out-Of-Scope 唯一例外）的 bean 命名约定前缀：
+     * 路由声明 {@code nopGatewayErrorResponseMapper_<routeId>} bean 即对该路由的错误 wire
+     * 出口启用映射；bean 不存在 = 既有平台错误 wire（非 AI 路由零回归）。
+     */
+    public static final String ERROR_RESPONSE_MAPPER_BEAN_PREFIX = "nopGatewayErrorResponseMapper_";
 
     private final GatewayModel model;
     private final IAsyncFunctionInvoker executionInvoker;
@@ -142,14 +151,17 @@ public class GatewayHandler {
         }
         promise = promise.exceptionally(err -> {
             GatewayRejectException reject = findGatewayRejectException(err);
+            ApiResponse<?> res;
             if (reject != null) {
                 // 拦截器构造的拒绝响应（401/429 + Retry-After 等）必须原样送达客户端，
                 // 不得改写为通用错误响应（否则 SDK 按 429/401 实现的退避逻辑全部失效）
-                return reject.getRejectionResponse();
+                res = reject.getRejectionResponse();
+            } else {
+                LOG.error("nop.gateway.process-route-fail:routeId={}", route.getId(), err);
+                String locale = ContextProvider.currentLocale();
+                res = ErrorMessageManager.instance().buildResponseForException(locale, err);
             }
-            LOG.error("nop.gateway.process-route-fail:routeId={}", route.getId(), err);
-            String locale = ContextProvider.currentLocale();
-            return ErrorMessageManager.instance().buildResponseForException(locale, err);
+            return applyErrorResponseMapper(route, err, res, context);
         });
         promise = promise.thenApply(res -> {
             if (res == null)
@@ -175,6 +187,24 @@ public class GatewayHandler {
             cause = cause.getCause() == cause ? null : cause.getCause();
         }
         return null;
+    }
+
+    /**
+     * 最小错误响应映射扩展点（plan 2671 WI3）：路由声明了
+     * {@code nopGatewayErrorResponseMapper_<routeId>} bean 时，把缺省错误响应（拒绝响应或
+     * 平台错误 wire）交给映射器改写；未声明 = 缺省响应原样返回（零回归）。映射器返回
+     * null 同样回退缺省响应（SPI 实现契约）。
+     */
+    static ApiResponse<?> applyErrorResponseMapper(GatewayRouteModel route, Throwable err,
+                                                   ApiResponse<?> defaultResponse, IGatewayContext context) {
+        if (route == null || route.getId() == null)
+            return defaultResponse;
+        Object mapper = BeanContainer.tryGetBean(ERROR_RESPONSE_MAPPER_BEAN_PREFIX + route.getId());
+        if (!(mapper instanceof IGatewayErrorResponseMapper))
+            return defaultResponse;
+        ApiResponse<?> mapped = ((IGatewayErrorResponseMapper) mapper)
+                .mapErrorResponse(route, err, defaultResponse, context);
+        return mapped != null ? mapped : defaultResponse;
     }
 
     CompletionStage<ApiResponse<?>> invokeRoute(GatewayRouteModel route, ApiRequest<?> request, IGatewayContext context) {

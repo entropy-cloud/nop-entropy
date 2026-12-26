@@ -1,0 +1,62 @@
+package io.nop.ai.gateway.error;
+
+import io.nop.ai.api.chat.ErrorClassification;
+import io.nop.ai.core.NopAiCoreErrors;
+import io.nop.api.core.beans.ApiResponse;
+import io.nop.api.core.exceptions.NopException;
+import io.nop.gateway.core.context.IGatewayContext;
+import io.nop.gateway.core.error.IGatewayErrorResponseMapper;
+import io.nop.gateway.impl.GatewayHandler;
+import io.nop.gateway.model.GatewayRouteModel;
+
+/**
+ * OpenAI error wire 的网关错误出口映射器（plan 2671 WI3 Decision D3 第三类出口：auth 拒绝
+ * 与路由阶段失败）。实现 nop-gateway 最小错误响应映射扩展点
+ * {@link IGatewayErrorResponseMapper}；bean 命名约定
+ * {@code nopGatewayErrorResponseMapper_<routeId>}（见 {@link GatewayHandler#ERROR_RESPONSE_MAPPER_BEAN_PREFIX}），
+ * 仅挂接了对应 bean 的 AI 路由生效——未声明的路由保持平台错误 wire（零回归）。
+ *
+ * <p>映射规则：defaultResponse（auth 拒绝响应或 ErrorMessageManager 平台错误 wire）的
+ * HTTP status → {@link OpenAiErrorWire#classifyByStatus} 分类 → OpenAI error JSON body，
+ * status 保留（缺失时按分类缺省）。auth 拒绝不区分「key 不存在 / key 无效」（防枚举，
+ * 03-multi-user-access-design.md §3.6——统一 401 wire + 统一文案）。</p>
+ */
+public class OpenAiGatewayErrorResponseMapper implements IGatewayErrorResponseMapper {
+
+    @Override
+    public ApiResponse<?> mapErrorResponse(GatewayRouteModel route, Throwable error,
+                                           ApiResponse<?> defaultResponse, IGatewayContext context) {
+        int status = defaultResponse != null ? defaultResponse.getHttpStatus() : 0;
+        if (status <= 0) {
+            status = extractHttpStatus(error);
+        }
+        ErrorClassification classification = OpenAiErrorWire.classifyByStatus(status > 0 ? status : null);
+        String message = null;
+        if (defaultResponse != null && defaultResponse.getMsg() != null) {
+            message = defaultResponse.getMsg();
+        } else if (error != null && error.getMessage() != null) {
+            message = error.getMessage();
+        }
+        // 出口 wire 形态（biz ok + data=裸 error body + 真实 httpStatus）：mapper 输出
+        // 直接进入 GatewayHttpFilter 写出路径（exceptionally 恢复后无 onResponse 阶段）。
+        return OpenAiErrorWire.toWireResponse(classification, status > 0 ? status : null, message, null);
+    }
+
+    /**
+     * 从异常 cause 链解包 {@code NopException} 的 {@code httpStatus} 参数（InvokeProcessor
+     * 上游 429/5xx 异常通道携带原始状态码）。
+     */
+    static int extractHttpStatus(Throwable error) {
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof NopException) {
+                Object status = ((NopException) cause).getParam(NopAiCoreErrors.ARG_HTTP_STATUS);
+                if (status instanceof Number && ((Number) status).intValue() > 0) {
+                    return ((Number) status).intValue();
+                }
+            }
+            cause = cause.getCause() == cause ? null : cause.getCause();
+        }
+        return 0;
+    }
+}

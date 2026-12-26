@@ -151,6 +151,29 @@ gateway.xml 装配示例（按 `nop-kernel/nop-xdefs/.../_vfs/nop/schema/gateway
 - **Responses 前端语义子集声明**：以下语义在跨方言后端不保留——服务端 state 托管、`previous_response_id`（客户端须全量传历史，三家 agent 均如此）、encrypted reasoning。同方言（responses→responses）透传保留。
 - 流式与非流式路径都必须覆盖（failover 需求缺口 4 的约束延续到多用户入口）。
 
+### OpenAI error wire 出口映射表（plan 2671 WI3 D3 落档）
+
+`/v1/**` AI 路由的错误出口统一为 OpenAI error wire（`{"error":{"message","type","code"}}` + 真实 HTTP status + 可选 `Retry-After` 头）。规范化分类（`ErrorClassification`）到 wire 的映射表 owner 在此，实现在 nop-ai-gateway `OpenAiErrorWire`（全 7 值覆盖；null/未知枚举值 fail-loud `nop.err.ai.gateway.unknown-error-classification`，不静默产出空 error 体）：
+
+| classification | default HTTP（保留上游 status） | type | code |
+|---|---|---|---|
+| TRANSIENT | 502 | server_error | upstream_transient_error |
+| NON_TRANSIENT | 400 | invalid_request_error | invalid_request |
+| RATE_LIMITED | 429（默认启发式可达） | rate_limit_error | rate_limit_exceeded |
+| QUOTA_EXCEEDED | 429 | insufficient_quota | insufficient_quota |
+| AUTH_INVALID | 401 | authentication_error | invalid_api_key |
+| CACHE_STATE_LOST | 503 | server_error | cache_state_lost |
+| OVERLOADED | 503 | server_error | overloaded_error |
+
+`Retry-After`：`retryAfterMs`（毫秒）→ 秒向上取整、最小 1（OpenAI 客户端按秒解析）。
+
+出口形态与挂接（plan 2671 WI3 落码结论）：
+
+1. **流式语义二分**（D3）：SSE 首字节发出**前**失败（auth 拒绝 / 请求构建失败）→ 真实 HTTP status + 裸 `{"error":{...}}` + `Retry-After`，与非流式同形态；首字节发出**后**失败 → 终止性 SSE error chunk（裸 `{"error":{...}}` data 事件 + 独立 `data: [DONE]` 事件）正常收尾，不携带 status/Retry-After。switchable（QUOTA/AUTH/RATE_LIMITED/TRANSIENT/OVERLOADED）与 CACHE_STATE_LOST 一律 rethrow（重试决策归属缓冲层/重执行回调，B-17 契约不变）；仅 NON_TRANSIENT 族产出终止 chunk。
+2. **挂接点**（AI 路由专属，plan 2671 Major-1）：非流式 = route 级 `backendMessageConverter="OPENAI_ENTRY"` wrapper converter（上游非 2xx 不再 OBS-02 success 直通；`OpenAiEntryBackendMessageConverter`）；流式/出口 = `OpenAiErrorWireGatewayInterceptor`（挂载序 auth → failover → error wire，proceedOnError 逆序）；auth 拒绝/路由失败 = nop-gateway 最小错误响应映射扩展点（bean 约定 `nopGatewayErrorResponseMapper_<routeId>`，未声明路由保持平台错误 wire 零回归）+ 第二处最小 seam（StreamingProcessor 终止元素 unwrap，裁定记录见 plan 2671 Out Of Scope）。既有 `AiGatewayFailoverInterceptor` / `AiDialectBackendMessageConverter` / `AiAuthGatewayInterceptor` 语义零改动。
+3. **出口形态机制**：非流式错误响应最终为 biz-ok + `data` = 裸 error body + 真实 `httpStatus`（AI 路由 `unwrapResponse="true"` → 客户端收裸 JSON），成功响应同为裸 completion body——OpenAI 兼容客户端按 HTTP status + body 判定，不依赖 ApiResponse envelope。
+4. auth 拒绝 wire 不区分「key 不存在 / key 无效」（统一 AUTH_INVALID 分类 + 统一缺省文案，§3.6 防枚举）。
+
 ## 六、与已有设计的关系
 
 | 文档 | 关系 |

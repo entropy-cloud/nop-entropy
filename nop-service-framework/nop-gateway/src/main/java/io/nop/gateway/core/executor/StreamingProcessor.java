@@ -197,7 +197,8 @@ public class StreamingProcessor {
             @Override
             public void onError(Throwable throwable) {
                 try {
-                    Object element = invocation.proceedOnError(throwable, context);
+                    Object element = unwrapTerminalErrorElement(
+                            invocation.proceedOnError(throwable, context));
                     if (element != null) {
                         if (degradedSink != null) {
                             // 缓冲接管形态（plan 2509 裁定⑦(a)）：降级响应为显式降级终态——
@@ -266,6 +267,36 @@ public class StreamingProcessor {
         httpRequest.setBody(request.getData());
 
         return httpRequest;
+    }
+
+    /**
+     * OpenAI error JSON 起始标记（与 nop-ai-gateway OpenAiErrorWire.ERROR_JSON_PREFIX 契约
+     * 一致；nop-gateway 不依赖 nop-ai-*，按 coordinator 裁定以字面量钉死同值）。
+     */
+    static final String OPENAI_ERROR_JSON_PREFIX = "{\"error\":";
+
+    /**
+     * 终止性 error 元素 unwrap（plan 2671 WI3 第二处最小 nop-gateway seam，coordinator
+     *裁定 lead 2026-12-23）：流式 onError 链返回的降级元素中，凡是「ApiResponse 且
+     * wrapper=true 且 data=null 且 msg 以 OpenAI error JSON 起始标记 {@code {"error":} 开头」
+     * 的终止性 error 元素，解包为其 msg 字符串——以裸 SSE data 事件写出（msg 内已含
+     * {@code data: [DONE]} 独立事件文本）。任何其他元素（含既有 failover 降级响应、非
+     * error 标记 msg）原样返回，wire 逐字节不变（零回归）。
+     */
+    static Object unwrapTerminalErrorElement(Object element) {
+        if (!(element instanceof ApiResponse)) {
+            return element;
+        }
+        ApiResponse<?> response = (ApiResponse<?>) element;
+        if (!response.isWrapper() || response.getData() != null
+                || !(response.getMsg() instanceof String)) {
+            return element;
+        }
+        String msg = (String) response.getMsg();
+        if (!msg.startsWith(OPENAI_ERROR_JSON_PREFIX)) {
+            return element;
+        }
+        return msg;
     }
 
     /**

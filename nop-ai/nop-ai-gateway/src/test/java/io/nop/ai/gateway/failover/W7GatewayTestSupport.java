@@ -44,16 +44,16 @@ import static org.junit.jupiter.api.Assertions.fail;
  * {@code <interceptors><interceptor bean=...>} 挂载（M-7 挂载契约）。路由遵守 F1
  * （无 requestMapping/onRequest xpl）与 B-18（无 route 级 onError 吞错者）前提。
  */
-final class W7GatewayTestSupport {
+public final class W7GatewayTestSupport {
 
     private W7GatewayTestSupport() {
     }
 
     /** per-test bean holder（@BeforeEach 刷新）。 */
-    static final Map<String, Supplier<Object>> BEANS = new HashMap<>();
+    public static final Map<String, Supplier<Object>> BEANS = new HashMap<>();
     private static final AtomicBoolean containerRegistered = new AtomicBoolean();
 
-    static synchronized void init() {
+    public static synchronized void init() {
         if (containerRegistered.compareAndSet(false, true)) {
             BeanContainer.registerInstance(new MinimalContainer());
         }
@@ -65,13 +65,20 @@ final class W7GatewayTestSupport {
         CoreInitialization.initializeTo(CoreConstants.INITIALIZER_PRIORITY_REGISTER_COMPONENT);
     }
 
-    static void destroy() {
+    public static void destroy() {
         CoreInitialization.destroy();
     }
 
-    static GatewayHandler buildHandler(IHttpClient httpClient) {
+    public static GatewayHandler buildHandler(IHttpClient httpClient) {
+        return buildHandler(httpClient, "/nop/test/w7-failover.gateway.xml");
+    }
+
+    /**
+     * plan 2671 WI3：可指定 gateway 模型路径的装载入口（同一最小容器与 per-test holder）。
+     */
+    public static GatewayHandler buildHandler(IHttpClient httpClient, String modelPath) {
         GatewayModel model = (GatewayModel) ResourceComponentManager.instance()
-                .loadComponentModel("/nop/test/w7-failover.gateway.xml");
+                .loadComponentModel(modelPath);
         // 模型经 ResourceComponentManager 缓存共享（冻结），而 GatewayInterceptorModel
         // getOrCreateInterceptor 会把解析出的拦截器实例缓存到模型上——每测试重置，
         // 防止跨测试串用上一测试的拦截器（含其 breaker/registry/retryBudget）。
@@ -83,7 +90,7 @@ final class W7GatewayTestSupport {
         return new GatewayHandler(model, null, httpClient, null, null);
     }
 
-    static IGatewayContext context(ApiRequest<?> request, String path) {
+    public static IGatewayContext context(ApiRequest<?> request, String path) {
         GatewayContextImpl ctx = new GatewayContextImpl();
         ctx.setRequest(request);
         ctx.setRequestPath(path);
@@ -92,7 +99,7 @@ final class W7GatewayTestSupport {
         return ctx;
     }
 
-    static ApiRequest<Object> aiRequest(String model, String userMsg) {
+    public static ApiRequest<Object> aiRequest(String model, String userMsg) {
         ApiRequest<Object> request = new ApiRequest<>();
         request.setData(Map.of(
                 "model", model,
@@ -104,11 +111,11 @@ final class W7GatewayTestSupport {
      * 收集型流式订阅者（客户端输出侧）：Map 元素提取 choices[0].delta.content；
      * ApiResponse 元素（降级终止）单独记录；终态 await。
      */
-    static final class StreamCollector implements Flow.Subscriber<Object> {
-        final List<String> texts = new ArrayList<>();
-        final List<ApiResponse<?>> degraded = new ArrayList<>();
-        Throwable error;
-        boolean completed;
+    public static final class StreamCollector implements Flow.Subscriber<Object> {
+        public final List<String> texts = new ArrayList<>();
+        public final List<ApiResponse<?>> degraded = new ArrayList<>();
+        public Throwable error;
+        public boolean completed;
         private final CompletableFuture<Void> done = new CompletableFuture<>();
 
         @Override
@@ -141,7 +148,7 @@ final class W7GatewayTestSupport {
             done.complete(null);
         }
 
-        void await() {
+        public void await() {
             try {
                 done.get(15, TimeUnit.SECONDS);
             } catch (Exception e) {

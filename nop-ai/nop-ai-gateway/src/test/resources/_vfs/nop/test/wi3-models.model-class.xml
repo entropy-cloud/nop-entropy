@@ -1,0 +1,22 @@
+<modelClass x:schema="/nop/schema/ai/model-class.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!--
+    plan 2671 WI3 /v1/models 聚合测试 fixture：members 并集 + 跨类重复成员去重 +
+    声明顺序保留。聚合只读 members，不需要候选展开（不引用 provider llm 配置）。
+    -->
+
+    <modelClasses>
+        <modelClass id="wi3-tier-a" members="wi3-model-a,wi3-model-b,wi3-model-a">
+            <candidates>
+                <candidate provider="test-accounts" model="wi3-model-a"/>
+            </candidates>
+        </modelClass>
+
+        <modelClass id="wi3-tier-b" members="wi3-model-c">
+            <candidates>
+                <candidate provider="test-accounts" model="wi3-model-c"/>
+            </candidates>
+        </modelClass>
+    </modelClasses>
+
+</modelClass>

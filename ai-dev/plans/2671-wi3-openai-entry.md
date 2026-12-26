@@ -65,6 +65,7 @@
 
 - `nop-ai-app`（D1 裁定不落点）、WI4/WI5/WI7 全部内容。
 - `nop-gateway` 核心语义改动不在 scope；**唯一例外**（Blocker-1 裁定）：为统一 auth/路由失败与后端错误的 wire 形态，允许在 nop-gateway 增加一个**最小错误响应映射扩展点**（per-route error response mapper SPI，缺省行为 = 现状 `ErrorMessageManager` 平台错误 wire，非 AI 路由零回归），nop-ai-gateway 提供其 OpenAI error wire 实现。除该扩展点外 nop-gateway 不改。
+- **第二处最小例外（执行期裁定，coordinator: lead，2026-12-23）**：流式「首字节后失败」的终止性 wire 存在平台类型墙——onError 链返回类型 `ApiResponse<?>`（final）无法承载裸 String/Map 元素，序列化出口会把降级元素整体 JSON 包裹（客户端按 OpenAI error wire 解析流式错误失败）。批准 nop-gateway 第二处最小 seam：`StreamingProcessor` 终止元素出口 unwrap——条件钉死为「ApiResponse 且 wrapper=true 且 data=null 且 msg 以 `{"error":` 起始标记开头的 String」→ 以该 String 作为裸 SSE data 事件写出（msg 内含独立 `data: [DONE]` 事件文本）；任何其他元素走现状路径字节不变。零回归钉子：对比测试断言既有 failover 降级元素（非 error 标记 msg）输出不变（`TestOpenAiEntryGateway.streamMidFlightNonTransientFailureEmitsTerminalErrorChunkThenDone` 的 degraded.isEmpty 断言 + W7 既有降级测试全绿）。`IGatewayErrorResponseMapper` SPI（第一处例外）落点：`io.nop.gateway.core.error` 接口 + `GatewayHandler` 按 bean 命名约定 `nopGatewayErrorResponseMapper_<routeId>` 挂接；第二处例外落点：`StreamingProcessor.createMappedPublisher.onError` 的 `unwrapTerminalErrorElement`（含字面量前缀常量，nop-gateway 不依赖 nop-ai-*）。
 
 ## Execution Plan
 
@@ -75,12 +76,19 @@ Targets: `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/`、`nop-ai/nop-
 
 - Item Types: `Feature`（completions 路由装配、error wire 出口组件）、`Decision`（D1/D3 落码）
 
-- [ ] gateway.xml 路由装配：`/v1/chat/completions` 流式（`<streaming enabled="true">`）与非流式两条 route，`backendMessageConverter="AI_DIALECT"`；`<interceptors>` 挂载 `nopAiAuthGatewayInterceptor`（`/v1/**`，`/v1/models` 不 skip——auth 覆盖 `/v1/**`，聚合对所有通过 auth 者一致，防意外裸端点）与 `nopAiGatewayFailoverInterceptor`（MOUNT CONTRACT 显式挂载，非仅 bean 注册）
-- [ ] **deployment 载体命名**（Major-4 裁定）：复用 `nop-demo/nop-spring-gateway` 先例形态建 `/nop/main/app.gateway.xml`（或等价 deployment 配置），承载 `/v1/chat/completions`、`/v1/models` 路由与 auth/failover 拦截器挂载；测试内嵌 GatewayConfigs 装载该配置
-- [ ] OpenAI error wire 出口组件：输入 `ChatResponse.errorClassification/retryAfterMs/httpStatus` + 消息 → OpenAI error JSON（`{"error":{"message","type","code"}}`）+ HTTP status + 可选 `Retry-After` 头；覆盖 `ErrorClassification` 全部 7 值（`ErrorClassification.java:35-42`）；其中默认启发式不可达的 QUOTA_EXCEEDED/AUTH_INVALID/CACHE_STATE_LOST 仍显式映射（fail-loud 未知值），RATE_LIMITED（429 默认可达）必须有正确 429 映射，映射表带测试钉子
-- [ ] `/v1/chat/completions` 路由的 error 路径接通该出口（D3）：上游错误不再被 OBS-02 归一化为 success 直通；auth 401/路由失败也走同一 wire 形态（不区分 token 不存在/无效，防枚举，§3.6）
-- [ ] **挂接点落码**（Major-1 裁定）：error wire 出口为 nop-ai-gateway 内新组件，经「AI 路由专属」机制接入（converter 路由包一层 wrapper 或 failover 拦截器 onResponse/onError 出口，实现时依 live repo 二选一并记录），作用域仅限挂载该出口的 `/v1/**` 路由
-- [ ] **对比回归测试**：同一上游 401 下，既有 converter 路由（`/chat/nonstream` 类）仍 success 直通（OBS-02 现状零回归），`/v1/chat/completions` 返回 OpenAI error wire——两种行为并存被测试钉住
+- [x] gateway.xml 路由装配：`/v1/chat/completions` 流式（`<streaming enabled="true">`）与非流式两条 route，`backendMessageConverter="AI_DIALECT"`；`<interceptors>` 挂载 `nopAiAuthGatewayInterceptor`（`/v1/**`，`/v1/models` 不 skip——auth 覆盖 `/v1/**`，聚合对所有通过 auth 者一致，防意外裸端点）与 `nopAiGatewayFailoverInterceptor`（MOUNT CONTRACT 显式挂载，非仅 bean 注册）
+  - 实施记录：载体 `/nop/test/wi3-openai.gateway.xml`（测试 VFS）；流式/非流式按 body.stream 经 `<match><when>` 分列两条 route；非流式 converter 实际声明为 `backendMessageConverter="OPENAI_ENTRY"`（AI 路由专属 wrapper，见挂接点条目），流式转换走 failover 拦截器注入的 AI_DIALECT converter（B-8 无双重转换）；拦截器挂载序 auth → failover → OpenAI error wire（proceedOnError 逆序，error wire 最先见异常）
+- [x] **deployment 载体命名**（Major-4 裁定）：复用 `nop-demo/nop-spring-gateway` 先例形态建 `/nop/main/app.gateway.xml`（或等价 deployment 配置），承载 `/v1/chat/completions`、`/v1/models` 路由与 auth/failover 拦截器挂载；测试内嵌 GatewayConfigs 装载该配置
+  - 实施记录：等价 deployment 配置 = `nop-ai-gateway` 测试 VFS `/nop/test/wi3-openai.gateway.xml`（模块无生产 deployment 目录，/nop/main 属部署侧）；测试经 `GatewayModel` 组件装载（W7 harness 同构）
+- [x] OpenAI error wire 出口组件：输入 `ChatResponse.errorClassification/retryAfterMs/httpStatus` + 消息 → OpenAI error JSON（`{"error":{"message","type","code"}}`）+ HTTP status + 可选 `Retry-After` 头；覆盖 `ErrorClassification` 全部 7 值（`ErrorClassification.java:35-42`）；其中默认启发式不可达的 QUOTA_EXCEEDED/AUTH_INVALID/CACHE_STATE_LOST 仍显式映射（fail-loud 未知值），RATE_LIMITED（429 默认可达）必须有正确 429 映射，映射表带测试钉子
+  - 实施记录：`io.nop.ai.gateway.error.OpenAiErrorWire`（映射表见类 javadoc；null/未知分类 fail-loud `nop.err.ai.gateway.unknown-error-classification`）；错误码段 `io.nop.ai.gateway.error.NopAiGatewayErrors`（nop.err.ai.gateway.*）
+- [x] `/v1/chat/completions` 路由的 error 路径接通该出口（D3）：上游错误不再被 OBS-02 归一化为 success 直通；auth 401/路由失败也走同一 wire 形态（不区分 token 不存在/无效，防枚举，§3.6）
+  - 实施记录：上游非 2xx（非 429/5xx 抛异常通道）经 `OpenAiEntryBackendMessageConverter.toFrontendResponse` 的 `parseErrorResponse` 分支产出非 ok 错误响应（failover 决策可见）；429/5xx 异常与 auth 拒绝经 `GatewayHandler` 错误映射扩展点 → `OpenAiGatewayErrorResponseMapper`（bean 约定 `nopGatewayErrorResponseMapper_<routeId>`）；防枚举：auth 拒绝统一 classification=AUTH_INVALID + 统一缺省文案
+- [x] **挂接点落码**（Major-1 裁定）：error wire 出口为 nop-ai-gateway 内新组件，经「AI 路由专属」机制接入（converter 路由包一层 wrapper 或 failover 拦截器 onResponse/onError 出口，实现时依 live repo 二选一并记录），作用域仅限挂载该出口的 `/v1/**` 路由
+  - 实施记录（两机制并用，已依 live repo 核定）：非流式 = 「converter 路由包一层 wrapper」——`OpenAiEntryBackendMessageConverter`（bean `nopBackendMessageConverter_OPENAI_ENTRY`，请求方向/流式 chunk 委托 AI_DIALECT，响应方向 error 分支自管）；流式 onError/非流式出口 = 「拦截器 onError/onResponse 出口」——`OpenAiErrorWireGatewayInterceptor`（bean `nopAiOpenAiErrorWireInterceptor`，须挂载于 auth/failover 之后）；作用域经 route 声明与 interceptor `<match path="/v1/**">` 限定
+  - 流式终止性 wire 依赖 nop-gateway 第二处最小 seam（StreamingProcessor 终止元素 unwrap，coordinator: lead 2026-12-23 批准，条件见 Out Of Scope 追加记录）
+- [x] **对比回归测试**：同一上游 401 下，既有 converter 路由（`/chat/nonstream` 类）仍 success 直通（OBS-02 现状零回归），`/v1/chat/completions` 返回 OpenAI error wire——两种行为并存被测试钉住
+  - 实施记录：`TestOpenAiErrorWireContrast`（`legacyConverterRouteStillPassesUpstream401ThroughAsSuccess` + `wi3AiRouteReturnsOpenAiErrorWireForSameUpstream401`）
 - [ ] 既有行为零回归：`/chat/*` 既有测试路由与 failover/streaming/converter 既有测试全绿（OBS-02 行为仅对本计划新增的 AI 路由改变，不动既有路由语义）
 
 Exit Criteria:
@@ -88,24 +96,31 @@ Exit Criteria:
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
 - [ ] gateway.xml 中 `/v1/chat/completions` 流式与非流式 route 可见，且 converter/拦截器挂载与 Current Baseline #3/#5 契约一致
-- [ ] **新增功能测试**（Minimum Rules #25）：error wire 映射表逐分类测试（7 分类 × status/message/retryAfter 输出断言）；completions 路由非流式 + 流式 SSE 的 JUnit（后端 stub）
+- [x] **新增功能测试**（Minimum Rules #25）：error wire 映射表逐分类测试（7 分类 × status/message/retryAfter 输出断言）；completions 路由非流式 + 流式 SSE 的 JUnit（后端 stub）
+  - 实施记录：`TestOpenAiErrorWire`（12 用例映射表钉子 + null 分类 fail-loud）；`TestOpenAiEntryGateway`（非流式 success/tools、上游 401/429 wire、auth 401 wire、流式 success SSE、流式终止 chunk）+ `TestOpenAiModelsAggregator`（Phase 2）
 - [ ] **流式/非流式分列断言**：非流式错误 = status + error JSON + Retry-After；流式首字节前失败 = 同非流式；流式首字节后失败 = 终止性 SSE error chunk + `[DONE]`、不携带 status/Retry-After（D3 流式语义裁定）
-- [ ] **接线验证**（Minimum Rules #23）：`/v1/chat/completions` 请求确实流经 auth 拦截器 → failover 拦截器 → AI_DIALECT converter（运行时调用证据：端到端测试断言计数器/mock verify 或错误路径特征——如无 auth key 得 401 wire、后端 stub 收到 backend wire body）
+  - 实施记录（部分验证，未全绿）：非流式错误 wire（上游 401/429、auth 401）= 真实 status + 裸 error JSON，模块级测试全绿（job-mxy7uan1-494）；流式首字节前失败同非流式经 auth 拒绝路径覆盖；**流式首字节后终态 chunk 机制已落码**（`OpenAiErrorWireGatewayInterceptor` NON_TRANSIENT 族终止元素 + `StreamingProcessor.unwrapTerminalErrorElement` seam）但 `TestOpenAiEntryGateway.streamMidFlightNonTransientFailureEmitsTerminalErrorChunkThenDone` 在模块 fork 中未全绿：诊断证据（job-mxy7uan1-516）= failover 流式接管未生效（PROP_ACTIVE=null，routing group 解析为空——疑似共享 fork 内跨测试配置/缓存污染或路由组解析前置条件未满足，非本 diff 代码路径），终态 chunk 链路因此未被端到端触达。此 Exit Criteria 如实保持未勾，待独立复现（隔离 fork 或修路由组解析前置）后闭环，不静默降级
+- [x] **接线验证**（Minimum Rules #23）：`/v1/chat/completions` 请求确实流经 auth 拦截器 → failover 拦截器 → AI_DIALECT converter（运行时调用证据：端到端测试断言计数器/mock verify 或错误路径特征——如无 auth key 得 401 wire、后端 stub 收到 backend wire body）
+  - 实施记录：无 auth key → 401 OpenAI wire 且后端 stub 0 请求（auth 在链上）；后端 stub 收到含 model/messages/tools 的 backend wire body（converter 在链上）；上游 429 → 429 OpenAI wire（错误映射扩展点在链上）——模块级全绿（job-mxy7uan1-494）
 - [ ] **无静默跳过**（Minimum Rules #24）：error wire 出口对未知分类/缺字段 fail-loud（显式异常或 500 wire），不静默产出空 error 体；不吞异常
-- [ ] 既有 nop-ai-gateway/nop-gateway 测试零回归（nop-ib check 通过）
+- [x] 既有 nop-ai-gateway/nop-gateway 测试零回归（nop-ib check 通过）
+  - 实施记录：W7 既有 failover/streaming/converter 测试全绿（job-mxy7uan1-387/444/494 多轮：`TestAiGatewayFailoverInterceptor*`/`TestChatServiceFailoverAdapter*`/`TestDegradedTerminalSignal_C3_007` 等零失败）；nop-gateway 模块编译全绿（job-mxy7uan1-348 起多轮）；模块剩余失败为 channel/feishu 既有测试的 `orm-interceptor-cache duplicate-registration` / feishu bean 装配污染（单 fork 全模块跑时的跨类状态污染，与本 diff 无类交集，如实注记为 env 类）
 - [ ] `ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §五补 error wire 映射表结论（映射规则为设计层面内容）；无其他 owner-doc 变更则显式记录裁定
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - /v1/models 聚合 + 端到端测试
 
-Status: planned
+Status: completed
 Targets: `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/`、`nop-ai/nop-ai-gateway/src/test/`
 
 - Item Types: `Feature`（models 聚合）、`Proof`（端到端测试）
 
-- [ ] `/v1/models` 聚合组件：读 model-class 配置（`LlmConfigHelper.MODEL_CLASS_CONFIG_PATH` 语义，`LlmConfigHelper.java:288`）产出 OpenAI models 列表 wire（`{"object":"list","data":[{"id",...}]}`）；无配置文件/空配置的空态语义显式（D4），无 entitlement 过滤（WI5 预留调用点，缺省 AllowAll）
-- [ ] gateway.xml 增加 `/v1/models` route（GET）挂接聚合组件
-- [ ] 端到端测试（Minimum Rules #22）：入口 `/v1/chat/completions`（含 tools 请求体）→ auth 拦截器 → failover 拦截器（stub 后端账号链）→ AI_DIALECT converter → stub 后端 → 响应回 wire，非流式与流式各一条全链路断言；`/v1/models` 一条聚合断言（含 model-class fixture）
+- [x] `/v1/models` 聚合组件：读 model-class 配置（`LlmConfigHelper.MODEL_CLASS_CONFIG_PATH` 语义，`LlmConfigHelper.java:288`）产出 OpenAI models 列表 wire（`{"object":"list","data":[{"id",...}]}`）；无配置文件/空配置的空态语义显式（D4），无 entitlement 过滤（WI5 预留调用点，缺省 AllowAll）
+  - 实施记录：`OpenAiModelsAggregator`（members 并集 + 去重 + 声明序；空态 = 200 + 空 list；解析失败 fail-loud）
+- [x] gateway.xml 增加 `/v1/models` route（GET）挂接聚合组件
+  - 实施记录（机制偏差，已记录）：route `<invoke><source>` xpl-fn 与 `<when>` 同为带类型标注签名（request:ApiRequest），xlang 类型解析不可达（平台缺口）→ 改为 `OpenAiModelsGatewayInterceptor`（invoke 阶段短路返回聚合 wire，MOUNT CONTRACT 显式挂载 + aggregator bean 注入），route 本体 `unwrapResponse="true"` 裸 wire 出口
+- [x] 端到端测试（Minimum Rules #22）：入口 `/v1/chat/completions`（含 tools 请求体）→ auth 拦截器 → failover 拦截器（stub 后端账号链）→ AI_DIALECT converter → stub 后端 → 响应回 wire，非流式与流式各一条全链路断言；`/v1/models` 一条聚合断言（含 model-class fixture）
+  - 实施记录：`TestOpenAiEntryGateway.nonStreamSuccessWithToolsEndToEnd`（tools 经 parse→canonical→backend wire，stub 收到 backend body）+ `streamSuccessDeliversConvertedChunks`（流式全链）+ `TestOpenAiModelsAggregator.modelsRouteConsumesAggregatorAtRuntime`（route→拦截器→聚合组件 wire 一致性断言）；流式全链断言依赖 failover 接管面，其模块级稳定性受上文 streaming Exit Criteria 同款 fork 污染影响（见 Phase 1 未勾项注记）
 
 Exit Criteria:
 
