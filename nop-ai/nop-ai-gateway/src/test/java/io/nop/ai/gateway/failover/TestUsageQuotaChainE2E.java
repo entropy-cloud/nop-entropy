@@ -80,7 +80,6 @@ public class TestUsageQuotaChainE2E {
 
     @BeforeAll
     static void initAll() throws Exception {
-        clearStaleOrmCache();
         W7GatewayTestSupport.init();
         // wi3-openai.gateway.xml wrapResponse=true：InvokeProcessor 经 getBodyAsBean(ApiResponse)
         // 解析裸 OpenAI body（choices 等未知 prop 必须忽略，生产 wire 语义）；平台缺省 false
@@ -369,22 +368,6 @@ public class TestUsageQuotaChainE2E {
         assertTrue(response.isOk());
         assertEquals(0, RESOLVE_COUNT.get(), "无 userPrincipal：user 凭证/配额路径零调用");
         assertTrue(usageRows().isEmpty(), "无身份：记账显式跳记（无归属键）");
-    }
-
-    /** ib junit-fork worker JVM 可能已由前序测试类注册 orm-interceptor-cache（GlobalCacheRegistry
-     * 全局注册表不在 factoryBean.destroy 之外自动清理）——防御性清掉同名注册，避免
-     * duplicate-registration 误报（测试基础设施处理，非产品行为）。 */
-    @SuppressWarnings("unchecked")
-    private static void clearStaleOrmCache() {
-        try {
-            java.lang.reflect.Field field = io.nop.commons.cache.GlobalCacheRegistry.class
-                    .getDeclaredField("caches");
-            field.setAccessible(true);
-            ((java.util.Map<String, ?>) field.get(io.nop.commons.cache.GlobalCacheRegistry.instance()))
-                    .remove("orm-interceptor-cache");
-        } catch (Exception e) {
-            // best-effort；正常单类 fork 无残留
-        }
     }
 
 }

@@ -101,7 +101,6 @@ public class TestCostAwareStreamingChainE2E {
 
     @BeforeAll
     static void initAll() {
-        clearStaleOrmCache();
         W7GatewayTestSupport.init();
         AppConfig.getConfigProvider()
                 .assignConfigValue("nop.core.json.parse-ignore-unknown-prop", true);
@@ -226,16 +225,6 @@ public class TestCostAwareStreamingChainE2E {
         AppConfig.getConfigProvider().assignConfigValue(CFG_PRICING_PATH, path);
     }
 
-    private static void clearStaleOrmCache() {
-        try {
-            java.lang.reflect.Field field = GlobalCacheRegistry.class.getDeclaredField("caches");
-            field.setAccessible(true);
-            ((java.util.Map<String, ?>) field.get(GlobalCacheRegistry.instance()))
-                    .remove("orm-interceptor-cache");
-        } catch (Exception e) {
-            // 反射失败按无残留处理（TestUsageQuotaManager 同款注释）
-        }
-    }
 
     static void insertBinding(String userId) {
         // DAO 直插（不用 TestUsageQuotaChainE2E.insertBinding——其 jdbcTemplate 属该类

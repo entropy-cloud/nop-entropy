@@ -83,7 +83,6 @@ public class TestPrecheckWalletGatePlan2685 {
 
     @BeforeEach
     void setUp() {
-        clearStaleOrmCache();
         dataSource = new SimpleDataSource();
         dataSource.setDriverClassName("org.h2.Driver");
         dataSource.setUrl("jdbc:h2:mem:wallet-gate-" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
@@ -163,17 +162,6 @@ public class TestPrecheckWalletGatePlan2685 {
         }
     }
 
-    private static void clearStaleOrmCache() {
-        try {
-            java.lang.reflect.Field field = io.nop.commons.cache.GlobalCacheRegistry.class
-                    .getDeclaredField("caches");
-            field.setAccessible(true);
-            ((java.util.Map<String, ?>) field.get(io.nop.commons.cache.GlobalCacheRegistry.instance()))
-                    .remove("orm-interceptor-cache");
-        } catch (Exception e) {
-            // 反射失败按无残留处理
-        }
-    }
 
     private IEntityDao<NopAiQuotaWallet> walletDao() {
         return daoProvider.daoFor(NopAiQuotaWallet.class);

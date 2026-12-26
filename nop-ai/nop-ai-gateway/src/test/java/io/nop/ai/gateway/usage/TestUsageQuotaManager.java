@@ -76,7 +76,6 @@ public class TestUsageQuotaManager {
 
     @BeforeEach
     void setUp() {
-        clearStaleOrmCache();
         dataSource = new SimpleDataSource();
         dataSource.setDriverClassName("org.h2.Driver");
         dataSource.setUrl("jdbc:h2:mem:usage-quota-" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
@@ -549,22 +548,6 @@ public class TestUsageQuotaManager {
     private static GatewayTokenIdentity identityOf(IGatewayContext ctx) {
         Object principal = ctx.getAttribute(IGatewayTokenResolver.ATTR_USER_PRINCIPAL);
         return principal instanceof GatewayTokenIdentity ? (GatewayTokenIdentity) principal : null;
-    }
-
-    /** ib junit-fork worker JVM 可能已由前序测试类注册 orm-interceptor-cache（GlobalCacheRegistry
-     * 全局注册表不在 factoryBean.destroy 之外自动清理）——防御性清掉同名注册，避免
-     * duplicate-registration 误报（测试基础设施处理，非产品行为）。 */
-    @SuppressWarnings("unchecked")
-    private static void clearStaleOrmCache() {
-        try {
-            java.lang.reflect.Field field = io.nop.commons.cache.GlobalCacheRegistry.class
-                    .getDeclaredField("caches");
-            field.setAccessible(true);
-            ((java.util.Map<String, ?>) field.get(io.nop.commons.cache.GlobalCacheRegistry.instance()))
-                    .remove("orm-interceptor-cache");
-        } catch (Exception e) {
-            // best-effort；正常单类 fork 无残留
-        }
     }
 
 }
