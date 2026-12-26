@@ -143,6 +143,23 @@ class TestJUnitWorkerPool {
     }
 
     @Test
+    void emitsLiveStartEndAndFailureLines(@TempDir Path repo) {
+        IbModel m = model(repo);
+        java.util.List<String> lines = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        JUnitWorkerPool pool = new JUnitWorkerPool(m, m.module("worker-probe"),
+                currentClasspath(), List.of(), 1, 10, 20_000L, lines::add);
+        JUnitForkExecutor.ForkResult res = pool.run(
+                List.of(PassA.class.getName(), FailFastBoom.class.getName()));
+        assertEquals(1, res.exitCode(), "boom must fail: " + res.summary());
+        assertTrue(lines.stream().anyMatch(l -> l.contains("RUN   " + PassA.class.getName())), String.valueOf(lines));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("PASS  " + PassA.class.getName())), String.valueOf(lines));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("RUN   " + FailFastBoom.class.getName())), String.valueOf(lines));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("FAIL  " + FailFastBoom.class.getName())), String.valueOf(lines));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("ERROR " + FailFastBoom.class.getName())
+                && l.contains("expected fail-fast failure")), "failure detail must be emitted with the class result: " + lines);
+    }
+
+    @Test
     void watchdogKillsHungClassWithoutAbortingSiblingClass(@TempDir Path repo) {
         IbModel m = model(repo);
         // 4s watchdog kills 60s HungProbe while giving PassA headroom under parallel CI load

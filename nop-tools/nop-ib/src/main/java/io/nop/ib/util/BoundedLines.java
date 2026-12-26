@@ -1,95 +1,109 @@
 package io.nop.ib.util;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 
 /**
- * Bounded line reader for child-process pipes.
+ * Bounded line reader for subprocess and protocol streams.
  *
- * A single unterminated multi-MB line must not OOM the service: BufferedReader
- *.readLine() accumulates the whole line unbounded, so protocol pipes go through
- * this class instead. Two modes:
+ * <p>{@link java.io.BufferedReader#readLine()} materializes a whole line before
+ * any downstream cap can apply: one unterminated multi-hundred-MB line OOMs the
+ * long-running service JVM (nop-ib.log evidence: maven-pump / LineTee heap
+ * exhaustion). This reader bounds the retained characters while still consuming
+ * the line to its terminator, so the stream stays in sync for the next call.
  *
- * - strict(child, cap): a line longer than cap chars is fatal — the rest of the
- *   line is drained and {@link LineTooLongException} is thrown (protocol channel).
- * - truncating(child, cap): a longer line is cut to cap chars and the rest is
- *   skipped (diagnostic stderr/stdout tee).
- *
- * Introduced as the missing implementation behind the BoundedLines call sites
- * added in 45146e1c14 (the class was referenced but never committed, which broke
- * the nop-ib build).
+ * <p>Two overflow policies: {@code truncating} keeps the first {@code maxChars}
+ * and appends {@link #TRUNCATED_MARKER}; {@code strict} throws {@link IOException}
+ * for protocol channels where a truncated line would be silently misinterpreted.
  */
 public final class BoundedLines {
-    private final BufferedReader in;
-    private final int maxChars;
-    private final boolean strict;
 
-    private BoundedLines(Reader reader, int maxChars, boolean strict) {
-        this.in = reader instanceof BufferedReader b ? b : new BufferedReader(reader);
-        this.maxChars = maxChars;
-        this.strict = strict;
-    }
+    public static final String TRUNCATED_MARKER = "...[line truncated]";
 
-    public static BoundedLines strict(Reader reader, int maxChars) {
-        return new BoundedLines(reader, maxChars, true);
-    }
-
-    public static BoundedLines truncating(Reader reader, int maxChars) {
-        return new BoundedLines(reader, maxChars, false);
-    }
-
-    /**
-     * Reads one line (without the terminator). In strict mode throws
-     * {@link LineTooLongException} when the line exceeds maxChars; in
-     * truncating mode returns the first maxChars chars of the line. Returns
-     * null at EOF.
-     */
-    public String readLine() throws IOException {
-        StringBuilder sb = new StringBuilder(Math.min(maxChars, 1024));
-        int c;
-        while ((c = in.read()) != -1) {
-            if (c == '\n')
-                return sb.toString();
-            if (c == '\r') {
-                // tolerate \r\n and bare \r as terminators, like readLine()
-                in.mark(1);
-                if (in.read() != '\n')
-                    in.reset();
-                return sb.toString();
-            }
-            if (sb.length() < maxChars) {
-                sb.append((char) c);
-            } else if (!strict) {
-                // already at cap, truncating: keep discarding until terminator
-            } else {
-                drainRestOfLine();
-                throw new LineTooLongException(
-                        "protocol line exceeds cap " + maxChars + " chars");
-            }
-        }
-        // EOF: a final line without terminator is still a line
-        return sb.length() > 0 ? sb.toString() : null;
-    }
-
-    private void drainRestOfLine() throws IOException {
-        int c;
-        while ((c = in.read()) != -1) {
-            if (c == '\n')
-                return;
-            if (c == '\r') {
-                in.mark(1);
-                if (in.read() != '\n')
-                    in.reset();
-                return;
-            }
-        }
-    }
-
-    /** Fatal over-long protocol line. */
+    /** Strict-channel overflow: the caller treats the channel as dead, not retryable. */
     public static final class LineTooLongException extends IOException {
         public LineTooLongException(String message) {
             super(message);
         }
+    }
+
+    private final Reader reader;
+    private final int maxChars;
+    private final boolean strictOverflow;
+    private final char[] buf = new char[8192];
+    private int pos;
+    private int len;
+    private boolean eof;
+
+    private BoundedLines(Reader reader, int maxChars, boolean strictOverflow) {
+        this.reader = reader;
+        this.maxChars = Math.max(64, maxChars);
+        this.strictOverflow = strictOverflow;
+    }
+
+    /** Keeps at most {@code maxChars} per line, marks overflow, never throws for length. */
+    public static BoundedLines truncating(Reader reader, int maxChars) {
+        return new BoundedLines(reader, maxChars, false);
+    }
+
+    /** A line longer than {@code maxChars} is a hard error (protocol integrity). */
+    public static BoundedLines strict(Reader reader, int maxChars) {
+        return new BoundedLines(reader, maxChars, true);
+    }
+
+    /** Same contract as {@link java.io.BufferedReader#readLine()}; null at EOF. */
+    public String readLine() throws IOException {
+        StringBuilder sb = new StringBuilder(Math.min(256, maxChars));
+        boolean truncated = false;
+        boolean any = false;
+        while (true) {
+            if (pos >= len) {
+                if (eof) {
+                    if (!any)
+                        return null;
+                    break;
+                }
+                len = reader.read(buf, 0, buf.length);
+                pos = 0;
+                if (len <= 0) {
+                    eof = true;
+                    len = 0;
+                    continue;
+                }
+            }
+            int start = pos;
+            int nl = -1;
+            for (int i = pos; i < len; i++) {
+                if (buf[i] == '\n') {
+                    nl = i;
+                    break;
+                }
+            }
+            int end = nl >= 0 ? nl : len;
+            int n = end - start;
+            if (n > 0) {
+                any = true;
+                int room = maxChars - sb.length();
+                if (room > 0)
+                    sb.append(buf, start, Math.min(n, room));
+                if (n > room) {
+                    // strict channels must fail BEFORE the line is silently cut;
+                    // the stream position no longer matters because the caller
+                    // treats the channel as dead.
+                    if (strictOverflow)
+                        throw new LineTooLongException("line exceeds " + maxChars + " chars");
+                    truncated = true;
+                }
+            }
+            if (nl >= 0) {
+                pos = nl + 1;
+                break;
+            }
+            pos = len;
+        }
+        String line = sb.toString();
+        if (line.endsWith("\r"))
+            line = line.substring(0, line.length() - 1);
+        return truncated ? line + TRUNCATED_MARKER : line;
     }
 }

@@ -181,6 +181,38 @@ class TestEffectivePomParser {
                 "effective maven.compiler.release must populate compile release without plugin <configuration>");
     }
 
+    /**
+     * Annotation processors that only generate test-benchmark scaffolding
+     * (JMH annprocess) or optional native-image metadata (picocli-codegen)
+     * must not classify the module as a main-code L2 processor, otherwise
+     * ordinary compile/test jobs are routed to Maven for no reason.
+     */
+    @Test
+    void jmhAndPicocliProcessorsAreNotMainCodeGenerators() throws Exception {
+        String base = FIXTURE.replace("<proc>none</proc>", "");
+        String jmh = base.replace("<groupId>x</groupId><artifactId>y</artifactId>",
+                "<groupId>org.openjdk.jmh</groupId><artifactId>jmh-generator-annprocess</artifactId>");
+        File tmp = File.createTempFile("ib-effective", ".xml");
+        tmp.deleteOnExit();
+        Files.writeString(tmp.toPath(), jmh.replace("/REPO/", tempRepoRoot()), StandardCharsets.UTF_8);
+        IbModule jmhMod = new EffectivePomParser(tempRepoRoot()).parse(tmp).get(0);
+        assertFalse(jmhMod.isProcessorModule(), "JMH annprocess is test-benchmark scaffolding only");
+        assertEquals("L0", jmhMod.capabilityLevel(false, false));
+        assertEquals("none", jmhMod.getCompileProc(),
+                "JMH annprocess must be disabled (-proc:none) on the fast path or javac auto-discovers it and recreates generated files");
+
+        String picocli = base.replace("<groupId>x</groupId><artifactId>y</artifactId>",
+                        "<groupId>info.picocli</groupId><artifactId>picocli-codegen</artifactId>")
+                .replace("<annotationProcessorPaths>", "<compilerArgs><arg>-proc:only</arg></compilerArgs><annotationProcessorPaths>");
+        File tmp2 = File.createTempFile("ib-effective", ".xml");
+        tmp2.deleteOnExit();
+        Files.writeString(tmp2.toPath(), picocli.replace("/REPO/", tempRepoRoot()), StandardCharsets.UTF_8);
+        IbModule picocliMod = new EffectivePomParser(tempRepoRoot()).parse(tmp2).get(0);
+        assertFalse(picocliMod.isProcessorModule(), "picocli-codegen emits metadata only");
+        assertFalse(picocliMod.hasUnsupportedCompilerArgs(),
+                "-proc:only with metadata-only processors must be fast-path mirrorable");
+    }
+
     private IbModule parseFixture() throws Exception {
         File tmp = File.createTempFile("ib-effective", ".xml");
         tmp.deleteOnExit();
@@ -345,4 +377,29 @@ class TestEffectivePomParser {
         assertEquals(1, modules.size());
         return modules.get(0);
     }
+    @Test
+    void jmhProvidedProcessorDependencyIsDisabledOnFastPath() {
+        IbModule mod = new IbModule();
+        mod.setArtifactId("benchmark-probe");
+        IbModule.CompilerExec exec = new IbModule.CompilerExec();
+        exec.id = "default-compile";
+        exec.proc = "full";
+        mod.getCompilerExecs().add(exec);
+        mod.setExternalArtifacts(List.of("org.openjdk.jmh:jmh-generator-annprocess:jar:1.33:provided"));
+        assertEquals("none", mod.getCompileProc(),
+                "JMH generator on the compile classpath must not rerun in incremental javac");
+    }
+
+    @Test
+    void mavenPluginPluginIsMetadataOnlyNotJavaCodegen() throws Exception {
+        String xml = FIXTURE.replace("<artifactId>exec-maven-plugin</artifactId>",
+                "<artifactId>maven-plugin-plugin</artifactId>");
+        File tmp = File.createTempFile("ib-effective", ".xml");
+        tmp.deleteOnExit();
+        Files.writeString(tmp.toPath(), xml.replace("/REPO/", tempRepoRoot()), StandardCharsets.UTF_8);
+        IbModule mod = new EffectivePomParser(tempRepoRoot()).parse(tmp).get(0);
+        assertFalse(mod.isDeclaresCodegenPlugin(),
+                "maven-plugin-plugin emits META-INF/maven/plugin.xml metadata only, not Java sources");
+    }
+
 }

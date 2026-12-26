@@ -122,9 +122,12 @@ public final class EffectivePomParser {
                         case "jaxb2-maven-plugin":
                         case "protobuf-maven-plugin":
                         case "javacc-maven-plugin":
-                        case "maven-plugin-plugin":
                             mod.setDeclaresCodegenPlugin(true);
                             break;
+                        // maven-plugin-plugin emits META-INF/maven/plugin.xml metadata,
+                        // not Java sources — it must not trigger the "generated
+                        // sources missing" Maven fallback in incremental compile.
+
                         default:
                             break;
                     }
@@ -276,9 +279,19 @@ public final class EffectivePomParser {
         // generate nothing: the fast path compiles with -proc:none, whose output
         // is byte-equivalent for them — they must not force an L2 fallback
         exec.checkOnlyProcessors = app != null && allPathsCheckOnly(app);
+        // Annotation processors that do NOT generate main classes must not
+        // escalate a module to L2: JMH's annprocess only generates benchmark
+        // runners for tests, and picocli-codegen emits native-image metadata
+        // only. The fast path compiles the handwritten/generated sources as-is.
+        exec.mainCodeGeneratingProcessors = app != null
+                && !exec.checkOnlyProcessors && anyMainCodeGeneratingProcessor(app);
         exec.parameters = parametersRequested(cfg) || (defaults != null && parametersRequested(defaults));
-        exec.unsupportedCompilerArgs = hasUnsupportedCompilerArgs(cfg)
-                || (defaults != null && hasUnsupportedCompilerArgs(defaults));
+        // -proc:only is meaningful only for metadata/check-only processors; for
+        // those the fast-path javac compiles normally (the generated metadata is
+        // optional/committed) instead of falling back to Maven.
+        boolean ignoreProcOnly = app != null && !exec.mainCodeGeneratingProcessors;
+        exec.unsupportedCompilerArgs = hasUnsupportedCompilerArgs(cfg, ignoreProcOnly)
+                || (defaults != null && hasUnsupportedCompilerArgs(defaults, ignoreProcOnly));
         parseMirrorableArgs(exec, cfg, defaults);
         exec.source = firstNonEmpty(text(child(cfg, "source")), text(child(defaults, "source")));
         exec.target = firstNonEmpty(text(child(cfg, "target")), text(child(defaults, "target")));
@@ -288,6 +301,17 @@ public final class EffectivePomParser {
     private static final Set<String> CHECK_ONLY_PROCESSOR_GROUPS = Set.of(
             "com.google.errorprone", "com.uber.nullaway", "com.github.spotbugs");
 
+    /**
+     * Processors whose output is test-benchmark scaffolding or optional
+     * native-image metadata, never main compiled classes. Modules using only
+     * these stay on the fast path; only true main-code generators (e.g. Truffle
+     * DSL) may need generated sources, and even those are fast-path compiled
+     * when target/generated-sources already contains them.
+     */
+    private static final Set<String> NON_MAIN_PROCESSORS = Set.of(
+            "org.openjdk.jmh:jmh-generator-annprocess",
+            "info.picocli:picocli-codegen");
+
     private boolean allPathsCheckOnly(XNode app) {
         for (XNode path : children(app, "path")) {
             XNode g = child(path, "groupId");
@@ -295,6 +319,20 @@ public final class EffectivePomParser {
                 return false;
         }
         return true;
+    }
+
+    private boolean anyMainCodeGeneratingProcessor(XNode app) {
+        java.util.List<XNode> paths = children(app, "path");
+        if (paths.isEmpty())
+            return true; // malformed/unknown configuration: stay conservative
+        for (XNode path : paths) {
+            String g = text(child(path, "groupId"));
+            String a = text(child(path, "artifactId"));
+            String coord = (g == null ? "" : g.trim()) + ":" + (a == null ? "" : a.trim());
+            if (!NON_MAIN_PROCESSORS.contains(coord))
+                return true;
+        }
+        return false;
     }
 
     /** -parameters debug metadata: the standard <parameters>true</parameters>
@@ -381,6 +419,10 @@ public final class EffectivePomParser {
      *  routing). Mirrorable product-affecting args (--add-modules, --enable-preview,
      *  -parameters, -g) are captured and replayed by the fast path instead. */
     private boolean hasUnsupportedCompilerArgs(XNode cfg) {
+        return hasUnsupportedCompilerArgs(cfg, false);
+    }
+
+    private boolean hasUnsupportedCompilerArgs(XNode cfg, boolean ignoreProcOnly) {
         List<String> tokens = orderedArgTokens(cfg);
         for (int i = 0; i < tokens.size(); i++) {
             String t = tokens.get(i);
@@ -388,6 +430,10 @@ public final class EffectivePomParser {
                 i++; // 值 token 随 flag 一同镜像
                 continue;
             }
+            if (ignoreProcOnly && "-proc:only".equals(t))
+                continue;
+            if ("-proc:only".equals(t))
+                return true;
             if (!MIRRORABLE_COMPILER_ARGS.contains(t))
                 return true;
         }

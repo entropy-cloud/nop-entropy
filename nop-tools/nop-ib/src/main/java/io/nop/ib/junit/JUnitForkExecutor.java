@@ -40,6 +40,7 @@ public final class JUnitForkExecutor {
     private final IbModel model;
     private Duration timeout = DEFAULT_BATCH_TIMEOUT;
     private java.util.List<String> resetters = java.util.List.of();
+    private java.util.function.Consumer<String> progress = line -> { };
 
     public JUnitForkExecutor(IbModel model) {
         this.model = model;
@@ -53,6 +54,12 @@ public final class JUnitForkExecutor {
     /** Reset hooks are also needed by the non-worker (differential rerun) fork. */
     public JUnitForkExecutor resetters(java.util.List<String> resetters) {
         this.resetters = resetters == null ? java.util.List.of() : resetters;
+        return this;
+    }
+
+    /** Live per-class progress sink (formatted `[nop-ib]` lines). */
+    public JUnitForkExecutor progress(java.util.function.Consumer<String> progress) {
+        this.progress = progress != null ? progress : line -> { };
         return this;
     }
 
@@ -284,6 +291,16 @@ public final class JUnitForkExecutor {
                     BoundedLines lines = BoundedLines.truncating(r, 1024 * 1024);
                     String line;
                     while ((line = lines.readLine()) != null) {
+                        if (line.startsWith(IbJUnitRunner.PROTOCOL_PREFIX)) {
+                            Map<String, Object> ev = JsonIn.asMapOrEmpty(JsonIn.silentParse(
+                                    line.substring(IbJUnitRunner.PROTOCOL_PREFIX.length())));
+                            if (ev.get("event") != null) {
+                                for (String progressLine : JUnitWorkerPool.renderEvent(
+                                        module.getArtifactId(), ev))
+                                    progress.accept(progressLine);
+                                continue;
+                            }
+                        }
                         w.write(line);
                         w.newLine();
                         outTail.accumulateAndGet(line, (cur, l) -> {

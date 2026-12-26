@@ -115,6 +115,7 @@ public class IbJUnitRunner {
         // containment mirrors the worker loop: a discovery/execution error must
         // surface as this class's failure in the result document, not as a fork
         // crash without a document
+        java.io.PrintStream protocolOut = System.out;
         try {
             Launcher launcher = LauncherFactory.create();
             TestPlan plan = launcher.discover(builder.build());
@@ -150,6 +151,9 @@ public class IbJUnitRunner {
             // platform is already initialized). Mirror the worker loop here.
             List<Class<?>> resetters = loadResetters(System.getProperty("nop.ib.resetters", ""));
             for (String cls : classes) {
+                emitEvent(protocolOut, Map.of("event", "class-start", "class", cls));
+                long classStart = System.currentTimeMillis();
+                long testsBefore = counts[0], failuresBefore = counts[1], skippedBefore = counts[2];
                 for (Class<?> r : resetters)
                     invokeReset(r, "resetBefore", cls);
                 LauncherDiscoveryRequestBuilder one = LauncherDiscoveryRequestBuilder.request()
@@ -176,6 +180,7 @@ public class IbJUnitRunner {
                                     f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
                                     f.put("stackTrace", stackTraceOf(t));
                                     failures.add(f);
+                                    emitFailure(protocolOut, f);
                                 }
                             }
                             return;
@@ -192,6 +197,7 @@ public class IbJUnitRunner {
                                 f.put("message", t == null ? "" : String.valueOf(t.getMessage()));
                                 f.put("stackTrace", stackTraceOf(t));
                                 failures.add(f);
+                                emitFailure(protocolOut, f);
                             } else if (r.getStatus() == TestExecutionResult.Status.ABORTED) {
                                 counts[2]++;
                             }
@@ -211,6 +217,14 @@ public class IbJUnitRunner {
                 });
                 for (Class<?> r : resetters)
                     invokeReset(r, "resetAfter", cls);
+                Map<String, Object> end = new LinkedHashMap<>();
+                end.put("event", "class-end");
+                end.put("class", cls);
+                end.put("tests", counts[0] - testsBefore);
+                end.put("failures", counts[1] - failuresBefore);
+                end.put("skipped", counts[2] - skippedBefore);
+                end.put("timeMs", System.currentTimeMillis() - classStart);
+                emitEvent(protocolOut, end);
             }
             long elapsed = System.currentTimeMillis() - start;
 
@@ -382,6 +396,24 @@ public class IbJUnitRunner {
                 out.put("nonce", nonce);
             emit(protocolOut, toJson(out));
         }
+    }
+
+    private static void emitEvent(java.io.PrintStream out, Map<String, Object> event) {
+        out.println();
+        out.println(PROTOCOL_PREFIX + toJson(event));
+        out.flush();
+    }
+
+    private static void emitFailure(java.io.PrintStream out, Map<String, String> failure) {
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("event", "failure");
+        ev.put("class", failure.getOrDefault("class", ""));
+        ev.put("method", failure.getOrDefault("method", ""));
+        ev.put("type", failure.getOrDefault("type", ""));
+        ev.put("message", failure.getOrDefault("message", ""));
+        if (failure.get("stackTrace") != null)
+            ev.put("stackTrace", failure.get("stackTrace"));
+        emitEvent(out, ev);
     }
 
     /** One protocol frame on the saved real stdout, newline-terminated first. */

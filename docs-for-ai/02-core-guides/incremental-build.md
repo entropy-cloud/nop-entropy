@@ -30,11 +30,11 @@ curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cm
 curl -s -X POST http://127.0.0.1:8188/v1/run -d '{"projectDir":"<仓库根>","cmd":"model","args":["index"],"wait":true}'    # 扫描产物建单元索引（~4s）
 ```
 
-模型过期（任一 pom 变化）会让所有快路径结论失效——此时先 `model refresh`，或直接回退 Maven。Maven 委托默认 10 分钟超时（`nop.ib.maven.timeout` 分钟数可覆盖），超时显式报 `maven delegation timed out`。
+模型过期（任一 pom 变化）会让所有快路径结论失效——此时先 `model refresh`，或直接回退 Maven。Maven 委托默认 10 分钟超时（`nop.ib.maven.timeout` 分钟数可覆盖），超时显式报 `maven delegation timed out`。测试执行实时向 job 日志输出每测试类 `RUN`/`PASS|FAIL|TIMEOUT` 行，失败时立即输出 `ERROR` 与堆栈明细；单类 watchdog 超时也输出明确 `TIMEOUT` 行。
 
-`model refresh` 的依赖解析批次失败时会拆分重试，以隔离实际失败的模块；缺少解析结果的模块仍标记为未解析并走回退，不把空结果当作有效 classpath。Windows 下按模块枚举源码时统一使用 `/` 作为仓库相对路径分隔符。
+`model refresh` 的依赖解析批次失败时会拆分重试，以隔离实际失败的模块；缺少解析结果的模块仍标记为未解析并走回退，不把空结果当作有效 classpath。聚合模块按 `packaging=pom` 判定并跳过依赖解析（effective-pom 合成的默认 `sourceDirectory` 不影响判定），其名称不进入未解析列表。Windows 下按模块枚举源码时统一使用 `/` 作为仓库相对路径分隔符。
 
-**上游依赖与产物缺失是自动处理的（与 mvn 心智一致）**：clean 状态（无任何 target 目录产物）下在仓根发起 `compile` / `test` / `check` 一条命令即可，无需按依赖序手工 bootstrap。ib 编译任何模块前校验其上游 classpath 产物目录存在且指纹新鲜，缺失/陈旧上游按依赖拓扑序自动先编译（单模块全源集；生成源/注解处理器模块自动委派真 Maven）；外部删除 target/classes 产物目录后重跑会判定 stale 并自动重建，测试缓存（cached-up-to-date）同样要求产物在磁盘上真实存在。
+**上游依赖与产物缺失是自动处理的（与 mvn 心智一致）**：clean 状态（无任何 target 目录产物）下在仓根发起 `compile` / `test` / `check` 一条命令即可，无需按依赖序手工 bootstrap。ib 编译任何模块前校验其上游 classpath 产物目录存在且指纹新鲜，缺失/陈旧上游按依赖拓扑序自动先编译（单模块全源集；已有 target 目录下 generated-sources 生成源的主代码注解处理器模块直接复用生成源走快路径，仅生成源缺失时委派真 Maven；JMH 基准测试与 picocli 元数据等非主代码处理器不触发 Maven 回退）；外部删除 target/classes 产物目录后重跑会判定 stale 并自动重建，测试缓存（cached-up-to-date）同样要求产物在磁盘上真实存在。
 
 **作业诊断契约**：
 - `GET /v1/job/{id}` **缺省 `waitMs=60s` 是长轮询**：作业未终态时请求阻塞至状态变化或 60s；**只想要即时快照必须带 `?waitMs=0`**。非终态快照含 `phase`/`elapsedMs`（当前执行阶段，来自 ProgressRegistry）与 `logTail`（持久日志 `.nop-ib/jobs/{id}.log` 尾部 20 行）——长时间 Maven 子进程（refresh 的分块 dependency:list、maven-delegate 回退）不再是无信息的"假死"。
@@ -118,9 +118,9 @@ PID、日志、argfile、端口记录落 `<仓库根>/_tmp/nop-ib/dev/<module>/`
 - **结果边界**：回退、`partial`、`failFast`、`wideImpact` 与缓存命中均显式报告；同模块测试选择沿 ASM 父类/接口多态边（单元索引 v3）覆盖仓内 IoC/多态调用，跨模块上游主源码/资源变更对下游执行保守全测加宽；测试缓存指纹覆盖选择集分桶、上游 `classesDigest`/资源/`test-jar`、外部 `-SNAPSHOT` jar 哈希与缺索引 fail-safe；`SourceSnapshot` 覆盖主/测试源与资源目录及可配置内容复核（`nop.ib.snapshot.verifyIntervalMs`）；全部 `.nop-ib/` 状态文件统一采用临时文件原子落盘。测试 JSON 失败载荷内联精简 `failures`（≤20 条、`topStackFrames` ≤8 帧）与有界 `failedDetail`（≤8KB），完整输出恒存 `_tmp/nop-ib/<cmd>-<ts>.log` 与 `forkLog`。外部运行环境差异（数据库/容器/宿主状态）不在缓存指纹内，CI 和发布仍须执行完整构建与测试。
 - **中断恢复**：未完成编译传播的记录位于 `.nop-ib/pending-compile-impact.json`；下一次构建会保守恢复，存在该记录时不能使用 `--no-compile` 跳过恢复。不要手工删除此记录来获得绿结果。
 - **资源对齐**：受影响模块及其上游的资源复制失败会使构建失败；无关模块的失败会报告，不会阻断定向构建。
-- **回退是显式状态**: pom 变更 / XLang 模型或模板变更 / L2 注解处理器模块 / L3 AOP 模块 / 模型过期 / 非标准主或测试源目录 → 自动委托 Maven（`nop.ib.maven` > mvnw > PATH mvn；不再经 mvnq），并给出原因；`--on-fallback=fail` 拒绝编译回退。
+- **回退是显式状态**: pom 变更 / XLang 模型或模板变更 / 缺少生成源的主代码注解处理器模块 / L3 AOP 模块 / 模型过期 / 非标准主或测试源目录 → 自动委托 Maven（`nop.ib.maven` > mvnw > PATH mvn；不再经 mvnq），并给出原因；`--on-fallback=fail` 拒绝编译回退。JMH annprocess、picocli codegen 等仅测试/元数据处理器不升级为回退模块；Truffle DSL 等已有生成源时同样走快路径。
 - **产物一致性**: 快路径与 Maven 的字节级对拍零差异（-g/--release/-proc 通道对齐，harness 在 `nop-tools/nop-ib/tools/ab_compare.py`）；对拍只证明被测样本，不代表所有模块或变更均已覆盖。
-- **能力分级**（产物证据法）: L0 快路径 343 模块 / L1 xgen 模板 92（模板变更回退,手写源码快路径）/ L2 注解处理器 12（恒回退）/ L3 AOP 产物 10（恒回退）。
+- **能力分级**（产物证据法）: L0 快路径（默认）/ L1 xgen 模板（模板变更回退,手写源码快路径）/ L2 主代码注解处理器（已有生成源快路径,缺失生成源才回退；测试/元数据处理器不属 L2）/ L3 AOP 产物（恒回退）。
 - **模块串行 + 拓扑序**执行；产物目录与 Maven 共用，禁止 intra-project jar 进 fast-path classpath。
 - **并发模型（Wave 11）**: 无文件锁——服务 per-project lane（同项目 FIFO 串行，上限 32，空闲超 TTL 自动回收线程、下次提交重建）+ 跨项目全局预算 `max(2, cores/2)` + 单 job worker 压制；项目身份以 reactor 根 real-path 归一（子模块目录/symlink 别名提交收敛到同一 lane）。job 磁盘日志封顶 16MB（保留头部，与内存 mirror 语义一致），`.nop-ib/jobs/` 孤儿日志由 reaper 按 24h TTL 清理。
 - **仓库分层**: 本项目模块间依赖=reactor 输出目录（永远最新，永不 install）；第三方依赖=公共仓（`~/.m2/repository`，可用 `NOP_IB_COMMON_REPO` 覆盖）**只读解析**；worktree 私有仓（`.m2-repo`）仅作冷路径回退时的 fallback，且 nop-ib 从不写任何仓库。本项目编译产物只存在于各 worktree 的 `target/`，天然无跨 worktree 竞争。

@@ -112,6 +112,9 @@ public final class TestCommand {
                 Math.max(4, WORKER_BUDGET / 4)));
     }
 
+    /** Keeps live per-class progress lines from interleaving across module threads. */
+    private static final Object PROGRESS_LOG_LOCK = new Object();
+
     private static final java.util.concurrent.ExecutorService moduleTestPool =
             java.util.concurrent.Executors.newFixedThreadPool(
                     MODULE_SLOTS,
@@ -1228,7 +1231,14 @@ public final class TestCommand {
             return run;
         }
         List<String> resetters = cfg.resetters;
-        JUnitForkExecutor executor = new JUnitForkExecutor(engine.model()).resetters(resetters);
+        java.util.function.Consumer<String> progress = line -> {
+            synchronized (PROGRESS_LOG_LOCK) {
+                out.println(line);
+                out.flush();
+            }
+        };
+        JUnitForkExecutor executor = new JUnitForkExecutor(engine.model()).resetters(resetters)
+                .progress(progress);
         List<String> forkWarnings = new ArrayList<>();
         io.nop.ib.junit.JUnitWorkerPool pool;
         JUnitForkExecutor.ForkResult fork;
@@ -1242,7 +1252,7 @@ public final class TestCommand {
         } else try {
             pool = new io.nop.ib.junit.JUnitWorkerPool(
                     engine.model(), module, cp, resetters, workerCount,
-                    cfg.workerMaxClasses, cfg.forkTimeoutMs);
+                    cfg.workerMaxClasses, cfg.forkTimeoutMs, progress);
             fork = pool.run(classes, failFast);
         } catch (NopIbException e) {
             // worker setup unsatisfiable (e.g. no JUnit engine on the classpath —

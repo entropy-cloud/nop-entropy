@@ -224,7 +224,10 @@ public final class ScopePlanner {
 
         // ---- fallback matrix (§6.5), evaluated per changed module
         boolean anyPomChange = false;
-        for (String moduleId : changedModuleIds) {
+        // Snapshot: the loop seeds task-owning modules into changedModuleIds
+        // (model-file coverage, plan 35), which must not mutate the live TreeSet
+        // being iterated (ConcurrentModificationException on nop-code.orm.xml).
+        for (String moduleId : new ArrayList<>(changedModuleIds)) {
             IbModule module = model.module(moduleId);
             if (module == null)
                 continue;
@@ -605,14 +608,31 @@ public final class ScopePlanner {
                     // wave 12 (design 08 IB-T5): a declared task set is authoritative
                     // codegen ownership — declaration beats the file-scan heuristic
                     || ownsDeclaredTasks(module);
-            // check-only processors (error-prone et al.) do NOT escalate to L2 anymore:
-            // their annotation-processing ROUNDS have a product side effect (javac
-            // writes package-info.class for annotated package-info sources only during
-            // rounds — spring-batch/@NullMarked), but the fast path now handles that
-            // itself via the RoundTriggerProcessor (IncrementalCompileExecutor), no
-            // Maven fallback needed
-            return module.capabilityLevel(hasAopArtifacts, ownsTemplates);
+            // Check-only / test-scaffolding / metadata-only processors are not L2
+            // (see IbModule.isProcessorModule). A genuine main-code generator
+            // (Truffle DSL) is also fast-path eligible once its generated sources
+            // are already present under target/generated-sources: incremental
+            // javac consumes them exactly like handwritten sources and only the
+            // missing-generation case needs Maven.
+            String level = module.capabilityLevel(hasAopArtifacts, ownsTemplates);
+            if ("L2".equals(level) && hasGeneratedMainSources(module))
+                level = ownsTemplates ? "L1" : "L0";
+            return level;
         });
+    }
+
+    /** true when target/generated-sources already contains generated .java files. */
+    private boolean hasGeneratedMainSources(IbModule module) {
+        if (module.getBasedir() == null)
+            return false;
+        Path gen = model.resolve(module.getBasedir()).toPath().resolve("target/generated-sources");
+        if (!Files.isDirectory(gen))
+            return false;
+        try (var stream = Files.walk(gen)) {
+            return stream.anyMatch(p -> p.toString().endsWith(".java"));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private boolean hasAopProducts(Path outputDir) {

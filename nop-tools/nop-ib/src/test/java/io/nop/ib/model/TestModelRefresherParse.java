@@ -85,4 +85,21 @@ class TestModelRefresherParse {
         assertTrue(byModule.get("mod-b").contains("org.a:only-a:jar:2.0:test"),
                 String.valueOf(byModule.get("mod-b")));
     }
+    /** Effective poms synthesize a sourceDirectory even for packaging=pom
+     *  aggregators; isAggregatorPom must key on packaging, not sourceDir. */
+    @Test
+    void aggregatorWithSyntheticSourceDirectoryIsStillAggregator() {
+        IbModule mod = new IbModule();
+        mod.setArtifactId("demo-aggregator");
+        mod.setPackaging("pom");
+        mod.setSourceDir("demo-aggregator/src/main/java");
+        assertTrue(ModelRefresher.isAggregatorPom(mod),
+                "packaging=pom aggregator must be skipped even when effective pom fills sourceDirectory");
+        IbModule jar = new IbModule();
+        jar.setArtifactId("demo-jar");
+        jar.setPackaging("jar");
+        jar.setSourceDir("demo-jar/src/main/java");
+        assertFalse(ModelRefresher.isAggregatorPom(jar));
+    }
+
 }

@@ -25,7 +25,9 @@ public class IbModel {
      * {@code model refresh} per repo after deploy (the IB-A-010 recovery
      * message) instead of a silent fake-green window.
      */
-    public static final String FORMAT_VERSION = "2";
+    // v3: compilerExecutions records mainCodeGeneratingProcessors (JMH
+    // benchmark / picocli metadata-only processors are excluded from L2).
+    public static final String FORMAT_VERSION = "3";
 
     private String repoRoot;
     private String mavenVersion;

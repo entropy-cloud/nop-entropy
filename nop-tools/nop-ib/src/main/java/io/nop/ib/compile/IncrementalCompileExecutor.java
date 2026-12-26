@@ -1022,7 +1022,12 @@ public final class IncrementalCompileExecutor {
      * legacy pom scan fallback for older model.json files)?
      */
     boolean moduleDeclaresCodegen(IbModule m) {
-        if (m.isDeclaresCodegenPlugin())
+        // Old model facts (refresh before this fix) marked maven-plugin-plugin
+        // modules declaresCodegenPlugin=true; that plugin emits only the plugin
+        // descriptor resource, no Java sources, so do not honor the stale flag
+        // for packaging=maven-plugin and let the pom scan below decide from
+        // real source-generating plugins.
+        if (m.isDeclaresCodegenPlugin() && !"maven-plugin".equals(m.getPackaging()))
             return true;
         if (m.getBasedir() == null)
             return false;
@@ -1042,8 +1047,7 @@ public final class IncrementalCompileExecutor {
                         || text.contains("jaxb2-maven-plugin")
                         || text.contains("build-helper-maven-plugin")
                         || text.contains("protobuf-maven-plugin")
-                        || text.contains("javacc-maven-plugin")
-                        || text.contains("maven-plugin-plugin");
+                        || text.contains("javacc-maven-plugin");
             } catch (IOException e) {
                 return false;
             }
@@ -1219,9 +1223,14 @@ public final class IncrementalCompileExecutor {
 
     /** fast-path whole-module build eligibility (mirrors the planner §6.5 gates). */
     private boolean fastPathEligible(IbModule m) {
-        return !m.isProcessorModule()
-                && !m.hasUnsupportedCompilerArgs()
-                && !m.isDepsUnresolved();
+        // Main-code annotation processors (Truffle DSL) are eligible when their
+        // generated sources already exist: mainSources() feeds those generated
+        // files into incremental javac, so only the missing-generation state
+        // needs a Maven delegate. Test-scaffolding/metadata processors never
+        // escalate here at all (isProcessorModule is false for them).
+        return !m.hasUnsupportedCompilerArgs()
+                && !m.isDepsUnresolved()
+                && (!m.isProcessorModule() || !generatedSourceRoots(m).isEmpty());
     }
 
     /**

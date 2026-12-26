@@ -132,7 +132,8 @@ public final class ModelRefresher {
         phase("refresh: package -DskipTests");
         try {
             runMaven("package", "-DskipTests", "-Dmaven.test.skip=true",
-                    "-Denforcer.skip=true", "-Dmaven.javadoc.skip=true", "-DfailAtEnd=true");
+                    "-Denforcer.skip=true", "-Dmaven.javadoc.skip=true",
+                    "-Dmaven.source.skip=true", "-DfailAtEnd=true");
         } catch (NopIbException e) {
             phase("refresh: package FAILED — proceeding to offline facts collection: "
                     + shortDiag(e));
@@ -271,8 +272,14 @@ public final class ModelRefresher {
      * merely passes through it.
      */
     static boolean isAggregatorPom(IbModule mod) {
-        return "pom".equals(mod.getPackaging())
-                && (mod.getSourceDir() == null || mod.getSourceDir().isEmpty());
+        // Maven's effective pom fills a synthetic sourceDirectory even for
+        // packaging=pom aggregators, so checking sourceDir.isEmpty() never
+        // matched and poisoned dependency resolution (nop-demo/nop-runner
+        // aggregators became "unresolved", shifting anchor/block pairing for
+        // every later module in the same reactor output). packaging=pom is the
+        // authoritative aggregator predicate: Maven never compiles it in the
+        // default lifecycle and dependency:list emits no classpath block.
+        return "pom".equals(mod.getPackaging());
     }
 
     /** modules whose reactor-attributed EA misses any of their pom direct deps.

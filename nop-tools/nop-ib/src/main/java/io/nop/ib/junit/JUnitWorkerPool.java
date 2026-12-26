@@ -35,6 +35,8 @@ public final class JUnitWorkerPool {
     private final int maxClassesPerWorker;
     /** per-job watchdog window; project-configurable so loaded hosts do not lose workers */
     private final long forkTimeoutMs;
+    /** Streaming per-class start/end/failure lines (already formatted, `[nop-ib]` prefixed). */
+    private final java.util.function.Consumer<String> progress;
     private final List<String> warnings = java.util.Collections.synchronizedList(new ArrayList<>());
     private volatile List<String> cmdPrefix;
     private final java.util.concurrent.atomic.AtomicBoolean closed =
@@ -46,6 +48,15 @@ public final class JUnitWorkerPool {
                            ClasspathMaterializer.Materialized classpath,
                            List<String> resetters, int workers, int maxClassesPerWorker,
                            long forkTimeoutMs) {
+        this(model, module, classpath, resetters, workers, maxClassesPerWorker,
+                forkTimeoutMs, null);
+    }
+
+    public JUnitWorkerPool(IbModel model, IbModule module,
+                           ClasspathMaterializer.Materialized classpath,
+                           List<String> resetters, int workers, int maxClassesPerWorker,
+                           long forkTimeoutMs,
+                           java.util.function.Consumer<String> progress) {
         this.model = model;
         this.module = module;
         this.classpath = classpath;
@@ -53,6 +64,62 @@ public final class JUnitWorkerPool {
         this.workers = Math.max(1, workers);
         this.maxClassesPerWorker = Math.max(1, maxClassesPerWorker);
         this.forkTimeoutMs = forkTimeoutMs > 0 ? forkTimeoutMs : 300_000;
+        this.progress = progress != null ? progress : line -> { };
+    }
+
+    /** Emit one structured progress event through the shared renderer. */
+    private void emit(java.util.Map<String, Object> event) {
+        for (String line : renderEvent(module.getArtifactId(), event))
+            progress.accept(line);
+    }
+
+    /**
+     * Formats one test progress event as stable single-line job-log records.
+     * Every line starts with {@code [nop-ib]} so the service's NDJSON payload
+     * parser ignores it while the job log still receives it live (liveness).
+     */
+    static java.util.List<String> renderEvent(String module, java.util.Map<String, Object> ev) {
+        String tag = "[nop-ib] [" + module + "] ";
+        String kind = String.valueOf(ev.get("event"));
+        String cls = String.valueOf(ev.getOrDefault("class", ""));
+        if ("class-start".equals(kind))
+            return java.util.List.of(tag + "RUN   " + cls);
+        if ("failure".equals(kind)) {
+            java.util.List<String> out = new ArrayList<>();
+            String type = String.valueOf(ev.getOrDefault("type", ""));
+            String msg = String.valueOf(ev.getOrDefault("message", ""));
+            String method = String.valueOf(ev.getOrDefault("method", ""));
+            String head = tag + "ERROR " + cls + (method.isBlank() ? "" : "." + method)
+                    + " " + type + (msg.isBlank() ? "" : ": " + firstLine(msg));
+            out.add(head);
+            Object st = ev.get("stackTrace");
+            if (st != null) {
+                for (String l : String.valueOf(st).split("\r?\n")) {
+                    if (!l.isBlank())
+                        out.add(tag + "  " + l);
+                }
+            }
+            return out;
+        }
+        if ("class-end".equals(kind)) {
+            boolean timedOut = Boolean.TRUE.equals(ev.get("timedOut"));
+            boolean failed = timedOut || numOf(ev.get("failures")) > 0;
+            boolean missing = Boolean.TRUE.equals(ev.get("missing"));
+            boolean excluded = Boolean.TRUE.equals(ev.get("excluded"));
+            String status = timedOut ? "TIMEOUT" : failed ? "FAIL " : missing ? "MISS " : excluded ? "SKIP " : "PASS ";
+            StringBuilder sb = new StringBuilder(tag).append(status).append(' ').append(cls)
+                    .append(" (tests=").append(numOf(ev.get("tests")))
+                    .append(", failures=").append(numOf(ev.get("failures")))
+                    .append(", skipped=").append(numOf(ev.get("skipped")))
+                    .append(", ").append(numOf(ev.get("timeMs"))).append("ms)");
+            return java.util.List.of(sb.toString());
+        }
+        return java.util.List.of();
+    }
+
+    private static String firstLine(String s) {
+        int n = s.indexOf('\n');
+        return n >= 0 ? s.substring(0, n) : s;
     }
 
     public JUnitForkExecutor.ForkResult run(List<String> classes) {
@@ -139,6 +206,9 @@ public final class JUnitWorkerPool {
                     unrunClasses.add(cls);
                     return;
                 }
+                // Surefire-like live progress: one RUN line before the class starts;
+                // PASS/FAIL/TIMEOUT closes it; failures print their own detail lines.
+                emit(java.util.Map.of("event", "class-start", "class", cls));
                 // one self-heal retry on a fresh worker: transient spawn/EOF failures
                 // under concurrent JVM startup storms must not abort the module
                 for (int attempt = 0; attempt < 2; attempt++) {
@@ -203,6 +273,7 @@ public final class JUnitWorkerPool {
                                         + r.get("failures") + " skipped=" + r.get("skipped")
                                         + " full=" + r);
                         }
+                        emitOutcome(cls, r, false);
                         if (retire)
                             w.kill();
                         else
@@ -241,6 +312,7 @@ public final class JUnitWorkerPool {
                             synchronized (lock) {
                                 results.put(cls, failSummary);
                             }
+                            emitOutcome(cls, failSummary, timeout);
                             if (failFast)
                                 stopEarly.set(true);
                             if (!retryable)
@@ -384,6 +456,40 @@ public final class JUnitWorkerPool {
         else
             exit = 0;
         return new JUnitForkExecutor.ForkResult(exit, summary, warnings);
+    }
+
+    /** Emits immediate failure details (if any) followed by the class end line. */
+    private void emitOutcome(String cls, Map<String, Object> r, boolean timedOut) {
+        Object failed = r.get("failed");
+        if (failed instanceof Iterable<?> it) {
+            for (Object o : it) {
+                if (!(o instanceof Map<?, ?> m))
+                    continue;
+                Map<String, Object> ev = new LinkedHashMap<>();
+                ev.put("event", "failure");
+                ev.put("class", m.get("class") != null ? String.valueOf(m.get("class")) : cls);
+                ev.put("method", m.get("method") == null ? "" : String.valueOf(m.get("method")));
+                ev.put("type", m.get("type") == null ? "" : String.valueOf(m.get("type")));
+                ev.put("message", m.get("message") == null ? "" : String.valueOf(m.get("message")));
+                if (m.get("stackTrace") != null)
+                    ev.put("stackTrace", String.valueOf(m.get("stackTrace")));
+                emit(ev);
+            }
+        }
+        Map<String, Object> end = new LinkedHashMap<>();
+        end.put("event", "class-end");
+        end.put("class", cls);
+        end.put("tests", numOf(r.get("tests")));
+        end.put("failures", numOf(r.get("failures")));
+        end.put("skipped", numOf(r.get("skipped")));
+        end.put("timeMs", r.get("timeMs") != null ? numOf(r.get("timeMs")) : 0);
+        if (timedOut)
+            end.put("timedOut", true);
+        if (Boolean.TRUE.equals(r.get("missing")))
+            end.put("missing", true);
+        if (Boolean.TRUE.equals(r.get("excluded")))
+            end.put("excluded", true);
+        emit(end);
     }
 
     /**

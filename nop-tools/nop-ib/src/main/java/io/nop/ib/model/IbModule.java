@@ -445,9 +445,10 @@ public class IbModule {
      *  — EXCEPT for annotated package-info sources (see hasAnnotatedPackageInfoRisk). */
     public boolean isProcessorModule() {
         for (CompilerExec e : compilerExecs) {
-            if (e.proc != null)
+            if (e.proc != null && !"none".equalsIgnoreCase(e.proc))
                 return true;
-            if (e.annotationProcessorPaths && !e.checkOnlyProcessors)
+            if (e.annotationProcessorPaths && !e.checkOnlyProcessors
+                    && e.mainCodeGeneratingProcessors)
                 return true;
         }
         return false;
@@ -516,11 +517,46 @@ public class IbModule {
 
     /** Explicit proc config (first found), else null (Maven default semantics). */
     public String getCompileProc() {
+        // Benchmark modules (nop-benchmark-json et al.) put jmh-generator-annprocess
+        // on the provided compile classpath and set <proc>full</proc> so Maven
+        // generates JMH runner sources. Re-running that generator during an
+        // incremental fast-path javac hits FilerException "Attempt to recreate a
+        // file" (the generated classes already exist from the build/package).
+        // Treatment mirrors annotationProcessorPaths JMH modules: compile fast-
+        // path sources with -proc:none; a clean bootstrap regenerates via the
+        // model refresh Maven package.
+        boolean hasMainCodegenProcessor = false;
+        for (CompilerExec e : compilerExecs)
+            if (e.annotationProcessorPaths && e.mainCodeGeneratingProcessors && !e.checkOnlyProcessors)
+                hasMainCodegenProcessor = true;
+        if (!hasMainCodegenProcessor && externalArtifacts != null) {
+            for (String a : externalArtifacts) {
+                if (a != null && a.startsWith("org.openjdk.jmh:jmh-generator-annprocess:"))
+                    return "none";
+            }
+        }
         for (CompilerExec e : compilerExecs) {
             if (e.proc != null)
                 return e.proc;
         }
-        return null;
+        // Test-scaffolding / metadata-only processors (JMH annprocess, picocli
+        // codegen) must never run during fast-path javac: when the processor jar
+        // is also on the test classpath (e.g. jmh benchmarks) javac auto-discovers
+        // it and regenerates sources already emitted under target/generated-test-sources,
+        // failing with FilerException "Attempt to recreate a file". Maven would
+        // honor annotationProcessorPaths, but the fast path intentionally treats
+        // these generators as non-essential: compile with -proc:none.
+        boolean sawNonMain = false;
+        boolean sawMainOrCheckOnly = false;
+        for (CompilerExec e : compilerExecs) {
+            if (e.annotationProcessorPaths) {
+                if (e.mainCodeGeneratingProcessors || e.checkOnlyProcessors)
+                    sawMainOrCheckOnly = true;
+                else
+                    sawNonMain = true;
+            }
+        }
+        return sawNonMain && !sawMainOrCheckOnly ? "none" : null;
     }
 
     /** -parameters debug metadata requested by any compile execution. */
@@ -595,6 +631,9 @@ public class IbModule {
          *  (error-prone/NullAway/SpotBugs): generates nothing, so the -proc:none
          *  fast path output is identical and L2 fallback is not needed */
         boolean checkOnlyProcessors;
+        /** at least one configured processor generates main compiled classes;
+         *  JMH annprocess / picocli codegen are test/metadata-only and false */
+        boolean mainCodeGeneratingProcessors;
         /** -parameters debug metadata requested (config element or compilerArg) */
         boolean parameters;
         /** free-form compilerArgs the fast path cannot mirror (outside the mirrorable
@@ -613,6 +652,7 @@ public class IbModule {
             m.put("release", release);
             m.put("proc", proc);
             m.put("annotationProcessorPaths", annotationProcessorPaths);
+            m.put("mainCodeGeneratingProcessors", mainCodeGeneratingProcessors ? 1 : 0);
             if (checkOnlyProcessors)
                 m.put("checkOnlyProcessors", 1);
             if (parameters)
@@ -639,6 +679,17 @@ public class IbModule {
             e.checkOnlyProcessors = Boolean.TRUE.equals(cop)
                     || (cop instanceof Number n && n.intValue() != 0)
                     || "1".equals(cop) || "true".equals(cop);
+            Object mgp = m.get("mainCodeGeneratingProcessors");
+            if (mgp != null) {
+                e.mainCodeGeneratingProcessors = Boolean.TRUE.equals(mgp)
+                        || (mgp instanceof Number n && n.intValue() != 0)
+                        || "1".equals(mgp) || "true".equals(mgp);
+            } else {
+                // backward compatible with model.json written before this fact:
+                // conservative (unknown processors may generate main classes)
+                e.mainCodeGeneratingProcessors = e.annotationProcessorPaths
+                        && !e.checkOnlyProcessors;
+            }
             Object prm = m.get("parameters");
             e.parameters = Boolean.TRUE.equals(prm)
                     || (prm instanceof Number n && n.intValue() != 0)
