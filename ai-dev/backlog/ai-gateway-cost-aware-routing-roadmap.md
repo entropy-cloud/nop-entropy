@@ -32,7 +32,7 @@
 - **C1** 定价配置面：`ai-pricing.xdef`（provider/model → 输入/输出单价 + slot 倍率表 + days/时区）+ VFS 解析 helper（落 nop-ai-core，model-class 先例）+ 热更新（模型缓存 check-changed）+ 缺表候选零回归直通（设计 D1/D3）：`done`
 - **C2** credit 折算与记账：`UsageQuotaManager.recordUsage` 扩展（响应时点 slot 折算 credit）+ `nop_ai_usage_aggregate` 加列 `costCredit`（ORM 加性变更，plan-first）+ 审计日志 `costCredit` 字段（设计 D8）：`done`
 - **C3** 订阅钱包：`NopAiQuotaWallet` 实体（`(userId, periodType, periodStart)` 唯一键，creditLimit/creditUsed；ORM 模型 plan-first）+ day/month/fixed 周期折算 + 进程内近似计数（惰性初始化，§3.7 同口径）（设计 D4）：`done`
-- **C4** 预算闸与错误 wire：预检快路径双闸（token 闸 → 钱包闸）+ 预估成本粗判（chars-per-token / output-tokens 配置）+ `nop.err.ai.gateway.credit-exceeded` 错误码 + insufficient_quota wire 复用 + 指标 `nop.ai.gateway.cost.*`（设计 D5/D9）：`todo`
+- **C4** 预算闸与错误 wire：预检快路径双闸（token 闸 → 钱包闸）+ 预估成本粗判（chars-per-token / output-tokens 配置）+ `nop.err.ai.gateway.credit-exceeded` 错误码 + insufficient_quota wire 复用 + 指标 `nop.ai.gateway.cost.*`（设计 D5/D9）：`planned`
 - **C5** CostAwareSelectionStrategy：`ISelectionStrategy` 新实现（授权×健康×预算×成本排序，健康永不次位于成本）+ `IModelClassHealth` cost 视图扩展（可选标量，null = 无价格透明）+ `quotaUnit=credit` 配置键面 + 总开关 `nop.ai.gateway.cost.enabled`（设计 D2/D6/D10）：`todo`
 - **C6** 规则策略成本视图：RuleBasedSelectionStrategy 输入视图扩展（slot 倍率/钱包余量对规则 DSL 可见），支持「闲时优先走 X」类规则（设计 D6）：`todo`
 - **C7** 管理面：钱包 CRUD + 余额查询页（AMIS）+ 虚拟 key `quotaUnit` 字段 + 价格表校验页（重叠 slot / 负倍率 fail-fast）（设计 D4/D10）：`todo`
