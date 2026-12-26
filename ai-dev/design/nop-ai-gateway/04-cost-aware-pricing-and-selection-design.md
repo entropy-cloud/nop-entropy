@@ -115,6 +115,15 @@ selected = pool.minBy(costOf(c), tieBreak = userAccountPriority, 声明序)
 **拒绝**：把成本因子写进 `DefaultSelectionStrategy`（默认策略保持「无配置零依赖」的
 可理解性；成本是 opt-in 策略）。**拒绝**：修改 `ISelectionStrategy` 签名（规则策略与
 第三方实现零改动；成本视图经 health 扩展传入）。
+**拒绝**：复用 nop-cluster `ILoadBalance<T,R>.choose` 承载成本感知选择。理由：(a) 契约
+形状不同——cluster chooser 是同质服务实例的单发选择，无 `attempted` 游走语义与饱和
+fail-loud 语义（ModelClassRouter 依赖「策略返回 null = 无可用」驱动 `ERR_AI_MODEL_CLASS_SATURATED`），
+也无健康一等参数（成本选择要求「健康永不次位于成本」，剔除先于比较）；(b) 状态源不同——
+cluster LB 权重来自实例级注册表指标，成本选择需要 per-(user, 时段) 单价与 per-user 钱包
+余量的请求时点即时计算，不适配 cluster 权重刷新模型；(c) 依赖面——AI 网关不依赖
+nop-cluster，为单一策略引入框架级集群依赖扩大模块面，且与同接口 Default/RuleBased
+策略的装配纪律不一致。若未来「成本感知路由组自动构建」（§六）演进到实例级调度域，
+再评估与 cluster chooser 的适配层。
 
 ### D7 可用后端集合与 /v1/models
 

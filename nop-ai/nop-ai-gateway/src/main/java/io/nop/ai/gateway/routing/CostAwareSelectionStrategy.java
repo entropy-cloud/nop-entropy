@@ -79,7 +79,9 @@ public class CostAwareSelectionStrategy implements ISelectionStrategy {
             if (!ch.isAvailable() && !ch.isAllowCall()) {
                 continue; // 熔断 OPEN 且冷却未满：跳过（不记失败）
             }
-            // 权威状态迁移 allowCall（plan 2509 裁定⑦(b)）：选中后、返回前唯一调用点。
+            // 权威状态迁移 allowCall（plan 2509 裁定⑦(b)）：扫描期逐候选调用——与 CandidateHealthProvider
+            // 「选中后、返回前唯一调用点」契约存在 probe 槽占用偏差（竞选失败者亦迁移），已登记
+            // plan 2686 Deferred But Adjudicated（audit Major-1），待 C7/独立 plan 收敛为仅 winner 调用。
             if (!health.allowCall(candidate)) {
                 continue;
             }

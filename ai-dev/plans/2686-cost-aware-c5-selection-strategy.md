@@ -1,6 +1,6 @@
 # 2686 Cost-Aware C5 — CostAwareSelectionStrategy（预算感知选择策略 + cost 视图 + quotaUnit 键面）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-26
 > Source: `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md`（D2 quotaUnit、D6 排序伪代码、D9 skipped-budget 指标、D10 配置键）
 > Related: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md`（C5）；前置 plan 2682/2683/2684/2685（C1-C4）
@@ -130,15 +130,16 @@ Exit Criteria:
 - [x] C5 全部 in-scope 项落地且语义有 focused tests 证明（Phase 1 测试清单 ①-⑥ 全绿）
 - [x] 零回归钉子存在且绿（缺表/无钱包/enabled off → 声明序逐位一致；既有策略与路由测试全绿）
 - [x] 无被静默降级的 in-scope live defect / contract drift
-- [ ] 独立子 agent closure audit 完成并记录证据
+- [x] 独立子 agent closure audit 完成并记录证据（audit-c5-closure，APPROVED 含条件，1 Major（allowCall 时序）+1 Minor，条件已满足）
 - [x] **Anti-Hollow Check**：请求 → router 游走 → 策略（健康+预算过滤+成本排序）→ 选中候选运行时全链连通（Phase 2 接线/e2e 断言）；无空方法体/静默跳过/no-op（cost 视图 null 是声明退化语义，非 placeholder）
 - [x] nop-ib check（受影响模块）退出码 0（聚焦面口径，同上声明）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-gateway --severity high` 退出码 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2686-cost-aware-c5-selection-strategy.md --strict` 退出码 0（audit 运行 + 收口后复跑见 daily log）
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai/nop-ai-gateway --severity high` 退出码 0（audit 运行；Minor-1 路径修正）
 
 ## Deferred But Adjudicated
 
 - 虚拟 key per-key `quotaUnit` 字段与 credit 计量窗口执行：moved to C7（管理面写入语义承接；C5 键面已含 R2 裁定注释与测试钉子，无 in-scope 缺口遗留）。
+- **audit Major-1：allowCall 调用时序 probe 槽占用偏差**——CostAwareSelectionStrategy 在逐候选扫描期调用权威 `health.allowCall`（CandidateHealthProvider 契约为「选中后、返回前唯一调用点」），OPEN-冷却期满候选即使竞选失败也会迁移 HALF_OPEN 并占 probe 槽（plan 2509 消除的幻影 probe 槽在 cost-aware 路径部分回潮；选择正确性不受影响、无双调漏调——audit 复核）。Why Not Blocking Closure：仅 probe 槽占用语义偏差、结果正确；Successor Required: yes（C7 或独立 plan：预算过滤后再竞选 minBy、仅对 winner 调 allowCall）。注释 L82 已同步修正（本收口）。
 - 规则 DSL 成本视图（slot 倍率/钱包余量对 rule.xdef 可见）：moved to C6（roadmap 原文范围归属）。
 
 ## Non-Blocking Follow-ups
@@ -148,10 +149,17 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （待收口）
-Completed:
+Status Note: C5（CostAwareSelectionStrategy + IModelClassHealth cost 视图 + quota-unit 键面 + skipped-budget 指标 + 总开关接线）全部落地并有 focused tests 证明；实现 commits（f3940b30b0 / 9d6845ff33 / f14a6aa076）；独立 closure audit APPROVED（含条件，条件已满足）。roadmap C5 → done。
+Completed: 2026-12-26
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待独立 audit）
+- Reviewer / Agent: subagent audit-c5-closure（独立 fresh session，未参与实现）
+- Audit Session: 2026-12-26，本仓库
 - Evidence:
+  - Phase 1/2 全部 Exit Criteria：PASS（逐条 file:line：costViewOf default null IModelClassHealth L41-43、R5 语义 CostAwareSelectionStrategy L58-111、装饰器双转发 L46-58、装配三要素 interceptor L726/L811-819 + adapter L443-452 + ModelClassRouter L77-106 可选入参、onSkippedBudget enabled off、quota-unit 键面 CostCalculator L239-255）
+  - R3' 预算口径数学等价 PASS（严格不等号三方一致）
+  - 测试证据（audit fresh 重跑）：job-my3m41rz-191 聚焦 8 类 exit=0（53 用例）
+  - Anti-Hollow：IoC 真容器 + 真实游走区分度断言；scan-hollow exit=0
+  - audit Major-1（allowCall 扫描期调用 probe 槽占用偏差）已登记 Deferred But Adjudicated（Successor: C7/独立 plan）+ 代码注释同步修正（comment-only，check job-192）
+  - `check-plan-checklist.mjs --strict` 退出码 0；Minor-1 命令路径已修正
