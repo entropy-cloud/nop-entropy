@@ -1,0 +1,35 @@
+# 钱包余额查询页（plan 2688 Phase 3 R2）：按 userId 只读查询钱包 DB 行。
+# 口径：creditUsed 为 DB 落库值，网关进程内内存计数可能领先（近似）——以 DB 行为准。
+type: page
+title: Quota Wallet Balance
+body:
+  - type: crud
+    syncLocation: false
+    api:
+      url: /r/NopAiQuotaWallet__queryBalance?userId=$userId
+      method: get
+    headerToolbar:
+      - type: tpl
+        tpl: "Credit used values are DB persisted rows (in-process gateway counter may lead; DB is authoritative)."
+    filter:
+      title: ''
+      mode: inline
+      body:
+        - type: input-text
+          name: userId
+          label: User ID
+          required: true
+        - type: submit
+          label: Query
+          level: primary
+    columns:
+      - name: periodType
+        label: Period Type
+      - name: periodStart
+        label: Period Start
+      - name: creditLimit
+        label: Credit Limit
+      - name: creditUsed
+        label: Credit Used
+      - name: remaining
+        label: Remaining

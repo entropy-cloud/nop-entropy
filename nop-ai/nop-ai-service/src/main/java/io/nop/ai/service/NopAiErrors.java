@@ -29,4 +29,53 @@ public interface NopAiErrors {
     ErrorCode ERR_AI_TOKEN_GENERATE_USER_REQUIRED =
             define("nop.err.ai.token-generate.user-required",
                     "Token generation requires a non-empty owner user id");
+
+    String ARG_FIELD_NAME = "fieldName";
+
+    /**
+     * plan 2688 R1①：钱包手工建行只允许 periodType=fixed——day/month 行由网关
+     * 记账 UPSERT 自动生成（periodStart 与系统折算对齐），手工建的 day/month 行
+     * 会与记账键错位导致记账/闸永久失配 → 显式拒绝。
+     */
+    ErrorCode ERR_AI_WALLET_MANUAL_PERIOD_ROW_REJECTED =
+            define("nop.err.ai.wallet.manual-period-row-rejected",
+                    "Only periodType=fixed rows may be created manually; day/month rows are "
+                            + "generated automatically by gateway credit recording",
+                    ARG_FIELD_NAME);
+
+    /**
+     * plan 2688 R1②：periodStart / periodType 一经创建不可变更——变更 = 唯一键
+     * (userId,periodType,periodStart) 漂移 + 历史账错位 → 显式拒绝。
+     */
+    ErrorCode ERR_AI_WALLET_PERIOD_IMMUTABLE =
+            define("nop.err.ai.wallet.period-immutable",
+                    "Wallet row periodStart/periodType cannot be changed after creation",
+                    ARG_FIELD_NAME);
+
+    /**
+     * plan 2688 R1③：fixed 行 periodStart 必须 yyyy-MM-dd 可解析（与网关
+     * PERIOD_FORMAT / ISO_LOCAL_DATE 同口径）→ 非法显式拒绝。
+     */
+    ErrorCode ERR_AI_WALLET_PERIOD_START_INVALID =
+            define("nop.err.ai.wallet.period-start-invalid",
+                    "Wallet row periodStart must be a parsable yyyy-MM-dd date",
+                    ARG_FIELD_NAME);
+
+    /**
+     * plan 2688 R1④：periodType 值域 day/month/fixed → 非法值显式拒绝。
+     */
+    ErrorCode ERR_AI_WALLET_PERIOD_TYPE_INVALID =
+            define("nop.err.ai.wallet.period-type-invalid",
+                    "Wallet row periodType must be one of day/month/fixed",
+                    ARG_FIELD_NAME);
+
+    /**
+     * plan 2688 R1⑤：creditUsed 不可经管理面直写——记账唯一出口 = 网关 recordCredit，
+     * 直写会造成内存计数与 DB 分叉 → 显式拒绝并提示走运维路径。
+     */
+    ErrorCode ERR_AI_WALLET_CREDIT_USED_NOT_WRITABLE =
+            define("nop.err.ai.wallet.credit-used-not-writable",
+                    "Wallet creditUsed cannot be written through the admin plane; "
+                            + "it is only accumulated by gateway credit recording",
+                    ARG_FIELD_NAME);
 }

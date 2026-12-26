@@ -110,25 +110,25 @@ Exit Criteria:
 
 ### Phase 3 — 钱包管理面（CRUD 校验 + AMIS 页 + 余额查询）
 
-Status: planned
+Status: completed（2026-12-27：TestNopAiQuotaWalletAdminPlan2688 8/8 + NopAiWebPagesTest 2/2（含 testQuotaWalletPagesLoadable 显式钉）exit=0。R1 五码分明（manual-period-row / period-immutable / period-start-invalid / period-type-invalid / credit-used-not-writable，ARG_FIELD_NAME 承载字段名）；creditUsed 直写拒绝口径 = 新建任意非 null 值拒绝 + update 仅拒绝真实变更（表单回显同值放行），新建缺省 0 由管理面补（ORM mandatory）；queryBalance 返回 userId/items/total/note（note 声明 DB 权威、进程内近似）。勘误记录：biz save = create 主键 seq 生成（数据 map id 不生效）——测试以返回实体 id 承接；ormTemplate.runInSession 在容器已有 open session 时不收口 flush，须 runInNewSession。main/picker 页 2684 产物核对可装载（GenPage 原样），lib.xjs 无需扩展（保留现状声明）。
 Targets: `nop-ai-service/.../entity/NopAiQuotaWalletBizModel.java`、`nop-ai-web/.../pages/NopAiQuotaWallet/`、错误码
 
 - Item Types: `Feature`
 
-- [ ] 错误码：钱包写入校验新码（R1①/②/③/④ 分明可辨，英文描述，照 `NopAiErrors` 形态）
-- [ ] `NopAiQuotaWalletBizModel` 覆写 save/update 校验（R1 全部四条 + creditUsed 不可直写；`NopAiUserAccountBizModel.save` 先例形态）
-- [ ] 核对既有 `main.page.yaml`/`picker.page.yaml`（2684 已落位）可打开、CRUD 流程可用；lib.xjs 按需扩展（无需求则保留现状并声明）——不重建既有文件
-- [ ] 余额查询 biz action（R2）：`queryBalance(userId)` 输出逐行 periodType/periodStart/creditLimit/creditUsed/remaining + 「进程内近似，以 DB 行为准」口径说明；AMIS 余额查询页（按 userId 查询，只读）
-- [ ] 测试：校验矩阵（fixed 建行通过/periodStart 非法拒绝、day/month 手工建拒绝、periodStart 变更拒绝、**periodType 变更拒绝（fixed→day update）**、creditUsed 直写拒绝、creditLimit 合法修改通过）、action 输出结构（limit null=不限、remaining 计算）、CRUD 页 GenPage 装配（照既有 web 页测试形态；无先例则以 VFS 资源存在性 + view 编译断言）
+- [x] 错误码：钱包写入校验新码（R1①/②/③/④ 分明可辨，英文描述，照 `NopAiErrors` 形态）
+- [x] `NopAiQuotaWalletBizModel` 覆写 save/update 校验（R1 全部四条 + creditUsed 不可直写；`NopAiUserAccountBizModel.save` 先例形态）
+- [x] 核对既有 `main.page.yaml`/`picker.page.yaml`（2684 已落位）可打开、CRUD 流程可用；lib.xjs 按需扩展（无需求则保留现状并声明）——不重建既有文件
+- [x] 余额查询 biz action（R2）：`queryBalance(userId)` 输出逐行 periodType/periodStart/creditLimit/creditUsed/remaining + 「进程内近似，以 DB 行为准」口径说明；AMIS 余额查询页（按 userId 查询，只读）
+- [x] 测试：校验矩阵（fixed 建行通过/periodStart 非法拒绝、day/month 手工建拒绝、periodStart 变更拒绝、**periodType 变更拒绝（fixed→day update）**、creditUsed 直写拒绝、creditLimit 合法修改通过）、action 输出结构（limit null=不限、remaining 计算）、CRUD 页 GenPage 装配（照既有 web 页测试形态；无先例则以 VFS 资源存在性 + view 编译断言）
 
 Exit Criteria:
 
-- [ ] 全部新测试绿（nop-ib 聚焦路径）
-- [ ] **端到端验证**：管理面入口 → AMIS 页（VFS view/main.page 装配）→ BizModel CRUD → DB 行落库全链（rule #22——至少以 VFS 资源 + biz action 调用测试打通入口点到输出）
-- [ ] **无静默跳过**：校验拒绝路径全部显式抛错（有测试逐条钉死），无静默覆盖
-- [ ] day/month 行由记账 UPSERT 生成、管理面只补 creditLimit 的闭环语义有测试（先 recordCredit 生成行 → 再 update creditLimit 成功）
-- [ ] No owner-doc update required（C8 统一回填）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 全部新测试绿（nop-ib 聚焦路径）
+- [x] **端到端验证**：管理面入口 → AMIS 页（VFS view/main.page 装配）→ BizModel CRUD → DB 行落库全链（rule #22——至少以 VFS 资源 + biz action 调用测试打通入口点到输出）
+- [x] **无静默跳过**：校验拒绝路径全部显式抛错（有测试逐条钉死），无静默覆盖
+- [x] day/month 行由记账 UPSERT 生成、管理面只补 creditLimit 的闭环语义有测试（先 recordCredit 生成行 → 再 update creditLimit 成功）
+- [x] No owner-doc update required（C8 统一回填）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 4 — 价格表只读校验页
 
