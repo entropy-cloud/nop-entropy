@@ -43,15 +43,25 @@ public interface IModelClassHealth {
     }
 
     /**
-     * cost 视图值对象（R3 形状）。不可变；字段语义见 {@link #costViewOf}。
+     * cost 视图值对象（R3 形状 + plan 2687 C6 R2 扩展）。不可变；字段语义见
+     * {@link #costViewOf}。
      */
     final class CostHealthView {
         private final Long costCreditEstimate;
         private final Long walletRemainingCredit;
+        private final Double slotMultiplier;
+        private final String slotTag;
 
         public CostHealthView(Long costCreditEstimate, Long walletRemainingCredit) {
+            this(costCreditEstimate, walletRemainingCredit, null, null);
+        }
+
+        public CostHealthView(Long costCreditEstimate, Long walletRemainingCredit,
+                              Double slotMultiplier, String slotTag) {
             this.costCreditEstimate = costCreditEstimate;
             this.walletRemainingCredit = walletRemainingCredit;
+            this.slotMultiplier = slotMultiplier;
+            this.slotTag = slotTag;
         }
 
         /** 该候选单次请求预估 credit；无价格表 → null */
@@ -62,6 +72,22 @@ public interface IModelClassHealth {
         /** 钱包当前周期剩余 credit；无钱包/limit null（不限）→ null */
         public Long getWalletRemainingCredit() {
             return walletRemainingCredit;
+        }
+
+        /**
+         * 当前时点命中 slot 的倍率（plan 2687 C6 R2）：无命中 slot → 1.0（D3 口径）；
+         * 无价格表 → null。
+         */
+        public Double getSlotMultiplier() {
+            return slotMultiplier;
+        }
+
+        /**
+         * slot tag（plan 2687 C6 R2）：{@code begin-end×mult} 格式；无命中 slot →
+         * {@code none}；无价格表 → null。
+         */
+        public String getSlotTag() {
+            return slotTag;
         }
     }
 }

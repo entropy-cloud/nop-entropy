@@ -106,8 +106,10 @@ if pool.empty:
 selected = pool.minBy(costOf(c), tieBreak = userAccountPriority, 声明序)
 ```
 
-- 无价格表/无钱包配置 = `costOf` 恒 0、`budgetCovers` 恒 true → 策略退化为声明序，
-  零回归；
+- `nop.ai.gateway.cost.enabled=false`（总开关缺省）= `costOf` 恒 0、`budgetCovers`
+  恒 true → 策略退化为声明序，零回归；enabled 且有价格表但未装配钱包 = 价格排序
+  生效、预算维度透明（`walletRemainingCredit` null 直通，plan 2687 C6 守卫放宽
+  裁定——「闲时优先」只依赖 slot 倍率，不强制钱包装配）；
 - 熔断 OPEN / 并发饱和候选在成本比较之前已被剔除——**成本永不覆盖健康**；
 - 主动路径（无失败事件）不跨 provider 链扩展（沿用 ModelClassRouter §3.3 裁决）；
 - 已尝试候选不重复返回（既有 ISelectionStrategy 契约不变）。

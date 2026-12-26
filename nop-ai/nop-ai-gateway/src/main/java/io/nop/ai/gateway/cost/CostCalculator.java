@@ -92,7 +92,7 @@ public final class CostCalculator {
         return scale;
     }
 
-    private static ZoneId costTimeZone() {
+    public static ZoneId costTimeZone() {
         String tz = io.nop.api.core.config.AppConfig.getConfigProvider()
                 .getConfigValue(CostConfigs.CFG_AI_GATEWAY_COST_TIMEZONE.getName(),
                         CostConfigs.CFG_AI_GATEWAY_COST_TIMEZONE.getDefaultValue());
@@ -164,9 +164,24 @@ public final class CostCalculator {
         }
         double multiplier = PricingConfigHelper.resolveSlotMultiplier(
                 pricing.getSlots(), LocalDateTime.now(costTimeZone()));
+        return candidateRequestCredit(provider, model, estInTokens, estOutTokens, multiplier);
+    }
+
+    /**
+     * 显式倍率变体（plan 2687 C6 单一时源裁定）：调用方（CostAwareHealthView 装饰器）
+     * 取一次 now 解析 slot 后传入同一 multiplier——est 与 multiplier/tag 同源不漂移。
+     */
+    public static Long candidateRequestCredit(String provider, String model,
+                                              long estInTokens, long estOutTokens,
+                                              double slotMultiplier) {
+        PricingConfigHelper.ResolvedPricing pricing = PricingConfigHelper
+                .resolvePricing(provider, model);
+        if (pricing == null) {
+            return null;
+        }
         return Math.round((estInTokens * pricing.getInputPrice()
                 + estOutTokens * pricing.getOutputPrice())
-                / TOKENS_PER_UNIT * multiplier * costScale());
+                / TOKENS_PER_UNIT * slotMultiplier * costScale());
     }
 
     // ===== plan 2685 C4 Phase 1：D5.1 预估成本粗判（钱包闸输入，单点函数）=====

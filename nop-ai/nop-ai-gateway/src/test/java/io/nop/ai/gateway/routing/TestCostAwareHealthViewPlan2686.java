@@ -108,28 +108,53 @@ public class TestCostAwareHealthViewPlan2686 extends JunitBaseTestCase {
         CostHealthView view = decorated.costViewOf(candidate("cost-test", "cost-model-probe"));
         assertNotNull(view);
         assertEquals(24_480_000L, view.getCostCreditEstimate());
+        assertEquals(1.0, view.getSlotMultiplier(), "probe 无 slot → 倍率 1.0");
+        assertEquals("none", view.getSlotTag(), "probe 无 slot → tag none");
         assertEquals(500L, view.getWalletRemainingCredit(), "remaining 装配自 wallet 双周期取紧");
     }
 
     @Test
-    void decorator_disabledOrNoWallet_viewNull() {
-        // 钉 1：enabled=false（缺省）→ 视图恒 null
+    void decorator_disabled_viewNull_enabledOnNoWallet_priceOrderingPerR2() {
+        // 钉 1：enabled=false（缺省）→ 视图恒 null（总开关语义不变，2687 R2）
         IModelClassHealth disabled = new CostAwareHealthView(
                 new CandidateHealthProvider(breaker, registry), "u1", stubWallet(500L), 400L);
         assertNull(disabled.costViewOf(candidate("cost-test", "cost-model-probe")),
                 "enabled=false：视图恒 null（退化声明序，r2 Major）");
 
-        // 钉 2：wallet 未装配 → 视图恒 null
+        // 钉 2（plan 2687 R2 守卫放宽改写 2686 语义）：enabled on + wallet 未装配 →
+        // est/slotMultiplier/slotTag 有值、walletRemainingCredit=null（价格排序生效、
+        // 预算维度透明直通）
+        AppConfig.getConfigProvider().assignConfigValue(
+                CostConfigs.CFG_AI_GATEWAY_COST_ENABLED.getName(), true);
         IModelClassHealth noWallet = new CostAwareHealthView(
                 new CandidateHealthProvider(breaker, registry), "u1", null, 400L);
-        assertNull(noWallet.costViewOf(candidate("cost-test", "cost-model-probe")));
+        CostHealthView view = noWallet.costViewOf(candidate("cost-test", "cost-model-probe"));
+        assertNotNull(view);
+        assertEquals(24_480_000L, view.getCostCreditEstimate());
+        assertEquals(1.0, view.getSlotMultiplier(), "probe 无 slot → 倍率 1.0（D3）");
+        assertEquals("none", view.getSlotTag(), "probe 无 slot → tag none");
+        assertNull(view.getWalletRemainingCredit(), "wallet 未装配 → remaining null");
+        AppConfig.getConfigProvider().assignConfigValue(
+                CostConfigs.CFG_AI_GATEWAY_COST_ENABLED.getName(), false);
 
-        // 双钉下策略退化声明序：与 DefaultSelectionStrategy 逐位一致
+        // 策略联动：无钱包 + enabled → 价格排序生效（R2 新语义方向）
         List<ModelClassCandidate> candidates = List.of(
+                candidate("b", "c"), candidate("a", "b")); // 声明序首位非最低价
+        io.nop.ai.gateway.routing.TestCostAwareSelectionStrategy.StubHealth priced =
+                new io.nop.ai.gateway.routing.TestCostAwareSelectionStrategy.StubHealth();
+        priced.views.put("b:c", new CostHealthView(500L, null));
+        priced.views.put("a:b", new CostHealthView(100L, null));
+        ModelClassCandidate selected = new CostAwareSelectionStrategy()
+                .select(null, candidates, priced, Set.of());
+        assertEquals("a:b", io.nop.ai.gateway.routing.TestCostAwareSelectionStrategy
+                .StubHealth.name(selected), "无钱包 enabled：价格排序生效（D6 期望方向）");
+
+        // enabled=false 退化钉保留：视图 null → 策略退化声明序逐位一致（R6）
+        List<ModelClassCandidate> candidates2 = List.of(
                 candidate("b", "c"), candidate("a", "b"));
-        assertEquals(new DefaultSelectionStrategy().select(null, candidates, disabled, Set.of()),
-                new CostAwareSelectionStrategy().select(null, candidates, disabled, Set.of()),
-                "视图恒 null → 退化声明序逐位一致（R6）");
+        assertEquals(new DefaultSelectionStrategy().select(null, candidates2, disabled, Set.of()),
+                new CostAwareSelectionStrategy().select(null, candidates2, disabled, Set.of()),
+                "enabled=false → 退化声明序逐位一致（R6）");
     }
 
     @Test

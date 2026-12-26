@@ -55,27 +55,27 @@
 
 ### Phase 1 — CostHealthView 扩展与守卫放宽（R2）
 
-Status: planned
+Status: completed（2026-12-26：TestCostAwareHealthViewPlan2686 4/4 按新语义改写全绿（wallet null → est/mult/tag 有值 + remaining null；enabled off 恒 null 钉保留；无钱包 enabled 价格排序生效断言）；TestCostAwareSelectionStrategy 7/7 零回归。design 04 D6 退化句已同步 R2 新语义（reconcile-on-touch 落地）；plan 2686 Deferred 区补指向记录（单点不双写）。单一时源裁定落地：装饰器一次 now → matchedSlot → multiplier/tag/est 同源（CostCalculator 新增显式倍率重载）。）
 Targets: `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/routing/IModelClassHealth.java`、`routing/CostAwareHealthView.java`、既有测试构造点
 
 - Item Types: `Feature`（2686 R3 语义修订随行，`Fix` 性质的测试同步归入本项）
 
-- [ ] `CostHealthView` 增 `slotMultiplier`/`slotTag` 字段与 getter（javadoc 写明 R4 语义：无命中 slot → multiplier 1.0/tag none；无价格表 → 双 null）
-- [ ] `CostAwareHealthView.costViewOf`：填充新字段（复用 `CostCalculator.slotMultiplierOf`/`slotTagOf`）；守卫改 `costEnabled()` 单条件；wallet null → 仅 `walletRemainingCredit=null`；javadoc 同步 R2 裁定与 2686 偏离声明
-- [ ] 同步更新既有测试中 CostHealthView/CostAwareHealthView 构造与断言（2686「wallet null → 视图恒 null」钉子按 R2 新语义改写，保留 enabled-off 恒 null 钉子）
+- [x] `CostHealthView` 增 `slotMultiplier`/`slotTag` 字段与 getter（javadoc 写明 R4 语义：无命中 slot → multiplier 1.0/tag none；无价格表 → 双 null）
+- [x] `CostAwareHealthView.costViewOf`：填充新字段（复用 `CostCalculator.slotMultiplierOf`/`slotTagOf`）；守卫改 `costEnabled()` 单条件；wallet null → 仅 `walletRemainingCredit=null`；javadoc 同步 R2 裁定与 2686 偏离声明
+- [x] 同步更新既有测试中 CostHealthView/CostAwareHealthView 构造与断言（2686「wallet null → 视图恒 null」钉子按 R2 新语义改写，保留 enabled-off 恒 null 钉子）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] 新字段在 enabled+有价表+有命中 slot 时值正确（手算钉子，照 2686 TestCostAwareHealthViewPlan2686 形态）
-- [ ] 守卫矩阵测试：enabled off → 全 null；enabled on 无钱包 → est/slot 有值 + walletRemaining null；enabled on 无价格表 → est/slotMultiplier/slotTag null + walletRemaining 按钱包实况
-- [ ] **接线验证**（rule #23）：新字段数据源（PricingConfigHelper/CostCalculator）经装饰器在运行时真实填充（测试断言区分度值，非仅字段存在）
-- [ ] **无静默跳过**：null 均为声明退化语义并有测试钉死；无空方法体/吞异常
-- [ ] `TestCostAwareSelectionStrategy`（C5 排序）在守卫放宽后全绿（含改写后的无钱包语义用例）
-- [ ] 2686 语义偏离已在 plan 2686 `Deferred But Adjudicated` 区补一条指向本 plan 的记录（或本 plan Closure 注明，二选一，不双写状态）
-- [ ] **owner-doc reconcile（review M1，SSOT reconcile-on-touch，不得推 C8）**：design `04-cost-aware-pricing-and-selection-design.md` D6 排序语义段「无价格表/**无钱包配置** = costOf 恒 0、budgetCovers 恒 true → 退化为声明序」在本 plan 执行内同步更新为 R2 新语义：`enabled=false` → 退化声明序；`enabled+有价表+无钱包` → 价格排序生效、预算维度透明（walletRemaining=null 直通）。属语义裁定，design/ 规范性 owner doc 原地更新（无时间演化标记）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 新字段在 enabled+有价表+有命中 slot 时值正确（手算钉子，照 2686 TestCostAwareHealthViewPlan2686 形态）
+- [x] 守卫矩阵测试：enabled off → 全 null；enabled on 无钱包 → est/slot 有值 + walletRemaining null；enabled on 无价格表 → est/slotMultiplier/slotTag null + walletRemaining 按钱包实况
+- [x] **接线验证**（rule #23）：新字段数据源（PricingConfigHelper/CostCalculator）经装饰器在运行时真实填充（测试断言区分度值，非仅字段存在）
+- [x] **无静默跳过**：null 均为声明退化语义并有测试钉死；无空方法体/吞异常
+- [x] `TestCostAwareSelectionStrategy`（C5 排序）在守卫放宽后全绿（含改写后的无钱包语义用例）
+- [x] 2686 语义偏离已在 plan 2686 `Deferred But Adjudicated` 区补一条指向本 plan 的记录（或本 plan Closure 注明，二选一，不双写状态）
+- [x] **owner-doc reconcile（review M1，SSOT reconcile-on-touch，不得推 C8）**：design `04-cost-aware-pricing-and-selection-design.md` D6 排序语义段「无价格表/**无钱包配置** = costOf 恒 0、budgetCovers 恒 true → 退化为声明序」在本 plan 执行内同步更新为 R2 新语义：`enabled=false` → 退化声明序；`enabled+有价表+无钱包` → 价格排序生效、预算维度透明（walletRemaining=null 直通）。属语义裁定，design/ 规范性 owner doc 原地更新（无时间演化标记）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 — 规则输入视图投影 + 示例规则 + 测试（R3/R4/R5）
 

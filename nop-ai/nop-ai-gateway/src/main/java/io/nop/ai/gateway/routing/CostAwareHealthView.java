@@ -5,6 +5,7 @@ import io.nop.ai.gateway.cost.CostCalculator;
 import io.nop.ai.gateway.cost.CostMetricsImpl;
 import io.nop.ai.gateway.cost.CostConfigs;
 import io.nop.api.core.config.AppConfig;
+import io.nop.ai.core.service.PricingConfigHelper;
 import io.nop.ai.gateway.wallet.QuotaWalletManager;
 
 /**
@@ -57,14 +58,43 @@ public class CostAwareHealthView implements IModelClassHealth {
         return delegate.allowCall(candidate);
     }
 
+    /**
+     * cost 视图填充（plan 2687 C6 R2 守卫放宽——对 2686 R3 的已记录偏离）：
+     * 守卫收敛为 {@code costEnabled()} 单条件——wallet 未装配不再整体返回 null，
+     * est/slotMultiplier/slotTag 照常填充（「闲时优先」只依赖 slot 倍率，强制钱包
+     * 装配是人为耦合；与 D1 缺价不 fail、及 2686 已接受的 adapter userId=null 语义
+     * 一致），仅 {@code walletRemainingCredit=null}（预算维度透明直通）。
+     * enabled=false 仍恒 null（总开关语义不变）。
+     *
+     * <p><b>单一时源</b>：本方法取一次 now，slotMultiplier/slotTag/est 三者同源同一
+     * multiplier 计算——避免 est 与 multiplier 跨 slot 边界漂移（plan 2687 review M2）。</p>
+     */
     @Override
     public CostHealthView costViewOf(ModelClassCandidate candidate) {
-        if (wallet == null || !CostMetricsImpl.costEnabled()) {
-            return null; // 未装配钱包 / 开关关闭 → 视图恒 null（退化声明序）
+        if (!CostMetricsImpl.costEnabled()) {
+            return null; // 总开关关闭 → 视图恒 null（退化声明序，语义不变）
         }
+        java.time.LocalDateTime now = java.time.LocalDateTime.now(CostCalculator.costTimeZone());
+        PricingConfigHelper.ResolvedPricing pricing = PricingConfigHelper.resolvePricing(
+                candidate.getProvider(), candidate.getModel());
+        if (pricing == null) {
+            // 无价格表 → est/slot 双 null + walletRemaining 按钱包实况
+            Long remaining = wallet == null || userId == null
+                    ? null : wallet.remainingCreditOf(userId);
+            return new CostHealthView(null, remaining, null, null);
+        }
+        // 单一时源：一次 now 取命中 slot，multiplier/tag/est 同源
+        ModelClassCandidate slotOwner = candidate;
+        io.nop.ai.core.model.AiPricingSlotModel slot =
+                PricingConfigHelper.matchedSlot(pricing.getSlots(), now);
+        double multiplier = slot == null ? 1.0
+                : (slot.getMultiplier() == null ? 1.0 : slot.getMultiplier());
+        String tag = slot == null ? "none"
+                : slot.getBegin() + "-" + slot.getEnd() + "×" + multiplier;
         Long est = CostCalculator.candidateRequestCredit(
-                candidate.getProvider(), candidate.getModel(), estInTokens, estOutTokens);
-        Long remaining = userId == null ? null : wallet.remainingCreditOf(userId);
-        return new CostHealthView(est, remaining);
+                candidate.getProvider(), candidate.getModel(), estInTokens, estOutTokens, multiplier);
+        Long remaining = wallet == null || userId == null
+                ? null : wallet.remainingCreditOf(userId);
+        return new CostHealthView(est, remaining, multiplier, tag);
     }
 }
