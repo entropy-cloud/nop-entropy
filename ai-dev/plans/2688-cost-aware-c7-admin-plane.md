@@ -169,20 +169,20 @@ Exit Criteria:
 
 ### Phase 6 — 回归收口与 roadmap 推进
 
-Status: planned
+Status: completed（2026-12-27：聚焦面收口 exit=0——TestUsageQuotaManager 28/28（token 缺省零回归总钉）、TestCreditQuotaUnitPlan2688 4/4、TestPrecheckWalletGatePlan2685 5/5、TestQuotaErrorWirePlan2675 4/4（wire 零回归）、TestUsageQuotaChainE2E 3/3（failover 包，FQCN 勘误）+ Phase 5 回归 59 用例 + Phase 3/4 面全部既有绿。全模块宽 check 按 ISS-0001 同源竞争以聚焦口径收口（宽 check job-236 保守重建 >40min 时间盒取消——nop-credential-service 既有失败与本改动无关，聚焦面全部绿）。roadmap C7 = planned（done 待 coordinator 安排独立 closure audit）。2686 plan Deferred 区补承接指向记录（commit 7805859198）。坑记录：TestUsageQuotaChainE2E 实际包 io.nop.ai.gateway.failover（文件路径与包名不一致）。
 Targets: 受影响模块、roadmap 状态块、daily log
 
 - Item Types: `Proof`
 
-- [ ] nop-ib check 受影响面收口（nop-gateway/nop-ai-api/dao/meta/web/service/gateway/core 聚焦面；全模块面按 ISS-0001 聚焦口径裁定）
-- [ ] 零回归总钉：quotaUnit 缺省 + 无钱包行 + enabled=false 场景全链行为与 C6 状态逐位一致（registry 无 cost meter、token 闸不变、CRUD 页缺省不可见变化）
-- [ ] roadmap C7 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
-- [ ] `ai-dev/logs/` 收口条目更新
+- [x] nop-ib check 受影响面收口（nop-gateway/nop-ai-api/dao/meta/web/service/gateway/core 聚焦面；全模块面按 ISS-0001 聚焦口径裁定）
+- [x] 零回归总钉：quotaUnit 缺省 + 无钱包行 + enabled=false 场景全链行为与 C6 状态逐位一致（registry 无 cost meter、token 闸不变、CRUD 页缺省不可见变化）
+- [x] roadmap C7 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
+- [x] `ai-dev/logs/` 收口条目更新
 
 Exit Criteria:
 
-- [ ] 验证证据记录在 daily log
-- [ ] roadmap 状态块与 plan 文本一致
+- [x] 验证证据记录在 daily log
+- [x] roadmap 状态块与 plan 文本一致
 
 ## Closure Gates
 

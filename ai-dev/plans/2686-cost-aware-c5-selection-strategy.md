@@ -139,7 +139,7 @@ Exit Criteria:
 ## Deferred But Adjudicated
 
 - 虚拟 key per-key `quotaUnit` 字段与 credit 计量窗口执行：moved to C7（管理面写入语义承接；C5 键面已含 R2 裁定注释与测试钉子，无 in-scope 缺口遗留）。
-- **audit Major-1：allowCall 调用时序 probe 槽占用偏差**——CostAwareSelectionStrategy 在逐候选扫描期调用权威 `health.allowCall`（CandidateHealthProvider 契约为「选中后、返回前唯一调用点」），OPEN-冷却期满候选即使竞选失败也会迁移 HALF_OPEN 并占 probe 槽（plan 2509 消除的幻影 probe 槽在 cost-aware 路径部分回潮；选择正确性不受影响、无双调漏调——audit 复核）。Why Not Blocking Closure：仅 probe 槽占用语义偏差、结果正确；Successor Required: yes（C7 或独立 plan：预算过滤后再竞选 minBy、仅对 winner 调 allowCall）。注释 L82 已同步修正（本收口）。
+- **audit Major-1：allowCall 调用时序 probe 槽占用偏差**——CostAwareSelectionStrategy 在逐候选扫描期调用权威 `health.allowCall`（CandidateHealthProvider 契约为「选中后、返回前唯一调用点」），OPEN-冷却期满候选即使竞选失败也会迁移 HALF_OPEN 并占 probe 槽（plan 2509 消除的幻影 probe 槽在 cost-aware 路径部分回潮；选择正确性不受影响、无双调漏调——audit 复核）。Why Not Blocking Closure：仅 probe 槽占用语义偏差、结果正确；Successor Required: yes（C7 或独立 plan：预算过滤后再竞选 minBy、仅对 winner 调 allowCall）。注释 L82 已同步修正（本收口）。**承接记录（2026-12-27）：已由 plan 2688 Phase 5 Fix 落地**（commit 7805859198）——select 重排为扫描期零权威调用 → pool costOf 稳定排序 → 成本序逐个权威 allowCall（首个通过 = winner、false 取次优、全拒 null）；竞选失败者零 allowCall 调用（零迁移零槽占用），CountingHealth 调用序断言钉死。
 - 规则 DSL 成本视图（slot 倍率/钱包余量对 rule.xdef 可见）：moved to C6（roadmap 原文范围归属）。
 
 ## Non-Blocking Follow-ups
