@@ -145,6 +145,11 @@ public class TestPrecheckWalletGatePlan2685 {
         interceptor = new AiGatewayFailoverInterceptor();
         interceptor.setQuotaWalletManager(walletManager);
         interceptor.setCostMetrics(new CostMetricsImpl(meterRegistry));
+        // entitlement stub 注入 cost-test 定价候选（路由 fixture 无 cost-test——
+        // precheck 闸消费 entitlement.filter 之后形态，review F3；漏配时
+        // gateCandidates 为空 → est null → 闸直通，即首跑缺陷根因）
+        interceptor.setEntitlement((u, candidates) -> List.of(
+                new ModelClassCandidate("cost-test", "cost-model-probe", null, null, null)));
         AppConfig.getConfigProvider().assignConfigValue(
                 CostConfigs.CFG_AI_GATEWAY_COST_ENABLED.getName(), true);
     }
