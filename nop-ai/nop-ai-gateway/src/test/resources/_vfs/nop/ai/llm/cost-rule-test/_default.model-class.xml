@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- plan 2687 C6 专用 fixture（review M2/M3：独立全天 ×0.5 定价 + ×1.0 对照，
+     不动共享 _default.pricing.xml；不用时区技巧）。
+     声明序：index0 = test-accounts/m1（×1.0 对照），index1 = test-accounts/m2（全天 ×0.5 闲时）。
+     provider 复用 test-accounts（provider 必须在 llm 配置可解析——router 构造期校验）；
+     价差区分改走 model 级定价覆盖（R1 层级语义：model 覆盖 provider 缺省）。
+     accountRef=backup-1 钉死单账号展开（review：accountRef null 会展开主账号+账号链，
+     池内 index1 不再是 m2——规则下标访问失效）。 -->
+<modelClass x:schema="/nop/schema/ai/model-class.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+    <modelClasses>
+        <modelClass id="tier-cost-rule" members="m1,m2">
+            <candidates>
+                <candidate provider="test-accounts" model="m1" accountRef="backup-1"/>
+                <candidate provider="test-accounts" model="m2" accountRef="backup-1"/>
+            </candidates>
+        </modelClass>
+    </modelClasses>
+</modelClass>

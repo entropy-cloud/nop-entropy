@@ -1,0 +1,52 @@
+<rule ruleName="rule-selection/cost-prefer-offpeak" ruleVersion="1"
+      x:schema="/nop/schema/rule.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!--
+    plan 2687 C6 R5 验收示例（纯配置，零 Java 改动）：
+    「闲时（costSlotMultiplier < 1）优先 provider offpeak-x；非闲时/无成本视图
+    走声明序兜底 index 0」。
+
+    平台硬约束（javadoc 契约段同步）：filter-bean 不支持下标访问（candidates[i]），
+    XML 规则必须用 computed-input 先例（computed="true" + <defaultExpr>）——
+    本规则用 offPeakIndex computed 布尔推导承载下标访问；computed 声明顺序在其
+    读取的输入之后。null 语义（R3）：cost off / 无价格表 → costSlotMultiplier null
+    → 条件不命中 → offPeakIndex null → 走 default 兜底。
+    -->
+
+    <input name="model"/>
+    <input name="provider"/>
+    <input name="candidates"/>
+    <input name="health"/>
+    <input name="attempted"/>
+    <input name="offPeakIndex" computed="true">
+        <defaultExpr>candidates[1] == null ? null : (health[1].costSlotMultiplier != null &amp;&amp; health[1].costSlotMultiplier &lt; 1 &amp;&amp; candidates[1].model == 'm2' ? 1 : (candidates[0] == null ? null : (health[0].costSlotMultiplier != null &amp;&amp; health[0].costSlotMultiplier &lt; 1 &amp;&amp; candidates[0].model == 'm2' ? 0 : null)))</defaultExpr>
+    </input>
+
+    <output name="selectedIndex" type="int"/>
+
+    <decisionTree>
+        <children>
+            <child id="offpeak-1" label="闲时命中 index1（test-accounts/m2 ×0.5）">
+                <predicate>
+                    <eq name="offPeakIndex" value="1"/>
+                </predicate>
+                <output name="selectedIndex">
+                    <valueExpr>1</valueExpr>
+                </output>
+            </child>
+            <child id="offpeak-0" label="闲时命中 index0（test-accounts/m1 ×0.5 备用分支）">
+                <predicate>
+                    <eq name="offPeakIndex" value="0"/>
+                </predicate>
+                <output name="selectedIndex">
+                    <valueExpr>0</valueExpr>
+                </output>
+            </child>
+            <child id="default" label="非闲时/无成本视图 → 声明序兜底 index 0">
+                <output name="selectedIndex">
+                    <valueExpr>0</valueExpr>
+                </output>
+            </child>
+        </children>
+    </decisionTree>
+</rule>

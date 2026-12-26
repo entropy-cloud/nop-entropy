@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- plan 2687 C6 专用定价 fixture：provider test-accounts 缺省 ×1.0；
+     model 级覆盖 m2 = 全天 ×0.5（确定性，无时钟/时区依赖）——
+     价差区分走 model 覆盖（provider 须在 llm 配置可解析，router 构造期校验）。 -->
+<aiPricing x:schema="/nop/schema/ai/ai-pricing.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+    <providers>
+        <provider name="test-accounts" inputPrice="2.0" outputPrice="2.0"/>
+    </providers>
+    <models>
+        <model provider="test-accounts" model="m2" inputPrice="2.0" outputPrice="2.0">
+            <slots>
+                <slot begin="00:00" end="23:59" multiplier="0.5"/>
+            </slots>
+        </model>
+    </models>
+</aiPricing>

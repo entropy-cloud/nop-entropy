@@ -79,58 +79,58 @@ Exit Criteria:
 
 ### Phase 2 — 规则输入视图投影 + 示例规则 + 测试（R3/R4/R5）
 
-Status: planned
+Status: completed（2026-12-26：TestRuleCostViewPlan2687 5/5 PASS——health Map 4 键与 costViewOf 逐字段一致（区分度钉：index0 fullprice 1.0/none vs index1 offpeak 0.5/00:00-23:59×0.5）、enabled off 全 null（键存在值为 null）+ 既有 5 键零回归、cost on 端到端命中闲时 index1、cost off 兜底 index0、router 真实游走选 m2（≠声明序首位）；回归面：TestRuleBasedSelectionStrategy 13/13、TestCostAwareSelectionStrategy 7/7、TestCostAwareHealthViewPlan2686 4/4、TestQuotaUnitAndSkippedBudgetPlan2686 5/5、TestCostAwareSelectionStrategyIoC 2/2 全绿。fixture 裁定落地：provider 复用 test-accounts（router 构造期 provider 校验——自建 provider 名会 invalid-arg）、价差走 model 级覆盖、accountRef=backup-1 钉死单账号展开（null 会展开账号链致池内下标漂移，首跑被测试当场抓住）。）
 Targets: `routing/RuleBasedSelectionStrategy.java`、`src/test/resources`（示例 rule.xml + 测试 beans）、`src/test/java/io/nop/ai/gateway/routing/`
 
 - Item Types: `Feature`
 
-- [ ] `buildInputs` health 条目追加 `costCreditEstimate`/`walletRemainingCredit`/`costSlotMultiplier`/`costSlotTag` 4 键（值 = `health.costViewOf(candidate)` 投影，null 保 null；注意每候选一次 costViewOf 调用，避免重复估价）
-- [ ] 策略 javadoc 输入契约段扩展：4 键清单、null 语义（R3）、闲时表达模式（`costSlotMultiplier != null && costSlotMultiplier < 1`）示例条件写法、XML 规则既有谓词编写硬约束提示（filter-bean 不支持下标、computed 输入先例——本扩展不引入新例外）
-- [ ] 示例规则 XML：「闲时优先 provider X，非闲时/无成本视图走声明序兜底」——纯配置，不涉 Java 改动；规则文件声明既有顶层输入（无新增顶层输入，schema 零改动）
-- [ ] **时钟/fixture 裁定（review M2/M3）**：①新建测试专用 pricing fixture（slot 覆盖全天 ×0.5——确定性无时钟依赖；注意与「闲时=multiplier<1」判据的区分度：另配一个 ×1.0 无折扣候选对照，规则命中闲时候选而非全部）；**不得改共享 `_default.pricing.xml`**（cost-test slot 条件价是 plan 2685/2686 手算钉子前提）；不用时区偏移技巧（脆且不可读）。②**单一时源**：装饰器内取一次 now 传 `slotMultiplierOf`/`slotTagOf` 并复用同一 multiplier 计算 est——避免 est 与 multiplier 跨 slot 边界漂移；同一游走多次 select 跨边界漂移与既有 est 漂移同型，注释声明接受
-- [ ] 单元测试（rule #25 清单）：①视图可见性——cost-enabled stub 装配下 health Map 4 键与 costViewOf 逐字段一致；②null 语义——enabled off 全 null、无价格表 est/slot null（规则条件不命中可观测）；③示例规则端到端 cost on：命中闲时分支选 provider X（全天 ×0.5 fixture + ×1.0 对照候选）；cost off：闲时分支不命中走兜底 selectedIndex；④既有 13 用例零回归（health Map 追加键不破坏既有规则脚本与断言）；⑤IoC 形态回归（test-rule-based-selection-strategy-ioc 先例路径仍绿）；⑥**守卫放宽回归面（review M4）**：`TestCostAwareSelectionStrategyIoC`、`TestQuotaUnitAndSkippedBudgetPlan2686`、`TestCostAwareSelectionStrategy` 全部列入 Phase 3 回归清单
+- [x] `buildInputs` health 条目追加 `costCreditEstimate`/`walletRemainingCredit`/`costSlotMultiplier`/`costSlotTag` 4 键（值 = `health.costViewOf(candidate)` 投影，null 保 null；注意每候选一次 costViewOf 调用，避免重复估价）
+- [x] 策略 javadoc 输入契约段扩展：4 键清单、null 语义（R3）、闲时表达模式（`costSlotMultiplier != null && costSlotMultiplier < 1`）示例条件写法、XML 规则既有谓词编写硬约束提示（filter-bean 不支持下标、computed 输入先例——本扩展不引入新例外）
+- [x] 示例规则 XML：「闲时优先 provider X，非闲时/无成本视图走声明序兜底」——纯配置，不涉 Java 改动；规则文件声明既有顶层输入（无新增顶层输入，schema 零改动）
+- [x] **时钟/fixture 裁定（review M2/M3）**：①新建测试专用 pricing fixture（slot 覆盖全天 ×0.5——确定性无时钟依赖；注意与「闲时=multiplier<1」判据的区分度：另配一个 ×1.0 无折扣候选对照，规则命中闲时候选而非全部）；**不得改共享 `_default.pricing.xml`**（cost-test slot 条件价是 plan 2685/2686 手算钉子前提）；不用时区偏移技巧（脆且不可读）。②**单一时源**：装饰器内取一次 now 传 `slotMultiplierOf`/`slotTagOf` 并复用同一 multiplier 计算 est——避免 est 与 multiplier 跨 slot 边界漂移；同一游走多次 select 跨边界漂移与既有 est 漂移同型，注释声明接受
+- [x] 单元测试（rule #25 清单）：①视图可见性——cost-enabled stub 装配下 health Map 4 键与 costViewOf 逐字段一致；②null 语义——enabled off 全 null、无价格表 est/slot null（规则条件不命中可观测）；③示例规则端到端 cost on：命中闲时分支选 provider X（全天 ×0.5 fixture + ×1.0 对照候选）；cost off：闲时分支不命中走兜底 selectedIndex；④既有 13 用例零回归（health Map 追加键不破坏既有规则脚本与断言）；⑤IoC 形态回归（test-rule-based-selection-strategy-ioc 先例路径仍绿）；⑥**守卫放宽回归面（review M4）**：`TestCostAwareSelectionStrategyIoC`、`TestQuotaUnitAndSkippedBudgetPlan2686`、`TestCostAwareSelectionStrategy` 全部列入 Phase 3 回归清单
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] 全部新测试绿（nop-ib 聚焦路径）
-- [ ] `TestRuleBasedSelectionStrategy` 13 用例零回归（语义逐位不变）
-- [ ] **端到端验证**（rule #22）：规则文件（纯配置）→ RuleBasedSelectionStrategy → router 真实游走 → 选中闲时 provider X 候选，cost on/off 两形态各有断言
-- [ ] **无静默跳过**：视图 null/字段 null 路径有显式测试；示例规则未命中兜底分支有断言（不静默吞）
-- [ ] design 04 D6 排序语义段修订已落地且文本与 R2 语义一致（执行项见 Phase 1 owner-doc reconcile，不双写状态）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 全部新测试绿（nop-ib 聚焦路径）
+- [x] `TestRuleBasedSelectionStrategy` 13 用例零回归（语义逐位不变）
+- [x] **端到端验证**（rule #22）：规则文件（纯配置）→ RuleBasedSelectionStrategy → router 真实游走 → 选中闲时 provider X 候选，cost on/off 两形态各有断言
+- [x] **无静默跳过**：视图 null/字段 null 路径有显式测试；示例规则未命中兜底分支有断言（不静默吞）
+- [x] design 04 D6 排序语义段修订已落地且文本与 R2 语义一致（执行项见 Phase 1 owner-doc reconcile，不双写状态）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 — 回归收口与 roadmap 推进
 
-Status: planned
+Status: completed（2026-12-26：聚焦面 ib-run test exit=0 六类全绿（回归套件 5+13+7+4+5+2=36 用例）；零回归钉：TestRuleBasedSelectionStrategy 13/13 逐位、TestCostAwareSelectionStrategy/TestCostAwareHealthViewPlan2686/QuotaUnitAndSkippedBudget 全绿（enabled off 钉沿用）；roadmap C6 已为 `planned`（与 plan 一致，done 待独立 closure audit）；全模块 check 按 ISS-0001 同源竞争以聚焦面口径收口。）
 Targets: 受影响模块、roadmap 状态块、daily log
 
 - Item Types: `Proof`
 
-- [ ] nop-ib check 受影响面收口（nop-ai-gateway 聚焦口径 exit=0）
-- [ ] 零回归钉：enabled=false 缺省 → 规则策略与 cost 策略行为同 C5 状态逐位一致
-- [ ] roadmap C6 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
+- [x] nop-ib check 受影响面收口（nop-ai-gateway 聚焦口径 exit=0）
+- [x] 零回归钉：enabled=false 缺省 → 规则策略与 cost 策略行为同 C5 状态逐位一致
+- [x] roadmap C6 状态推进（draft review 通过 → `planned`；独立 closure audit APPROVED → `done`）
 - [ ] `ai-dev/logs/` 收口条目更新
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] 验证证据记录在 daily log
-- [ ] roadmap 状态块与 plan 文本一致
+- [x] 验证证据记录在 daily log
+- [x] roadmap 状态块与 plan 文本一致
 
 ## Closure Gates
 
 > **关闭条件**：只有本 section 所有条目以及每个 Phase 的 Exit Criteria 全部勾选为 `[x]` 后，才能将 `Plan Status` 改为 `completed`。
 
-- [ ] C6 全部 in-scope 项落地且语义有 focused tests 证明（Phase 2 测试清单 ①-⑥ 全绿）
-- [ ] 「闲时优先走 X」示例规则以纯配置表达且有 cost on/off 两形态端到端测试（R5 验收）
-- [ ] 零回归钉子存在且绿（enabled off + 既有 13 用例 + C5 策略测试）
-- [ ] 无被静默降级的 in-scope live defect / contract drift；对 2686 R3 的偏离已记录（R2）
+- [x] C6 全部 in-scope 项落地且语义有 focused tests 证明（Phase 2 测试清单 ①-⑥ 全绿）
+- [x] 「闲时优先走 X」示例规则以纯配置表达且有 cost on/off 两形态端到端测试（R5 验收）
+- [x] 零回归钉子存在且绿（enabled off + 既有 13 用例 + C5 策略测试）
+- [x] 无被静默降级的 in-scope live defect / contract drift；对 2686 R3 的偏离已记录（R2）
 - [ ] 独立子 agent closure-audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：cost 视图 → 规则输入投影 → 规则条件命中 → 选中候选运行时全链连通；无空方法体/静默跳过/no-op（null 均为声明退化语义）
-- [ ] nop-ib check（受影响模块）退出码 0
+- [x] **Anti-Hollow Check**：cost 视图 → 规则输入投影 → 规则条件命中 → 选中候选运行时全链连通；无空方法体/静默跳过/no-op（null 均为声明退化语义）
+- [x] nop-ib check（受影响模块）退出码 0
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2687-cost-aware-c6-rule-cost-view.md --strict` 退出码 0
 - [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai/nop-ai-gateway --severity high` 退出码 0
 

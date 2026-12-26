@@ -33,8 +33,16 @@ import java.util.Set;
  *   <li>{@code health}（Map&lt;Integer, Map&gt;）——候选健康快照，键 = 候选 index（Integer，
  *       与 {@code candidates} 的 index 一致）；值
  *       {@code {circuitState:String(CircuitState 枚举名), currentConcurrency:int,
- *       concurrencyLimit:int|null, available:boolean, allowCall:boolean}}（allowCall = 冷却感知
- *       纯读投影，plan 2509 裁定⑦(b)）；</li>
+ *       concurrencyLimit:int|null, available:boolean, allowCall:boolean,
+ *       costCreditEstimate:Long|null, walletRemainingCredit:Long|null,
+ *       costSlotMultiplier:Double|null, costSlotTag:String|null}}（allowCall = 冷却感知
+ *       纯读投影，plan 2509 裁定⑦(b)；4 个 cost 键 = plan 2687 C6 R3 投影，
+ *       null 语义 = 视图 null（enabled=false）或该候选无价格表 → 键存在值为 null，
+ *       规则条件必须显式判空，如 {@code health[i].costSlotMultiplier != null &&
+ *       health[i].costSlotMultiplier < 1}（「闲时」判据，plan 2687 R4：数值比较为主、
+ *       costSlotTag 精确窗口匹配为辅；漏判空由 XLang null 比较语义自然「不命中」，
+ *       策略不做隐式 null 转换）；XML 规则既有硬约束不变：filter-bean 不支持下标、
+ *       computed 输入先例 {@code computed="true"} 自派生）；</li>
  *   <li>{@code attempted}（List&lt;Integer&gt;）——本轮已尝试候选的 index 集（可为空）。</li>
  * </ul>
  *
@@ -207,7 +215,8 @@ public final class RuleBasedSelectionStrategy implements ISelectionStrategy {
 
         Map<Integer, Map<String, Object>> healthView = new HashMap<>();
         for (int i = 0; i < candidates.size(); i++) {
-            CandidateHealth ch = health.healthOf(candidates.get(i));
+            ModelClassCandidate candidate = candidates.get(i);
+            CandidateHealth ch = health.healthOf(candidate);
             Map<String, Object> item = new HashMap<>();
             item.put("circuitState", ch.getCircuitState().name());
             item.put("currentConcurrency", ch.getCurrentConcurrency());
@@ -217,6 +226,17 @@ public final class RuleBasedSelectionStrategy implements ISelectionStrategy {
             // 冷却已过）——纯代码侧追加，rule.xdef 只声明顶层输入名、Map 内键非 schema 面，
             // 对既有规则脚本零破坏。
             item.put("allowCall", ch.isAllowCall());
+            // plan 2687 C6（R3）：cost 视图 4 键投影（每候选一次 costViewOf；纯代码侧追加，
+            // schema 零改动——allowCall 同款先例）。null 语义钉死（R3）：视图 null
+            // （enabled=false）或字段无价格表 → 键存在、值为 null（不缺键不抛错）；规则条件
+            // 必须显式判空（如 costSlotMultiplier != null && costSlotMultiplier < 1）——
+            // 策略不做隐式 null 转换，规则作者漏判空由 XLang null 比较语义自然「不命中」
+            // （javadoc 契约段文档化，非静默跳过）。
+            IModelClassHealth.CostHealthView costView = health.costViewOf(candidate);
+            item.put("costCreditEstimate", costView == null ? null : costView.getCostCreditEstimate());
+            item.put("walletRemainingCredit", costView == null ? null : costView.getWalletRemainingCredit());
+            item.put("costSlotMultiplier", costView == null ? null : costView.getSlotMultiplier());
+            item.put("costSlotTag", costView == null ? null : costView.getSlotTag());
             healthView.put(i, item);
         }
         inputs.put(INPUT_HEALTH, healthView);
