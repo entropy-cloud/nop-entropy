@@ -1,32 +1,51 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <gateway x:schema="/nop/schema/gateway.xdef" xmlns:x="/nop/schema/xdsl.xdef">
 
+    <!--
+    plan 2671 WI3 Phase 3（G-2 实测）deployment 路由载体（D1：独立网关形态，
+    复用 nop-spring-gateway 先例）。挂载链 = 03-multi-user-access-design.md §3.4：
+    auth → failover → OpenAI error wire → models 短路。route id 与
+    nopGatewayErrorResponseMapper_openai-chat bean 命名约定对齐。
+    后端 = 本机 llama-server（127.0.0.1:8092，openai 兼容），经 model-class
+    路由组（/nop/ai/llm/_default.model-class.xml）由 failover 拦截器重解析。
+    -->
+
     <interceptors>
-        <interceptor id="logging-interceptor" bean="nopLoggingGatewayInterceptor">
-            <match path="/{*path}"/>
+        <!-- G-2 实测证据：记录每请求 method/path/body（含 stream 标志），日志落 _tmp/wi3-g2/gateway.log -->
+        <interceptor id="wi3-logging" bean="nopLoggingGatewayInterceptor">
+            <match path="/v1/**"/>
         </interceptor>
 
-        <!-- TCC事务拦截器 -->
-        <interceptor id="tcc-interceptor" bean="nopTccGatewayInterceptor">
-            <!-- 匹配所有需要TCC事务的API请求 -->
-            <match path="/{*path}">
-                <when>request.headers['x-tcc-enabled'].$toBoolean() || svcCtx.requestPath.startsWith('/api/tx/')</when>
-            </match>
+        <interceptor id="wi3-ai-auth" bean="nopAiAuthGatewayInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+
+        <interceptor id="wi3-ai-failover" bean="nopAiGatewayFailoverInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+
+        <interceptor id="wi3-openai-error-wire" bean="nopAiOpenAiErrorWireInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+
+        <interceptor id="wi3-openai-models" bean="nopAiOpenAiModelsGatewayInterceptor">
+            <match path="/v1/models"/>
         </interceptor>
     </interceptors>
 
-    <!-- 路由配置 -->
     <routes>
-        <!-- 示例路由：需要TCC事务的服务 -->
-        <route id="tcc-service">
-            <match path="/api/tx/{*path}"/>
-            <invoke serviceName="demo-service" serviceMethod="DemoService__testTcc" cancelMethod="DemoService__cancelTestTcc"/>
+        <route id="openai-chat" unwrapResponse="true" backendMessageConverter="OPENAI_ENTRY">
+            <match path="/v1/chat/completions" httpMethod="POST"/>
+            <!-- wrapResponse=true：上游 wire 进 ApiResponse.data（OPENAI_ENTRY converter 依赖），
+             避免InvokeProcessor 把上游 JSON 按 ApiResponse bean 属性展开（choices unknown-bean-prop） -->
+            <invoke url="${'http://127.0.0.1:8092' + '/v1/chat/completions'}" wrapResponse="true"/>
+            <streaming enabled="${svcCtx.request.data != null and svcCtx.request.data.stream == true}"
+                       contentType="text/event-stream"
+                       bufferEnabled="true" bufferSize="10" bufferTimeMs="1000"/>
         </route>
 
-        <!-- 示例路由：普通服务（不需要TCC事务） -->
-        <route id="normal-service">
-            <match path="/api/{*path}"/>
-            <invoke serviceName="demo-service" serviceMethod="DemoService__test"/>
+        <route id="openai-models" unwrapResponse="true">
+            <match path="/v1/models" httpMethod="GET"/>
         </route>
     </routes>
 

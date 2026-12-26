@@ -1,0 +1,38 @@
+{
+ "seq": "002",
+ "method": "POST",
+ "path": "/v1/chat/completions",
+ "request_headers": {
+  "host": "127.0.0.1:8094",
+  "connection": "keep-alive",
+  "authorization": "Bearer sk-e1...REDACTED",
+  "content-type": "application/json",
+  "http-referer": "https://zcode.z.ai",
+  "user-agent": "ZCode/0.18.4 ai-sdk/provider-utils/4.0.39 runtime/node.js/25",
+  "x-client-language": "en-US",
+  "x-client-timezone": "Asia/Shanghai",
+  "x-os-category": "macos",
+  "x-os-version": "27.0.0",
+  "x-platform": "darwin-arm64",
+  "x-query-id": "97484c76-0e9b-41c4-97b9-e8ab2925e995",
+  "x-release-channel": "production",
+  "x-request-id": "2af71510-6d83-436a-8f3d-3acab4a5bd51",
+  "x-session-id": "e4facd2b-7e29-4631-b2e3-a4e906b39fc0",
+  "x-title": "Z Code@cli",
+  "x-zcode-agent": "glm",
+  "x-zcode-app-version": "0.18.4",
+  "x-zcode-query-source": "main_turn",
+  "x-zcode-session-type": "main",
+  "x-zcode-trace-id": "c681b799-4329-47c9-b607-95f622dddf09",
+  "accept": "*/*",
+  "accept-language": "*",
+  "sec-fetch-mode": "cors",
+  "accept-encoding": "gzip, deflate",
+  "content-length": "121014"
+ },
+ "stream_requested": true,
+ "forward_overrides": {
+  "reasoning_effort": "max -> xhigh"
+ },
+ "captured_at": "2026-12-23T14:18:25.708Z"
+}

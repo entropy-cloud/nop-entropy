@@ -29,6 +29,16 @@ public final class GatewayStreamingConstants {
     public static final String ATTR_LIFECYCLE_LISTENER = IStreamingLifecycleListener.class.getName();
 
     /**
+     * context attribute 键：流式首元素已转发下游（plan 2671 WI3 第三处最小 seam 的
+     * 首字节二分事实源）。StreamingProcessor 映射链首次向下游 onNext 时置 true（只写一次）；
+     * 未置值 = 首字节前。消费方：AI 路由错误出口拦截器（首字节前失败 → 真实 HTTP status
+     * wire 语义，首字节后失败 → 终止性 error chunk 语义）。nop-gateway 不解释该键语义，
+     * 仅负责写入（零 AI 依赖）。
+     */
+    public static final String ATTR_FIRST_ELEMENT_EMITTED =
+            "nop.gateway.streaming.firstElementEmitted";
+
+    /**
      * ApiRequest property 键：base-url 覆盖（base 替换语义，Phase 1 GW-A7/B-14）。
      * 值 = 目标 base（如 {@code https://gw-b.example.com}，非全 URL）；buildStreamingHttpRequest
      * 读取后替换求值 URL 的 scheme://authority 之后的部分（保留 path+query）；

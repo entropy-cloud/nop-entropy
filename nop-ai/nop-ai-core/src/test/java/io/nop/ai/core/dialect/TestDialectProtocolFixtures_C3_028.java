@@ -49,12 +49,20 @@ public class TestDialectProtocolFixtures_C3_028 extends io.nop.autotest.junit.Ju
                 + "{\"index\":1,\"id\":\"call-b\",\"type\":\"function\",\"function\":{\"name\":\"fnB\",\"arguments\":\"\"}}"
                 + "]}}]}";
         List<ChatStreamChunk> chunks = dialect.parseStreamChunks(data);
-        assertEquals(2, chunks.size(),
-                "裁定⑧: both tool_call entries of one SSE event must be enumerated (pre-fix: first only)");
+        // E-1 finding #1 修复（plan 2670 WI2）：entry-a 携带 id+name+arguments 首片 →
+        // 拆为「ADDED 结构帧 + DELTA 首片」两个 chunk；entry-b 无 arguments → 单 ADDED chunk。
+        assertEquals(3, chunks.size(),
+                "裁定⑧ both entries enumerated + E-1 finding #1 split (ADDED frame with first arguments slice)");
         assertEquals(StreamItemType.tool_call, chunks.get(0).getItemType());
+        assertEquals(StreamItemPhase.ADDED, chunks.get(0).getPhase());
         assertEquals("fnA", chunks.get(0).getDelta());
         assertEquals(StreamItemType.tool_call, chunks.get(1).getItemType());
-        assertEquals("fnB", chunks.get(1).getDelta());
+        assertEquals(StreamItemPhase.DELTA, chunks.get(1).getPhase());
+        assertEquals("{\"x\"", chunks.get(1).getDelta(),
+                "E-1 finding #1: ADDED frame arguments first slice must be carried as DELTA");
+        assertEquals(StreamItemType.tool_call, chunks.get(2).getItemType());
+        assertEquals(StreamItemPhase.ADDED, chunks.get(2).getPhase());
+        assertEquals("fnB", chunks.get(2).getDelta());
         // single-chunk compat delegate stays coherent (first entry, others reachable
         // through parseStreamChunks — the TestOllamaDialect :191-style parameter
         // retention pins assert no weakening)

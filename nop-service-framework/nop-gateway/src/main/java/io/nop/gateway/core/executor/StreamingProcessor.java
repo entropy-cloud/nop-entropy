@@ -155,6 +155,7 @@ public class StreamingProcessor {
 
         return subscriber -> sourcePublisher.subscribe(new Flow.Subscriber<>() {
             private Flow.Subscription subscription;
+            private boolean firstElementEmitted;
 
             @Override
             public void onSubscribe(Flow.Subscription subscription) {
@@ -182,6 +183,13 @@ public class StreamingProcessor {
 
                     if (element != null) {
                         subscriber.onNext(element);
+                        // 首元素转发事实源（plan 2671 WI3 第三 seam）：只写一次，供拦截器
+                        // 做首字节前/后错误语义二分（失败在首字节前 = 真实 status wire）。
+                        if (!firstElementEmitted) {
+                            firstElementEmitted = true;
+                            context.setAttribute(GatewayStreamingConstants.ATTR_FIRST_ELEMENT_EMITTED,
+                                    Boolean.TRUE);
+                        }
                     }
 
                     subscription.request(1);

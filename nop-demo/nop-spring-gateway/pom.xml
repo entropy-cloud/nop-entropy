@@ -39,22 +39,22 @@
             <artifactId>nop-gateway</artifactId>
         </dependency>
 
+        <!-- plan 2671 WI3 G-2 实测（Phase 3）：OpenAI 兼容入口组件
+             （OPENAI_ENTRY converter / error wire 拦截器 / models 聚合 /
+             failover 拦截器 + nop-ai-core llm 运行时），传递依赖 nop-gateway -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-ai-gateway</artifactId>
+            <!-- nop-bom 尚未收录 nop-ai-gateway（WI3 新模块），独立 pom 显式版本 -->
+            <version>${nop-entropy.version}</version>
+        </dependency>
+
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-rpc-cluster</artifactId>
         </dependency>
 
-        <!-- TCC Integration -->
-        <dependency>
-            <groupId>io.github.entropy-cloud</groupId>
-            <artifactId>nop-tcc-integration</artifactId>
-        </dependency>
 
-        <!-- TCC DAO for persistence -->
-        <dependency>
-            <groupId>io.github.entropy-cloud</groupId>
-            <artifactId>nop-tcc-dao</artifactId>
-        </dependency>
 
         <!-- Sys DAO for service discovery -->
         <dependency>

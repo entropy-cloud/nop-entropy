@@ -1,0 +1,13 @@
+{
+ "seq": "001",
+ "method": "GET",
+ "path": "/v1/models",
+ "request_headers": {
+  "host": "127.0.0.1:8094",
+  "user-agent": "curl/8.7.1",
+  "accept": "*/*"
+ },
+ "stream_requested": false,
+ "forward_overrides": {},
+ "captured_at": "2026-12-23T14:08:07.994Z"
+}

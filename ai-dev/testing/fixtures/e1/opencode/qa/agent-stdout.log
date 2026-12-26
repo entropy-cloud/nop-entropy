@@ -1,0 +1,1 @@
+HTTP 分块传输编码（chunked transfer encoding）是一种流式传输方式，服务器在不知道响应体总长度时，把数据分成若干块依次发送，每块前标注长度，以长度为 0 的块表示结束。它通过 `Transfer-Encoding: chunked` 头声明，常见于动态生成或大数据量的响应。

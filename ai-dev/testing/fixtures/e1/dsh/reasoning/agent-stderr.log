@@ -1,0 +1,8 @@
+dsh: reasoning:
+The user is asking a pure reasoning question in Chinese. They explicitly said not to use any tools.
+
+Question: 5 printers simultaneously take 5 minutes to print 5 posters. How long does it take 100 printers to print 100 posters?
+
+Reasoning: Each printer prints 1 poster in 5 minutes. If we increase the number of printers by 20 times, and also increase the number of posters by 20 times, the time remains 5 minutes.
+
+Answer: 5 minutes.

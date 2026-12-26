@@ -2,6 +2,7 @@ package io.nop.ai.gateway.error;
 
 import io.nop.ai.api.chat.ErrorClassification;
 import io.nop.ai.core.NopAiCoreErrors;
+import io.nop.ai.gateway.failover.OpenAiStreamFallbackErrorWire;
 import io.nop.api.core.beans.ApiResponse;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.gateway.core.context.IGatewayContext;
@@ -26,6 +27,13 @@ public class OpenAiGatewayErrorResponseMapper implements IGatewayErrorResponseMa
     @Override
     public ApiResponse<?> mapErrorResponse(GatewayRouteModel route, Throwable error,
                                            ApiResponse<?> defaultResponse, IGatewayContext context) {
+        // 流式首字节前 fallback 出口（plan 2671 WI3 D3 第三 seam）：流式模式下经
+        // GatewayHttpFilter fallback 出口到达的错误 = 首字节前失败 → 同非流式 wire 形态
+        // （真实 status + error body + Retry-After）。缺省（GatewayHandler 错误出口、
+        // 非流式路径）维持既有映射，字节不变。
+        if (context != null && context.isStreamingMode()) {
+            return OpenAiStreamFallbackErrorWire.mapPreFirstByteError(error, context);
+        }
         int status = defaultResponse != null ? defaultResponse.getHttpStatus() : 0;
         if (status <= 0) {
             status = extractHttpStatus(error);
@@ -44,9 +52,10 @@ public class OpenAiGatewayErrorResponseMapper implements IGatewayErrorResponseMa
 
     /**
      * 从异常 cause 链解包 {@code NopException} 的 {@code httpStatus} 参数（InvokeProcessor
-     * 上游 429/5xx 异常通道携带原始状态码）。
+     * 上游 429/5xx 异常通道携带原始状态码）。public：流式首字节前 fallback 出口映射
+     * （failover 包 OpenAiStreamFallbackErrorWire）复用同一解包语义。
      */
-    static int extractHttpStatus(Throwable error) {
+    public static int extractHttpStatus(Throwable error) {
         Throwable cause = error;
         while (cause != null) {
             if (cause instanceof NopException) {

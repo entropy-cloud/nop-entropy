@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<beans x:schema="/nop/schema/beans.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans
+        http://www.springframework.org/schema/beans/spring-beans-2.5.xsd" xmlns:ioc="ioc">
+
+    <!-- plan 2671 WI3 Phase 3 deployment：/v1/models 路由的错误映射扩展点挂接
+         （bean 命名约定 nopGatewayErrorResponseMapper_<routeId>），使 auth 401 等路由
+         失败也走 OpenAI error wire（与 /v1/chat/completions 路由同形态）。 -->
+    <bean id="nopGatewayErrorResponseMapper_openai-models"
+          class="io.nop.ai.gateway.error.OpenAiGatewayErrorResponseMapper"/>
+
+</beans>

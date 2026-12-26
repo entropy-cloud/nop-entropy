@@ -1,15 +1,23 @@
 nop:
-  # TCC Gateway配置
-  tcc:
-    gateway:
-      auto-create-transaction: true
+  ioc:
+    app-beans:
+      files: /nop/main/beans/wi3-g2.beans.xml
+  ai:
+    # failover provider 链 primary 键（resolvePrimaryProvider 缺省解析）= 本机 llama-server
+    service:
+      default-llm: llama-local
+    llm:
+      llama-local:
+        api-key: sk-wi3-local-llama
   gateway:
+    logging:
+      enabled: true
     http-filter:
       enabled: true
+    ai-auth:
+      # plan 2671 WI3 D2：静态白名单（WI4 token resolver 前置占位），fail-closed
+      valid-keys: sk-wi3-live-2026
 
-  rpc:
-    proxy:
-      allowed-service-names: demo-service
 
   # 启用DB模式的服务发现
   cluster:
@@ -45,7 +53,6 @@ server:
 logging:
   level:
     ROOT: INFO
-    io.nop.tcc: DEBUG
     io.nop.gateway: DEBUG
 
 # 健康检查
@@ -62,11 +69,6 @@ management:
 "%dev":
   nop:
     debug: true
-    tcc:
-      gateway:
-        auto-create-transaction: true
-
   logging:
     level:
       ROOT: DEBUG
-      io.nop.tcc: TRACE

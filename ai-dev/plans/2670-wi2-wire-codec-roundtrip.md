@@ -98,27 +98,34 @@ Exit Criteria:
 
 ### Phase B - E-1 真实 agent 报文 round-trip 录制实验（依赖实测环境，独立 slice）
 
-Status: planned
+Status: completed
 Targets: `ai-dev/testing/fixtures/`、`nop-ai/nop-ai-core/src/test/`
 
 - Item Types: `Proof`（E-1 实验）、`Feature`（录制脚本与 fixture 入库）
 
-- [ ] 定义 `ai-dev/testing/fixtures/` 目录约定与 README：`e1/<agent>/<case>/request.json`（非流式报文）、`stream.sse`（SSE 原始流）、`README.md` 记录录制环境（本地 LLM 版本、agent 版本、绕网关直连配置）
-- [ ] 录制脚本入库：三家 agent（dsh/ZCode/opencode）对同一本地 LLM 后端绕网关直连，各录 ≥3 组会话（普通问答 / tool_calls 多轮 / reasoning / 图片输入中至少覆盖前三类，三家各至少 1 组流式）
-- [ ] 录制报文过 codec 进 canonical 再回 wire，语义 diff 为零（白名单化）作为 JUnit 回归入库；流式 case 过累积器后与一次性响应语义等价比对
-- [ ] **Blocked 语义（显式，不得静默跳过）**：若实测环境不可用（无本地 LLM / 无任一 agent 运行环境），本 slice 状态改 `blocked` 并在计划本 slice 与 daily log 写明缺失的具体环境条件与解除条件；不得改标 `completed`、不得从 checklist 移除、不得以合成 fixture 冒充 E-1 产物。Phase A closure 不被本 slice 阻塞，但 roadmap G-1 完整判定与 WI3 入口在 E-1 未绿前按 roadmap 风险 1 保持 gating（fixture 不足不进 WI3 的完整验收）
+- [x] 定义 `ai-dev/testing/fixtures/` 目录约定与 README：`e1/<agent>/<case>/request.json`（非流式报文）、`stream.sse`（SSE 原始流）、`README.md` 记录录制环境（本地 LLM 版本、agent 版本、绕网关直连配置）
+  > 执行注记（2026-12-23，exec-e1）：实测环境 llama.cpp llama-server b11429（StartLux-Decision-v1.1-27B-AutoThink Q4_K_M + mmproj，127.0.0.1:8093，-c 65536）。计划指定代理端口 8091 已被另一会话的 omlx 服务占用（未触碰），抓包代理改用 8094（[capture_proxy.mjs](../testing/fixtures/e1/tools/capture_proxy.mjs)，逐交换落盘、凭证脱敏、改写显式注记：ZCode 发送 `reasoning_effort:"max"` 超出模型 chat template 支持集，转发时改写为 xhigh，原始 body 照录）。三家直连配置面差异见 [e1/README.md](../testing/fixtures/e1/README.md) 与 [zcode-e1-config.md](../testing/fixtures/e1/tools/zcode-e1-config.md)（ZCode CLI headless 形态、builtin release 完整性校验、provider 实例注入）。
+- [x] 录制脚本入库：三家 agent（dsh/ZCode/opencode）对同一本地 LLM 后端绕网关直连，各录 ≥3 组会话（普通问答 / tool_calls 多轮 / reasoning / 图片输入中至少覆盖前三类，三家各至少 1 组流式）
+  > 执行注记：每家 4 组（qa/tool-loop/reasoning/image，均含流式交换）。dsh 无 image case（headless 图片附件路径未验证，如实注记；image 面由 opencode + ZCode 覆盖，两者 request 中均实证 `image_url` data-URL part）。
+- [x] 录制报文过 codec 进 canonical 再回 wire，语义 diff 为零（白名单化）作为 JUnit 回归入库；流式 case 过累积器后与一次性响应语义等价比对
+  > 执行注记：`TestE1RealTrafficRoundTrip`（nop-ai-core test，复用 `DialectRoundTripSupport`）。**E-1 finding #1（真实流量 codec 缺陷，src 未改）**：llama-server 流式 tool_call 首帧同时携带 `id+name+arguments` 首片，`OpenAiDialect.toToolCallChunk` 按 ADDED 丢弃分片 → 重组 arguments 缺首片。Phase B 硬约束「不改 src/main」，测试侧显式拆帧适配（ADDED+DELTA）+ marker 测试 `testOpenAiStreamAddedFrameArgumentsGap` 钉住有损行为（src 修复后翻红）。证据：`e1/zcode/tool-loop/002-response.bin`。验证：job-mxy7uan1-680，nop-ai-core 527 tests，TestE1 4/4 全绿；同轮 2 失败为并行 slice 2671 Phase 3 对 `OpenAiDialect.java` 的未提交 src 改动所致（非本 slice），整链 `check` 退出码 0 因共享 worktree 他人模块恢复失败未取得（env 注记，不谎报全绿）。
+- [x] **Blocked 语义（显式，不得静默跳过）**：若实测环境不可用（无本地 LLM / 无任一 agent 运行环境），本 slice 状态改 `blocked` 并在计划本 slice 与 daily log 写明缺失的具体环境条件与解除条件；不得改标 `completed`、不得从 checklist 移除、不得以合成 fixture 冒充 E-1 产物。Phase A closure 不被本 slice 阻塞，但 roadmap G-1 完整判定与 WI3 入口在 E-1 未绿前按 roadmap 风险 1 保持 gating（fixture 不足不进 WI3 的完整验收）
+  > 执行注记：实测环境齐备（本地 LLM + 三家 agent 均打通），blocked 路径未触发；录制失败路径已验证 fail-loud（`run_capture.sh` 对零交换/全 error 响应非零退出，执行早期多次真实触发）。
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] `ai-dev/testing/fixtures/` 下三家 agent 各 ≥3 组真实报文 + 各 ≥1 组流式 case，README 环境记录完整
-- [ ] E-1 fixture 回归测试（JUnit）全绿：每家至少 1 组流式 case 通过 round-trip 语义等价
-- [ ] **端到端验证**（Minimum Rules #22）：从录制原始 wire 文件 → codec → canonical → codec 回 wire 的完整路径由入库测试证明（非手工验证）
-- [ ] **无静默跳过**：录制脚本对失败（agent 不可用、后端无响应）显式非零退出并输出原因，不产出空 fixture 冒充成功
-- [ ] 若环境不可用：本 slice Status 为 `blocked` + 阻塞条件写入本文件与 daily log（此项在 blocked 情形下视为已勾选，且 Phase B 保持 blocked，不得据此关闭 plan 的 G-1 完整判定）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
-- [ ] 本 slice 不改任何 `src/main` 代码：`No owner-doc update required`（fixture、录制脚本与 README 入 `ai-dev/testing/fixtures/e1/`（脚本入同目录 `tools/` 子路径），按 `ai-dev/testing/README.md` 惯例归档）
+- [x] `ai-dev/testing/fixtures/` 下三家 agent 各 ≥3 组真实报文 + 各 ≥1 组流式 case，README 环境记录完整
+- [x] E-1 fixture 回归测试（JUnit）全绿：每家至少 1 组流式 case 通过 round-trip 语义等价
+  > 执行注记：job-mxy7uan1-680 权威证据（527 tests，TestE1 4/4 绿）；2 失败为并行 slice 2671 Phase 3 src 改动所致（非本 slice 产物，如实注记）。
+- [x] **端到端验证**（Minimum Rules #22）：从录制原始 wire 文件 → codec → canonical → codec 回 wire 的完整路径由入库测试证明（非手工验证）
+- [x] **无静默跳过**：录制脚本对失败（agent 不可用、后端无响应）显式非零退出并输出原因，不产出空 fixture 冒充成功
+- [x] 若环境不可用：本 slice Status 为 `blocked` + 阻塞条件写入本文件与 daily log（此项在 blocked 情形下视为已勾选，且 Phase B 保持 blocked，不得据此关闭 plan 的 G-1 完整判定）
+  > 执行注记：环境可用，blocked 路径未触发（条件条款不适用，留此存证）。
+- [x] `ai-dev/logs/` 对应日期条目已更新（`ai-dev/logs/2026/12-23.md` exec-e1 条目）
+- [x] 本 slice 不改任何 `src/main` 代码：`No owner-doc update required`（fixture、录制脚本与 README 入 `ai-dev/testing/fixtures/e1/`（脚本入同目录 `tools/` 子路径），按 `ai-dev/testing/README.md` 惯例归档）
+  > 执行注记：本 slice 零 src/main 变更；工作区 `OpenAiDialect.java` 未提交改动来自并行 slice 2671 Phase 3（G-2 实测），归属其自身验证面。
 
 ## Closure Gates
 

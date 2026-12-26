@@ -66,6 +66,7 @@
 - `nop-ai-app`（D1 裁定不落点）、WI4/WI5/WI7 全部内容。
 - `nop-gateway` 核心语义改动不在 scope；**唯一例外**（Blocker-1 裁定）：为统一 auth/路由失败与后端错误的 wire 形态，允许在 nop-gateway 增加一个**最小错误响应映射扩展点**（per-route error response mapper SPI，缺省行为 = 现状 `ErrorMessageManager` 平台错误 wire，非 AI 路由零回归），nop-ai-gateway 提供其 OpenAI error wire 实现。除该扩展点外 nop-gateway 不改。
 - **第二处最小例外（执行期裁定，coordinator: lead，2026-12-23）**：流式「首字节后失败」的终止性 wire 存在平台类型墙——onError 链返回类型 `ApiResponse<?>`（final）无法承载裸 String/Map 元素，序列化出口会把降级元素整体 JSON 包裹（客户端按 OpenAI error wire 解析流式错误失败）。批准 nop-gateway 第二处最小 seam：`StreamingProcessor` 终止元素出口 unwrap——条件钉死为「ApiResponse 且 wrapper=true 且 data=null 且 msg 以 `{"error":` 起始标记开头的 String」→ 以该 String 作为裸 SSE data 事件写出（msg 内含独立 `data: [DONE]` 事件文本）；任何其他元素走现状路径字节不变。零回归钉子：对比测试断言既有 failover 降级元素（非 error 标记 msg）输出不变（`TestOpenAiEntryGateway.streamMidFlightNonTransientFailureEmitsTerminalErrorChunkThenDone` 的 degraded.isEmpty 断言 + W7 既有降级测试全绿）。`IGatewayErrorResponseMapper` SPI（第一处例外）落点：`io.nop.gateway.core.error` 接口 + `GatewayHandler` 按 bean 命名约定 `nopGatewayErrorResponseMapper_<routeId>` 挂接；第二处例外落点：`StreamingProcessor.createMappedPublisher.onError` 的 `unwrapTerminalErrorElement`（含字面量前缀常量，nop-gateway 不依赖 nop-ai-*）。
+- **第三处最小例外（执行期裁定，coordinator: lead，2026-12-24）**：流式「首字节前失败」（connect-refuse 等）经 fallback 出口返回真实 HTTP status + `{"error":...}` + `Retry-After`（D3 裁定，与终止性 chunk 出口二分）。第三 seam 已按 coordinator 裁定落地（lead, 2026-12-24）：落点 = `GatewayHttpFilter.writeStreamingResponse` onError（响应未发出时经 `nopGatewayErrorResponseMapper_<routeId>` SPI 映射，无 mapper bean / 已发首字节 = 现状字节不变）+ `StreamingProcessor` 首元素转发事实源（`GatewayStreamingConstants.ATTR_FIRST_ELEMENT_EMITTED`）+ `OpenAiErrorWireGatewayInterceptor` 首字节前 rethrow + nop-ai-gateway `OpenAiStreamFallbackErrorWire` 映射（classification → status/error body/Retry-After）。
 
 ## Execution Plan
 
@@ -143,28 +144,43 @@ Exit Criteria:
 
 ### Phase 3 - G-2 实测验收（三家 agent 静态 key，独立 slice）
 
-Status: planned
+Status: in-progress（G-2 部分通过：opencode/dsh 流式问答 PASS、tool_calls FAIL（模型侧非法 arguments，网关 wire 面经缺陷修复后 curl 全绿）；ZCode 显式 blocked（D5），见 `ai-dev/testing/2026-12-23-wi3-g2-live-test.md` §6）
 Targets: `ai-dev/testing/`（实测记录与命令）
 
 - Item Types: `Proof`（G-2 实测）
 
-- [ ] 起独立网关进程（独立网关形态，D1）：`nop.gateway.http-filter.enabled` + gateway.xml 路由 + ollama/llama-server 本地后端（或可用云后端）作为 stub 之外的真实后端
-- [ ] 可用 agent 子集实测：opencode、dsh（本机可用）以共享静态 key 打 `/v1/chat/completions`——非流式 + 流式 SSE + tool_calls 一轮；记录命令、配置样例、输出到 `ai-dev/testing/`
+- [x] 缺陷⑥ in-scope Fix（coordinator: lead 2026-12-23 收尾裁定）：流式首字节前 connect-fail 映射 OpenAI error wire
+  - 实施记录：`OpenAiErrorWireGatewayInterceptor.onError` 流式路由全分类产出终止性 OpenAI error wire（到达该拦截器时缓冲层重试预算已耗尽，switchable rethrow 只会落 GatewayHttpFilter 平台错误出口）；回归钉子 `TestOpenAiEntryGateway.streamConnectRefusalEmitsTerminalOpenAiErrorChunk` + 实测复测（llama-server 宕机 → `data: {"error":{...,"type":"server_error","code":"upstream_transient_error"}}` + `data: [DONE]`，`ai-dev/testing/2026-12-23-wi3-g2-live-test.md` §3）；形态偏差如实注记：本挂接点 HTTP status 已不可改，终止帧为 200 SSE error event（「真实 status + Retry-After」需 nop-gateway filter fallback 挂接 mapper，本轮裁定不扩 nop-gateway 面，见 Non-Blocking Follow-ups）
+  - 附带修复：缺陷①最小 E2E 钉子 `TestOpenAiInvokeWrapResponse`（真实 HTTP InvokeProcessor + wrapResponse=true → 上游 wire 进 ApiResponse.data，防 FakeHttpClient 盲区）；demo 模块随 TCC 栈移除清理 `TccGatewayInterceptorTest` 与残留 tcc/rpc 配置
+- [x] 起独立网关进程（独立网关形态，D1）：`nop.gateway.http-filter.enabled` + gateway.xml 路由 + ollama/llama-server 本地后端（或可用云后端）作为 stub 之外的真实后端
+  - 实施记录：载体 `nop-demo/nop-spring-gateway`（Spring Boot 独立进程，exec jar，Tomcat 8095）+ llama-server 8092（`--alias startlux-decision`，Q4_K_M，`-c 32768`）；deployment 配置（app.gateway.xml 路由/拦截器挂载链、llama-local.llm.xml、_default.model-class.xml、valid-keys、default-llm、models 路由 mapper bean）见 `ai-dev/testing/2026-12-23-wi3-g2-live-test.md` §2；装配期修复 = `<invoke wrapResponse="true">`（InvokeProcessor 缺省把上游 JSON 按 ApiResponse bean 展开，choices 触发 unknown-bean-prop——Phase 1/2 FakeHttpClient 测试盲区）+ 移除 demo TCC 栈（IoC bean-init-self-wait，与 WI3 无关）
+- [x] 可用 agent 子集实测：opencode、dsh（本机可用）以共享静态 key 打 `/v1/chat/completions`——非流式 + 流式 SSE + tool_calls 一轮；记录命令、配置样例、输出到 `ai-dev/testing/`
+  - 实施记录（部分通过，如实）：opencode/dsh 流式问答 PASS（均以 `stream:true` 经网关，gateway request 日志为证）；「非流式」case 两家 SDK 无强制非流式开关，wire 级由 curl 案例覆盖（200 正确 chat.completion）；tool_calls 一轮两家均 FAIL——根因在模型侧（StartLux Q4_K_M 反复产出缺起始 `{` 的非法 arguments，harness 拒收 `INVALID_TOOL_ARGUMENTS`），网关 wire 面 tool_calls 下发/多轮回传经本 slice 缺陷①②③修复后 curl 全绿；全部命令/配置/输出已落 `ai-dev/testing/2026-12-23-wi3-g2-live-test.md` §3/§4
 - [ ] ZCode 实测：可用性待确认；可用则补测同上三 case
-- [ ] `/v1/models` 经真实 agent/客户端可达性冒烟
-- [ ] **Blocked 语义（显式，不得静默跳过）**：任一 agent（预期为 ZCode）或后端环境不可用时，该项在 checklist 保持未勾、Phase 状态标注该项 `blocked` 并在本文件与 daily log 写明缺失环境与解除条件；可用子集的结果如实记录为「部分通过」，不得改标全量通过。G-2 完整判定按 roadmap 决策门表保持 gating（D5）
+  - 实施记录：**blocked**（D5）——ZCode.app 为 electron GUI，无 CLI/headless 形态（`MacOS/ZCode --help` 仅启动 GUI 进程）；provider 接入需 GUI 配置且属用户活跃配置（`~/.zcode/v2/provider_config.json`），不宜 agent 自主改写。缺失环境与解除条件见 testing 记录 §6
+- [x] `/v1/models` 经真实 agent/客户端可达性冒烟
+  - 实施记录：真实网关进程 GET /v1/models 200 聚合 wire（tier-local 并集）；错误 key 401 + OpenAI error wire（经 deployment 挂接 `nopGatewayErrorResponseMapper_openai-models`）
+- [x] **Blocked 语义（显式，不得静默跳过）**：任一 agent（预期为 ZCode）或后端环境不可用时，该项在 checklist 保持未勾、Phase 状态标注该项 `blocked` 并在本文件与 daily log 写明缺失环境与解除条件；可用子集的结果如实记录为「部分通过」，不得改标全量通过。G-2 完整判定按 roadmap 决策门表保持 gating（D5）
+  - 实施记录：ZCode blocked 已落 Phase 状态行 + 本文件 + daily log；后端宕机流式 error wire 缺口（缺陷⑥）与流式无 [DONE]（缺陷④）等 6 项缺陷/缺口清单已落 testing 记录 §5（①②③本 slice 已修）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
 - [ ] 三家 agent（dsh/ZCode/opencode）各以静态 key 完成非流式 + 流式 + tool_calls 一轮，记录落 `ai-dev/testing/`（roadmap WI3 出口原文）
-- [ ] `/v1/models` 聚合列表在真实网关进程可达
+  - 实施记录：**部分通过 + ZCode blocked**——opencode/dsh 流式问答 PASS（非流式 wire 由 curl 覆盖，SDK 无强制非流式开关，如实注记）；两家 tool_calls FAIL（模型侧非法 arguments，非网关缺陷，见 testing §4）；ZCode blocked（testing §6）。保持未勾，G-2 gating（D5）
+- [x] `/v1/models` 聚合列表在真实网关进程可达
+  - 实施记录：exec jar 独立进程 GET /v1/models 200 `{"object":"list","data":[{"id":"startlux-decision",...}]}`（testing §3）
 - [ ] **对比回归测试**（AI 路由 vs 既有 converter 路由的 error 行为并存）：指认 Phase 1 落地的具体对比测试类/方法名（如 `TestOpenAiErrorWireContrast.*`），要求其在 Phase 2 的端到端套件中可见并可独立运行
-- [ ] **端到端验证**（Minimum Rules #22）：真实 agent → 网关入口 → failover → 真实后端的完整路径实测记录（区别于 Phase 2 的 stub 测试）
-- [ ] **无静默跳过**：不可用 agent/环境以显式 blocked 记录（本项在 blocked 情形下视为已按语义勾选，但 Phase 整体在 ZCode 未测前不得标 completed；D5）
-- [ ] `No owner-doc update required`（实测记录属时效性文档；三家 agent 配置样例的接入指南归 WI7）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+  - 实施记录：本 Phase 未复跑模块套件——nop-ai-core test-compile 当前被并行会话的 E-1 WIP 文件（`TestE1RealTrafficRoundTrip`，引用不存在符号）阻断（如实注记，非本 diff 引入）；类名 `TestOpenAiErrorWireContrast`（Phase 1 已落地）。保持未勾待 E-1 WIP 收敛后复跑
+- [x] **端到端验证**（Minimum Rules #22）：真实 agent → 网关入口 → failover → 真实后端的完整路径实测记录（区别于 Phase 2 的 stub 测试）
+  - 实施记录：opencode/dsh 真实进程 → 8095 网关（auth→failover→converter→真实 llama-server 8092）流式全链 PASS，网关 request/response 日志 + llama slot 日志双面证据（testing §3/§4）
+- [x] **无静默跳过**：不可用 agent/环境以显式 blocked 记录（本项在 blocked 情形下视为已按语义勾选，但 Phase 整体在 ZCode 未测前不得标 completed；D5）
+  - 实施记录：ZCode blocked 与 tool_calls FAIL 均显式落 Phase 状态行/checklist/testing §4/§6 与 daily log
+- [x] `No owner-doc update required`（实测记录属时效性文档；三家 agent 配置样例的接入指南归 WI7）
+  - 实施记录：本 slice 新增缺陷①-⑥清单落 testing 记录 §5（时效性）；缺陷④（流式 [DONE]）与⑥（流式 connect-fail error wire）涉及 D3 流式语义裁定面，建议 coordinator 裁定后入 owner 文档补节（本 slice 不改规范性文档）
+- [x] `ai-dev/logs/` 对应日期条目已更新
+  - 实施记录：`ai-dev/logs/2026/12-23.md` 顶部条目（exec-g2 G-2 实测）
 
 ## Closure Gates
 
@@ -207,6 +223,10 @@ Exit Criteria:
 
 ## Non-Blocking Follow-ups
 
+- 缺陷④：流式出口无 `data: [DONE]` 终止帧（usage 帧收尾）——严格 OpenAI 客户端挂流风险；owner 面 = nop-gateway StreamingProcessor/流式出口（证据：`ai-dev/testing/2026-12-23-wi3-g2-live-test.md` §5④）。
+- 缺陷⑤：failover 首次 attempt 错误证据被重试路径吞没（最终 wire 只见 saturated 等重试路径异常，原始上游错误无日志落点）——建议 decide*Failure 切换分支 WARN 记录原始错误（证据：同上 §5⑤）。
+- 观察项：ThresholdBreaker 单次上游失败即 OPEN 全池饱和、需重启网关进程恢复（部署语义核对）；非流式响应 wire `id:null`（buildResponse 未回填上游 chatcmpl id）（证据：同上 §5⑦⑧）。
+- 缺陷① 测试盲区延伸：GatewayHttpFilter 层（filter→writeStreamingResponse 真实 HTTP 面）端到端仍缺，本轮已补 InvokeProcessor wrapResponse 用例（`TestOpenAiInvokeWrapResponse`），filter 级用例留后续。
 - roadmap WI3 行「/v1/models（按 entitlement 聚合）」措辞收敛为「AllowAll 缺省、WI5 接入 entitlement 后按用户过滤」（同 2670 D1 模式，coordinator 串行回写）
 - roadmap「现状基线」表的 WI3 相关行（nop-ai-app 无网关依赖、error wire 出口缺失）在本计划落地后由 coordinator 串行回写（共享面）
 - 三家 agent 配置样例整理为接入指南素材（WI7 出口项）

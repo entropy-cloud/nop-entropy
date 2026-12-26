@@ -362,9 +362,9 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
             if (toolCallsObj instanceof List) {
                 // 裁定⑧: enumerate EVERY tool_call entry in the event
                 for (Object tc : (List<?>) toolCallsObj) {
-                    ChatStreamChunk tcChunk = toToolCallChunk(tc);
-                    if (tcChunk != null) {
-                        chunks.add(tcChunk);
+                    List<ChatStreamChunk> tcChunks = toToolCallChunks(tc);
+                    if (tcChunks != null) {
+                        chunks.addAll(tcChunks);
                     }
                 }
             }
@@ -409,7 +409,14 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
         return chunks;
     }
 
-    private ChatStreamChunk toToolCallChunk(Object tc) {
+    /**
+     * Plan 2670 WI2 E-1 finding #1 修复：llama-server 等后端的 OpenAI 流式 tool_call 首帧
+     * 同时携带 {@code id + name + arguments 首个分片}（ADDED 型）。此前该帧整体归为 ADDED、
+     * arguments 首片被丢弃，重组 JSON 缺失首片（非法 JSON）。修复：ADDED 帧携带非空
+     * arguments 时拆为两个 chunk——结构帧（ADDED，callId+name）+ arguments 首片按 DELTA
+     * 处理；其余帧形状行为不变（零回归）。
+     */
+    private List<ChatStreamChunk> toToolCallChunks(Object tc) {
         if (!(tc instanceof Map)) {
             return null;
         }
@@ -426,15 +433,23 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
         chunk.setItemType(StreamItemType.tool_call);
         chunk.setItemIndex(index);
         boolean isAdded = id != null || name != null;
-        if (isAdded) {
-            chunk.setCallId(id);
-            chunk.setPhase(StreamItemPhase.ADDED);
-            chunk.setDelta(name);
-        } else {
+        if (!isAdded) {
             chunk.setPhase(StreamItemPhase.DELTA);
             chunk.setDelta(args);
+            return List.of(chunk);
         }
-        return chunk;
+        chunk.setCallId(id);
+        chunk.setPhase(StreamItemPhase.ADDED);
+        chunk.setDelta(name);
+        if (args == null || args.isEmpty()) {
+            return List.of(chunk);
+        }
+        ChatStreamChunk firstSlice = new ChatStreamChunk();
+        firstSlice.setItemType(StreamItemType.tool_call);
+        firstSlice.setItemIndex(index);
+        firstSlice.setPhase(StreamItemPhase.DELTA);
+        firstSlice.setDelta(args);
+        return List.of(chunk, firstSlice);
     }
 
     /**
@@ -516,11 +531,15 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
             }
             LOG.warn("nop.ai.parse-tool-args-invalid: callId={}, name={}, tool arguments is not a JSON object",
                     callId, name);
-            return null;
+            return new LinkedHashMap<>();
         } catch (Exception e) {
             LOG.warn("nop.ai.parse-tool-args-fail: callId={}, name={}, malformed tool arguments JSON",
                     callId, name);
-            return null;
+            // G-2 实测（plan 2671 Phase 3）：参数 JSON 非法时回退空对象——回退 null 会级联产出
+            // arguments=null 的 tool_call wire（严格上游 llama-server 400
+            // “Assistant message must contain either 'content' or 'tool_calls'!”），
+            // 断开 agent 的多轮工具修复环；空对象保持 tool_call 结构合法，由 harness 复述修正。
+            return new LinkedHashMap<>();
         }
     }
 
@@ -564,7 +583,12 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
         if (message instanceof ChatToolResponseMessage) {
             ChatToolResponseMessage toolMsg = (ChatToolResponseMessage) message;
             msgMap.put("tool_call_id", toolMsg.getCallId());
-            msgMap.put("name", toolMsg.getName());
+            // G-2 实测（plan 2671 Phase 3）：name 为 null 时必须缺省——显式 JSON null 会被
+            // 严格上游（llama-server /v1/chat/completions）以 500
+            // “type must be string, but is null” 拒绝；OpenAI wire 契约中 name 为可选字段。
+            if (toolMsg.getName() != null) {
+                msgMap.put("name", toolMsg.getName());
+            }
         }
 
         return msgMap;
@@ -580,7 +604,20 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
     // ==================== 私有辅助方法 ====================
 
     private List<Map<String, Object>> buildMessages(ChatRequest request, LlmModelModel modelConfig) {
-        return super.buildMessages(request, modelConfig, this::convertMessage, false);
+        List<Map<String, Object>> messages = super.buildMessages(request, modelConfig, this::convertMessage, false);
+        // G-2 实测（plan 2671 Phase 3）：剔除空 assistant 消息（无 content/tool_calls/thinking
+        // 载荷）——严格上游（llama-server）以 400
+        // “Assistant message must contain either 'content' or 'tool_calls'!” 拒绝空 assistant，
+        // 断开 agent 的多轮工具修复环；该消息在 OpenAI wire 语义下零载荷，丢弃无损。
+        messages.removeIf(m -> {
+            if (!"assistant".equals(m.get("role"))) {
+                return false;
+            }
+            Object content = m.get("content");
+            boolean hasText = content instanceof String && !((String) content).isEmpty();
+            return !hasText && !m.containsKey("tool_calls") && !m.containsKey("thinking");
+        });
+        return messages;
     }
 
     private List<Map<String, Object>> convertToolCalls(List<ChatToolCall> toolCalls) {

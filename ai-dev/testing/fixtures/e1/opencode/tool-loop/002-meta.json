@@ -1,0 +1,26 @@
+{
+ "seq": "002",
+ "method": "POST",
+ "path": "/v1/chat/completions",
+ "request_headers": {
+  "authorization": "Bearer sk-e1...REDACTED",
+  "content-type": "application/json",
+  "user-agent": "opencode/latest/2.4.5/cli",
+  "b3": "9dc8845885073dd7b55004651c170806-a9627edea27f61fe-1-459db1ad9e280d48",
+  "traceparent": "00-9dc8845885073dd7b55004651c170806-a9627edea27f61fe-01",
+  "x-opencode-client": "cli",
+  "x-opencode-project": "749dd414f47d3b6f9c9184461e7916b2019abafc",
+  "x-opencode-session": "ses_d5cc52286ffeWlXJkwA3T5VPpo",
+  "x-opencode-session-id": "ses_d5cc52286ffeWlXJkwA3T5VPpo",
+  "x-session-affinity": "ses_d5cc52286ffeWlXJkwA3T5VPpo",
+  "x-session-id": "ses_d5cc52286ffeWlXJkwA3T5VPpo",
+  "connection": "keep-alive",
+  "accept": "*/*",
+  "host": "127.0.0.1:8094",
+  "accept-encoding": "gzip, deflate, br, zstd",
+  "content-length": "2194"
+ },
+ "stream_requested": true,
+ "forward_overrides": {},
+ "captured_at": "2026-12-23T14:07:53.782Z"
+}

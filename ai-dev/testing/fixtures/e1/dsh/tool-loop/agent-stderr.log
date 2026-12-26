@@ -1,0 +1,4 @@
+dsh: reasoning:
+The user is asking me to run a shell command `echo e1-dsh-tool-ok` and write its output as-is in my response.
+dsh: reasoning:
+The command succeeded. Let me write the output as-is.

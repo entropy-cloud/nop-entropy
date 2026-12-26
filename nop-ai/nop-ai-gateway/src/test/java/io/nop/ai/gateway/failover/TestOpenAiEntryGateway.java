@@ -23,7 +23,9 @@ import org.junit.jupiter.api.Test;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.Flow;
 
 import static io.nop.ai.gateway.failover.FailoverTestSupport.nonTransientBody;
 import static io.nop.ai.gateway.failover.FailoverTestSupport.rateLimitBody;
@@ -205,7 +207,9 @@ public class TestOpenAiEntryGateway {
 
     @Test
     void streamMidFlightNonTransientFailureEmitsTerminalErrorChunkThenDone() throws Exception {
-        fake.queueStream(FailoverTestSupport.StreamScenario.failing(streamError(400, nonTransientBody())));
+        // 真·首字节后失败：先转发一个流元素（首字节已出，status 不可改），再失败
+        fake.queueStream(FailoverTestSupport.StreamScenario.success(streamChunkJson("hi"))
+                .error(streamError(400, nonTransientBody())));
         ApiRequest<Object> request = aiRequest("misc-model-a", "hello", true);
 
         StringBuilder diag = new StringBuilder();
@@ -226,6 +230,76 @@ public class TestOpenAiEntryGateway {
         assertNotNull(terminal, "terminal OpenAI error chunk missing in: " + collector.texts);
         assertTrue(terminal.endsWith("data: [DONE]"),
                 "terminal chunk must end with [DONE] event: " + terminal);
+    }
+
+    /**
+     * D3 流式语义二分·首字节前分支（plan 2671 WI3 第三处最小 nop-gateway seam，coordinator
+     * 裁定 lead 2026-12-24）：流式路由后端 connect-refuse（重试预算耗尽）→ 真实 HTTP
+     * status + OpenAI error body + Retry-After（经 GatewayHttpFilter 流式错误 fallback 出口，
+     * nopGatewayErrorResponseMapper_<routeId> 映射），而非终止性 chunk / 平台错误 wire。
+     */
+    @Test
+    void streamConnectRefusalBeforeFirstByteEmitsOpenAiErrorWireWithStatus() throws Exception {
+        RuntimeException refused =
+                new RuntimeException("Failed to connect to 127.0.0.1:8092: Connection refused");
+        // 预算=2：三次 attempt 全部 connect-refuse（空队列回退为空成功流，故显式排满）
+        fake.queueStream(FailoverTestSupport.StreamScenario.failing(refused));
+        fake.queueStream(FailoverTestSupport.StreamScenario.failing(refused));
+        fake.queueStream(FailoverTestSupport.StreamScenario.failing(refused));
+        ApiRequest<Object> request = aiRequest("misc-model-a", "hello", true);
+
+        IGatewayContext ctx = context(request, "/v1/chat/completions");
+        ApiResponse<?> response = await(handler.handle(request, ctx));
+        assertTrue(response.isOk(), "streaming acceptance failed: " + response.getHttpStatus());
+        StreamingResponse streaming =
+                (StreamingResponse) ctx.getAttribute(StreamingResponse.class.getName());
+        assertNotNull(streaming, "streaming response must be attached to gateway context");
+
+        MockStreamHttpServerContext httpCtx = new MockStreamHttpServerContext();
+        new io.nop.gateway.http.GatewayHttpFilter()
+                .writeStreamingResponse(httpCtx, streaming, ctx)
+                .toCompletableFuture().get(20, java.util.concurrent.TimeUnit.SECONDS);
+
+        assertEquals(502, httpCtx.sentStatus,
+                "pre-first-byte connect-refuse must surface real HTTP status (TRANSIENT→502)");
+        assertNotNull(httpCtx.sentBody, "error body must be written");
+        assertTrue(httpCtx.sentBody.startsWith("{\"error\":"),
+                "OpenAI error wire body expected: " + httpCtx.sentBody);
+        assertTrue(httpCtx.sentBody.contains("\"message\"") && httpCtx.sentBody.contains("\"type\"")
+                        && httpCtx.sentBody.contains("\"code\""),
+                "OpenAI error wire shape expected: " + httpCtx.sentBody);
+        assertEquals("1", httpCtx.headers.get("Retry-After"),
+                "Retry-After header expected on switchable classification; headers=" + httpCtx.headers);
+    }
+
+    /**
+     * 零回归对比断言（第三 seam 缺省面）：无 mapper bean / 无 gateway 上下文 → 既有行为
+     * 字节不变——错误原样向流式写出口传播（不产出 status wire）。
+     */
+    @Test
+    void streamErrorWithoutMapperBeanKeepsLegacyErrorPropagation() throws Exception {
+        RuntimeException refused =
+                new RuntimeException("Failed to connect to 127.0.0.1:8092: Connection refused");
+        fake.queueStream(FailoverTestSupport.StreamScenario.failing(refused));
+        fake.queueStream(FailoverTestSupport.StreamScenario.failing(refused));
+        fake.queueStream(FailoverTestSupport.StreamScenario.failing(refused));
+        ApiRequest<Object> request = aiRequest("misc-model-a", "hello", true);
+
+        IGatewayContext ctx = context(request, "/v1/chat/completions");
+        ApiResponse<?> response = await(handler.handle(request, ctx));
+        assertTrue(response.isOk(), "streaming acceptance failed: " + response.getHttpStatus());
+        StreamingResponse streaming =
+                (StreamingResponse) ctx.getAttribute(StreamingResponse.class.getName());
+        assertNotNull(streaming, "streaming response must be attached to gateway context");
+
+        MockStreamHttpServerContext httpCtx = new MockStreamHttpServerContext();
+        // gatewayCtx=null → seam 不挂接（等价无 mapper bean 路由）：现状断流传播
+        new io.nop.gateway.http.GatewayHttpFilter()
+                .writeStreamingResponse(httpCtx, streaming, null)
+                .toCompletableFuture().get(20, java.util.concurrent.TimeUnit.SECONDS);
+
+        assertEquals(0, httpCtx.sentStatus, "no status wire must be written without mapper hook");
+        assertNotNull(httpCtx.publisherError, "error must propagate to streaming writer (legacy)");
     }
 
     // ======================= helpers =======================
@@ -314,6 +388,70 @@ public class TestOpenAiEntryGateway {
 
     private static <T> T await(CompletionStage<T> stage) {
         return stage.toCompletableFuture().join();
+    }
+
+    /**
+     * 最小 IHttpServerContext 桩（第三 seam 出口断言面）：捕获 sendResponse status/body、
+     * Retry-After 响应头与流式写出口的终态（错误传播 / 正常收尾）。
+     */
+    static final class MockStreamHttpServerContext implements io.nop.http.api.server.IHttpServerContext {
+        int sentStatus;
+        String sentBody;
+        final Map<String, String> headers = new LinkedHashMap<>();
+        Throwable publisherError;
+        boolean publisherCompleted;
+        private final CompletableFuture<Void> streamDone = new CompletableFuture<>();
+
+        @Override public String getHost() { return "localhost"; }
+        @Override public String getRemoteAddr() { return "127.0.0.1"; }
+        @Override public int getRemotePort() { return 12345; }
+        @Override public String getRequestPath() { return "/v1/chat/completions"; }
+        @Override public String getRequestUrl() { return "http://localhost/v1/chat/completions"; }
+        @Override public String getQueryParam(String name) { return null; }
+        @Override public Map<String, String> getQueryParams() { return Map.of(); }
+        @Override public Map<String, Object> getRequestHeaders() { return Map.of(); }
+        @Override public Object getRequestHeader(String headerName) { return null; }
+        @Override public String getCookie(String name) { return null; }
+        @Override public void addCookie(String sameSite, java.net.HttpCookie cookie) { }
+        @Override public void removeCookie(String name) { }
+        @Override public void removeCookie(String name, String domain, String path) { }
+        @Override public void setResponseHeader(String headerName, Object value) {
+            headers.put(headerName, String.valueOf(value));
+        }
+        @Override public void sendRedirect(String url) { }
+        @Override public void sendResponse(int httpStatus, String body) {
+            this.sentStatus = httpStatus;
+            this.sentBody = body;
+        }
+        @Override public void sendResponse(int httpStatus, java.io.InputStream body) { this.sentStatus = httpStatus; }
+        @Override public boolean isResponseSent() { return sentStatus != 0; }
+        @Override public String getAcceptableContentType() { return null; }
+        @Override public String getResponseContentType() { return null; }
+        @Override public void setResponseContentType(String contentType) { }
+        @Override public void setResponseCharacterEncoding(String encoding) { }
+        @Override public io.nop.http.api.server.IAsyncBody getRequestBody() { return null; }
+        @Override public java.util.concurrent.CompletionStage<Object> executeBlocking(
+                java.util.concurrent.Callable<?> task) { return null; }
+        @Override public io.nop.api.core.context.IContext getContext() { return null; }
+        @Override public void setContext(io.nop.api.core.context.IContext context) { }
+
+        @Override
+        public java.util.concurrent.CompletionStage<Void> sendStreamingResponse(
+                int httpStatus, String contentType, Flow.Publisher<String> publisher) {
+            publisher.subscribe(new Flow.Subscriber<String>() {
+                @Override public void onSubscribe(Flow.Subscription s) { s.request(Long.MAX_VALUE); }
+                @Override public void onNext(String item) { }
+                @Override public void onError(Throwable t) {
+                    publisherError = t;
+                    streamDone.complete(null);
+                }
+                @Override public void onComplete() {
+                    publisherCompleted = true;
+                    streamDone.complete(null);
+                }
+            });
+            return streamDone;
+        }
     }
 
     /**

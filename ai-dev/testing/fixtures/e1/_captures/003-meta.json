@@ -1,0 +1,26 @@
+{
+ "seq": "003",
+ "method": "POST",
+ "path": "/v1/chat/completions",
+ "request_headers": {
+  "Host": "127.0.0.1:8094",
+  "Connection": "keep-alive",
+  "Accept": "application/json",
+  "x-stainless-retry-count": "0",
+  "x-stainless-lang": "js",
+  "x-stainless-package-version": "7.59.0",
+  "x-stainless-os": "MacOS",
+  "x-stainless-arch": "arm64",
+  "x-stainless-runtime": "node",
+  "x-stainless-runtime-version": "v25.3.0",
+  "Authorization": "Bearer sk-e1...REDACTED",
+  "User-Agent": "deepseek-harness/0.3.0-rc.3 (+https://github.com/deepseek-ai/deepseek-harness) dsh-profile/headless",
+  "Content-Type": "application/json",
+  "Accept-Language": "*",
+  "sec-fetch-mode": "cors",
+  "Accept-Encoding": "gzip, deflate",
+  "Content-Length": "822"
+ },
+ "stream_requested": true,
+ "captured_at": "2026-12-23T21:55:57+0800"
+}

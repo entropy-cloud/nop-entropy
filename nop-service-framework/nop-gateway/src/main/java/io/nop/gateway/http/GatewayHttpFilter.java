@@ -10,6 +10,7 @@ package io.nop.gateway.http;
 import io.nop.api.core.beans.ApiRequest;
 import io.nop.api.core.beans.ApiResponse;
 import io.nop.api.core.context.ContextProvider;
+import io.nop.api.core.ioc.BeanContainer;
 import io.nop.api.core.json.JSON;
 import io.nop.api.core.rpc.IRpcServiceInvoker;
 import io.nop.api.core.util.FutureHelper;
@@ -22,8 +23,10 @@ import io.nop.core.resource.cache.ResourceCacheEntry;
 import io.nop.core.resource.component.ResourceComponentManager;
 import io.nop.gateway.core.context.GatewayContextImpl;
 import io.nop.gateway.core.context.IGatewayContext;
+import io.nop.gateway.core.error.IGatewayErrorResponseMapper;
 import io.nop.gateway.core.streaming.StreamingResponse;
 import io.nop.gateway.impl.GatewayHandler;
+import io.nop.gateway.model.GatewayRouteModel;
 import io.nop.gateway.model.GatewayModel;
 import io.nop.http.api.HttpApiConstants;
 import io.nop.http.api.HttpStatus;
@@ -192,7 +195,7 @@ public class GatewayHttpFilter implements IHttpServerFilter {
         StreamingResponse streamingResponse = (StreamingResponse) gatewayCtx.getAttribute(StreamingResponse.class.getName());
 
         if (streamingResponse != null) {
-            return writeStreamingResponse(context, streamingResponse);
+            return writeStreamingResponse(context, streamingResponse, gatewayCtx);
         }
         if (response.isOk()) {
             writeNormalResponse(context, response);
@@ -203,6 +206,20 @@ public class GatewayHttpFilter implements IHttpServerFilter {
     }
 
     protected CompletionStage<Void> writeStreamingResponse(IHttpServerContext context, StreamingResponse streamingResponse) {
+        return writeStreamingResponse(context, streamingResponse, null);
+    }
+
+    /**
+     * 流式错误 fallback 出口挂接（plan 2671 WI3 第三处最小 seam，coordinator 裁定
+     * lead 2026-12-24）：响应尚未发出（首字节前）时流式发布器的终态错误交给路由声明的
+     * {@code nopGatewayErrorResponseMapper_<routeId>}（{@link IGatewayErrorResponseMapper}
+     * SPI，同 {@link GatewayHandler} 错误映射扩展点形态）改写为真实 HTTP status 错误响应；
+     * 无 mapper bean / 已发出首字节（status 不可改）/ 映射器返回 null = 现状断流行为，
+     * 字节不变（非 AI 路由零回归）。
+     */
+    public CompletionStage<Void> writeStreamingResponse(IHttpServerContext context,
+                                                           StreamingResponse streamingResponse,
+                                                           IGatewayContext gatewayCtx) {
         String contentType = streamingResponse.getContentType();
         if (contentType == null) {
             contentType = "text/event-stream";
@@ -210,6 +227,9 @@ public class GatewayHttpFilter implements IHttpServerFilter {
 
         final String ct = contentType;
         Flow.Publisher<Object> source = streamingResponse.getPublisher();
+        // fallback 出口完成信号：mapper 已改写错误响应（绕过流式写出口）时完成返回 future
+        java.util.concurrent.CompletableFuture<Void> fallbackDone =
+                new java.util.concurrent.CompletableFuture<>();
 
         Flow.Publisher<String> stringPublisher = subscriber -> {
             source.subscribe(new Flow.Subscriber<Object>() {
@@ -237,6 +257,10 @@ public class GatewayHttpFilter implements IHttpServerFilter {
 
                 @Override
                 public void onError(Throwable throwable) {
+                    if (tryWriteStreamingFallbackError(context, gatewayCtx, throwable)) {
+                        fallbackDone.complete(null);
+                        return;
+                    }
                     subscriber.onError(throwable);
                 }
 
@@ -254,7 +278,52 @@ public class GatewayHttpFilter implements IHttpServerFilter {
             streamingResponse.abort();
         });
 
-        return future;
+        // 首字节前 fallback 改写 = 正常完成路径（流式写出口不再收尾）；否则按 sent 终态完成
+        return java.util.concurrent.CompletableFuture.anyOf(
+                fallbackDone, future.toCompletableFuture()).thenApply(v -> (Void) null);
+    }
+
+    /**
+     * 首字节前流式失败 → 错误映射扩展点 fallback 出口。缺省（无 mapper bean）返回 false =
+     * 现状行为（错误向流式写出口传播，零回归）。
+     */
+    private boolean tryWriteStreamingFallbackError(IHttpServerContext context, IGatewayContext gatewayCtx,
+                                                   Throwable throwable) {
+        if (gatewayCtx == null || context.isResponseSent()) {
+            return false;
+        }
+        GatewayRouteModel route = gatewayCtx.getCurrentRoute();
+        if (route == null || route.getId() == null) {
+            return false;
+        }
+        Object mapper = BeanContainer.tryGetBean(
+                GatewayHandler.ERROR_RESPONSE_MAPPER_BEAN_PREFIX + route.getId());
+        if (!(mapper instanceof IGatewayErrorResponseMapper)) {
+            return false;
+        }
+        String locale = ContextProvider.currentLocale();
+        ApiResponse<?> defaultResponse =
+                ErrorMessageManager.instance().buildResponseForException(locale, throwable);
+        ApiResponse<?> mapped = ((IGatewayErrorResponseMapper) mapper)
+                .mapErrorResponse(route, throwable, defaultResponse, gatewayCtx);
+        if (mapped == null) {
+            return false;
+        }
+        LOG.error("nop.gateway.streaming-fallback-error:routeId={}", route.getId(), throwable);
+        if (mapped.isOk() && mapped.getData() != null) {
+            // wire 出口形态（unwrapResponse 语义）：裸 data JSON + 真实 HTTP status + 头
+            //（Retry-After）——与 GatewayHandler thenApply wrapper=true 出口同构
+            if (mapped.getHeaders() != null && !mapped.getHeaders().isEmpty()) {
+                writeHeaders(context, mapped.getHeaders());
+            }
+            context.setResponseContentType(HttpApiConstants.CONTENT_TYPE_JSON);
+            context.sendResponse(mapped.getHttpStatus() > 0 ? mapped.getHttpStatus()
+                            : HttpStatus.SC_INTERNAL_SERVER_ERROR,
+                    JsonTool.serialize(mapped.getData(), false));
+            return true;
+        }
+        writeErrorResponse(context, mapped);
+        return true;
     }
 
     private String serializeStreamElement(Object item, String contentType) {

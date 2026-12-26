@@ -1,0 +1,13 @@
+<modelClass x:schema="/nop/schema/ai/model-class.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- plan 2671 WI3 G-2 实测：本机模型归属声明（/v1/models 聚合数据源，D4）。
+         candidate model = llama-server 启动别名 startlux-decision。 -->
+    <modelClasses>
+        <modelClass id="tier-local" members="startlux-decision">
+            <candidates>
+                <candidate provider="llama-local" model="startlux-decision"/>
+            </candidates>
+        </modelClass>
+    </modelClasses>
+
+</modelClass>

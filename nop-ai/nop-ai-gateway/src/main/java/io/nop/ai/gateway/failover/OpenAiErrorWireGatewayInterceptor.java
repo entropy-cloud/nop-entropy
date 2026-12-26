@@ -9,6 +9,7 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.core.lang.json.JsonTool;
 import io.nop.gateway.core.context.IGatewayContext;
 import io.nop.gateway.core.interceptor.IGatewayInterceptor;
+import io.nop.gateway.core.streaming.GatewayStreamingConstants;
 import io.nop.gateway.model.GatewayRouteModel;
 
 import static io.nop.ai.gateway.failover.FailoverConstants.PROP_ACTIVE;
@@ -27,12 +28,20 @@ import static io.nop.ai.gateway.failover.FailoverConstants.PROP_ACTIVE;
  *   <li>非流式路径 / 未接管请求（failover 未置 PROP_ACTIVE）：纯观测 rethrow——错误继续
  *       传播到网关错误出口（GatewayHandler 错误映射扩展点 → OpenAI wire，真实 HTTP
  *       status），与既有 W6/W7 通道一致。</li>
- *   <li>流式路径（首字节已发出）：switchable（QUOTA/AUTH/RATE_LIMITED/TRANSIENT/OVERLOADED）
- *       与 CACHE_STATE_LOST 一律 rethrow——重试决策唯一归属缓冲层/重执行回调（B-17 契约
- *       同构）；仅 NON_TRANSIENT 族返回终止性 error chunk：wrapper=true 且 data=null 且
+ *   <li>流式首字节后失败：一律返回终止性 error chunk：wrapper=true 且 data=null 且
  *       msg = OpenAI error JSON + {@code [DONE]} 事件的复合 SSE 文本（StreamingProcessor
  *       终止元素 unwrap 语义将其作为裸 String 事件写出，后随独立 {@code data: [DONE]}，
- *       不携带 status/Retry-After——HTTP status 已不可改）。</li>
+ *       不携带 status/Retry-After——HTTP status 已不可改）。
+ *       G-2 实测裁定（plan 2671 Phase 3，coordinator: lead 2026-12-23）：本拦截器的
+ *       onError 由映射链在缓冲层/重执行回调重试预算耗尽之后触达（retry 决策唯一归属
+ *       BufferedStreamingPublisher，见缺陷⑥实测），此时 switchable 族 rethrow 只会把
+ *       connect-fail 等错误送进 GatewayHttpFilter 平台错误出口（违背 D3「流式首字节前
+ *       失败 = OpenAI error wire」），故对全部分类统一产出 OpenAI error wire 终止帧；
+ *       未知分类仍 fail-loud（OpenAiErrorWire）。</li>
+ *   <li>流式首字节前失败（第三处最小 nop-gateway seam，D3 裁定，coordinator: lead
+ *       2026-12-24）：rethrow——经缓冲层重试预算耗尽后传播到 GatewayHttpFilter 流式错误
+ *       fallback 出口，由 {@code nopGatewayErrorResponseMapper_<routeId>} 映射为真实
+ *       HTTP status + OpenAI error body + Retry-After（同非流式 wire 形态）。</li>
  * </ul>
  *
  * <p>分类复用 {@link ChatServiceFailoverAdapter#classifyStreamError} 与
@@ -55,13 +64,20 @@ public class OpenAiErrorWireGatewayInterceptor implements IGatewayInterceptor {
         }
         ModelClassCandidate candidate = GatewayStreamingRetryCallback.currentCandidate(request);
         ErrorClassification classification = ChatServiceFailoverAdapter.classifyStreamError(exception, candidate);
-        if (ChatServiceFailoverAdapter.isSwitchable(classification)
-                || classification == ErrorClassification.CACHE_STATE_LOST) {
-            // 可重试/原地重发族：决策唯一归属缓冲层/重执行回调，rethrow 保持既有重试语义。
+        // 第三处最小 nop-gateway seam（plan 2671 WI3 D3 裁定，coordinator: lead 2026-12-24）：
+        // 流式「首字节前」失败（connect-refuse 等，尚无任何元素转发下游）→ 终止性 chunk 出口
+        // 的 status 已不可改，改为原样 rethrow——错误经缓冲层重试预算耗尽后传播到
+        // GatewayHttpFilter 流式错误 fallback 出口，由 nopGatewayErrorResponseMapper_<routeId>
+        // 映射为真实 HTTP status + OpenAI error body + Retry-After（D3「流式首字节前失败 =
+        // 同非流式 wire」）。
+        if (!Boolean.TRUE.equals(svcCtx.getAttribute(GatewayStreamingConstants.ATTR_FIRST_ELEMENT_EMITTED))) {
             throw NopException.adapt(exception);
         }
-        // NON_TRANSIENT 族：终止性 SSE error chunk（{"error":{...}} + [DONE] 正常收尾，
-        // 不携带 status/Retry-After，D3 流式裁定）。
+        // 首字节后失败：status 已不可改 → 维持终止性 error chunk 语义（下方既有出口）。
+        // G-2 实测缺陷⑥修复（plan 2671 Phase 3）：onError 到达本拦截器时缓冲层/重执行回调
+        // 的重试预算已耗尽（retry 决策唯一归属 BufferedStreamingPublisher），任何分类 rethrow
+        // 都只会落入 GatewayHttpFilter 平台错误出口（如 nop.err.http.connect-fail 平台 wire），
+        // 违背 D3 流式 OpenAI error wire 裁定 → 全部分类统一产出终止性 error chunk。
         String errorJson = JsonTool.serialize(
                 OpenAiErrorWire.errorBody(classification, messageOf(exception)), false);
         ApiResponse<Object> terminal = new ApiResponse<>();

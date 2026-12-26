@@ -1,0 +1,10 @@
+<llm x:schema="/nop/schema/ai/llm.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+     x:extends="default.llm.xml">
+
+    <!-- plan 2671 WI3 G-2 实测：本机 llama-server（OpenAI 兼容）provider。
+         主账号 apiKey 经配置变量 nop.ai.llm.llama-local.api-key 注入（llama-server
+         不校验 key，占位值即可）。 -->
+    <baseUrl>http://127.0.0.1:8092</baseUrl>
+    <chatUrl>/v1/chat/completions</chatUrl>
+
+</llm>
