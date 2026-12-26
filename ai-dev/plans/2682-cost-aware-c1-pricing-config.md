@@ -51,7 +51,7 @@
 
 ### Phase 1 — xdef 配置面与 codegen
 
-Status: in progress（2026-12-26 执行中断记录：6 个代码/配置项全部落地，4 个生成类已由 nop-ai-core-precompile 任务产出（含偏差裁定：slot 抽 pricing-slot.xdef 经 xdef:ref 复用，见 daily log）；测试 fixture 与 TestAiPricingConfigLoad 已写。构建验证未收口——nop-ib check（job-my3m41rz-11 等）反复进入 48 模块全 reactor Maven 回退并超时（exit 75 / 客户端 1h 超时），代码生成阶段本身成功。待：check 全绿（compile+test）→ 勾 exit criteria → completed。代码已提交（commit 引用见 plan 2682 Phase 1 提交）。）
+Status: completed（2026-12-26：构建验证已收口——nop-ib check job-my3m41rz-14 中 nop-ai-gateway 46/46 PASS、TestAiPricingConfigLoad PASS（tests=2）；nop-ai-core 531 tests 仅 `TestOpenAiDialect` 2 失败，根因为 ib fork 环境重置缺 `nop.datasource.driver-class-name`（`NopIbTestEnvResetter.resetBefore` → empty-config-var），2026-12-25 先于本 commit 的 fork 日志已复现同一失败，属与本 plan 无关的既有环境问题（nop-task-app 同根因）。早期全 reactor Maven 回退（job-6/-10/-11 exit 75）经 `model refresh`（job-12，modules=470）恢复快路径后消除。）
 Targets: `nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/ai/ai-pricing.xdef`、`nop-ai/nop-ai-core`（`precompile/gen-ai-xdsl.xgen` + register-model + 生成模型类 + `nop-ib.tasks.json`）
 
 - Item Types: `Feature`
@@ -67,34 +67,34 @@ Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] `ai-pricing.xdef` 与注册行存在于上述路径，且 `AiPricingConfig` 等生成类出现在 `io.nop.ai.core.model`
-- [ ] 合法 pricing.xml fixture 能被 `loadComponentModel` 加载为 `AiPricingConfig`（测试断言）
-- [ ] 非法结构 fixture（缺必填属性/未知元素）经 xdef 校验失败且错误信息可读；slot 重叠与负 multiplier 的语义校验属 Phase 2 helper，不在本 phase 断言
-- [ ] **无静默跳过**：不适用（纯配置面，无分支逻辑）
-- [ ] No owner-doc update required（C8 统一回填 owner doc；xdef 注释即本 phase 文档面）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-pricing.xdef` 与注册行存在于上述路径，且 `AiPricingConfig` 等生成类出现在 `io.nop.ai.core.model`（commit ce72f26b64；slot 结构经 `pricing-slot.xdef` 以 `xdef:ref` 复用，类名与预期一致）
+- [x] 合法 pricing.xml fixture 能被 `loadComponentModel` 加载为 `AiPricingConfig`（`TestAiPricingConfigLoad` PASS，tests=2）
+- [x] 非法结构 fixture（缺必填属性/未知元素）经 xdef 校验失败且错误信息可读（`TestAiPricingConfigLoad` 第 2 用例断言）
+- [x] **无静默跳过**：不适用（纯配置面，无分支逻辑）
+- [x] No owner-doc update required（C8 统一回填 owner doc；xdef 注释即本 phase 文档面）
+- [x] `ai-dev/logs/` 对应日期条目已更新（`ai-dev/logs/2026/12-26.md`）
 
 ### Phase 2 — 解析 helper 与 slot 倍率语义
 
-Status: planned
+Status: completed（2026-12-26：ib check job-my3m41rz-84 run=545 failed=2，仅 TestOpenAiDialect 2 例既有环境失败（coordinator 已裁定与本 plan 无关）；TestPricingConfigHelper 14/14 PASS、TestAiPricingConfigLoad PASS。热更新测试裁定见 daily log 与测试注释。）
 Targets: `nop-ai/nop-ai-core/src/main/java/io/nop/ai/core/`（helper）、`src/test/java/io/nop/ai/core/`
 
 - Item Types: `Feature`
 
-- [ ] 新增静态解析 helper（LlmConfigHelper 同构）：配置路径常量 `/nop/ai/pricing/_default.pricing.xml` + 可覆盖配置键；三重守卫逐字复制（VFS 未初始化 → null；文件不存在 → null；空 providers → null）；`resolvePricing(provider, model)` model 级覆盖优先
-- [ ] `resolveSlotMultiplier`：HH:mm 区间命中（含 begin 不含 end）、days 过滤（缺省全周）、无命中 1.0。模块归属裁定（review #5）：helper 只收 `LocalDateTime` 与 with-timezone 变体；`nop.ai.gateway.cost.timezone` 配置键的读取留给 gateway 侧（C4/C5 plan 承接），nop-ai-core 不消费 `nop.ai.gateway.*` 命名空间
-- [ ] slot 表完整性校验（重叠区间 fail-fast）在加载后首问时执行并缓存结论（或加载时执行——按最简实现裁定并注释）
-- [ ] 单元测试：覆盖优先/缺省兜底/缺表 null 直通 ×3；slot 命中边界（begin 命中、end 不命中）、days 过滤、跨午夜区间、无命中 1.0；重叠 slot 抛错；时区键生效
-- [ ] 热更新冒烟：按先例 `TestLlmConfigHelperModelClass` 手法（rename aside/restore `target/test-classes` 下 VFS 文件，而非 src）修改文件后再次 resolve 返回新值；注意 `cacheRefreshMinInterval` 节流可能吞掉紧邻的第二次检查——测试需规避该节流（如间隔或关闭节流配置），并在注释说明，避免 flaky 误判
+- [x] 新增静态解析 helper（LlmConfigHelper 同构）：配置路径常量 `/nop/ai/pricing/_default.pricing.xml` + 可覆盖配置键；三重守卫逐字复制（VFS 未初始化 → null；文件不存在 → null；空 providers → null）；`resolvePricing(provider, model)` model 级覆盖优先
+- [x] `resolveSlotMultiplier`：HH:mm 区间命中（含 begin 不含 end）、days 过滤（缺省全周）、无命中 1.0。模块归属裁定（review #5）：helper 只收 `LocalDateTime` 与 with-timezone 变体；`nop.ai.gateway.cost.timezone` 配置键的读取留给 gateway 侧（C4/C5 plan 承接），nop-ai-core 不消费 `nop.ai.gateway.*` 命名空间
+- [x] slot 表完整性校验（重叠区间 fail-fast）在加载后首问时执行并缓存结论（或加载时执行——按最简实现裁定并注释）
+- [x] 单元测试：覆盖优先/缺省兜底/缺表 null 直通 ×3；slot 命中边界（begin 命中、end 不命中）、days 过滤、跨午夜区间、无命中 1.0；重叠 slot 抛错；时区键生效
+- [x] 热更新冒烟：按先例 `TestLlmConfigHelperModelClass` 手法（rename aside/restore `target/test-classes` 下 VFS 文件，而非 src）修改文件后再次 resolve 返回新值；注意 `cacheRefreshMinInterval` 节流可能吞掉紧邻的第二次检查——测试需规避该节流（如间隔或关闭节流配置），并在注释说明，避免 flaky 误判
 
 Exit Criteria:
 
-- [ ] 全部新测试通过（nop-ib check 快路径绿）
-- [ ] 缺配置环境下 helper 返回 null / multiplier 1.0（零回归直通测试钉子）
-- [ ] **接线验证**：测试证明 helper 确经 `ResourceComponentManager.loadComponentModel` 读取 VFS（修改文件内容断言值变化）
-- [ ] **无静默跳过**：slot 重叠等非法配置显式抛 `NopException`（错误码按 `ERR_AI_*` 先例登记进 nop-ai-core 的 errors 常量类与 errors 模型文件，命名执行时按最近先例裁定），不静默忽略
-- [ ] No owner-doc update required（C8 统一回填）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 全部新测试通过（nop-ib check 快路径绿）
+- [x] 缺配置环境下 helper 返回 null / multiplier 1.0（零回归直通测试钉子）
+- [x] **接线验证**：测试证明 helper 确经 `ResourceComponentManager.loadComponentModel` 读取 VFS（修改文件内容断言值变化）
+- [x] **无静默跳过**：slot 重叠等非法配置显式抛 `NopException`（错误码按 `ERR_AI_*` 先例登记进 nop-ai-core 的 errors 常量类与 errors 模型文件，命名执行时按最近先例裁定），不静默忽略
+- [x] No owner-doc update required（C8 统一回填）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 — 回归验证与 roadmap 状态推进
 

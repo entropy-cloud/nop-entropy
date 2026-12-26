@@ -13,6 +13,12 @@ public interface NopAiCoreErrors {
     ErrorCode ERR_AI_CORE_INVALID_STATE = define("nop.err.ai.core.invalid-state",
             "Invalid state: {detail}", ARG_DETAIL);
 
+    ErrorCode ERR_AI_PRICING_SLOT_OVERLAP = define("nop.err.ai.pricing-slot-overlap",
+            "Pricing slots overlap: {detail}", ARG_DETAIL);
+
+    ErrorCode ERR_AI_PRICING_INVALID_SLOT = define("nop.err.ai.pricing-invalid-slot",
+            "Invalid pricing slot: {detail}", ARG_DETAIL);
+
     String ARG_LLM_NAME = "llmName";
     String ARG_OPTION_NAME = "optionName";
     String ARG_HTTP_STATUS = "httpStatus";
