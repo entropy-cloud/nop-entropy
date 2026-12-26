@@ -162,6 +162,26 @@ dsh 配置面（`~/.dsh/profiles/headless/cordis.patch.yml`，测后恢复，备
 
 **行判定**：E-2.2 = **blocked-on-gateway live defect**（模型能力面 PASS + wire 面 PASS + agent 经网关面 FAIL 已登记）。按 D5 语义不以 curl wire 子集冒充全量。
 
+#### 5.7.1 E-2.2 修复与补测（2026-12-25，fix-e22 Deferred #5 补测）— **PASS**
+
+**根因（wire 逐字节 diff + llama-server 重放钉死，非模型模板局限）**：
+
+| # | 缺陷面 | 证据 | 影响 |
+|---|---|---|---|
+| ① | **网关流式 tool_call 首 arguments 分片丢失**（primary） | 同一 SSE 首帧（id+name+arguments 首片`"{"`）三态对照：直连 8096 流首片 `"arguments":"{"`；修复前网关 8095 流首片 `"arguments":""`（`AiDialectBackendMessageConverter.toFrontendStreamChunk` 用单 chunk 契约 `parseStreamChunk`——plan 2519 已裁定其截断到首条增量，多 chunk 通道 `parseStreamChunks` 才枚举全部；`toToolCallChunks`（plan 2670 WI2 修复）把 ADDED 帧拆为结构 chunk + `{"` DELTA chunk，单 chunk 路径恰好丢掉第二条） | 客户端重组出缺起始 `{` 的非法 arguments（E-2.2 原始签名 `"path":"."}`）→ harness 拒收 → 多轮 FAIL。**模型能力与 chat-template 无关**：捕获的网关路径 round-1 body 直连重放 8/8 合法 arguments |
+| ② | **多轮重建序列违反 OpenAI wire 契约**（secondary，replay 面） | `OpenAiDialect.parseRequestBody` 把直连 wire 形态 assistant{reasoning_content, tool_calls} 拆为 ChatReasoningMessage + ChatToolCallMessage；`buildMessages` 重建产出相邻双 assistant，首条仅非标 `thinking` 键（无 content/tool_calls）→ llama-server 400 "Assistant message must contain either 'content' or 'tool_calls'!"（E-2.2 捕获的 round-2 转发 body 原样重放实证，capture.log 16:22:32 形态 vs capture-direct.log 16:26:16 直连单 assistant 形态） | 模板畸变/硬拒 → 后续轮次持续劣化；`tool_choice:null` 显式键未出现（两路径均无），name 字段无差，排除 |
+
+**修复（最小面，两处）**：
+1. `AiDialectBackendMessageConverter#toFrontendStreamChunk`（nop-ai-gateway）：改用 `AbstractLlmDialect#parseStreamChunks` 多 chunk 通道（外部 dialect 回退单 chunk 契约，与 ChatServiceImpl 同形态）；同事件多增量合并进单个前端 delta（tool_calls 按 index 拼接 arguments、content/reasoning 拼接、finish_reason/usage 透传）——首帧 arguments 首片存活。
+2. `OpenAiDialect#buildMessages`（nop-ai-core）：新增 `mergeReasoningIntoFollowingAssistant`——thinking-only assistant 与紧随 assistant 合并，reasoning 以 `reasoning_content` 键寄居 tool_calls/content 消息，与直连 wire 形态一致；空 assistant 剔除逻辑（plan 2671）不变。`{}` arguments 回退（G-2 裁定）不动。
+
+**补测**：
+- **JUnit 回归钉**（D1 形态防复红）：`AiDialectBackendMessageConverterTest` +2（`toBackendRequest_openaiToOpenai_noAdjacentThinkingOnlyAssistant` 重建序列断言；`toFrontendStreamChunk_firstToolCallFrameKeepsArgumentsFirstSlice` 重放式首帧断言）31/31 PASS；`TestOpenAiDialect` +2（直连形态往返单 assistant 断言 + thinking-only 合并断言）——类内仅 2 个**既有红**失败（`testParseResponseMalformedToolArgumentsIsNotSilentlySkipped`/`testWakeupRequestFormToolMessagesFollowToolCalls`，对 HEAD 代码即红：测试期望 null/5 消息 vs 已提交 G-2 行为 `{}`/剔除空 assistant，非本修复引入，留 owner 裁定）。
+- **重放实证**：capture 双路径 4 形态 ×3 直连重放——round-1 网关形态 3/3+5/5（stream/非流）合法 arguments（证明 round-1 FAIL 非请求 wire 形态诱发）；round-2 网关重建形态 llama-server 直接 400（钉死②）。
+- **真实冒烟（agent 经网关面，对照 §5.7 同 case）**：llama-server 8096 + 网关 8095（workspace 重建 exec jar：nop-ai-core+nop-ai-gateway `ib-run mvn install` → spring-gateway `package`，Keycloak down 用 H2 虚拟 key `sk-wi6-ua` 路径，鉴权链 E-2.3 已验等价）→ opencode v2.4.5 真实工具环两 case **PASS**：「Use the list/read tools… count of files」→ `Read .` 工具执行 → 环闭合 → 输出「1」；「list *.md → count」→ `Glob *.md` 执行 → 「0」。curl 流式对照：网关流首片 `"arguments":"{"` 与直连逐字节一致。
+
+**行判定更新建议**：E-2.2 的 agent 经网关面缺陷已修复 + 补测 PASS（本节），Status 翻转与 G-5 重判留 coordinator。ZCode 前端 blocked（§5.8，Deferred #3）不受影响。
+
 ### 5.8 ZCode 形态显式 blocked（D5 语义，照录 G-2 §6）
 
 - 现状：`/Applications/ZCode.app`（electron）无 CLI/headless 形态；provider 接入需 GUI 配置（`~/.zcode/v2/provider_config.json` 用户活跃配置面，agent 不改写）。

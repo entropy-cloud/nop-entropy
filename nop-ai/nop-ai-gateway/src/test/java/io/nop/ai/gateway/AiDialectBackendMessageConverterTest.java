@@ -563,6 +563,80 @@ class AiDialectBackendMessageConverterTest {
 
     // ===== helpers =====
 
+    /**
+     * E-2.2 回归钉（plan 2674 Deferred #5）：openai→openai 经网关时，请求重建不得产出
+     * 「thinking-only assistant + tool_calls assistant」相邻双 assistant——直连 wire 形态
+     * assistant{reasoning_content, tool_calls} 必须重建为单条 assistant（reasoning_content
+     * 寄居 tool_calls 消息）。E-2.2 实测：该诱因形态下 llama-server 400
+     * “Assistant message must contain either 'content' or 'tool_calls!”，或诱发模型产出
+     * 缺起始 `{` 的非法 tool arguments，断开 agent 多轮工具环。
+     */
+    @Test
+    void toBackendRequest_openaiToOpenai_noAdjacentThinkingOnlyAssistant() {
+        var converter = createConverter(ApiStyle.openai, ApiStyle.openai);
+        Map<String, Object> data = Map.of(
+                "model", "startlux-decision",
+                "messages", List.of(
+                        Map.of("role", "system", "content", "sys"),
+                        Map.of("role", "user", "content", "list files"),
+                        Map.of("role", "assistant", "thinking", "let me read the dir."),
+                        Map.of("role", "assistant", "tool_calls", List.of(Map.of(
+                                "id", "call_1", "type", "function",
+                                "function", Map.of("name", "read", "arguments", "{}")))),
+                        Map.of("role", "tool", "tool_call_id", "call_1", "content", "entries"),
+                        Map.of("role", "user", "content", "continue")));
+        ApiRequest<Map<String, Object>> req = ApiRequest.build((Map<String, Object>) data);
+
+        ApiRequest<?> result = converter.toBackendRequest(req);
+        Map<?, ?> body = (Map<?, ?>) result.getData();
+        List<?> messages = (List<?>) body.get("messages");
+
+        assertEquals(5, messages.size(),
+                "expected [system,user,assistant(tool_calls),tool,user], got: " + messages);
+        Map<?, ?> assistant = (Map<?, ?>) messages.get(2);
+        assertEquals("assistant", assistant.get("role"));
+        assertNotNull(assistant.get("tool_calls"), "tool_calls must stay on the merged assistant message");
+        assertEquals("let me read the dir.", assistant.get("reasoning_content"),
+                "thinking payload must ride the tool_calls assistant as reasoning_content");
+        assertFalse(assistant.containsKey("thinking"), "non-standard thinking key must not leak to wire");
+    }
+
+    /**
+     * E-2.2 回归钉 ②（plan 2674 Deferred #5）：后端单 SSE 事件多增量——llama-server 首
+     * tool_call 帧（id+name+arguments 首片 "{"）经 toFrontendStreamChunk 必须完整保留
+     * arguments 首片。旧单 chunk 契约 parseStreamChunk 截断到首条增量，起始 `{` 被确定性
+     * 丢弃 → 客户端重组出缺起始 `{` 的非法 JSON（E-2.2 agent 经网关 FAIL 的 wire 根因，
+     * 2026-12-25 双路径 SSE 实证：网关流首片 arguments:""，直连同帧 arguments:"{"）。
+     */
+    @Test
+    void toFrontendStreamChunk_firstToolCallFrameKeepsArgumentsFirstSlice() {
+        var converter = createConverter(ApiStyle.openai, ApiStyle.openai);
+        // llama-server 实测首帧形态：id + name + arguments 首个分片在同一 delta
+        Map<String, Object> delta = new java.util.LinkedHashMap<>();
+        delta.put("tool_calls", List.of(Map.of(
+                "index", 0, "id", "call_1", "type", "function",
+                "function", Map.of("name", "read_file", "arguments", "{"))));
+        Map<String, Object> backendDelta = Map.of(
+                "id", "chatcmpl-1", "object", "chat.completion.chunk",
+                "choices", List.of(Map.of("index", 0, "delta", delta)));
+        ApiRequest<?> req = ApiRequest.build(Map.of("model", "m"));
+
+        Map<String, Object> out = converter.toFrontendStreamChunk(backendDelta, req);
+
+        assertNotNull(out, "first tool_call frame must convert");
+        List<?> choices = (List<?>) out.get("choices");
+        Map<?, ?> choice = (Map<?, ?>) choices.get(0);
+        Map<?, ?> deltaMap = (Map<?, ?>) choice.get("delta");
+        List<?> tcs = (List<?>) deltaMap.get("tool_calls");
+        assertNotNull(tcs, "tool_calls must survive conversion");
+        Map<?, ?> tc = (Map<?, ?>) tcs.get(0);
+        assertEquals("call_1", tc.get("id"));
+        Map<?, ?> func = (Map<?, ?>) tc.get("function");
+        assertEquals("read_file", func.get("name"));
+        assertEquals("{", func.get("arguments"),
+                "arguments first slice (the opening brace) must not be dropped by the single-chunk contract");
+    }
+
     @SuppressWarnings("unchecked")
     static ApiRequest<Map<String, Object>> buildOpenAIReq(String model, String userMsg) {
         Map<String, Object> data = Map.of(

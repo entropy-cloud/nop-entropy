@@ -5,6 +5,7 @@ import io.nop.ai.api.chat.ChatResponse;
 import io.nop.ai.api.chat.stream.ChatStreamChunk;
 import io.nop.ai.core.NopAiCoreErrors;
 import io.nop.ai.core.NopAiCoreException;
+import io.nop.ai.core.dialect.AbstractLlmDialect;
 import io.nop.ai.core.dialect.ILlmDialect;
 import io.nop.ai.core.dialect.LlmDialectFactory;
 import io.nop.ai.core.model.ApiStyle;
@@ -15,6 +16,7 @@ import io.nop.api.core.beans.ApiResponse;
 import io.nop.core.lang.json.JsonTool;
 import io.nop.gateway.conversion.IBackendMessageConverter;
 
+import java.util.List;
 import java.util.Map;
 
 import static io.nop.ai.gateway.failover.FailoverConstants.PROP_API_STYLE;
@@ -100,10 +102,134 @@ public class AiDialectBackendMessageConverter implements IBackendMessageConverte
         // per-attempt 反向 dialect（GW-A5/B-10）：每次从 request 读当前 properties——
         // attempt 2 用 attempt 2 的 backend dialect（重执行回调已同步更新 properties）。
         ILlmDialect backendDialect = LlmDialectFactory.getDialect(resolveBackendStyle(request));
-        ChatStreamChunk chunk = backendDialect.parseStreamChunk(JsonTool.serialize(backendDelta, false));
-        if (chunk == null) return null;
+        // E-2.2 修复（plan 2674 Deferred #5）：改用多 chunk 通道 parseStreamChunks。单个后端
+        // SSE 事件可枚举多个增量（llama-server 首 tool_call 帧 = id+name+arguments 首片"{"）；
+        // 旧单 chunk 契约 parseStreamChunk 截断到首条——arguments 首片（起始 `{`）被确定性丢弃，
+        // 客户端重组出缺起始 `{` 的非法 JSON（E-2.2 wire 实证：网关流 `"arguments":"\"`，
+        // 直连同帧首片 `"arguments":"{"`）。外部 dialect 不继承 AbstractLlmDialect 时回退单
+        // chunk 契约（与 ChatServiceImpl 同形态，ILlmDialect 签名不变）。
+        List<ChatStreamChunk> chunks;
+        if (backendDialect instanceof AbstractLlmDialect abstractDialect) {
+            chunks = abstractDialect.parseStreamChunks(JsonTool.serialize(backendDelta, false));
+        } else {
+            ChatStreamChunk single = backendDialect.parseStreamChunk(JsonTool.serialize(backendDelta, false));
+            chunks = single == null ? List.of() : List.of(single);
+        }
+        if (chunks.isEmpty()) return null;
         ILlmDialect frontendDialect = LlmDialectFactory.getDialect(frontendLlm);
-        return frontendDialect.buildStreamChunk(chunk);
+        Map<String, Object> merged = frontendDialect.buildStreamChunk(chunks.get(0));
+        for (int i = 1; i < chunks.size(); i++) {
+            mergeFrontendChunk(merged, frontendDialect.buildStreamChunk(chunks.get(i)));
+        }
+        return merged;
+    }
+
+    /**
+     * E-2.2 修复：同事件多增量合并进首个前端 delta map（OpenAI delta 形态）——tool_calls
+     * 按 index 对齐拼接 arguments；content 文本拼接；finish_reason/usage 覆盖。形态不含
+     * choices 结构时保持首 chunk（与旧行为一致，零回归）。
+     */
+    @SuppressWarnings("unchecked")
+    private void mergeFrontendChunk(Map<String, Object> base, Map<String, Object> extra) {
+        if (base == null || extra == null) return;
+        Map<String, Object> baseChoice = firstChoice(base);
+        Map<String, Object> extraChoice = firstChoice(extra);
+        if (baseChoice == null || extraChoice == null) return;
+
+        Map<String, Object> baseDelta = (Map<String, Object>) baseChoice.get("delta");
+        Map<String, Object> extraDelta = (Map<String, Object>) extraChoice.get("delta");
+        if (extraDelta == null) {
+            if (extraChoice.get("finish_reason") != null) {
+                baseChoice.put("finish_reason", extraChoice.get("finish_reason"));
+            }
+            if (extra.get("usage") != null) {
+                base.put("usage", extra.get("usage"));
+            }
+            return;
+        }
+        if (baseDelta == null) {
+            baseChoice.put("delta", extraDelta);
+            if (extraChoice.get("finish_reason") != null) {
+                baseChoice.put("finish_reason", extraChoice.get("finish_reason"));
+            }
+            return;
+        }
+        // tool_calls: 按 index 对齐拼接 arguments（首帧 ADDED arguments="" + DELTA "{" 合并）
+        List<Map<String, Object>> baseTcs = (List<Map<String, Object>>) baseDelta.get("tool_calls");
+        List<Map<String, Object>> extraTcs = (List<Map<String, Object>>) extraDelta.get("tool_calls");
+        if (extraTcs != null) {
+            if (baseTcs == null) {
+                baseDelta.put("tool_calls", extraTcs);
+            } else {
+                for (Map<String, Object> etc : extraTcs) {
+                    Map<String, Object> btc = findToolCallByIndex(baseTcs, etc.get("index"));
+                    if (btc != null) {
+                        mergeToolCallEntry(btc, etc);
+                    } else {
+                        baseTcs.add(etc);
+                    }
+                }
+            }
+        }
+        // 文本/推理增量拼接
+        appendField(baseDelta, extraDelta, "content");
+        appendField(baseDelta, extraDelta, "reasoning_content");
+        if (extraChoice.get("finish_reason") != null) {
+            baseChoice.put("finish_reason", extraChoice.get("finish_reason"));
+        }
+        if (extra.get("usage") != null) {
+            base.put("usage", extra.get("usage"));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> firstChoice(Map<String, Object> chunk) {
+        Object choices = chunk.get("choices");
+        if (!(choices instanceof List) || ((List<?>) choices).isEmpty()) return null;
+        Object c = ((List<?>) choices).get(0);
+        return c instanceof Map ? (Map<String, Object>) c : null;
+    }
+
+    private Map<String, Object> findToolCallByIndex(List<Map<String, Object>> tcs, Object index) {
+        for (Map<String, Object> tc : tcs) {
+            Object idx = tc.get("index");
+            if (idx == null ? index == null : idx.equals(index)) return tc;
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void mergeToolCallEntry(Map<String, Object> base, Map<String, Object> extra) {
+        Map<String, Object> baseFunc = (Map<String, Object>) base.get("function");
+        Map<String, Object> extraFunc = (Map<String, Object>) extra.get("function");
+        if (baseFunc == null) {
+            if (extraFunc != null) base.put("function", extraFunc);
+            return;
+        }
+        if (extraFunc == null) return;
+        Object baseArgs = baseFunc.get("arguments");
+        Object extraArgs = extraFunc.get("arguments");
+        if (extraArgs instanceof String && !((String) extraArgs).isEmpty()) {
+            baseFunc.put("arguments",
+                    (baseArgs instanceof String ? (String) baseArgs : "") + extraArgs);
+        }
+        if (extraFunc.get("name") != null && baseFunc.get("name") == null) {
+            baseFunc.put("name", extraFunc.get("name"));
+        }
+        if (base.get("id") == null && extra.get("id") != null) {
+            base.put("id", extra.get("id"));
+        }
+    }
+
+    private void appendField(Map<String, Object> baseDelta, Map<String, Object> extraDelta, String field) {
+        Object extraVal = extraDelta.get(field);
+        if (!(extraVal instanceof String) || ((String) extraVal).isEmpty()) return;
+        Object baseVal = baseDelta.get(field);
+        if (baseVal instanceof String && extraVal instanceof String) {
+            baseDelta.put(field, (String) baseVal + extraVal);
+        } else {
+            baseDelta.put(field, extraVal);
+        }
     }
 
     /**

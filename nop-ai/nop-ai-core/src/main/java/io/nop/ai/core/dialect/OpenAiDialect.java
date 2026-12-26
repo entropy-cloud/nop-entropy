@@ -605,6 +605,15 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
 
     private List<Map<String, Object>> buildMessages(ChatRequest request, LlmModelModel modelConfig) {
         List<Map<String, Object>> messages = super.buildMessages(request, modelConfig, this::convertMessage, false);
+        // E-2.2 修复（plan 2674 Deferred #5）：合并「thinking-only assistant + 紧随 assistant」。
+        // parseRequestBody 将上游直连 wire 形态 assistant{reasoning_content, tool_calls} 拆为
+        // ChatReasoningMessage + ChatToolCallMessage 两条内部消息，重建 wire 时产出相邻双
+        // assistant——首条仅含非标 `thinking` 键（无 content/tool_calls），违反 OpenAI wire
+        // 契约：llama-server 以 400 “Assistant message must contain either 'content' or
+        // 'tool_calls'!” 拒绝（2026-12-25 E-2.2 补测重放实证），非严格上游则诱发 chat-template
+        // 产出缺起始 `{` 的非法 tool arguments，断开 agent 多轮工具环。合并后以 OpenAI 生态
+        // 惯例 `reasoning_content` 键寄居到紧随的 assistant 消息上，与直连 wire 形态一致。
+        mergeReasoningIntoFollowingAssistant(messages);
         // G-2 实测（plan 2671 Phase 3）：剔除空 assistant 消息（无 content/tool_calls/thinking
         // 载荷）——严格上游（llama-server）以 400
         // “Assistant message must contain either 'content' or 'tool_calls'!” 拒绝空 assistant，
@@ -618,6 +627,40 @@ public class OpenAiDialect extends AbstractLlmDialect implements ILlmDialect {
             return !hasText && !m.containsKey("tool_calls") && !m.containsKey("thinking");
         });
         return messages;
+    }
+
+    /**
+     * E-2.2 修复：thinking-only assistant（仅 `thinking` 键，无 content/tool_calls）与紧随的
+     * assistant 消息合并——`thinking` 载荷以 `reasoning_content` 键移入后者（已带
+     * reasoning_content 时保留后者原值，前者丢弃），thinking-only 消息删除。仅处理紧邻对，
+     * 尾部无跟随者的 thinking-only assistant 不动（交由调用方语义裁定）。
+     */
+    private void mergeReasoningIntoFollowingAssistant(List<Map<String, Object>> messages) {
+        for (int i = 0; i < messages.size() - 1; i++) {
+            Map<String, Object> cur = messages.get(i);
+            if (!isThinkingOnlyAssistant(cur)) {
+                continue;
+            }
+            Map<String, Object> next = messages.get(i + 1);
+            if (!"assistant".equals(next.get("role")) || isThinkingOnlyAssistant(next)) {
+                continue;
+            }
+            Object thinking = cur.get("thinking");
+            if (thinking != null && !next.containsKey("reasoning_content")) {
+                next.put("reasoning_content", thinking);
+            }
+            messages.remove(i);
+            i--;
+        }
+    }
+
+    private boolean isThinkingOnlyAssistant(Map<String, Object> msg) {
+        if (!"assistant".equals(msg.get("role")) || msg.containsKey("tool_calls")) {
+            return false;
+        }
+        Object content = msg.get("content");
+        boolean hasText = content instanceof String && !((String) content).isEmpty();
+        return !hasText && msg.containsKey("thinking");
     }
 
     private List<Map<String, Object>> convertToolCalls(List<ChatToolCall> toolCalls) {

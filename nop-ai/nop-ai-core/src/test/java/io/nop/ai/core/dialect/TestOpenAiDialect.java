@@ -395,4 +395,115 @@ public class TestOpenAiDialect extends JunitBaseTestCase {
         assertEquals("user", msgs.get(4).get("role"));
         assertEquals("[steering] switch to plan B", msgs.get(4).get("content"));
     }
+
+    /**
+     * E-2.2 回归钉（plan 2674 Deferred #5）：直连 wire 形态 assistant{reasoning_content,
+     * tool_calls} 经 parseRequestBody → buildBody 往返后，必须重建为单条 assistant 消息——
+     * reasoning 以 `reasoning_content` 键寄居 tool_calls 消息，不得拆成 thinking-only
+     * assistant + tool_calls assistant 的相邻双 assistant（llama-server 400 / 模板出错的
+     * 诱因形态，2026-12-25 E-2.2 capture 双路径取证 + 重放实证）。
+     */
+    @Test
+    public void testReasoningToolCallAssistantRoundTripKeepsSingleAssistantMessage() {
+        OpenAiDialect dialect = new OpenAiDialect();
+        LlmModel config = new LlmModel();
+        config.setApiStyle(ApiStyle.openai);
+
+        // 直连形态请求体（opencode + llama-server 实测 wire）
+        Map<String, Object> raw = Map.of(
+                "model", "startlux-decision",
+                "messages", List.of(
+                        Map.of("role", "system", "content", "sys"),
+                        Map.of("role", "user", "content", "list files"),
+                        assistantWithReasoningToolCalls(),
+                        Map.of("role", "tool", "tool_call_id", "call_1", "content", "entries")));
+        ChatRequest request = dialect.parseRequestBody(raw);
+
+        Map<String, Object> body = dialect.buildBody(request, config, null, "startlux-decision", false);
+        List<Map<String, Object>> msgs = (List<Map<String, Object>>) body.get("messages");
+
+        // roles: system, user, assistant(tool_calls), tool —— 无相邻双 assistant
+        assertEquals(4, msgs.size(), "roles must be [system,user,assistant,tool], got: " + roles(msgs));
+        Map<String, Object> assistant = msgs.get(2);
+        assertEquals("assistant", assistant.get("role"));
+        assertNotNull(assistant.get("tool_calls"), "tool_calls must stay on the assistant message");
+        assertEquals("The user wants me to list the files.", assistant.get("reasoning_content"),
+                "reasoning must ride the tool_calls assistant message as reasoning_content");
+        assertFalse(assistant.containsKey("thinking"), "non-standard thinking key must not leak to wire");
+        // 消息序列中不得出现任何 thinking-only assistant（E-2.2 诱因形态防复红）
+        for (Map<String, Object> m : msgs) {
+            boolean hasText = m.get("content") instanceof String && !((String) m.get("content")).isEmpty();
+            assertFalse("assistant".equals(m.get("role")) && !hasText
+                            && !m.containsKey("tool_calls") && m.containsKey("thinking"),
+                    "thinking-only assistant message must be merged away");
+        }
+        // tool_call 参数保真
+        List<Map<String, Object>> tcs = (List<Map<String, Object>>) assistant.get("tool_calls");
+        Map<String, Object> func = (Map<String, Object>) tcs.get(0).get("function");
+        assertEquals("read", func.get("name"));
+        // wire 侧 arguments 为 JSON 字符串（convertToolCalls 序列化）
+        assertEquals("{\"path\":\".\"}", func.get("arguments"));
+    }
+
+    /** 直连实测 wire 形态：assistant{content=null, reasoning_content, tool_calls}（Map.of 不收 null，显式构造）。 */
+    private static Map<String, Object> assistantWithReasoningToolCalls() {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("role", "assistant");
+        m.put("content", null);
+        m.put("reasoning_content", "The user wants me to list the files.");
+        m.put("tool_calls", List.of(Map.of(
+                "id", "call_1", "type", "function",
+                "function", Map.of("name", "read", "arguments", "{\"path\":\".\"}"))));
+        return m;
+    }
+
+    /**
+     * E-2.2 回归钉变体：请求进来即带 thinking-only assistant（网关历史重建产物形态）时，
+     * buildBody 同样必须合并——thinking 载荷以 reasoning_content 移入紧随 assistant。
+     */
+    @Test
+    public void testThinkingOnlyAssistantMergedIntoFollowingAssistant() {
+        OpenAiDialect dialect = new OpenAiDialect();
+        LlmModel config = new LlmModel();
+        config.setApiStyle(ApiStyle.openai);
+
+        Map<String, Object> raw = Map.of(
+                "model", "m",
+                "messages", List.of(
+                        Map.of("role", "user", "content", "go"),
+                        // 网关历史重建产物：thinking-only assistant + tool_calls assistant 相邻
+                        Map.of("role", "assistant", "thinking", "let me read the dir."),
+                        toolCallsAssistant(),
+                        Map.of("role", "tool", "tool_call_id", "call_2", "content", "ok")));
+        ChatRequest request = dialect.parseRequestBody(raw);
+
+        Map<String, Object> body = dialect.buildBody(request, config, null, "m", false);
+        List<Map<String, Object>> msgs = (List<Map<String, Object>>) body.get("messages");
+
+        assertEquals(3, msgs.size(), "roles must be [user,assistant(tool_calls),tool], got: " + roles(msgs));
+        assertEquals("user", msgs.get(0).get("role"));
+        assertEquals("assistant", msgs.get(1).get("role"));
+        assertNotNull(msgs.get(1).get("tool_calls"));
+        assertEquals("let me read the dir.", msgs.get(1).get("reasoning_content"));
+        assertEquals("tool", msgs.get(2).get("role"));
+    }
+
+    /** tool_calls-only assistant（无 content/reasoning）。 */
+    private static Map<String, Object> toolCallsAssistant() {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("role", "assistant");
+        m.put("tool_calls", List.of(Map.of(
+                "id", "call_2", "type", "function",
+                "function", Map.of("name", "read", "arguments", "{}"))));
+        return m;
+    }
+
+    private static String roles(List<Map<String, Object>> msgs) {
+        StringBuilder sb = new StringBuilder("[");
+        for (Map<String, Object> m : msgs) {
+            if (sb.length() > 1) sb.append(',');
+            sb.append(m.get("role"));
+        }
+        return sb.append(']').toString();
+    }
 }
