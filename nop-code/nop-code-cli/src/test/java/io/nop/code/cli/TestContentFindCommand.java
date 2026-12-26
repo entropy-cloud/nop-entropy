@@ -3,6 +3,7 @@ package io.nop.code.cli;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -65,6 +66,40 @@ public class TestContentFindCommand {
         CodeCliTestSupport.Result empty = run("content", "find", "--project", tempDir.toString(),
                 "--text", "no-such-keyword-xyz", "--format", "text");
         assertEquals(0, empty.exit());
+    }
+
+    @Test
+    void testCrlfLineNumbersAndExactMaxBoundary() throws Exception {
+        Files.writeString(tempDir.resolve("a.txt"),
+                "hit one\r\nnope\r\nhit two\r\n", StandardCharsets.UTF_8);
+        CodeCliTestSupport.Result exact = run("content", "find", "--project",
+                tempDir.toString(), "--text", "hit", "--max", "2", "--ext", ".txt");
+        assertEquals(0, exact.exit());
+        assertTrue(exact.stdout().contains("\"line\":1"), exact.stdout());
+        assertTrue(exact.stdout().contains("\"line\":3"), exact.stdout());
+        assertTrue(exact.stdout().contains("\"truncated\":false"), exact.stdout());
+
+        Files.writeString(tempDir.resolve("b.txt"), "hit three\n", StandardCharsets.UTF_8);
+        Files.writeString(tempDir.resolve("c.txt"), "hit four\n", StandardCharsets.UTF_8);
+        CodeCliTestSupport.Result more = run("content", "find", "--project",
+                tempDir.toString(), "--text", "hit", "--max", "2", "--ext", ".txt");
+        assertEquals(0, more.exit());
+        assertTrue(more.stdout().contains("\"truncated\":true"), more.stdout());
+    }
+
+    @Test
+    void testBinaryProbeBoundedToFirst8KB() throws Exception {
+        StringBuilder sb = new StringBuilder("needle\n");
+        for (int i = 0; i < 9000; i++)
+            sb.append('x');
+        sb.append('\0').append("needle\n");
+        Files.writeString(tempDir.resolve("big.txt"), sb.toString(), StandardCharsets.UTF_8);
+        CodeCliTestSupport.Result r = run("content", "find", "--project",
+                tempDir.toString(), "--text", "needle", "--ext", ".txt");
+        assertEquals(0, r.exit());
+        assertTrue(r.stdout().contains("\"line\":1"), r.stdout());
+        assertTrue(r.stdout().contains("\"line\":2"),
+                "NUL beyond the 8KB probe must not trigger binary rejection");
     }
 
     @Test

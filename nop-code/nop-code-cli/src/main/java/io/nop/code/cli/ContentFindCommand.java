@@ -8,11 +8,13 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,18 +69,20 @@ public class ContentFindCommand implements Runnable {
         Path root = CliCommandSupport.resolveProjectPath(spec, project);
         List<Map<String, Object>> items = new ArrayList<>();
         boolean truncated = false;
+        GlobMatcher.Compiled compiledGlob = glob != null ? GlobMatcher.compile(glob) : null;
+        byte[] needle = text.getBytes(StandardCharsets.UTF_8);
         try (Stream<Path> stream = Files.walk(root)) {
-            for (Path p : stream.filter(Files::isRegularFile).toArray(Path[]::new)) {
+            Iterator<Path> it = stream.filter(Files::isRegularFile).iterator();
+            while (it.hasNext()) {
                 if (items.size() >= max) {
                     truncated = true;
                     break;
                 }
-                if (!accept(root, p))
+                Path p = it.next();
+                String rel = root.relativize(p).toString();
+                if (!accept(p, rel, compiledGlob))
                     continue;
-                if (!collect(root, p, items) && items.size() >= max) {
-                    truncated = true;
-                    break;
-                }
+                collect(p, rel, items, needle);
             }
         } catch (java.io.IOException e) {
             // walk 读取失败 → NopException 经异常处理器映射 exit 1（非静默）
@@ -104,7 +108,11 @@ public class ContentFindCommand implements Runnable {
     }
 
     boolean accept(Path root, Path p) {
-        String rel = root.relativize(p).toString();
+        return accept(p, root.relativize(p).toString(),
+                glob != null ? GlobMatcher.compile(glob) : null);
+    }
+
+    boolean accept(Path p, String rel, GlobMatcher.Compiled compiledGlob) {
         for (String seg : DEFAULT_EXCLUDED_SEGMENTS) {
             if (rel.startsWith(seg + "/") || rel.contains("/" + seg + "/"))
                 return false;
@@ -128,17 +136,18 @@ public class ContentFindCommand implements Runnable {
             if (!ok)
                 return false;
         }
-        if (glob != null && !GlobMatcher.matches(glob, rel))
+        if (compiledGlob != null && !compiledGlob.matches(rel))
             return false;
-        return !isBinary(p);
+        return true;
     }
 
+    /** 仅探测前 8KB，避免为二进制判断读取整个文件。 */
     boolean isBinary(Path p) {
-        try {
-            byte[] bytes = Files.readAllBytes(p);
-            int n = Math.min(bytes.length, BINARY_PROBE_BYTES);
+        try (InputStream in = Files.newInputStream(p)) {
+            byte[] buf = new byte[BINARY_PROBE_BYTES];
+            int n = in.readNBytes(buf, 0, BINARY_PROBE_BYTES);
             for (int i = 0; i < n; i++)
-                if (bytes[i] == 0)
+                if (buf[i] == 0)
                     return true;
             return false;
         } catch (Exception e) {
@@ -146,22 +155,65 @@ public class ContentFindCommand implements Runnable {
         }
     }
 
-    /** @return true 正常；false 读取失败（跳过该文件） */
-    boolean collect(Path root, Path p, List<Map<String, Object>> items) {
+    /** 单遍字节读取：按 UTF-8 字节序列定位命中行，仅对命中行解码构造字符串，
+     * 消除整文件双读与全量行解码/分配。@return true 正常；false 读取失败（跳过该文件） */
+    boolean collect(Path p, String rel, List<Map<String, Object>> items, byte[] needle) {
         try {
-            List<String> lines = Files.readAllLines(p, StandardCharsets.UTF_8);
-            for (int i = 0; i < lines.size(); i++) {
-                if (lines.get(i).contains(text)) {
+            byte[] bytes = Files.readAllBytes(p);
+            int probe = Math.min(bytes.length, BINARY_PROBE_BYTES);
+            for (int i = 0; i < probe; i++)
+                if (bytes[i] == 0)
+                    return true;
+            if (indexOfBytes(bytes, 0, bytes.length, needle) < 0)
+                return true;
+
+            int len = bytes.length;
+            int start = 0;
+            int lineNo = 1;
+            while (start < len) {
+                int end = start;
+                while (end < len && bytes[end] != '\n' && bytes[end] != '\r')
+                    end++;
+                if (indexOfBytes(bytes, start, end, needle) >= 0) {
+                    String line = new String(bytes, start, end - start, StandardCharsets.UTF_8);
                     Map<String, Object> item = new LinkedHashMap<>();
-                    item.put("file", root.relativize(p).toString());
-                    item.put("line", i + 1);
-                    item.put("content", lines.get(i));
+                    item.put("file", rel);
+                    item.put("line", lineNo);
+                    item.put("content", line);
                     items.add(item);
                 }
+                if (end == len)
+                    break;
+                if (bytes[end] == '\r' && end + 1 < len && bytes[end + 1] == '\n')
+                    end += 2;
+                else
+                    end++;
+                start = end;
+                lineNo++;
             }
             return true;
         } catch (Exception e) {
             return false;
         }
+    }
+
+    boolean collect(Path root, Path p, List<Map<String, Object>> items) {
+        return collect(p, root.relativize(p).toString(), items,
+                text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 利用 Arrays.mismatch 的向量化比较在字节区间内查找关键词（UTF-8 自同步，
+     * 字节级命中与解码后 String.contains 等价；仅在命中行才做 UTF-8 解码）。 */
+    private static int indexOfBytes(byte[] bytes, int start, int end, byte[] needle) {
+        int n = needle.length;
+        if (n == 0)
+            return start;
+        int last = end - n;
+        for (int i = start; i <= last; i++) {
+            if (bytes[i] == needle[0]
+                    && Arrays.mismatch(bytes, i, i + n, needle, 0, n) < 0)
+                return i;
+        }
+        return -1;
     }
 }

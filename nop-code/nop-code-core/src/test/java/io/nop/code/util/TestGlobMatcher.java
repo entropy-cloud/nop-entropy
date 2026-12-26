@@ -2,6 +2,7 @@ package io.nop.code.core.util;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,5 +46,24 @@ public class TestGlobMatcher {
         // {base} 模板记号属 DSL 语义（引擎 matchesToken），GlobMatcher 只认字面
         assertTrue(GlobMatcher.matches("gen/UserBase.java", "gen/UserBase.java"));
         assertFalse(GlobMatcher.matches("gen/UserBase.java", "gen/UserBaseEx.java"));
+    }
+
+    @Test
+    void testCompiledMatchesSingleShotSemantics() {
+        String[] globs = {"**/*.xmeta", "**/xmeta/**", "*.java", "*Nop*BizModel.java",
+                "a*c*e", "docs/guide.md", "gen/UserBase.java", "**/*", "docs/**/a*.xml"};
+        String[] paths = {"a/b/c.xmeta", "c.xmeta", "a/xmeta/b.f", "xmeta/b.f",
+                "A.java", "a/b.java", "NopUserBizModel.java", "abcde", "ace",
+                "abde", "docs/guide.md", "docs/sub/guide.md", "docs/guide.md.bak",
+                "docs/a.xml", "docs/x/y/a1.xml", "docs/x/y/b1.xml",
+                "gen/UserBase.java", "gen/UserBaseEx.java", ""};
+        for (String glob : globs) {
+            GlobMatcher.Compiled compiled = GlobMatcher.compile(glob);
+            for (String path : paths) {
+                boolean expected = GlobMatcher.globSegs(glob.split("/"), 0, path.split("/"), 0);
+                assertEquals(expected, compiled.matches(path),
+                        "compiled glob must be equivalent: glob=" + glob + ", path=" + path);
+            }
+        }
     }
 }

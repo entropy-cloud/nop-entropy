@@ -7,6 +7,7 @@ import io.nop.code.core.model.CodeSymbolKind;
 import io.nop.code.core.semantic.CodeSemanticEdge;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -82,6 +83,21 @@ class TestExtractorEdgeCap {
         FieldAccessor b = new FieldAccessor(DocKeywordExtractor.class, "maxEdges");
         assertEquals(50000, a.getInt(new NameSimilarityExtractor()));
         assertEquals(50000, b.getInt(new DocKeywordExtractor()));
+    }
+
+    @Test
+    void testNormalizeNameMatchesRegexReference() throws Exception {
+        Method normalize = NameSimilarityExtractor.class.getDeclaredMethod("normalizeName", String.class);
+        normalize.setAccessible(true);
+        NameSimilarityExtractor extractor = new NameSimilarityExtractor();
+        String[] names = {"getUserById", "aBC", "abCD", "a_B", "_A", "a1B", "XMLParser",
+                "process_data", "  Mixed_CamelCase  ", "getHTTPResponse", "a", "", null};
+        for (String name : names) {
+            String expected = name == null ? null : name.replaceAll("([a-z])([A-Z])", "$1 $2")
+                    .replaceAll("_", " ").toLowerCase().trim();
+            assertEquals(expected, normalize.invoke(extractor, name),
+                    "normalizeName must stay equivalent to regex normalization: " + name);
+        }
     }
 
     private static final class FieldAccessor {

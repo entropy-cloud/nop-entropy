@@ -71,36 +71,46 @@ public class DocKeywordExtractor implements ISemanticEdgeExtractor {
         }
 
         lastRunTruncated = false;
-        outer:
-        for (int i = 0; i < withDocs.size(); i++) {
-            Set<String> keywords1 = extractKeywords(withDocs.get(i).getDocumentation());
-            if (keywords1.size() < MIN_KEYWORDS) continue;
+        // 每个符号的文档关键词集合仅提取一次（O(N)），避免 O(N^2) 内重复拆分与正则分配
+        int count = withDocs.size();
+        List<Set<String>> keywordSets = new ArrayList<>(count);
+        for (int i = 0; i < count; i++)
+            keywordSets.add(extractKeywords(withDocs.get(i).getDocumentation()));
 
-            for (int j = i + 1; j < withDocs.size(); j++) {
-                Set<String> keywords2 = extractKeywords(withDocs.get(j).getDocumentation());
+        outer:
+        for (int i = 0; i < count; i++) {
+            Set<String> keywords1 = keywordSets.get(i);
+            if (keywords1.size() < MIN_KEYWORDS) continue;
+            String id1 = withDocs.get(i).getId();
+
+            for (int j = i + 1; j < count; j++) {
+                Set<String> keywords2 = keywordSets.get(j);
                 if (keywords2.size() < MIN_KEYWORDS) continue;
 
-                Set<String> intersection = new HashSet<>(keywords1);
-                intersection.retainAll(keywords2);
+                Set<String> smaller = keywords1.size() <= keywords2.size() ? keywords1 : keywords2;
+                Set<String> larger = smaller == keywords1 ? keywords2 : keywords1;
+                int intersectionSize = 0;
+                for (String kw : smaller) {
+                    if (larger.contains(kw))
+                        intersectionSize++;
+                }
+                if (intersectionSize < MIN_KEYWORDS) continue;
 
-                if (intersection.size() < MIN_KEYWORDS) continue;
-
-                Set<String> union = new HashSet<>(keywords1);
-                union.addAll(keywords2);
-
-                double overlap = union.isEmpty() ? 0 : (double) intersection.size() / union.size();
+                int unionSize = keywords1.size() + keywords2.size() - intersectionSize;
+                double overlap = unionSize == 0 ? 0 : (double) intersectionSize / unionSize;
                 if (overlap >= OVERLAP_THRESHOLD) {
                     if (edges.size() >= maxEdges) {
                         // W-13: O(N^2) output guard — truncate + WARN + flag
                         LOG.warn("nop.code.extractor-edges-capped:extractor={},cap={},symbolCount={}",
-                                getExtractorId(), maxEdges, withDocs.size());
+                                getExtractorId(), maxEdges, count);
                         lastRunTruncated = true;
                         break outer;
                     }
-                    String id1 = withDocs.get(i).getId();
                     String id2 = withDocs.get(j).getId();
                     String edgeKey = id1 + "|" + id2;
                     if (seen.add(edgeKey)) {
+                        Set<String> intersection = new HashSet<>(keywords1);
+                        intersection.retainAll(keywords2);
                         CodeSemanticEdge edge = new CodeSemanticEdge();
                         edge.setId(UUID.randomUUID().toString());
                         edge.setSourceSymbolId(id1);

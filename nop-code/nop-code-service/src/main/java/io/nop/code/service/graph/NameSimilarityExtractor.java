@@ -66,38 +66,51 @@ public class NameSimilarityExtractor implements ISemanticEdgeExtractor {
         List<CodeSemanticEdge> edges = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
-        outer:
-        for (int i = 0; i < symbols.size(); i++) {
-            String name1 = normalizeName(symbols.get(i).getName());
-            if (name1 == null || name1.length() < 3) continue;
+        // 每个符号的规范化名与 token 集合仅计算一次（O(N)），避免 O(N^2) 内重复正则与集合分配
+        int size = symbols.size();
+        String[] normalized = new String[size];
+        @SuppressWarnings("unchecked")
+        Set<String>[] tokenSets = new Set[size];
+        for (int i = 0; i < size; i++) {
+            String n = normalizeName(symbols.get(i).getName());
+            normalized[i] = n;
+            if (n != null && n.length() >= 3)
+                tokenSets[i] = new HashSet<>(Arrays.asList(n.split(" ")));
+        }
 
-            for (int j = i + 1; j < symbols.size(); j++) {
-                String name2 = normalizeName(symbols.get(j).getName());
-                if (name2 == null || name2.length() < 3) continue;
+        outer:
+        for (int i = 0; i < size; i++) {
+            String name1 = normalized[i];
+            Set<String> tokens1 = tokenSets[i];
+            if (tokens1 == null) continue;
+            CodeSymbol sym1 = symbols.get(i);
+            String parent1 = sym1.getParentId();
+            String id1 = sym1.getId();
+
+            for (int j = i + 1; j < size; j++) {
+                Set<String> tokens2 = tokenSets[j];
+                if (tokens2 == null) continue;
+                String name2 = normalized[j];
 
                 // Skip symbols from the same type (parent match)
-                String parent1 = symbols.get(i).getParentId();
                 String parent2 = symbols.get(j).getParentId();
                 if (parent1 != null && parent1.equals(parent2)) continue;
 
-                // Skip if already connected via call graph
-                String id1 = symbols.get(i).getId();
-                String id2 = symbols.get(j).getId();
-                String edgeKey = id1 + "|" + id2;
-                if (existingEdges.contains(edgeKey)) continue;
-                if (seen.contains(edgeKey)) continue;
-
-                double similarity = jaccardSimilarity(name1, name2);
+                double similarity = jaccardSimilarity(tokens1, tokens2);
                 if (similarity >= SIMILARITY_THRESHOLD) {
+                    // Skip if already connected via call graph (仅高相似候选才构造边键)
+                    String id2 = symbols.get(j).getId();
+                    String edgeKey = id1 + "|" + id2;
+                    if (existingEdges.contains(edgeKey) || !seen.add(edgeKey)) continue;
+
                     if (edges.size() >= maxEdges) {
                         // W-13: O(N^2) output guard — truncate + WARN + flag (asymmetric
                         // vs AnnotationPatternExtractor closed)
                         LOG.warn("nop.code.extractor-edges-capped:extractor={},cap={},symbolCount={}",
-                                getExtractorId(), maxEdges, symbols.size());
+                                getExtractorId(), maxEdges, size);
                         lastRunTruncated = true;
                         break outer;
                     }
-                    seen.add(edgeKey);
 
                     CodeSemanticEdge edge = new CodeSemanticEdge();
                     edge.setId(UUID.randomUUID().toString());
@@ -134,24 +147,35 @@ public class NameSimilarityExtractor implements ISemanticEdgeExtractor {
 
     private String normalizeName(String name) {
         if (name == null) return null;
-        // Convert camelCase/snake_case to lowercase words
-        return name.replaceAll("([a-z])([A-Z])", "$1 $2")
-                    .replaceAll("_", " ")
-                    .toLowerCase()
-                    .trim();
+        // 与 replaceAll("([a-z])([A-Z])", "$1 $2").replaceAll("_", " ") 等价的单遍扫描，
+        // 消除每个符号对重复编译正则与构造 Pattern/Matcher 的开销
+        StringBuilder sb = new StringBuilder(name.length() + 8);
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (i > 0 && isAsciiLower(name.charAt(i - 1)) && isAsciiUpper(c))
+                sb.append(' ');
+            sb.append(c == '_' ? ' ' : c);
+        }
+        return sb.toString().toLowerCase().trim();
     }
 
-    private double jaccardSimilarity(String a, String b) {
-        Set<String> setA = new HashSet<>(Arrays.asList(a.split(" ")));
-        Set<String> setB = new HashSet<>(Arrays.asList(b.split(" ")));
-        if (setA.isEmpty() && setB.isEmpty()) return 0.0;
+    private static boolean isAsciiLower(char c) {
+        return c >= 'a' && c <= 'z';
+    }
 
-        Set<String> intersection = new HashSet<>(setA);
-        intersection.retainAll(setB);
+    private static boolean isAsciiUpper(char c) {
+        return c >= 'A' && c <= 'Z';
+    }
 
-        Set<String> union = new HashSet<>(setA);
-        union.addAll(setB);
-
-        return union.isEmpty() ? 0.0 : (double) intersection.size() / union.size();
+    private double jaccardSimilarity(Set<String> setA, Set<String> setB) {
+        Set<String> smaller = setA.size() <= setB.size() ? setA : setB;
+        Set<String> larger = smaller == setA ? setB : setA;
+        int intersection = 0;
+        for (String token : smaller) {
+            if (larger.contains(token))
+                intersection++;
+        }
+        int union = setA.size() + setB.size() - intersection;
+        return union == 0 ? 0.0 : (double) intersection / union;
     }
 }
