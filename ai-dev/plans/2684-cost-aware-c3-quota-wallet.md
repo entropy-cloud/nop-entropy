@@ -72,27 +72,27 @@ Exit Criteria:
 
 ### Phase 2 — QuotaWalletManager 与 record 接线
 
-Status: planned
+Status: completed（2026-12-26：聚焦面 ib-run test exit=0——TestQuotaWalletManager 8/8、TestUsageQuotaManager 28/28（含 record→recordCredit 接线 + 零回归钉 + null-safe 钉）、TestGatewayAutoAssemblyIoC 5/5（bean 条件注册 + 注入边 assertSame）。接线裁定细化：costCredit 非 null 入 day+month 两个周期账（fixed 不折算不入账，C4/C7 范围）；recordCredit 内存计数先于 DB 写（惰性 init 读写前值防本笔双计）；wallet 测试沿用 TestUsageQuotaManager 的 clearStaleOrmCache 反映射先例清 GlobalCacheRegistry 残留。）
 Targets: nop-ai-gateway（新 `wallet/QuotaWalletManager` 或按包结构裁定）、`UsageQuotaManager`
 
 - Item Types: `Feature`
 
-- [ ] `periodStartOf`：day=本地日、month=自然月首（java.time 口径）。**时区裁定（review M2）**：复用 `nop.ai.gateway.cost.timezone`（缺省系统时区，CostConfigs 既有读取）——钱包日界与计价 slot 日界同旋钮，避免 cost.timezone 配置后 JVM 缺省导致记账日界与 slot 日界错位；设计 D4 已同步补该句
-- [ ] `recordCredit`：UPSERT（findFirstByQuery 三列唯一键，无行 newEntity+UUID，有行 creditUsed 累加）+ 内存 AtomicLong（computeIfAbsent 惰性 init 自 DB creditUsed，失败按 0 log-and-continue）；DB 写失败 log-and-continue（与聚合表同口径）
-- [ ] `creditUsedOf(userId, periodType, periodStart)`：读内存计数（无行/无键 → null 或 0，接口语义显式裁定并注释，供 C4 闸消费）
-- [ ] `UsageQuotaManager.record` 接线（**同步双写裁定（review minor）**：recordCredit 在响应完成回调内同步执行，请求路径 DB 写 1→2 次，沿聚合表同口径 log-and-continue；不加异步线程池——与 §3.7 进程内近似口径一致，注释声明）：costCredit 非 null → `periodStartOf(userId, fixed 除外折算)` → recordCredit（装配方式：QuotaWalletManager 独立 bean（ai-gateway-defaults.beans.xml，ioc:default 纪律）由 UsageQuotaManager @Inject（setter，可为 null 直通——测试兼容）；bean 定义照 nopAiUsageQuotaManager L304 先例并带同类 `ioc:condition`（on-class NopAiQuotaWallet，dao 实体缺失部署不炸）；QuotaWalletManager 自身 @Inject daoProvider/ormTemplate（L71-100 同套路）；无反向依赖，无循环）
-- [ ] 内存计数过期：裁定并注释（推荐：键含 periodStart 天然隔离，不做主动淘汰，类注释声明「接受为已知近似」；若做惰性清理写明触发点）
-- [ ] 测试（照 TestUsageQuotaManager 骨架，H2 自动建表）：day/month periodStartOf 边界（当日/月首/跨日跨月）、fixed 等值匹配（命中/不命中/行缺失直通）、recordCredit UPSERT 累加（同周期两笔、跨周期新行）、惰性 init（先 DB 有值再内存增量）、record 接线（costCredit 非 null 入钱包、null 不入）、零回归钉（无钱包场景 record 行为与 C2 状态逐位一致）
-- [ ] beans 装配钉：IoC 装配测试断言 QuotaWalletManager bean 存在且被 UsageQuotaManager 注入（接线验证）
+- [x] `periodStartOf`：day=本地日、month=自然月首（java.time 口径）。**时区裁定（review M2）**：复用 `nop.ai.gateway.cost.timezone`（缺省系统时区，CostConfigs 既有读取）——钱包日界与计价 slot 日界同旋钮，避免 cost.timezone 配置后 JVM 缺省导致记账日界与 slot 日界错位；设计 D4 已同步补该句
+- [x] `recordCredit`：UPSERT（findFirstByQuery 三列唯一键，无行 newEntity+UUID，有行 creditUsed 累加）+ 内存 AtomicLong（computeIfAbsent 惰性 init 自 DB creditUsed，失败按 0 log-and-continue）；DB 写失败 log-and-continue（与聚合表同口径）
+- [x] `creditUsedOf(userId, periodType, periodStart)`：读内存计数（无行/无键 → null 或 0，接口语义显式裁定并注释，供 C4 闸消费）
+- [x] `UsageQuotaManager.record` 接线（**同步双写裁定（review minor）**：recordCredit 在响应完成回调内同步执行，请求路径 DB 写 1→2 次，沿聚合表同口径 log-and-continue；不加异步线程池——与 §3.7 进程内近似口径一致，注释声明）：costCredit 非 null → `periodStartOf(userId, fixed 除外折算)` → recordCredit（装配方式：QuotaWalletManager 独立 bean（ai-gateway-defaults.beans.xml，ioc:default 纪律）由 UsageQuotaManager @Inject（setter，可为 null 直通——测试兼容）；bean 定义照 nopAiUsageQuotaManager L304 先例并带同类 `ioc:condition`（on-class NopAiQuotaWallet，dao 实体缺失部署不炸）；QuotaWalletManager 自身 @Inject daoProvider/ormTemplate（L71-100 同套路）；无反向依赖，无循环）
+- [x] 内存计数过期：裁定并注释（推荐：键含 periodStart 天然隔离，不做主动淘汰，类注释声明「接受为已知近似」；若做惰性清理写明触发点）
+- [x] 测试（照 TestUsageQuotaManager 骨架，H2 自动建表）：day/month periodStartOf 边界（当日/月首/跨日跨月）、fixed 等值匹配（命中/不命中/行缺失直通）、recordCredit UPSERT 累加（同周期两笔、跨周期新行）、惰性 init（先 DB 有值再内存增量）、record 接线（costCredit 非 null 入钱包、null 不入）、零回归钉（无钱包场景 record 行为与 C2 状态逐位一致）
+- [x] beans 装配钉：IoC 装配测试断言 QuotaWalletManager bean 存在且被 UsageQuotaManager 注入（接线验证）
 
 Exit Criteria:
 
-- [ ] 全部新测试绿（nop-ib check 聚焦路径）
-- [ ] 零回归钉子存在且绿（无钱包/无 costCredit 场景逐位同 C2 现状）
-- [ ] **接线验证**：测试证明 record → recordCredit → 钱包 DB 行 + 内存计数全链（值断言非恒真）
-- [ ] **无静默跳过**：DB 写失败 log-and-continue 有 WARN 记录断言；periodType 非法值显式抛错/回退裁定并注释（不静默）
-- [ ] No owner-doc update required（C8 统一回填）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 全部新测试绿（nop-ib check 聚焦路径）
+- [x] 零回归钉子存在且绿（无钱包/无 costCredit 场景逐位同 C2 现状）
+- [x] **接线验证**：测试证明 record → recordCredit → 钱包 DB 行 + 内存计数全链（值断言非恒真）
+- [x] **无静默跳过**：DB 写失败 log-and-continue 有 WARN 记录断言；periodType 非法值显式抛错/回退裁定并注释（不静默）
+- [x] No owner-doc update required（C8 统一回填）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 3 — 回归验证与 roadmap 推进
 
@@ -113,7 +113,7 @@ Exit Criteria:
 ## Closure Gates
 
 - [ ] C3 全部 in-scope 项落地且语义有 focused tests 证明
-- [ ] 零回归钉子存在且绿
+- [x] 零回归钉子存在且绿
 - [ ] 无被静默降级的 in-scope defect / contract drift
 - [ ] ORM plan-first 证据齐备（owner 依据 = 本 plan + 迁移说明 + 测试）
 - [ ] 独立子 agent closure audit 完成并记录证据

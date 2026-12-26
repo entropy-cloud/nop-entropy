@@ -301,9 +301,22 @@
          惰性初始化自 nop_ai_usage_aggregate，03-design §3.5/§3.7 近似性声明）。
          MOUNT CONTRACT：本 bean 经 nopAiGatewayFailoverInterceptor 消费（预检 + 记账点），
          无独立挂载面。 -->
+    <!-- plan 2684 C3：订阅钱包记账（同步双写裁定，record 响应回调内执行；null-safe
+         ioc:optional 注入——精简 classpath 无钱包实体时直通零改动）。MOUNT CONTRACT：
+         本 bean 仅被 nopAiUsageQuotaManager 消费，无独立挂载面。 -->
+    <bean id="nopAiQuotaWalletManager"
+          class="io.nop.ai.gateway.wallet.QuotaWalletManager">
+        <ioc:condition>
+            <on-class>io.nop.ai.dao.entity.NopAiQuotaWallet</on-class>
+        </ioc:condition>
+    </bean>
+
     <bean id="nopAiUsageQuotaManager"
           class="io.nop.ai.gateway.usage.UsageQuotaManager">
         <property name="windowMs" value="@cfg:nop.gateway.ai-auth.quota.window-ms|3600000"/>
+        <property name="quotaWalletManager">
+            <ref bean="nopAiQuotaWalletManager" ioc:optional="true"/>
+        </property>
         <ioc:condition>
             <on-class>io.nop.ai.dao.entity.NopAiUsageAggregate</on-class>
         </ioc:condition>

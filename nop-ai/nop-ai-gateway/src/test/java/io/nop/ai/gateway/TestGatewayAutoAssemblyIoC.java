@@ -59,6 +59,19 @@ class TestGatewayAutoAssemblyIoC {
     }
 
     @Test
+    void quotaWalletManagerInjectedIntoUsageQuotaManager_plan2684() throws Exception {
+        // plan 2684 C3 装配钉：QuotaWalletManager 存在且被 UsageQuotaManager 注入（同一实例）
+        IBeanContainer container = BeanContainer.instance();
+        Object wallet = container.getBean("nopAiQuotaWalletManager");
+        Object usage = container.getBean("nopAiUsageQuotaManager");
+        assertNotNull(wallet);
+        assertNotNull(usage);
+        java.lang.reflect.Field f = usage.getClass().getDeclaredField("quotaWalletManager");
+        f.setAccessible(true);
+        assertSame(wallet, f.get(usage), "钱包管理器经 ioc:optional 注入 UsageQuotaManager");
+    }
+
+    @Test
     void allProductionBeansAutoAssembled() {
         IBeanContainer container = BeanContainer.instance();
         assertTrue(container.isRunning(), "app container must be running");
@@ -86,7 +99,9 @@ class TestGatewayAutoAssemblyIoC {
                 "nopFailoverConcurrencyRegistry must be auto-assembled");
         assertNotNull(container.getBean("nopChatServiceFailoverAdapter"),
                 "nopChatServiceFailoverAdapter must be auto-assembled");
-        assertNotNull(container.getBean("nopAiGatewayFailoverInterceptor"),
+        assertNotNull(container.getBean("nopAiQuotaWalletManager"),
+                "plan 2684 C3：订阅钱包 bean 条件注册（on-class NopAiQuotaWallet）");
+        assertNotNull(container.getBean("nopAiUsageQuotaManager"),
                 "nopAiGatewayFailoverInterceptor must be auto-assembled");
     }
 

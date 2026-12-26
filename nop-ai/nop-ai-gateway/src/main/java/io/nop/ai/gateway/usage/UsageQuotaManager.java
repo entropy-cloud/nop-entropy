@@ -75,6 +75,16 @@ public class UsageQuotaManager {
     protected IOrmTemplate ormTemplate;
 
     /**
+     * 订阅钱包记账（plan 2684 C3；null-safe——未装配（精简 classpath/测试）时整条
+     * 钱包路径零改动直通，与 credentialResolver/usageQuotaManager 同款 null-safe 形态）。
+     */
+    private io.nop.ai.gateway.wallet.QuotaWalletManager quotaWalletManager;
+
+    public void setQuotaWalletManager(io.nop.ai.gateway.wallet.QuotaWalletManager quotaWalletManager) {
+        this.quotaWalletManager = quotaWalletManager;
+    }
+
+    /**
      * 进程内配额计数器：键 = tokenHash + "@" + windowStart，值 = 该窗口已用 totalTokens。
      * 惰性初始化自 DB 聚合行（Major-3 协议）。
      */
@@ -157,6 +167,24 @@ public class UsageQuotaManager {
         // 无定价表/未命中 → null = 不写列（缺表直通 D1，零回归）。折算在 try 内：与 DB 写同一
         // log-and-continue 出口（成本是观测维度，不因折算异常阻断响应路径）。
         Long costCredit = CostCalculator.computeCostCredit(provider, model, promptTokens, completionTokens);
+        // plan 2684 C3（同步双写裁定）：costCredit 非 null → 折算当前周期入钱包账，
+        // 同步执行于响应完成回调（不加异步线程池——与 §3.7 进程内近似口径一致；
+        // 请求路径 DB 写 1→2 次，recordCredit 自身 log-and-continue 不影响响应）。
+        // 缺表直通（costCredit null）不入钱包账（D5 口径一致）。
+        if (quotaWalletManager != null && costCredit != null) {
+            // day/month 由日历折算入账；fixed 除外（无法由 now 折算出行内起点，
+            // 其消费入账属 C4/C7 范围——plan review M1 裁定 fixed 不折算）
+            quotaWalletManager.recordCredit(identity.getUserId(),
+                    io.nop.ai.gateway.wallet.QuotaWalletManager.PERIOD_DAY,
+                    quotaWalletManager.periodStartOf(identity.getUserId(),
+                            io.nop.ai.gateway.wallet.QuotaWalletManager.PERIOD_DAY),
+                    costCredit);
+            quotaWalletManager.recordCredit(identity.getUserId(),
+                    io.nop.ai.gateway.wallet.QuotaWalletManager.PERIOD_MONTH,
+                    quotaWalletManager.periodStartOf(identity.getUserId(),
+                            io.nop.ai.gateway.wallet.QuotaWalletManager.PERIOD_MONTH),
+                    costCredit);
+        }
         try {
             upsertAggregate(identity.getUserId(), acctKey, model, windowStart,
                     promptTokens, completionTokens, totalTokens, costCredit);

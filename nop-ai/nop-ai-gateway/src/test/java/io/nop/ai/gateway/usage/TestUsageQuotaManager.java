@@ -1,5 +1,6 @@
 package io.nop.ai.gateway.usage;
 
+import io.nop.ai.dao.entity.NopAiQuotaWallet;
 import io.nop.ai.dao.entity.NopAiUsageAggregate;
 import io.nop.api.core.beans.ApiResponse;
 import io.nop.api.core.config.AppConfig;
@@ -394,6 +395,76 @@ public class TestUsageQuotaManager {
         assertNotNull(credit);
         assertTrue(credit == 2_000_000L || credit == 1_000_000L,
                 "slot 倍率 0.5/1.0 两种合法取值，got " + credit);
+    }
+
+
+    // ===== plan 2684 C3：record → recordCredit 钱包接线（同步双写裁定）=====
+
+    @Test
+    void record_pricingHit_recordsWalletDayAndMonth() {
+        // 接线验证（plan Exit Criteria）：costCredit 非 null → day+month 钱包行落库 +
+        // 内存计数（手算 10_000_000，与聚合行 costCredit 同源同口径）
+        io.nop.ai.gateway.wallet.QuotaWalletManager walletManager =
+                new io.nop.ai.gateway.wallet.QuotaWalletManager();
+        walletManager.setDaoProvider(daoProvider);
+        walletManager.setOrmTemplate(orm);
+        manager.setQuotaWalletManager(walletManager);
+
+        IGatewayContext ctx = contextWithPrincipal("uw1", "hash-uw1", null);
+        manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
+
+        // 钱包 DB 行：day + month 两个周期各一行
+        IEntityDao<NopAiQuotaWallet> walletDao =
+                daoProvider.daoFor(NopAiQuotaWallet.class);
+        List<NopAiQuotaWallet> walletRows = walletDao.findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
+        assertEquals(2, walletRows.size(), "day+month 各一条钱包行（fixed 不折算不入账）");
+        for (NopAiQuotaWallet row : walletRows) {
+            assertEquals(10_000_000L, row.getCreditUsed(), "钱包 creditUsed = 单笔折算 credit");
+            assertNull(row.getCreditLimit(), "creditLimit 不由记账写");
+        }
+        // 内存计数（以当前实际周期键查询）
+        String dayStart = walletManager.periodStartOf("uw1", "day");
+        String monthStart = walletManager.periodStartOf("uw1", "month");
+        assertEquals(10_000_000L, walletManager.creditUsedOf("uw1", "day", dayStart));
+        assertEquals(10_000_000L, walletManager.creditUsedOf("uw1", "month", monthStart));
+    }
+
+    @Test
+    void record_withoutPricing_noWalletRows_zeroRegression() {
+        // 零回归钉子：costCredit null（缺表直通）→ 不入钱包账，钱包表零行，
+        // 既有聚合记账行为与 C2 状态逐位一致
+        io.nop.ai.gateway.wallet.QuotaWalletManager walletManager =
+                new io.nop.ai.gateway.wallet.QuotaWalletManager();
+        walletManager.setDaoProvider(daoProvider);
+        walletManager.setOrmTemplate(orm);
+        manager.setQuotaWalletManager(walletManager);
+
+        IGatewayContext ctx = contextWithPrincipal("uw2", "hash-uw2", null);
+        manager.record(ctx, "cost-off", "acct-a", "m1", 10, 5, 15);
+
+        IEntityDao<NopAiQuotaWallet> walletDao =
+                daoProvider.daoFor(NopAiQuotaWallet.class);
+        assertTrue(walletDao.findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).isEmpty(),
+                "缺表直通：无钱包行");
+        List<NopAiUsageAggregate> rows = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
+        assertEquals(1, rows.size());
+        assertNull(rows.get(0).getCostCredit());
+        assertEquals(15L, rows.get(0).getTotalTokens(), "token 计量不变（C2 现状）");
+    }
+
+    @Test
+    void record_walletNotWired_directPass() {
+        // null-safe 直通钉子：quotaWalletManager 未装配（精简 classpath/旧部署）→
+        // 定价命中也不入钱包账，聚合行为不变（与 credentialResolver 同款 null-safe）
+        IGatewayContext ctx = contextWithPrincipal("uw3", "hash-uw3", null);
+        manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
+        IEntityDao<NopAiQuotaWallet> walletDao =
+                daoProvider.daoFor(NopAiQuotaWallet.class);
+        assertTrue(walletDao.findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).isEmpty(),
+                "未装配钱包管理器 = 钱包路径零改动");
+        List<NopAiUsageAggregate> rows = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
+        assertEquals(1, rows.size());
+        assertEquals(10_000_000L, rows.get(0).getCostCredit(), "聚合 costCredit 照常写列");
     }
 
     @Test
