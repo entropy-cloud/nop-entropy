@@ -42,9 +42,12 @@ import com.github.javaparser.ast.visitor.VoidVisitorAdapter;
 import com.github.javaparser.resolution.declarations.ResolvedMethodDeclaration;
 import com.github.javaparser.symbolsolver.JavaSymbolSolver;
 import com.github.javaparser.symbolsolver.resolution.typesolvers.CombinedTypeSolver;
+import com.github.javaparser.symbolsolver.resolution.typesolvers.JavaParserTypeSolver;
 import com.github.javaparser.symbolsolver.resolution.typesolvers.ReflectionTypeSolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.nio.file.Path;
 
 import io.nop.api.core.util.SourceLocation;
 import io.nop.code.core.analyzer.CodeAnalysisContext;
@@ -81,6 +84,12 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
 
     private final CombinedTypeSolver typeSolver;
 
+    /** 包住 typeSolver 的串行化入口（构造时即建立；源码根可后置注册）。 */
+    private final SerializedTypeSolver typeSolverResolver;
+
+    /** 已注册源码根计数（addSourceRoot 维护；接线检查与测试用）。 */
+    private volatile int sourceRootsRegistered;
+
     private final ParserConfiguration parserConfiguration;
 
     private MethodCallFilter methodCallFilter = MethodCallFilter.createDefault();
@@ -99,11 +108,37 @@ public class JavaFileAnalyzer implements ICodeFileAnalyzer {
     public JavaFileAnalyzer() {
         this.typeSolver = new CombinedTypeSolver();
         this.typeSolver.add(new ReflectionTypeSolver(true));
-
-        JavaSymbolSolver symbolSolver = new JavaSymbolSolver(typeSolver);
+        // 项目源码根注册点：ReflectionTypeSolver 看不到被索引项目自身的类型，跨类方法调用的
+        // calleeQualifiedName 因此整层缺失（只有同类隐式调用的兜底）。源码根经 addSourceRoot
+        // 进入 CombinedTypeSolver；整链经 SerializedTypeSolver 串行（javaparser 求解器/缓存
+        // 非线程安全），文件级 analyze 并发契约不变（TestJavaFileAnalyzerConcurrent）。
+        this.typeSolverResolver = new SerializedTypeSolver(this.typeSolver);
+        JavaSymbolSolver symbolSolver = new JavaSymbolSolver(this.typeSolverResolver);
         this.parserConfiguration = new ParserConfiguration()
                 .setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21)
                 .setSymbolResolver(symbolSolver);
+    }
+
+    /**
+     * 注册一个项目源码根（{@code src/main/java} 之类的目录，其下为包目录结构）。
+     * 每个根一个 {@code JavaParserTypeSolver}：按需解析根下其他文件的声明，
+     * 使跨类方法调用能解析出全限定名并链接为调用边。可重复调用（每根一次）。
+     *
+     * <p>缓存传入有界 LRU（{@link BoundedCache}）而非 javaparser 默认的无界
+     * {@code HashMap}：被解析 AST 不再常驻内存，且解析在串行锁内进行，缓存访问安全。
+     */
+    public void addSourceRoot(Path srcRoot) {
+        JavaParserTypeSolver sourceSolver = new JavaParserTypeSolver(
+                srcRoot.toAbsolutePath().normalize(), new JavaParser(parserConfiguration),
+                new BoundedCache<>(2048), new BoundedCache<>(512), new BoundedCache<>(65536));
+        typeSolver.add(sourceSolver);
+        sourceRootsRegistered++;
+        LOG.info("nop.code.java.source-root-added:path={}", srcRoot);
+    }
+
+    /** 测试与接线检查用：当前已注册的源码根数。 */
+    public int sourceRootCount() {
+        return sourceRootsRegistered;
     }
 
     public void setMethodCallFilter(MethodCallFilter filter) {

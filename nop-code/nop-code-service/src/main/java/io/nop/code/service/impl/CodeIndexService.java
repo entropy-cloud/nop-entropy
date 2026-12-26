@@ -2,6 +2,7 @@ package io.nop.code.service.impl;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -305,6 +306,70 @@ public class CodeIndexService implements ICodeIndexService {
     }
 
     /**
+     * 把项目自身的 Java 源码根注册进语言适配器（ILanguageAdapter#setSourceRoots，默认无操作），
+     * 使符号求解器能解析项目内的类型——跨类方法调用的 calleeQualifiedName 依赖它；
+     * 未注册时调用边只剩“同类隐式调用”兜底（历史缺陷：跨 bean 调用边整层缺失）。
+     * 索引目录/文件集入口在扫描前各调用一次；定位失败（不可遍历）降级为空表，
+     * 索引照常、跨类解析缺失，不阻塞。
+     */
+    private void configureLanguageSourceRoots(String projectDir) {
+        if (registry == null || projectDir == null) {
+            return;
+        }
+        Path dir = toLocalDir(projectDir);
+        if (dir == null) {
+            LOG.info("nop.code.java.source-roots-none:indexDir={}", projectDir);
+            return;
+        }
+        List<String> sourceRoots = io.nop.code.core.util.SourceRootLocator.findJavaSourceRoots(dir);
+        if (sourceRoots.isEmpty() && adapterRootsEmpty()) {
+            LOG.info("nop.code.java.source-roots-none:indexDir={}", dir);
+            return;
+        }
+        for (CodeLanguage lang : registry.getSupportedLanguages()) {
+            ILanguageAdapter adapter = registry.getAdapter(lang);
+            // 并集语义：保留调用方显式提供的依赖源码根（如 --dep-source-root，平台类型不在
+            // 被索引项目内时求解器需要它们），再并入项目内自动发现的根。同一 JVM 内重复
+            // 索引同一项目时并集幂等（distinct + 排序）。
+            List<String> merged = new ArrayList<>(adapter.getSourceRoots());
+            for (String root : sourceRoots) {
+                if (!merged.contains(root)) {
+                    merged.add(root);
+                }
+            }
+            adapter.setSourceRoots(merged);
+        }
+        LOG.info("nop.code.java.source-roots-configured:dir={},roots={}", dir,
+                registry.getAdapter(CodeLanguage.JAVA) != null
+                        ? registry.getAdapter(CodeLanguage.JAVA).getSourceRoots().size() : sourceRoots.size());
+    }
+
+    private boolean adapterRootsEmpty() {
+        for (CodeLanguage lang : registry.getSupportedLanguages()) {
+            if (!registry.getAdapter(lang).getSourceRoots().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * resolveVfsPath 可能返回 URI 形态（如 {@code file:/path}，VFS 解析产物）——Path.of 会把
+     * 整串当作单元素相对路径，目录判定必然失败。带 scheme 走 URI 解析，其余按普通路径。
+     * 解析失败返回 null（调用方按"无源码根"降级）。
+     */
+    private static Path toLocalDir(String resolved) {
+        try {
+            if (resolved.matches("^[a-zA-Z][a-zA-Z0-9+.-]*:.*")) {
+                return Path.of(java.net.URI.create(resolved));
+            }
+            return Path.of(resolved);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
      * Same filter semantics as {@link ProjectAnalyzer#analyzeProject} (explicit filePattern
      * extension match, else registered language extensions) so the precheck sees exactly the
      * input set the analysis scan would read.
@@ -590,6 +655,7 @@ public class CodeIndexService implements ICodeIndexService {
         return withIndexLock(indexId, () -> {
             String resolvedPath = resolveVfsPath(vfsPath);
             validateLocalPath(indexId, resolvedPath);
+            configureLanguageSourceRoots(resolvedPath);
             // W-28 trigger-point scale precheck: fail-fast before analysis and the transaction
             // (metadata enumeration only — single enforcement point for both biz entries)
             precheckIndexInputScale(indexId, resolvedPath, filePattern);
@@ -700,8 +766,10 @@ public class CodeIndexService implements ICodeIndexService {
             return result;
         }
         IResourceLoader vfs = VirtualFileSystem.instance();
-        return withIndexLock(indexId, () -> transactionTemplate.runInTransaction(null,
-                TransactionPropagation.REQUIRED, txn -> {
+        return withIndexLock(indexId, () -> {
+            configureLanguageSourceRoots(resolveVfsPath(vfsPath));
+            return transactionTemplate.runInTransaction(null,
+                    TransactionPropagation.REQUIRED, txn -> {
                     // W-12: invalidate at commit point (was previously outside the lock,
                     // pre-commit — see indexDirectory)
                     invalidateAnalysisCacheAfterCommit(indexId);
@@ -763,7 +831,8 @@ public class CodeIndexService implements ICodeIndexService {
                             updateIndexStats(indexId);
                             return holder.get(0);
                         });
-                }));
+                });
+        });
     }
 
     // ====== File Queries ======

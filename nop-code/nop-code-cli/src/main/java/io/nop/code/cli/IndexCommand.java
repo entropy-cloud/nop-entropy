@@ -2,6 +2,7 @@ package io.nop.code.cli;
 
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.ioc.BeanContainer;
+import io.nop.code.core.analyzer.ILanguageAdapter;
 import io.nop.code.api.dto.IndexStatsDTO;
 import io.nop.code.service.api.ICodeIndexService;
 import picocli.CommandLine.Command;
@@ -48,6 +49,12 @@ public class IndexCommand implements Callable<Integer> {
     @Option(names = "--file-pattern", paramLabel = "<glob>",
             description = "Only index files matching this glob (default: registered language extensions).")
     String filePattern;
+
+    @Option(names = "--dep-source-root", paramLabel = "<dir>",
+            description = "Extra Java source root for dependency types the solver must resolve but the "
+                    + "project does not contain (e.g. platform sources). Repeatable. Registered before "
+                    + "the project's auto-discovered roots; both sets are unioned.")
+    List<String> depSourceRoots;
 
     @Option(names = "--no-metrics", description = "Skip graph metric materialization after indexing.")
     boolean noMetrics;
@@ -126,6 +133,9 @@ public class IndexCommand implements Callable<Integer> {
         if (filePattern != null) {
             throw CliCommandSupport.usage(spec, "--file-pattern is only valid with --project");
         }
+        if (depSourceRoots != null && !depSourceRoots.isEmpty()) {
+            throw CliCommandSupport.usage(spec, "--dep-source-root is only valid with --project");
+        }
         if (noMetrics) {
             throw CliCommandSupport.usage(spec, "--no-metrics is only valid with --project");
         }
@@ -139,8 +149,13 @@ public class IndexCommand implements Callable<Integer> {
                 ? CliCommandSupport.requireValidIndexId(spec, indexId)
                 : IndexIdSupport.derive(projectPath);
 
+        // 依赖源码根先注册：索引入口随后把它们与项目内自动发现的根做并集
+        if (depSourceRoots != null && !depSourceRoots.isEmpty()) {
+            for (ILanguageAdapter adapter : BeanContainer.instance().getBeansOfType(ILanguageAdapter.class).values()) {
+                adapter.setSourceRoots(depSourceRoots);
+            }
+        }
         int fileCount = codeIndexService().indexDirectory(id, projectPath.toString(), filePattern);
-
         String metrics = "skipped";
         if (!noMetrics) {
             try {

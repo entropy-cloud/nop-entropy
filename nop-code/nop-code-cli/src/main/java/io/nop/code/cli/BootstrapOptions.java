@@ -178,9 +178,33 @@ final class BootstrapOptions {
     }
 
     private static String h2FileUrl(Path path) {
-        // AUTO_COMPACT recovers MVStore pages left by failed/retried indexing batches;
-        // without it a ~900MB live index can grow to tens of GB on disk.
-        return "jdbc:h2:file:" + path.toString().replace('\\', '/') + ";AUTO_COMPACT=20000";
+        return h2FileUrl(path, h2MajorVersion());
+    }
+
+    /**
+     * AUTO_COMPACT recovers MVStore pages left by failed/retried indexing batches;
+     * without it a large live index can grow unbounded on disk. The setting is an
+     * H2 1.x connection property: H2 2.x rejects it at connect time with
+     * "Unsupported connection setting AUTO_COMPACT" (observed on 2.4.240), so it is
+     * appended only when the on-classpath driver reports major version 1. A driver
+     * that cannot report a version gets no setting; an H2 1.x user can still pass an
+     * explicit --db URL.
+     */
+    static String h2FileUrl(Path path, int h2MajorVersion) {
+        StringBuilder url = new StringBuilder("jdbc:h2:file:").append(path.toString().replace('\\', '/'));
+        if (h2MajorVersion == 1) {
+            url.append(";AUTO_COMPACT=20000");
+        }
+        return url.toString();
+    }
+
+    private static int h2MajorVersion() {
+        try {
+            Object version = Class.forName("org.h2.engine.Constants").getField("VERSION_MAJOR").get(null);
+            return (version instanceof Number) ? ((Number) version).intValue() : 0;
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return 0;
+        }
     }
 
     private static Path toAbsolutePath(String raw) {

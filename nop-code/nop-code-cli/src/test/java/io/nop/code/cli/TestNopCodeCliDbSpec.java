@@ -71,7 +71,7 @@ class TestNopCodeCliDbSpec {
         assertEquals(0, result.exitCode());
         String expected = Path.of("relative/dir/db").toAbsolutePath().normalize()
                 .toString().replace('\\', '/');
-        assertEquals("jdbc:h2:file:" + expected + ";AUTO_COMPACT=20000", jdbcUrl());
+        assertEquals("jdbc:h2:file:" + expected, jdbcUrl());
         assertEquals("org.h2.Driver", driver());
     }
 
@@ -82,7 +82,21 @@ class TestNopCodeCliDbSpec {
         assertEquals(0, result.exitCode());
         String expected = tempDir.resolve("data").resolve("db").toAbsolutePath().normalize()
                 .toString().replace('\\', '/');
-        assertEquals("jdbc:h2:file:" + expected + ";AUTO_COMPACT=20000", jdbcUrl());
+        assertEquals("jdbc:h2:file:" + expected, jdbcUrl());
+    }
+
+    /**
+     * AUTO_COMPACT is an H2 1.x connection setting; H2 2.x rejects it at connect time.
+     * The URL builder must gate it on the driver's major version (deterministic, no
+     * connection involved).
+     */
+    @Test
+    void h2FileUrlAppendsAutoCompactOnlyForH1() {
+        Path path = Path.of("/tmp/x/db");
+        assertTrue(BootstrapOptions.h2FileUrl(path, 1).endsWith(";AUTO_COMPACT=20000"),
+                BootstrapOptions.h2FileUrl(path, 1));
+        assertEquals("jdbc:h2:file:" + path, BootstrapOptions.h2FileUrl(path, 2));
+        assertEquals("jdbc:h2:file:" + path, BootstrapOptions.h2FileUrl(path, 0));
     }
 
     @Test
@@ -161,7 +175,7 @@ class TestNopCodeCliDbSpec {
 
         assertEquals(0, result.exitCode());
         assertTrue(jdbcUrl().startsWith("jdbc:h2:file:"), jdbcUrl());
-        assertTrue(jdbcUrl().contains("/foo@bar/db;AUTO_COMPACT="), jdbcUrl());
+        assertTrue(jdbcUrl().contains("/foo@bar/db"), jdbcUrl());
     }
 
     @Test
