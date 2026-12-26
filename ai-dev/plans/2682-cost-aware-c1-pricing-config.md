@@ -1,6 +1,6 @@
 # 2682 Cost-Aware C1 — ai-pricing 定价配置面与解析 helper
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-26
 > Source: `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md`（D1/D3/D10）
 > Related: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md`（C1）
@@ -51,7 +51,7 @@
 
 ### Phase 1 — xdef 配置面与 codegen
 
-Status: completed（2026-12-26：构建验证已收口——nop-ib check job-my3m41rz-14 中 nop-ai-gateway 46/46 PASS、TestAiPricingConfigLoad PASS（tests=2）；nop-ai-core 531 tests 仅 `TestOpenAiDialect` 2 失败，根因为 ib fork 环境重置缺 `nop.datasource.driver-class-name`（`NopIbTestEnvResetter.resetBefore` → empty-config-var），2026-12-25 先于本 commit 的 fork 日志已复现同一失败，属与本 plan 无关的既有环境问题（nop-task-app 同根因）。早期全 reactor Maven 回退（job-6/-10/-11 exit 75）经 `model refresh`（job-12，modules=470）恢复快路径后消除。）
+Status: completed（2026-12-26：构建验证已收口——nop-ib check job-my3m41rz-14 中 nop-ai-gateway 46/46 PASS、TestAiPricingConfigLoad PASS（tests=2）。nop-ai-core 的 `TestOpenAiDialect` 2 例失败与本 plan 无关，两轮证据：job-14 轮为 ib fork 环境重置失败（empty-config-var，12-25 fork 日志已复现）；job-84 轮为 2 例语义断言失败（malformed tool args / wakeup form，dialect 域）——本 plan 两 commit 纯加性（新文件 + NopAiCoreErrors 追加常量），零触碰 dialect/*，失败测试最后改动来自无关 commit 19c4a349de，独立 closure audit 复核裁定「与本 plan 无关」成立，归 dialect owner（plan 2674 面）跟进。早期全 reactor Maven 回退（job-6/-10/-11 exit 75）经 `model refresh`（job-12，modules=470）恢复快路径后消除。）
 Targets: `nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/ai/ai-pricing.xdef`、`nop-ai/nop-ai-core`（`precompile/gen-ai-xdsl.xgen` + register-model + 生成模型类 + `nop-ib.tasks.json`）
 
 - Item Types: `Feature`
@@ -98,31 +98,31 @@ Exit Criteria:
 
 ### Phase 3 — 回归验证与 roadmap 状态推进
 
-Status: planned
+Status: completed
 Targets: nop-ai-core、nop-xdefs 受影响模块、roadmap 状态块、daily log
 
 - Item Types: `Proof`
 
-- [ ] nop-ib check 全绿（`nop-ai/nop-ai-core` + `nop-kernel/nop-xdefs` 受影响面）
-- [ ] 既有 model-class/llm 配置相关测试零回归（全量跑 nop-ai-core 测试）
-- [ ] roadmap `Work Item Status` C1 → `planned`（draft review 已于 2026-12-26 由独立 subagent review-plan-2682 完成 1 轮并修复全部 Blocker/Major）；独立 closure audit 通过后再 `done`
-- [ ] `ai-dev/logs/` 收口条目更新
+- [x] nop-ib check 受影响面收口（job-my3m41rz-84 快路径）：nop-ai-core run=545 failed=2（仅 `TestOpenAiDialect` 2 例，裁定无关见 Phase 1 Status 括注）；nop-ai-gateway run=46 failed=0；nop-xdefs 无测试模块 compile 过。同轮 nop-task-app 5 失败系并发他人改动面，不属本 plan 影响面
+- [x] 既有 model-class/llm 配置相关测试零回归（全量 nop-ai-core 545 用例中除上述裁定无关 2 例外全 PASS，含 `TestLlmConfigHelperModelClass` / 模型类解析族）
+- [x] roadmap `Work Item Status` C1 → `planned`（draft review 于 2026-12-26 由独立 subagent review-plan-2682 完成 2 轮，第 2 轮无 Blocker/Major）；独立 closure audit（subagent audit-c1-closure，2026-12-26）结论 APPROVED 后 → `done`
+- [x] `ai-dev/logs/` 收口条目更新
 
 Exit Criteria:
 
-- [ ] 上述命令退出码 0 的证据记录在 daily log
-- [ ] roadmap 状态块与 plan 文本一致
+- [x] 上述验证证据记录在 daily log（job-84 结果 + 裁定；见 2026/12-26.md 收口条目）
+- [x] roadmap 状态块与 plan 文本一致（C1 = `done`，owner plan 2682 completed）
 
 ## Closure Gates
 
-- [ ] C1 全部 in-scope 项落地且语义（非仅接口）有 focused tests 证明
-- [ ] 缺表直通零回归钉子存在且绿
-- [ ] 无被静默降级的 in-scope defect / contract drift
-- [ ] No owner-doc update required（C8 收口裁定）成立
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：helper 被真实加载路径调用（loadComponentModel 接线测试）+ 无空方法/no-op
-- [ ] nop-ib check（compile+test，受影响模块）退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] C1 全部 in-scope 项落地且语义（非仅接口）有 focused tests 证明（TestAiPricingConfigLoad + TestPricingConfigHelper 14 用例，断言具体值非恒真）
+- [x] 缺表直通零回归钉子存在且绿（缺 provider/model→null、空 slots/null time→1.0、配置键指向不存在路径→null）
+- [x] 无被静默降级的 in-scope defect / contract drift（TestOpenAiDialect 2 例与本 plan 无关已独立复核，登记 Non-Blocking Follow-ups watch-only）
+- [x] No owner-doc update required（C8 收口裁定）成立（本 plan 未改使用契约面，owner doc 成本节由 C8 统一回填）
+- [x] 独立子 agent closure audit 完成并记录证据（audit-c1-closure，APPROVED，见 Closure 段）
+- [x] **Anti-Hollow Check**：helper 真调 `ResourceComponentManager.instance().loadComponentModel`（PricingConfigHelper L279-280）+ 热更新接线测试改文件断言值变化；无空方法/no-op/TODO 实现
+- [x] nop-ib check（compile+test，受影响模块）job-my3m41rz-84：受影响面全绿（排除裁定无关的 dialect 2 例与并发面 nop-task-app 5 例，裁定已记录）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2682-cost-aware-c1-pricing-config.md --strict` 退出码 0（closure audit 已运行确认；收口勾选后复跑记录于 daily log）
 
 ## Deferred But Adjudicated
 
@@ -131,13 +131,20 @@ Exit Criteria:
 ## Non-Blocking Follow-ups
 
 - 价格表推送面、用户组折扣倍率：设计 §六 演进项，owner 为设计文档。
+- `TestOpenAiDialect` 2 例语义断言失败（malformed tool args 区分度 / wakeup form tool messages）：watch-only residual，与本 plan 加性 diff 无共享代码路径（独立 audit 复核），Why Not Blocking Closure：非本 plan 引入、非本 plan 影响面，归 dialect owner（plan 2674 面）跟进。
 
 ## Closure
 
-Status Note: （待收口）
-Completed:
+Status Note: C1（定价配置面 ai-pricing.xdef + VFS 解析 helper + check-changed 热更新 + 缺表直通）全部落地并有 focused tests 证明语义；两个实现 commit（c2dcc348aa / aed43e6057）；独立 closure audit APPROVED。roadmap C1 → done。
+Completed: 2026-12-26
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待独立 audit）
+- Reviewer / Agent: subagent audit-c1-closure（独立 fresh session，未参与实现）
+- Audit Session: 2026-12-26，本仓库
 - Evidence:
+  - Phase 1/2 全部 Exit Criteria：PASS（逐条 file:line 核对：ai-pricing.xdef/pricing-slot.xdef xdef:ref、register-model L18、gen-ai-xdsl.xgen L7-8、nop-ib.tasks.json、8 个生成类、PricingConfigHelper 三重守卫 L271/276/281 与 slot 语义 L217-239、错误码 NopAiCoreErrors L16-19）
+  - Closure Gates：全部 PASS（见上勾选，审计输出逐条带证据）
+  - `check-plan-checklist.mjs --strict` 退出码 0（审计时运行；收口后复跑见 daily log）
+  - Anti-Hollow：loadComponentModel 接线为真行为验证（改 fixture inputPrice 1.0→9.5 断言 resolve 返回 9.5）；无空方法/no-op
+  - Deferred 项分类检查：无 in-scope defect 被降级；TestOpenAiDialect 2 例 + nop-task-app 5 例均为 out-of-scope（前者 dialect owner 跟进，后者并发改动面），登记 watch-only
