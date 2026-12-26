@@ -68,7 +68,7 @@ user 凭据/候选过滤 SPI 已落地（plan 2673 WI5）：`IUserModelCredentia
 - **429 wire**：钱包信用超限错误码 `nop.err.ai.gateway.credit-exceeded`（定义于 `NopAiGatewayErrors`） 与 token 配额闸 `nop.err.ai.gateway.quota-exceeded` 同出 `429 + insufficient_quota` wire（含流式首字节前 fallback 分支）；precheck 钱包闸在请求入口生效（流式零上游触达）。
 - **指标族**：`nop.ai.gateway.cost.*`（request.credit / selection.skipped-budget 等，enabled=false 无 meter）——名称/维度/语义以 design 04 D9 为准。
 - **管理页入口**（nop-ai-web，AMIS）：钱包 CRUD `/nop/ai/pages/NopAiQuotaWallet/`（main/picker/balance；手工建行仅 `periodType=fixed`，day/month 行由记账 UPSERT 生成，管理面只补 `creditLimit`）、余额查询 `balance.page.yaml`（`NopAiQuotaWallet__queryBalance`，写入校验 `NopAiQuotaWalletBizModel`：手工建行仅 fixed / periodStart·periodType 不可变 / creditUsed 不可直写；DB 行为准、进程内计数近似）、价格表只读校验页 `/nop/ai/pages/AiPricingAdmin/main.page.yaml`（`AiPricingAdmin__listPricing`，bean `nopAiPricingAdminBizModel`，校验唯一来源 = PricingConfigHelper 加载时 fail-fast）。
-- **部署迁移（人工执行清单）**：升级部署必须执行三方言增量 SQL（mysql/oracle/postgresql 三目录齐备），否则 credit 记账列/钱包表/quotaUnit 列缺失：`nop-ai/deploy/sql/{mysql,oracle,postgresql}/upgrade-nop-ai-usage-cost-credit.sql`、`upgrade-nop-ai-quota-wallet.sql`、`upgrade-nop-ai-gateway-token-quota-unit.sql`。
+- **部署**：成本相关 schema（`nop_ai_usage_aggregate.cost_credit` 列、`nop_ai_quota_wallet` 表、`nop_ai_gateway_token.quota_unit` 列）属首版落地，建表语句已含于 `nop-ai/deploy/sql/{mysql,oracle,postgresql}/_create_nop-ai.sql`，**无增量升级脚本**；存量库升级时用 `_create` 中对应表/列定义对照补齐。
 
 ### 请求审计日志（plan 2675 WI7 Phase 2）
 
