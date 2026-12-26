@@ -7,6 +7,8 @@ import io.nop.ai.gateway.error.OpenAiErrorWire;
 import io.nop.ai.gateway.error.OpenAiGatewayErrorResponseMapper;
 import io.nop.gateway.core.context.IGatewayContext;
 
+import static io.nop.ai.gateway.failover.FailoverConstants.HTTP_TOO_MANY_REQUESTS;
+
 /**
  * 流式「首字节前」失败的 OpenAI error wire 映射（plan 2671 WI3 Decision D3 流式语义二分
  * 的第三处最小 nop-gateway seam AI 侧实现，coordinator 裁定 lead 2026-12-24）。
@@ -40,6 +42,15 @@ public final class OpenAiStreamFallbackErrorWire {
      * @return 出口 wire 形态响应（biz ok + data=裸 error body + httpStatus + Retry-After）
      */
     public static ApiResponse<?> mapPreFirstByteError(Throwable error, IGatewayContext context) {
+        // plan 2675 WI7 D2：配额预检专用码分支（不经 ErrorClassification 启发式，同 mapper
+        // 非流式出口）——429 + insufficient_quota/insufficient_quota 固定 wire。
+        if (OpenAiGatewayErrorResponseMapper.isQuotaExceeded(error)) {
+            return OpenAiErrorWire.toWireResponse(ErrorClassification.QUOTA_EXCEEDED,
+                    HTTP_TOO_MANY_REQUESTS,
+                    error != null && error.getMessage() != null && !error.getMessage().isEmpty()
+                            ? error.getMessage() : null,
+                    null);
+        }
         io.nop.api.core.beans.ApiRequest<?> request =
                 context != null ? context.getRequest() : null;
         ModelClassCandidate candidate = GatewayStreamingRetryCallback.currentCandidate(request);

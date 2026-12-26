@@ -5,6 +5,7 @@ import io.nop.api.core.beans.TreeBean;
 import io.nop.api.core.beans.query.QueryBean;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.ai.dao.entity.NopAiGatewayToken;
+import io.nop.ai.dao.util.GatewayTokenHashes;
 import io.nop.ai.gateway.error.NopAiGatewayErrors;
 import io.nop.dao.api.IDaoProvider;
 import io.nop.dao.api.IEntityDao;
@@ -84,7 +85,9 @@ public class VirtualKeyTokenResolver implements IGatewayTokenResolver {
         }
         return new GatewayTokenIdentity(entity.getUserId(), List.of(),
                 expireTime == null ? null : expireTime.getTime(),
-                entity.getScope(), entity.getQuotaLimit());
+                entity.getScope(), entity.getQuotaLimit(),
+                // D1b（plan 2675 WI7）：虚拟 key 形态 tokenHash 取库值（同算法 SHA-256 hex）
+                entity.getTokenHash());
     }
 
     private static NopException rejectTokenInvalid() {

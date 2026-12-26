@@ -1,0 +1,51 @@
+# plan 2675 WI7 Phase 3（D4）：虚拟 key 自助生成页（one-api 模式——明文仅创建响应返回一次，
+# 之后不可找回，03-multi-user-access-design.md §3.3/§3.6）。后端动作 =
+# NopAiGatewayTokenBizModel.generateToken（scope/quotaLimit/expireTime 入参；归属用户取
+# 当前登录上下文；库中只存 GatewayTokenHashes 同算法 hash）。本文件为手写 delta 页面，
+# gen-page.xgen 只写标准命名文件（main/picker/view/lib），不会覆盖本页。
+type: page
+body:
+  type: panel
+  title: "生成虚拟 Key（明文仅显示一次）"
+  body:
+    type: form
+    title: ""
+    mode: horizontal
+    api:
+      url: "@mutation:NopAiGatewayToken__generateToken"
+      feedback:
+        title: "生成成功——请立即保存明文（关闭后不可找回）"
+        body:
+          type: control
+          body:
+            - type: static
+              label: "明文 Key"
+              name: token
+              copyable: true
+            - type: static
+              label: "Token Hash（库中仅存此值）"
+              name: tokenHash
+            - type: static
+              label: "归属用户"
+              name: userId
+            - type: static
+              label: "Scope"
+              name: scope
+            - type: static
+              label: "配额上限（null=不限）"
+              name: quotaLimit
+    body:
+      - type: input-text
+        name: scope
+        label: "Scope"
+        placeholder: "逗号分隔的路由组/模型名，留空 = 不限"
+      - type: input-number
+        name: quotaLimit
+        label: "配额上限"
+        placeholder: "窗口内 totalTokens 上限，留空 = 不限"
+        precision: 0
+      - type: input-datetime
+        name: expireTime
+        label: "过期时间"
+        placeholder: "留空 = 永不过期"
+        format: "YYYY-MM-DD HH:mm:ss"

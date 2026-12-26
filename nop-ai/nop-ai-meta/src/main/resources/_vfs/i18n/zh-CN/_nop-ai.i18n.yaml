@@ -4,6 +4,7 @@ entity:
     NopAiChatRequest: 对话请求
     NopAiChatResponse: 响应结果
     NopAiEvent: Agent事件
+    NopAiGatewayToken: 网关虚拟key
     NopAiGenFile: 生成文件
     NopAiGenFileHistory: 文件历史
     NopAiKnowledge: 知识库
@@ -22,6 +23,8 @@ entity:
     NopAiTestCase: 测试用例
     NopAiTestResult: 测试结果
     NopAiTodo: Agent待办
+    NopAiUsageAggregate: AI用量聚合
+    NopAiUserAccount: 用户后端账号绑定
 prop:
   label:
     NopAiChannelSession:
@@ -91,6 +94,19 @@ prop:
       seq: 序号
       session: null
       sessionId: 会话ID
+    NopAiGatewayToken:
+      createTime: 创建时间
+      createdBy: 创建人
+      enabled: 启用
+      expireTime: 过期时间
+      id: 主键
+      quotaLimit: 配额上限
+      scope: Scope
+      tokenHash: Token哈希
+      updateTime: 修改时间
+      updatedBy: 修改人
+      userId: 用户ID
+      version: 数据版本
     NopAiGenFile:
       chatResponse: null
       chatResponseId: 响应ID
@@ -395,4 +411,34 @@ prop:
       status_label: 状态
       updateTime: 修改时间
       updatedBy: 修改人
+      version: 数据版本
+    NopAiUsageAggregate:
+      accountKey: 账号键
+      completionTokens: Completion Tokens
+      createTime: 创建时间
+      createdBy: 创建人
+      id: 主键
+      model: 模型名
+      promptTokens: Prompt Tokens
+      requestCount: 请求次数
+      totalTokens: Total Tokens
+      updateTime: 修改时间
+      updatedBy: 修改人
+      userId: 用户ID
+      version: 数据版本
+      windowStart: 窗口起始
+    NopAiUserAccount:
+      accountBaseUrl: 账号BaseUrl
+      accountKey: 账号Key
+      createTime: 创建时间
+      createdBy: 创建人
+      enabled: 启用
+      id: 主键
+      model: 模型名
+      modelClass: 模型类
+      priority: 优先级
+      provider: Provider
+      updateTime: 修改时间
+      updatedBy: 修改人
+      userId: 用户ID
       version: 数据版本

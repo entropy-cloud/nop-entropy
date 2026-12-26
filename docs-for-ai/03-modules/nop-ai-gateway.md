@@ -44,13 +44,29 @@
 - **装配**：`io.nop.ai.gateway.login.ChannelLoginApiBizModel`（`ai-gateway-defaults.beans.xml`，FQCN id + `ioc:type="@bean:id"`）；`IChannelBindProvider` 实现按类型 collect-beans 自动收集（无提供者时 `loginByScan` 首次调用显式失败，不静默）。
 - **暴露**：BizModel 薄入口 + Processor 承载编排（审计 AI-7 拆分）。
 
-## 多用户接入（WI4/WI5 已落地，WI6/WI7 随路线图推进）
+## 多用户接入（WI4-WI7 已落地）
 
-外部 agent 以「网关 URL + token」接入：token 为虚拟 key 或 Keycloak JWT，网关解析用户后按 (user, model) 换取真实凭据并过滤授权后端。三个 SPI（token 解析 / user 凭据解析 / 候选过滤）与失败语义、拦截器挂载链、Responses 语义子集、部署约束——设计文档 03-multi-user-access-design.md（位于 ai-dev/design/nop-ai-gateway/ 目录，platform-dev 文档，非 docs-for-ai 路由）为权威来源。
+外部 agent 以「网关 URL + token」接入：token 为虚拟 key 或 Keycloak JWT，网关解析用户后按 (user, model) 换取真实凭据并过滤授权后端。三个 SPI（token 解析 / user 凭据解析 / 候选过滤）与失败语义、拦截器挂载链、Responses 语义子集、部署约束——设计文档 03-multi-user-access-design.md（位于 ai-dev/design/nop-ai-gateway/ 目录，platform-dev 文档，非 docs-for-ai 路由）为权威来源。三家 agent（opencode/dsh/zcode）接入配置样例见 [nop-ai-gateway-agent-onboarding.md](nop-ai-gateway-agent-onboarding.md)。
 
 token resolver 链已落地（plan 2672 WI4）：`IGatewayTokenResolver` 下沉 nop-gateway，`nopAiAuthGatewayInterceptor` 按注册序尝试；部署配置面 `nop.gateway.ai-auth.multi-user` / `nop.gateway.ai-auth.token-table.enabled` / `nop.gateway.ai-auth.valid-keys` 与 JWT（`nop.gateway.ai-auth.jwt.*`）——契约以 03-multi-user-access-design.md 为准。
 
 user 凭据/候选过滤 SPI 已落地（plan 2673 WI5）：`IUserModelCredentialResolver`（DB 表 `nop_ai_user_account` 主实现 + 外部发证接口 HTTP 适配器，配置 `nop.gateway.ai-auth.credential-service.*`）与 `IUserModelEntitlement`（缺省 AllowAll），消费点 = failover 拦截器预检快路径（403 fail-closed）与 per-attempt 认证头下沉、`/v1/models` 用户收缩——契约以 03-multi-user-access-design.md 为准。
+
+### 用量记账与配额执行（plan 2675 WI7）
+
+- **记账**：每次成功请求（含流式）由 `UsageQuotaManager`（bean `nopAiUsageQuotaManager`，failover 拦截器 recordSuccess 同位出口消费）按 (userId, backend accountKey, model, 窗口起始) UPSERT 聚合表 `nop_ai_usage_aggregate`——tokens 累计（prompt/completion/total）+ 请求计数；逐请求明细不走 DB（审计走日志面）。流式终端 usage 帧经 `stream_options.include_usage` 捕获；usage 缺失按 0 记（请求计数仍 +1）。DB 写失败 log-and-continue（不影响响应）。
+- **配额执行**：虚拟 key 的 `quotaLimit` 在 auth 解析后、failover attempt 循环前的快路径判定（零 attempt 消费）。计量单位 = totalTokens；窗口 = 固定栅格窗（`nop.gateway.ai-auth.quota.window-ms`，缺省 3600000 = 1h，起点对齐 epoch，跨窗自然重置）；进程内计数器惰性初始化自聚合表，预检不逐请求读 DB。超限 → 429 + OpenAI error wire `type=insufficient_quota, code=insufficient_quota`（专用错误码 `nop.err.ai.gateway.quota-exceeded`）。`quotaLimit=null = 不限`（零回归）；无 userPrincipal（本地适配器/直通形态）预检直通。
+- **多实例近似性**（03-design §3.7）：配额计数为进程内近似值，不实现集中化共享存储；重启窗口内未落库增量会丢。JWT 形态无配额载体（quotaLimit 是虚拟 key 表字段），其限额不在本图。
+
+### 请求审计日志（plan 2675 WI7 Phase 2）
+
+`AiAuditGatewayInterceptor`（bean `nopAiAuditGatewayInterceptor`，部署须在 gateway.xml 显式挂载，auth 之后）：每请求一条结构化日志（logger `nop.ai.gateway.audit`），字段 = userId / model / backend accountKey(masked) / tokenHash(masked) / 结果（状态码或 error 类名）/ 耗时 ms / 用量摘要（prompt/completion/total）。脱敏纪律：token / 真实 apiKey / Authorization 头绝不落日志（maskKey 语义：前 4 位 + 长度）；身份缺失（userPrincipal null）显式记 null 不跳过审计。
+
+### 管理面（nop-ai-web，plan 2675 WI7 Phase 3）
+
+- 虚拟 key 自助生成：`NopAiGatewayToken__generateToken`（AMIS 页 `/nop/ai/pages/NopAiGatewayToken/generate.page.yaml`）——入参 scope/quotaLimit/expireTime，明文仅创建响应返回一次（03-design §3.3），库中只存 `GatewayTokenHashes` 同算法 SHA-256 hash（生成的 key 必能过 auth 查表）；归属用户 = 当前上下文身份（缺失显式拒绝）。
+- user-account 绑定 CRUD：`NopAiUserAccount` 既有列表/详情页（类级绑定去重由 `NopAiUserAccountBizModel` save 校验承担）。
+- 用量报表：`NopAiUsageAggregate` 列表页（codegen 生成，按 userId/accountKey/model/窗口过滤）+ 汇总页 `/nop/ai/pages/NopAiUsageAggregate/report.page.yaml`（`NopAiUsageAggregate__report` 汇总查询）。
 
 ## 连带依赖清单
 

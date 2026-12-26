@@ -1,4 +1,4 @@
-package io.nop.ai.gateway.auth;
+package io.nop.ai.dao.util;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

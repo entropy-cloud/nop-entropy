@@ -1,5 +1,7 @@
 package io.nop.ai.gateway.auth;
 
+import io.nop.ai.dao.util.GatewayTokenHashes;
+
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;

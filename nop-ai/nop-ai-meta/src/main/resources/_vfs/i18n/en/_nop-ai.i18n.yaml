@@ -4,6 +4,7 @@ entity:
     NopAiChatRequest: Chat Request
     NopAiChatResponse: Response Result
     NopAiEvent: Agent Event
+    NopAiGatewayToken: Gateway Token
     NopAiGenFile: Generated File
     NopAiGenFileHistory: File History
     NopAiKnowledge: Knowledge Base
@@ -22,6 +23,8 @@ entity:
     NopAiTestCase: Test Case
     NopAiTestResult: Test Result
     NopAiTodo: Agent Todo
+    NopAiUsageAggregate: AI Usage Aggregate
+    NopAiUserAccount: User Account Binding
 prop:
   label:
     NopAiChannelSession:
@@ -91,6 +94,19 @@ prop:
       createTime: Create Time
       session: null
       dataComponent: null
+    NopAiGatewayToken:
+      id: Id
+      tokenHash: Token Hash
+      userId: User Id
+      scope: Scope
+      expireTime: Expire Time
+      quotaLimit: Quota Limit
+      enabled: Enabled
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
     NopAiGenFile:
       id: null
       projectId: null
@@ -396,6 +412,36 @@ prop:
       updateTime: Update Time
       session: null
       dependsOnComponent: null
+    NopAiUsageAggregate:
+      id: Id
+      userId: User Id
+      accountKey: Account Key
+      model: Model
+      windowStart: Window Start
+      promptTokens: Prompt Tokens
+      completionTokens: Completion Tokens
+      totalTokens: Total Tokens
+      requestCount: Request Count
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
+    NopAiUserAccount:
+      id: Id
+      userId: User Id
+      provider: Provider
+      modelClass: Model Class
+      model: Model
+      accountKey: Account Key
+      accountBaseUrl: Account Base Url
+      priority: Priority
+      enabled: Enabled
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
 dict:
   label:
     ai/message-type: Message Type

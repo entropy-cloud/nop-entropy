@@ -1,0 +1,41 @@
+# plan 2675 WI7 Phase 3：用量报表页（读 nop_ai_usage_aggregate 聚合表 BizModel）。
+# 明细浏览走同目录生成的 main.page.yaml（标准 CRUD 列表，可按 userId/accountKey/model/
+# 窗口过滤）；本页为汇总面板，调用 NopAiUsageAggregateBizModel.report 汇总查询。
+# 手写 delta 页面，gen-page.xgen 不会覆盖。
+type: page
+body:
+  type: panel
+  title: "AI 用量报表（汇总）"
+  body:
+    - type: form
+      title: "过滤条件"
+      mode: horizontal
+      submitText: "查询汇总"
+      api:
+        url: "@query:NopAiUsageAggregate__report"
+        method: post
+      body:
+        - type: input-text
+          name: userId
+          label: "用户ID"
+        - type: input-text
+          name: accountKey
+          label: "账号键"
+        - type: input-text
+          name: model
+          label: "模型名"
+        - type: input-datetime
+          name: windowFrom
+          label: "窗口起始（从）"
+          format: "YYYY-MM-DD HH:mm:ss"
+        - type: input-datetime
+          name: windowTo
+          label: "窗口起始（至）"
+          format: "YYYY-MM-DD HH:mm:ss"
+    - type: service
+      api:
+        url: "@query:NopAiUsageAggregate__report"
+        method: post
+      body:
+        type: tpl
+        tpl: "聚合行数 ${rowCount | default 0}；promptTokens ${promptTokens | default 0}；completionTokens ${completionTokens | default 0}；totalTokens ${totalTokens | default 0}；请求数 ${requestCount | default 0}"

@@ -21,4 +21,12 @@ public interface NopAiErrors {
             define("nop.err.ai.user-account.duplicate-class-binding",
                     "A class-level binding (model NULL) already exists for the same user/provider/modelClass",
                     ARG_ENTITY_ID);
+
+    /**
+     * plan 2675 WI7（rule #24 无静默跳过）：虚拟 key 生成要求非空归属用户——自助语义
+     * 取当前服务上下文用户；上下文无身份（管理后台匿名形态等）显式拒绝，不返回空明文。
+     */
+    ErrorCode ERR_AI_TOKEN_GENERATE_USER_REQUIRED =
+            define("nop.err.ai.token-generate.user-required",
+                    "Token generation requires a non-empty owner user id");
 }

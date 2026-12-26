@@ -16,6 +16,10 @@ site:
       displayName: Modify Agent Event
     FNPT:NopAiEvent:query:
       displayName: Query Agent Event
+    FNPT:NopAiGatewayToken:mutation:
+      displayName: Modify Gateway Token
+    FNPT:NopAiGatewayToken:query:
+      displayName: Query Gateway Token
     FNPT:NopAiGenFile:mutation:
       displayName: Modify Generated File
     FNPT:NopAiGenFile:query:
@@ -88,6 +92,14 @@ site:
       displayName: Modify Agent Todo
     FNPT:NopAiTodo:query:
       displayName: Query Agent Todo
+    FNPT:NopAiUsageAggregate:mutation:
+      displayName: Modify AI Usage Aggregate
+    FNPT:NopAiUsageAggregate:query:
+      displayName: Query AI Usage Aggregate
+    FNPT:NopAiUserAccount:mutation:
+      displayName: Modify User Account Binding
+    FNPT:NopAiUserAccount:query:
+      displayName: Query User Account Binding
     NopAiChannelSession-main:
       displayName: Channel Session
     NopAiChatRequest-main:
@@ -96,6 +108,8 @@ site:
       displayName: Response Result
     NopAiEvent-main:
       displayName: Agent Event
+    NopAiGatewayToken-main:
+      displayName: Gateway Token
     NopAiGenFile-main:
       displayName: Generated File
     NopAiGenFileHistory-main:
@@ -132,5 +146,9 @@ site:
       displayName: Test Result
     NopAiTodo-main:
       displayName: Agent Todo
+    NopAiUsageAggregate-main:
+      displayName: AI Usage Aggregate
+    NopAiUserAccount-main:
+      displayName: User Account Binding
     test-orm-nop-ai:
       displayName: Test nop-ai

@@ -58,7 +58,7 @@ class AiAuthGatewayInterceptorChainTest {
     }
 
     private static GatewayTokenIdentity identity(String userId) {
-        return new GatewayTokenIdentity(userId, List.of("role-a"), null, "group-a,big-model", 1000L);
+        return new GatewayTokenIdentity(userId, List.of("role-a"), null, "group-a,big-model", 1000L, "hash-a");
     }
 
     private AiAuthGatewayInterceptor interceptor(IGatewayTokenResolver... resolvers) {
@@ -130,7 +130,7 @@ class AiAuthGatewayInterceptorChainTest {
     @Test
     void emptyIdentity_treatedAsFailure() {
         CountingResolver anonymous = new CountingResolver("anon", true,
-                new GatewayTokenIdentity(null, null, null, null, null), null);
+                new GatewayTokenIdentity(null, null, null, null, null, null), null);
         assertThrows(GatewayRejectException.class,
                 () -> interceptor(anonymous).onRequest(request("tok"), context()));
         CountingResolver nullIdentity = new CountingResolver("null", true, null, null);

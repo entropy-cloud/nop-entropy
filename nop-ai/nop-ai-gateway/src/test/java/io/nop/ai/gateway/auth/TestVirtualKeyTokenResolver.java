@@ -1,6 +1,7 @@
 package io.nop.ai.gateway.auth;
 
 import io.nop.ai.dao.entity.NopAiGatewayToken;
+import io.nop.ai.dao.util.GatewayTokenHashes;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.ioc.IBeanProvider;
 import io.nop.commons.cache.CacheConfig;
@@ -172,6 +173,15 @@ public class TestVirtualKeyTokenResolver {
         assertEquals("big-model,group-a", identity.getScope(), "scope 元数据随结果透传（Decision #6）");
         assertEquals(5000L, identity.getQuotaLimit());
         assertNull(identity.getExpireTime());
+    }
+
+    @Test
+    void identity_carriesTokenHash_fromDbRow_plan2675D1b() {
+        // plan 2675 WI7 D1b 回归钉子：虚拟 key 形态 tokenHash 取库值（同算法 SHA-256 hex）
+        insertToken("t1b", "vk-hash-carrier", "carrie", true, null, null, null);
+        GatewayTokenIdentity identity = resolver.resolve("vk-hash-carrier");
+        assertEquals(GatewayTokenHashes.sha256Hex("vk-hash-carrier"), identity.getTokenHash(),
+                "D1b：identity.tokenHash 必须携带库值 hash（配额窗口键 + 审计同源）");
     }
 
     @Test

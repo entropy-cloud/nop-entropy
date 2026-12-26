@@ -259,7 +259,7 @@ public class TestMultiUserCredentialChainE2E {
 
     static void setPrincipal(IGatewayContext ctx, String userId) {
         ctx.setAttribute(IGatewayTokenResolver.ATTR_USER_PRINCIPAL,
-                new GatewayTokenIdentity(userId, List.of(), null, null, null));
+                new GatewayTokenIdentity(userId, List.of(), null, null, null, "hash-" + userId));
     }
 
     @SuppressWarnings("unchecked")

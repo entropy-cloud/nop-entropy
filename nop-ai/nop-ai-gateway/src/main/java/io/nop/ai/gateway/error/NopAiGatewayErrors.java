@@ -87,4 +87,13 @@ public interface NopAiGatewayErrors {
      */
     ErrorCode ERR_AI_GATEWAY_CREDENTIAL_SERVICE_FAILED = define(403, "nop.err.ai.gateway.credential-service-failed",
             "Credential service rejected or failed for user {userId}: {msg}", ARG_USER_ID, ARG_MSG);
+
+    /**
+     * plan 2675 WI7 D2：虚拟 key 配额超限（quotaLimit 非空且窗口累计用量 &ge; limit）→
+     * 配额预检快路径拒绝（attempt 循环前，non-switchable，不经 ErrorClassification）。
+     * 专用码钉死 429 wire：OpenAiGatewayErrorResponseMapper 为本码产出
+     * {@code type=insufficient_quota, code=insufficient_quota}（E-2.7 补测断言即此形态）。
+     */
+    ErrorCode ERR_AI_GATEWAY_QUOTA_EXCEEDED = define(429, "nop.err.ai.gateway.quota-exceeded",
+            "Insufficient quota for this API key: window usage reached the configured limit");
 }

@@ -56,6 +56,14 @@
         <property name="bizObjName" value="NopAiUserAccount"/>
     </bean>
 
+    <bean id="io.nop.ai.service.entity.NopAiUsageAggregateBizModel" ioc:type="@bean:id" ioc:default="true"/>
+
+    <bean id="biz_NopAiUsageAggregate" class="io.nop.biz.proxy.BizProxyFactoryBean"
+          ioc:type="io.nop.ai.biz.INopAiUsageAggregateBiz" ioc:force-lazy-property="true" lazy-init="true"
+          primary="true">
+        <property name="bizObjName" value="NopAiUsageAggregate"/>
+    </bean>
+
     <bean id="io.nop.ai.service.entity.NopAiProjectConfigBizModel" ioc:type="@bean:id" ioc:default="true"/>
 
     <bean id="biz_NopAiProjectConfig" class="io.nop.biz.proxy.BizProxyFactoryBean"

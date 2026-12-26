@@ -34,6 +34,13 @@ public class OpenAiGatewayErrorResponseMapper implements IGatewayErrorResponseMa
         if (context != null && context.isStreamingMode()) {
             return OpenAiStreamFallbackErrorWire.mapPreFirstByteError(error, context);
         }
+        // plan 2675 WI7 D2：配额预检专用码分支（不经 ErrorClassification/status 启发式，
+        // 同 2673 预检形态）——429 + insufficient_quota/insufficient_quota 固定 wire。
+        if (isQuotaExceeded(error)) {
+            return OpenAiErrorWire.toWireResponse(ErrorClassification.QUOTA_EXCEEDED,
+                    io.nop.ai.gateway.failover.FailoverConstants.HTTP_TOO_MANY_REQUESTS,
+                    quotaMessage(defaultResponse, error), null);
+        }
         int status = defaultResponse != null ? defaultResponse.getHttpStatus() : 0;
         if (status <= 0) {
             status = extractHttpStatus(error);
@@ -48,6 +55,34 @@ public class OpenAiGatewayErrorResponseMapper implements IGatewayErrorResponseMa
         // 出口 wire 形态（biz ok + data=裸 error body + 真实 httpStatus）：mapper 输出
         // 直接进入 GatewayHttpFilter 写出路径（exceptionally 恢复后无 onResponse 阶段）。
         return OpenAiErrorWire.toWireResponse(classification, status > 0 ? status : null, message, null);
+    }
+
+    /**
+     * plan 2675 WI7 D2：cause 链上是否携带配额预检专用错误码
+     * {@code nop.err.ai.gateway.quota-exceeded}。public static：流式首字节前 fallback
+     * 出口（OpenAiStreamFallbackErrorWire）复用同一判定。
+     */
+    public static boolean isQuotaExceeded(Throwable error) {
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof NopException
+                    && NopAiGatewayErrors.ERR_AI_GATEWAY_QUOTA_EXCEEDED.getErrorCode()
+                    .equals(((NopException) cause).getCode())) {
+                return true;
+            }
+            cause = cause.getCause() == cause ? null : cause.getCause();
+        }
+        return false;
+    }
+
+    private static String quotaMessage(ApiResponse<?> defaultResponse, Throwable error) {
+        if (defaultResponse != null && defaultResponse.getMsg() != null) {
+            return defaultResponse.getMsg();
+        }
+        if (error != null && error.getMessage() != null && !error.getMessage().isEmpty()) {
+            return error.getMessage();
+        }
+        return null;
     }
 
     /**

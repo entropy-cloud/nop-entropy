@@ -10,6 +10,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
+import io.nop.ai.dao.util.GatewayTokenHashes;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.gateway.core.auth.GatewayTokenIdentity;
@@ -155,6 +156,15 @@ public class TestKeycloakJwtTokenResolver {
         assertEquals("alice", identity.getUserId(), "preferred_username → userId");
         assertEquals(List.of("role-a", "role-b"), identity.getRoles(), "realm_access.roles → roles");
         assertTrue(identity.getExpireTime() != null && identity.getExpireTime() > System.currentTimeMillis());
+    }
+
+    @Test
+    void identity_carriesLocalSha256TokenHash_plan2675D1b() throws Exception {
+        // plan 2675 WI7 D1b 回归钉子：JWT 无表行 → hash = SHA-256(token) 本地计算
+        String jwt = validJwt(rsaKey1);
+        GatewayTokenIdentity identity = resolver.resolve(jwt);
+        assertEquals(GatewayTokenHashes.sha256Hex(jwt), identity.getTokenHash(),
+                "D1b：JWT 形态 tokenHash = SHA-256(token) 本地计算（配额窗口键同源）");
     }
 
     @Test

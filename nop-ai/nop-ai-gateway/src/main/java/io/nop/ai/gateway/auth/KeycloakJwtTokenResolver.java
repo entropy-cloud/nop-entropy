@@ -12,6 +12,7 @@ import com.nimbusds.jose.util.Resource;
 import com.nimbusds.jose.util.ResourceRetriever;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import io.nop.ai.dao.util.GatewayTokenHashes;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.gateway.core.auth.GatewayTokenIdentity;
 import io.nop.gateway.core.auth.GatewayTokenShapes;
@@ -115,7 +116,7 @@ public class KeycloakJwtTokenResolver implements IGatewayTokenResolver {
         GatewayTokenIdentity identity;
         try {
             JWTClaimsSet claims = verifyClaims(jwt, now);
-            identity = mapIdentity(claims);
+            identity = mapIdentity(claims, hash);
         } catch (ParseException e) {
             // claims 解析失败 = fail-closed 401（防枚举统一码）
             throw new NopException(ERR_AI_GATEWAY_JWT_INVALID).param("msg", "claims parse failed");
@@ -213,7 +214,7 @@ public class KeycloakJwtTokenResolver implements IGatewayTokenResolver {
         return claims;
     }
 
-    private GatewayTokenIdentity mapIdentity(JWTClaimsSet claims) throws ParseException {
+    private GatewayTokenIdentity mapIdentity(JWTClaimsSet claims, String tokenHash) throws ParseException {
         // preferred_username 缺失回退 sub（03-design §3.3 claims 映射契约）
         String userId = claims.getStringClaim("preferred_username");
         if (userId == null || userId.isEmpty()) {
@@ -226,7 +227,10 @@ public class KeycloakJwtTokenResolver implements IGatewayTokenResolver {
         List<String> roles = extractRealmRoles(claims);
         java.util.Date exp = claims.getExpirationTime();
         return new GatewayTokenIdentity(userId, roles,
-                exp == null ? null : exp.getTime(), null, null);
+                exp == null ? null : exp.getTime(), null, null,
+                // D1b（plan 2675 WI7）：JWT 无表行 → hash = SHA-256(token) 本地计算
+                //（resolve 期已按同算法算得，直接复用缓存键 hash）
+                tokenHash);
     }
 
     @SuppressWarnings("unchecked")

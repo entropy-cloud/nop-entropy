@@ -1,6 +1,6 @@
 package io.nop.ai.gateway.failover;
 
-import io.nop.ai.gateway.auth.GatewayTokenHashes;
+import io.nop.ai.dao.util.GatewayTokenHashes;
 import io.nop.ai.gateway.auth.VirtualKeyTokenResolver;
 
 import io.nop.ai.core.reliability.ThresholdBreaker;

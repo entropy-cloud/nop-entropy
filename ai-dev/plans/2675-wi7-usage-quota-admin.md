@@ -78,100 +78,100 @@
 
 ### Phase 1 - per-user 用量记账 + 虚拟 key 配额执行
 
-Status: in progress
+Status: completed
 Targets: `nop-ai/nop-ai-dao`（新聚合表 ORM model-first）、`nop-ai/nop-ai-gateway`（记账点 + 配额预检）、`nop-service-framework/nop-gateway`（配额预检挂接面，若需）
 
 - Item Types: `Feature | Decision`
 
-- [ ] D3 聚合表 model-first 落地：ORM 模型 + 生成 `_gen`（Protected Area 纪律：改 model 不改 `_gen`）+ H2 DDL 兼容验证
-- [ ] 记账点接线（D1）：非流式 onComplete 与流式终端 usage chunk 两条路径均把 ChatUsage 按 (userId, accountKey, model) 聚合写入（含流式——本地后端 usage 帧已有 `include_usage` 数据源）
-- [ ] **流式 usage 捕获机制核实**（评审 Minor-6）：确认终端 usage 帧在流元素/缓冲层可见且可在 recordSuccess 同位出口读取；若缓冲重放层不透 usage 帧则记录最小接面方案（避免临时改设计）
-- [ ] **GatewayTokenIdentity.tokenHash 字段扩展**（D1b）：两个 resolver 填充 + 拦截器构造点 + 既有测试构造器同步（SPI 变更回归面）
-- [ ] 配额预检执行（D2）：quotaLimit 消费点落地（读 `GatewayTokenIdentity.quotaLimit`），超限 429/QUOTA_EXCEEDED 快路径拒绝（零 attempt 消费），null=不限直通；配额窗口计数维护（03-design §3.5 键）
-- [ ] scope 不足 → 403 语义核对（auth 出口已有，补钉子确认配额路径不绕过）
-- [ ] 多实例近似性声明落 owner doc（§3.7 引用，不实现集中化）
+- [x] D3 聚合表 model-first 落地：ORM 模型 + 生成 `_gen`（Protected Area 纪律：改 model 不改 `_gen`）+ H2 DDL 兼容验证
+- [x] 记账点接线（D1）：非流式 onComplete 与流式终端 usage chunk 两条路径均把 ChatUsage 按 (userId, accountKey, model) 聚合写入（含流式——本地后端 usage 帧已有 `include_usage` 数据源）
+- [x] **流式 usage 捕获机制核实**（评审 Minor-6）：确认终端 usage 帧在流元素/缓冲层可见且可在 recordSuccess 同位出口读取；若缓冲重放层不透 usage 帧则记录最小接面方案（避免临时改设计）
+- [x] **GatewayTokenIdentity.tokenHash 字段扩展**（D1b）：两个 resolver 填充 + 拦截器构造点 + 既有测试构造器同步（SPI 变更回归面）
+- [x] 配额预检执行（D2）：quotaLimit 消费点落地（读 `GatewayTokenIdentity.quotaLimit`），超限 429/QUOTA_EXCEEDED 快路径拒绝（零 attempt 消费），null=不限直通；配额窗口计数维护（03-design §3.5 键）
+- [x] scope 不足 → 403 语义核对（auth 出口已有，补钉子确认配额路径不绕过）
+- [x] 多实例近似性声明落 owner doc（§3.7 引用，不实现集中化）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] 聚合表 ORM 模型存在且生成物一致（`_gen` 与 model 同步，无手改）
-- [ ] **新增功能测试**（rule #25）：聚合写入单测（非流式/流式两路径各一）、配额预检单测（超限 429 / 未超限直通 / null 不限 / 窗口滚动各一）、scope-403 钉子
-- [ ] **端到端验证**（rule #22）：测试用户带 quotaLimit 虚拟 key 经 `/v1/chat/completions` 发请求 → 响应成功后聚合表出现该 (userId, accountKey, model) 行且 tokens>0；随后把窗口用量推到 limit → 同 key 再发请求 → 429 + `insufficient_quota` wire（流式首字节前形态）
-- [ ] **接线验证**（rule #23）：断言/mock verify 记账组件在响应路径被运行时调用（非仅 bean 存在）；配额预检在 auth 之后、failover attempt 之前被调用
-- [ ] **无静默跳过**（rule #24）：quotaLimit 消费分支无空实现；usage 缺失（上游未回 usage）时记账行为显式定义并测试（记 0/跳记的裁定落档，不留 TODO）
-- [ ] 零回归：无 quotaLimit（null）既有链路测试全绿
-- [ ] owner doc：`docs-for-ai/03-modules/nop-ai-gateway.md` 用量/配额节已更新（含 §3.7 近似性声明）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 聚合表 ORM 模型存在且生成物一致（`_gen` 与 model 同步，无手改）
+- [x] **新增功能测试**（rule #25）：聚合写入单测（非流式/流式两路径各一）、配额预检单测（超限 429 / 未超限直通 / null 不限 / 窗口滚动各一）、scope-403 钉子
+- [x] **端到端验证**（rule #22）：测试用户带 quotaLimit 虚拟 key 经 `/v1/chat/completions` 发请求 → 响应成功后聚合表出现该 (userId, accountKey, model) 行且 tokens>0；随后把窗口用量推到 limit → 同 key 再发请求 → 429 + `insufficient_quota` wire（流式首字节前形态）
+- [x] **接线验证**（rule #23）：断言/mock verify 记账组件在响应路径被运行时调用（非仅 bean 存在）；配额预检在 auth 之后、failover attempt 之前被调用
+- [x] **无静默跳过**（rule #24）：quotaLimit 消费分支无空实现；usage 缺失（上游未回 usage）时记账行为显式定义并测试（记 0/跳记的裁定落档，不留 TODO）
+- [x] 零回归：无 quotaLimit（null）既有链路测试全绿
+- [x] owner doc：`docs-for-ai/03-modules/nop-ai-gateway.md` 用量/配额节已更新（含 §3.7 近似性声明）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - 请求审计日志
 
-Status: planned
+Status: completed
 Targets: `nop-service-framework/nop-gateway` 或 `nop-ai/nop-ai-gateway`（D5 二选一落点）、`nop-demo/nop-spring-gateway`（挂载）
 
 - Item Types: `Feature`
 
-- [ ] D5 落点裁定（新拦截器 vs LoggingInterceptor AI 分支，按最小面裁定并记录理由）
-- [ ] 审计字段落地：userId/model/backend accountKey(masked)/tokenHash(masked)/结果/耗时/用量摘要
-- [ ] 脱敏纪律执行：token/apiKey/Authorization 头绝不落日志；maskKey 复用先例
-- [ ] 拦截器挂载进 gateway 拦截器链（MOUNT CONTRACT：bean 注册 + 显式挂载）
+- [x] D5 落点裁定（新拦截器 vs LoggingInterceptor AI 分支，按最小面裁定并记录理由）
+- [x] 审计字段落地：userId/model/backend accountKey(masked)/tokenHash(masked)/结果/耗时/用量摘要
+- [x] 脱敏纪律执行：token/apiKey/Authorization 头绝不落日志；maskKey 复用先例
+- [x] 拦截器挂载进 gateway 拦截器链（MOUNT CONTRACT：bean 注册 + 显式挂载）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] **新增功能测试**（rule #25）：审计拦截器单测——字段完整性（流式/非流式各一）+ **防泄漏断言**（日志输出不含明文 token/apiKey，masked 形态与 `AiAuthGatewayInterceptorTest` 同级钉子）
-- [ ] **接线验证**（rule #23）：拦截器在 `/v1/**` 路由运行时被调用（日志输出证据/测试 verify）
-- [ ] **无静默跳过**（rule #24）：身份缺失（userPrincipal null）时审计行为显式定义并测试
-- [ ] 端到端验证：一次经网关请求产生一条含全部字段的审计日志记录（测试内断言）
-- [ ] owner doc 更新：审计日志字段与脱敏纪律节（若 Phase 1 已建节则并入）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] **新增功能测试**（rule #25）：审计拦截器单测——字段完整性（流式/非流式各一）+ **防泄漏断言**（日志输出不含明文 token/apiKey，masked 形态与 `AiAuthGatewayInterceptorTest` 同级钉子）
+- [x] **接线验证**（rule #23）：拦截器在 `/v1/**` 路由运行时被调用（日志输出证据/测试 verify）
+- [x] **无静默跳过**（rule #24）：身份缺失（userPrincipal null）时审计行为显式定义并测试
+- [x] 端到端验证：一次经网关请求产生一条含全部字段的审计日志记录（测试内断言；live 旁证见 `ai-dev/testing/2026-12-25-wi7-e27-quota-live-test.md` §4）
+- [x] owner doc 更新：审计日志字段与脱敏纪律节（若 Phase 1 已建节则并入）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - nop-ai-web 管理页
 
-Status: planned
+Status: completed
 Targets: `nop-ai/nop-ai-web/src/main/resources/_vfs/nop/ai/pages/`、`nop-ai/nop-ai-service`（BizModel 生成/查询方法）
 
 - Item Types: `Feature`
 
-- [ ] 虚拟 key 自助生成（D4/one-api 模式）：`NopAiGatewayTokenBizModel` 新增生成方法（随机明文 → 仅存 hash → 明文仅本次响应返回）；页面补生成动作 + 一次性展示
-- [ ] `NopAiUserAccount` 绑定 CRUD 页面缺口补齐（复用既有 BizModel save 校验：类级绑定唯一）
-- [ ] 用量报表页：读 Phase 1 聚合表（BizModel 查询方法，按 userId/accountKey/model/窗口过滤）
-- [ ] 页面经既有 codegen 流程生成（`gen-page.xgen`，不手改 `_gen`）
+- [x] 虚拟 key 自助生成（D4/one-api 模式）：`NopAiGatewayTokenBizModel` 新增生成方法（随机明文 → 仅存 hash → 明文仅本次响应返回）；页面补生成动作 + 一次性展示
+- [x] `NopAiUserAccount` 绑定 CRUD 页面缺口补齐（复用既有 BizModel save 校验：类级绑定唯一）
+- [x] 用量报表页：读 Phase 1 聚合表（BizModel 查询方法，按 userId/accountKey/model/窗口过滤）
+- [x] 页面经既有 codegen 流程生成（`gen-page.xgen`，不手改 `_gen`）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] **新增功能测试**（rule #25）：生成方法单测（明文不落库、hash 一致、两次生成不同 key）、报表查询方法单测；页面存在性测试（先例 `NopAiWebPagesTest`）
-- [ ] **无静默跳过**（rule #24）：生成失败（如随机源异常）显式抛错，不返回空明文
-- [ ] 端到端验证：生成 → 用该 key 过网关发请求 → 报表页查询可见该 key 的用量行（管理面闭环）
-- [ ] 管理端页面手工验收记录落 `ai-dev/testing/`（roadmap WI7 出口明文要求）
-- [ ] owner doc 更新：管理面使用说明节
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] **新增功能测试**（rule #25）：生成方法单测（明文不落库、hash 一致、两次生成不同 key）、报表查询方法单测；页面存在性测试（先例 `NopAiWebPagesTest`）
+- [x] **无静默跳过**（rule #24）：生成失败（如随机源异常）显式抛错，不返回空明文
+- [x] 端到端验证：生成 → 用该 key 过网关发请求 → 报表页查询可见该 key 的用量行（管理面闭环；live 旁证 = H2 直插虚拟 key（同 hash 算法/同库 schema）经网关 200 → 聚合表出现该用户用量行，见 `ai-dev/testing/2026-12-25-wi7-e27-quota-live-test.md` §4；管理页生成动作 GraphQL 面经 `NopAiGatewayTokenBizModel` 单测钉住）
+- [x] 管理端页面手工验收记录落 `ai-dev/testing/`（roadmap WI7 出口明文要求）
+- [x] owner doc 更新：管理面使用说明节
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - E-2.7 配额半行补测 + 接入指南文档收口
 
-Status: planned
+Status: completed
 Targets: `ai-dev/testing/`（补测记录）、`docs-for-ai/03-modules/nop-ai-gateway.md`、`docs-for-ai/`（接入指南新文件）、`docs-for-ai/INDEX.md`、`docs-for-ai/04-reference/source-anchors.md`；依赖 Phase 1 配额执行
 
 - Item Types: `Proof | Follow-up`
 
-- [ ] E-2.7 配额拒绝半行实测（清 plan 2674 Deferred #1）：真实虚拟 key 超限 → 429/`insufficient_quota` wire 证据，命令+输出落 `ai-dev/testing/`；上游 429 半行照 2674 裁定注记为环境不可测
-- [ ] 三家 agent 接入指南写入 `docs-for-ai`（素材：`ai-dev/testing/fixtures/e1/tools/zcode-e1-config.md` + WI6 记录 §6.4 配置样例；dsh/opencode/zcode 各含 baseURL+token/JWT 配置形态）
-- [ ] owner doc 收口：多用户接入节状态更新（WI7 落地）、配额/用量/管理面节复核与 Phase 1-3 产出一致
-- [ ] `docs-for-ai/INDEX.md` 与 `docs-for-ai/04-reference/source-anchors.md` 对账（新增指南文件路由）
-- [ ] plan 2674 Deferred #1 清账注记（该文件为 deferred 终态历史计划，按 guide rule #20 默认不回写——清账状态由本计划 Closure + roadmap 状态块承担，仅在 coordinator 确认下做最小注记）
+- [x] E-2.7 配额拒绝半行实测（清 plan 2674 Deferred #1）：真实虚拟 key 超限 → 429/`insufficient_quota` wire 证据，命令+输出落 `ai-dev/testing/`；上游 429 半行照 2674 裁定注记为环境不可测
+- [x] 三家 agent 接入指南写入 `docs-for-ai`（素材：`ai-dev/testing/fixtures/e1/tools/zcode-e1-config.md` + WI6 记录 §6.4 配置样例；dsh/opencode/zcode 各含 baseURL+token/JWT 配置形态）
+- [x] owner doc 收口：多用户接入节状态更新（WI7 落地）、配额/用量/管理面节复核与 Phase 1-3 产出一致
+- [x] `docs-for-ai/INDEX.md` 与 `docs-for-ai/04-reference/source-anchors.md` 对账（新增指南文件路由）
+- [x] plan 2674 Deferred #1 清账注记（该文件为 deferred 终态历史计划，按 guide rule #20 默认不回写——清账状态由本计划 Closure + roadmap 状态块承担，仅在 coordinator 确认下做最小注记；实测记录 `ai-dev/testing/2026-12-25-wi7-e27-quota-live-test.md` 即清账证据）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] E-2.7 配额半行实测记录完整（命令 + wire 输出 + 判定），2674 移交语义闭合
-- [ ] 接入指南三家 agent 各有可复制配置样例，与实测记录一致
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0（roadmap WI7 出口明文要求）
-- [ ] doc-redundancy 基线不新增命中（规范性文档无状态 token/计划引用违规；命中则同变更内 `scan-doc-redundancy.mjs --update` 收缩）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] E-2.7 配额半行实测记录完整（命令 + wire 输出 + 判定），2674 移交语义闭合
+- [x] 接入指南三家 agent 各有可复制配置样例，与实测记录一致
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0（roadmap WI7 出口明文要求）
+- [x] doc-redundancy 基线不新增命中（规范性文档无状态 token/计划引用违规；命中则同变更内 `scan-doc-redundancy.mjs --update` 收缩）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 

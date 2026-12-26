@@ -25,6 +25,12 @@
             <match path="/v1/**"/>
         </interceptor>
 
+        <!-- plan 2675 WI7 Phase 2（D5）：AI 路由审计拦截器（auth 之后、failover 之前；
+         脱敏纪律见 AiAuditGatewayInterceptor javadoc，日志 logger = nop.ai.gateway.audit） -->
+        <interceptor id="wi7-ai-audit" bean="nopAiAuditGatewayInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+
         <interceptor id="wi3-ai-failover" bean="nopAiGatewayFailoverInterceptor">
             <match path="/v1/**"/>
         </interceptor>

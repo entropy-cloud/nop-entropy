@@ -19,6 +19,7 @@ import io.nop.ai.core.model.ModelClassCandidate;
 import io.nop.ai.gateway.routing.ModelClassRouter;
 import io.nop.ai.gateway.error.NopAiGatewayErrors;
 import io.nop.ai.gateway.routing.NopAiRoutingErrors;
+import io.nop.ai.gateway.usage.UsageQuotaManager;
 import io.nop.ai.core.service.LlmConfigHelper;
 import io.nop.api.core.beans.ApiRequest;
 import io.nop.api.core.beans.ApiResponse;
@@ -103,6 +104,20 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
     private String primaryProvider;
     private IUserModelCredentialResolver credentialResolver;
     private IUserModelEntitlement entitlement;
+
+    /**
+     * per-user 用量记账 + 配额预检（plan 2675 WI7；null = 未装配 → 整条用量/配额路径
+     * 零改动，既有链路零回归。标准部署经 ai-gateway-defaults.beans.xml 装配）。
+     */
+    private UsageQuotaManager usageQuotaManager;
+
+    public void setUsageQuotaManager(UsageQuotaManager usageQuotaManager) {
+        this.usageQuotaManager = usageQuotaManager;
+    }
+
+    public UsageQuotaManager getUsageQuotaManager() {
+        return usageQuotaManager;
+    }
 
     /**
      * 可选：选择策略（null = 默认策略 {@code DefaultSelectionStrategy}，经 ModelClassRouter）。
@@ -353,6 +368,9 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
                 metrics.onRequestSuccess(candidate.getProvider(), candidate.getModel(), candidate.getAccountKey(),
                         (CoreMetrics.nanoTime() - startNanos) / 1_000_000L);
             }
+            // plan 2675 WI7 D1：非流式记账点（recordSuccess 同位出口）——usage 缺失按 0 记
+            // （请求计数仍 +1，显式裁定 rule #24）；失败请求不记（无 usage，仅审计日志）。
+            recordUsage(svcCtx, candidate, resp == null ? null : resp.getData(), null);
             future.complete(resp);
         } else if (resp != null) {
             decideNonStreamFailure(future, invocation, request, svcCtx, router, attempt, candidate, resp, null,
@@ -519,7 +537,14 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             metrics.onStreamElementConverted(request.getStringProperty(PROP_PROVIDER),
                     request.getStringProperty(PROP_MODEL), request.getStringProperty(PROP_ACCOUNT_KEY));
         }
-        return requireConverter().toFrontendStreamChunk((Map<String, Object>) element, request);
+        Object converted = requireConverter().toFrontendStreamChunk((Map<String, Object>) element, request);
+        // plan 2675 WI7 D1 流式 usage 捕获（评审 Minor-6 核实结论）：终端 usage 帧（空
+        // choices + usage，include_usage 已强制开启）经转换链存活为前端 chunk 的 usage map
+        // → 暂存 context attribute，onStreamComplete（recordSuccess 同位出口）消费记账。
+        if (usageQuotaManager != null) {
+            UsageQuotaManager.captureStreamUsage(svcCtx, converted);
+        }
+        return converted;
     }
 
     /**
@@ -538,6 +563,30 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         ModelClassCandidate candidate = GatewayStreamingRetryCallback.currentCandidate(request);
         CircuitObservation.recordSuccess(metrics, breaker, candidate.getProvider(), candidate.getModel(),
                 candidate.getModelKey());
+        // plan 2675 WI7 D1：流式记账点（recordSuccess 同位出口）——消费 onStreamElement
+        // 暂存的终端 usage 帧；usage 缺失按 0 记（请求计数仍 +1，rule #24 显式裁定）。
+        Object totals = svcCtx.getAttribute(UsageQuotaManager.ATTR_STREAM_USAGE_TOTALS);
+        if (usageQuotaManager != null && totals instanceof long[]) {
+            long[] u = (long[]) totals;
+            recordUsage(svcCtx, candidate, null, u);
+        }
+    }
+
+    /**
+     * 用量记账统一入口（plan 2675 D1）：usage 三元组来自非流式响应 data 或流式暂存帧；
+     * 两者皆缺失 → 按 0 记（请求计数 +1）。usageQuotaManager 未装配 → 显式跳过（零回归）。
+     */
+    private void recordUsage(IGatewayContext svcCtx, ModelClassCandidate candidate,
+                             Object responseData, long[] streamTotals) {
+        if (usageQuotaManager == null) {
+            return;
+        }
+        long[] totals = streamTotals != null ? streamTotals : UsageQuotaManager.extractUsageTotals(responseData);
+        long prompt = totals != null ? totals[UsageQuotaManager.IDX_PROMPT] : 0L;
+        long completion = totals != null ? totals[UsageQuotaManager.IDX_COMPLETION] : 0L;
+        long total = totals != null ? totals[UsageQuotaManager.IDX_TOTAL] : 0L;
+        usageQuotaManager.record(svcCtx, candidate.getAccountKey(), candidate.getModel(),
+                prompt, completion, total);
     }
 
     // ======================= 共享辅助 =======================
@@ -671,6 +720,11 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         if (userId == null) {
             return;
         }
+        if (usageQuotaManager != null) {
+            // plan 2675 WI7 D2：配额预检（auth 解析后、路由前的快路径，零 attempt 消费；
+            // identity null / quotaLimit null / tokenHash null 各自显式直通，见 manager）。
+            usageQuotaManager.checkQuota(identityOf(svcCtx));
+        }
         if (credentialResolver != null) {
             // 多用户模式无绑定 / 全停用 → 403（fail-closed；实现内部按部署模式判别，
             // 单用户模式直通零回归）。
@@ -740,6 +794,17 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
     static String effectiveModelClass(String candidateModel, String originalModelClass) {
         ModelClassModel recomputed = LlmConfigHelper.resolveModelClass(candidateModel);
         return recomputed != null ? recomputed.getId() : originalModelClass;
+    }
+
+    /**
+     * identity 来源（§3.4 契约，与 userIdOf 同源 attribute）：缺失 = null。
+     */
+    static GatewayTokenIdentity identityOf(IGatewayContext svcCtx) {
+        if (svcCtx == null) {
+            return null;
+        }
+        Object principal = svcCtx.getAttribute(IGatewayTokenResolver.ATTR_USER_PRINCIPAL);
+        return principal instanceof GatewayTokenIdentity ? (GatewayTokenIdentity) principal : null;
     }
 
     /**
