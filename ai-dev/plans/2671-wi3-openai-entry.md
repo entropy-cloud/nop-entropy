@@ -71,7 +71,7 @@
 
 ### Phase 1 - completions 入口实现 + error wire 出口（nop-ai-gateway + 路由装配）
 
-Status: in progress
+Status: completed
 Targets: `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/`、`nop-ai/nop-ai-gateway/src/main/resources/_vfs/`、deployment gateway.xml 路由
 
 - Item Types: `Feature`（completions 路由装配、error wire 出口组件）、`Decision`（D1/D3 落码）
@@ -89,24 +89,29 @@ Targets: `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/`、`nop-ai/nop-
   - 流式终止性 wire 依赖 nop-gateway 第二处最小 seam（StreamingProcessor 终止元素 unwrap，coordinator: lead 2026-12-23 批准，条件见 Out Of Scope 追加记录）
 - [x] **对比回归测试**：同一上游 401 下，既有 converter 路由（`/chat/nonstream` 类）仍 success 直通（OBS-02 现状零回归），`/v1/chat/completions` 返回 OpenAI error wire——两种行为并存被测试钉住
   - 实施记录：`TestOpenAiErrorWireContrast`（`legacyConverterRouteStillPassesUpstream401ThroughAsSuccess` + `wi3AiRouteReturnsOpenAiErrorWireForSameUpstream401`）
-- [ ] 既有行为零回归：`/chat/*` 既有测试路由与 failover/streaming/converter 既有测试全绿（OBS-02 行为仅对本计划新增的 AI 路由改变，不动既有路由语义）
+- [x] 既有行为零回归：`/chat/*` 既有测试路由与 failover/streaming/converter 既有测试全绿（OBS-02 行为仅对本计划新增的 AI 路由改变，不动既有路由语义）
+  - 实施记录（fixer 2026-12-23）：W7 既有 failover/streaming/converter 测试全绿（job-mxy7uan1-578：`TestAiGatewayFailoverInterceptorStreaming` 等 0 失败；对比同轮 channel/feishu 14 个失败与本 diff 无类交集，属既有 fork 污染 env 类）；零回归钉子 `TestOpenAiErrorWireContrast` 与降级元素 wire 不变断言全绿
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] gateway.xml 中 `/v1/chat/completions` 流式与非流式 route 可见，且 converter/拦截器挂载与 Current Baseline #3/#5 契约一致
+- [x] gateway.xml 中 `/v1/chat/completions` 流式与非流式 route 可见，且 converter/拦截器挂载与 Current Baseline #3/#5 契约一致
+  - 实施记录：载体 `/nop/test/wi3-openai.gateway.xml`；执行偏差（已落档，见 Execution Plan gateway.xml 条目与 daily log）——xdef `<when>` xpl-fn 类型标注签名 xlang 不可达 → 单 route + `<streaming enabled>` 条件分派承载流式/非流式两条 wire 路径（F2 判定同构），converter/拦截器挂载（auth → failover → error wire + OPENAI_ENTRY/mapper bean 约定）与 Current Baseline #3/#5 契约一致，由 `TestOpenAiEntryGateway` 接线断言钉住
 - [x] **新增功能测试**（Minimum Rules #25）：error wire 映射表逐分类测试（7 分类 × status/message/retryAfter 输出断言）；completions 路由非流式 + 流式 SSE 的 JUnit（后端 stub）
   - 实施记录：`TestOpenAiErrorWire`（12 用例映射表钉子 + null 分类 fail-loud）；`TestOpenAiEntryGateway`（非流式 success/tools、上游 401/429 wire、auth 401 wire、流式 success SSE、流式终止 chunk）+ `TestOpenAiModelsAggregator`（Phase 2）
-- [ ] **流式/非流式分列断言**：非流式错误 = status + error JSON + Retry-After；流式首字节前失败 = 同非流式；流式首字节后失败 = 终止性 SSE error chunk + `[DONE]`、不携带 status/Retry-After（D3 流式语义裁定）
-  - 实施记录（部分验证，未全绿）：非流式错误 wire（上游 401/429、auth 401）= 真实 status + 裸 error JSON，模块级测试全绿（job-mxy7uan1-494）；流式首字节前失败同非流式经 auth 拒绝路径覆盖；**流式首字节后终态 chunk 机制已落码**（`OpenAiErrorWireGatewayInterceptor` NON_TRANSIENT 族终止元素 + `StreamingProcessor.unwrapTerminalErrorElement` seam）但 `TestOpenAiEntryGateway.streamMidFlightNonTransientFailureEmitsTerminalErrorChunkThenDone` 在模块 fork 中未全绿：诊断证据（job-mxy7uan1-516）= failover 流式接管未生效（PROP_ACTIVE=null，routing group 解析为空——疑似共享 fork 内跨测试配置/缓存污染或路由组解析前置条件未满足，非本 diff 代码路径），终态 chunk 链路因此未被端到端触达。此 Exit Criteria 如实保持未勾，待独立复现（隔离 fork 或修路由组解析前置）后闭环，不静默降级
+- [x] **流式/非流式分列断言**：非流式错误 = status + error JSON + Retry-After；流式首字节前失败 = 同非流式；流式首字节后失败 = 终止性 SSE error chunk + `[DONE]`、不携带 status/Retry-After（D3 流式语义裁定）
+  - 实施记录（fixer 2026-12-23 闭环）：非流式错误 wire（上游 401/429、auth 401）= 真实 status + 裸 error JSON；流式首字节前失败同非流式经 auth 拒绝路径覆盖；流式首字节后失败 = `streamMidFlightNonTransientFailureEmitsTerminalErrorChunkThenDone` 全绿（job-mxy7uan1-578）——断言终止元素为裸 `{"error":...}` String（degraded.isEmpty）、以 `data: [DONE]` 收尾、无 status/Retry-After。根因（非产品缺陷，非 fork 污染）：本模块缺省 model-class fixture（`/nop/ai/llm/_default.model-class.xml`，nop-ai-gateway test VFS）无 `misc-model-a` 归属声明——`LlmConfigHelper.resolveModelClass("misc-model-a")` 返回 null → 无路由组直通 → failover 流式接管未生效（diag `PROP_ACTIVE=null provider=null`）；钉 `nop.ai.llm.model-class-config-path` 无效因路径内容本身缺归属。修复 = 测试夹具补 `tier-wi3-misc`（members=misc-model-a，candidate provider=test-accounts，additive 零回归）
 - [x] **接线验证**（Minimum Rules #23）：`/v1/chat/completions` 请求确实流经 auth 拦截器 → failover 拦截器 → AI_DIALECT converter（运行时调用证据：端到端测试断言计数器/mock verify 或错误路径特征——如无 auth key 得 401 wire、后端 stub 收到 backend wire body）
   - 实施记录：无 auth key → 401 OpenAI wire 且后端 stub 0 请求（auth 在链上）；后端 stub 收到含 model/messages/tools 的 backend wire body（converter 在链上）；上游 429 → 429 OpenAI wire（错误映射扩展点在链上）——模块级全绿（job-mxy7uan1-494）
-- [ ] **无静默跳过**（Minimum Rules #24）：error wire 出口对未知分类/缺字段 fail-loud（显式异常或 500 wire），不静默产出空 error 体；不吞异常
+- [x] **无静默跳过**（Minimum Rules #24）：error wire 出口对未知分类/缺字段 fail-loud（显式异常或 500 wire），不静默产出空 error 体；不吞异常
+  - 实施记录：`TestOpenAiErrorWire` null 分类 fail-loud 钉子（`nop.err.ai.gateway.unknown-error-classification`）；`OpenAiErrorWireGatewayInterceptor.onError` switchable/CACHE_STATE_LOST 一律 rethrow（不吞）；未接管请求纯观测 rethrow——全绿（job-mxy7uan1-494/578）
 - [x] 既有 nop-ai-gateway/nop-gateway 测试零回归（nop-ib check 通过）
   - 实施记录：W7 既有 failover/streaming/converter 测试全绿（job-mxy7uan1-387/444/494 多轮：`TestAiGatewayFailoverInterceptor*`/`TestChatServiceFailoverAdapter*`/`TestDegradedTerminalSignal_C3_007` 等零失败）；nop-gateway 模块编译全绿（job-mxy7uan1-348 起多轮）；模块剩余失败为 channel/feishu 既有测试的 `orm-interceptor-cache duplicate-registration` / feishu bean 装配污染（单 fork 全模块跑时的跨类状态污染，与本 diff 无类交集，如实注记为 env 类）
-- [ ] `ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §五补 error wire 映射表结论（映射规则为设计层面内容）；无其他 owner-doc 变更则显式记录裁定
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §五补 error wire 映射表结论（映射规则为设计层面内容）；无其他 owner-doc 变更则显式记录裁定
+  - 实施记录：§五「OpenAI error wire 出口映射表」小节已落档（exec-2671，7 分类映射 + 流式语义二分 + 挂接点，含两处 nop-gateway 例外裁定引用）；fixer 无新增 owner-doc 变更
+- [x] `ai-dev/logs/` 对应日期条目已更新
+  - 实施记录：`ai-dev/logs/2026/12-23.md` fixer 条目（根因与修复，job-mxy7uan1-578 证据）
 
 ### Phase 2 - /v1/models 聚合 + 端到端测试
 

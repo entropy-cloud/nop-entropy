@@ -46,6 +46,17 @@
                 <candidate provider="gw-cache" model="gw-cache-model"/>
             </candidates>
         </modelClass>
+
+        <!-- plan 2671 WI3（TestOpenAiEntryGateway 流式接管面）：misc-model-a 归属声明。
+             该 model 名此前只存在于 nop-ai-core test 资源与本模块 routing-test/ 子路径
+             fixture（TestModelClassRouter 专用配置路径），缺省配置路径下无归属 →
+             resolveModelClass 返回 null → 无路由组直通 → failover 接管失效
+             （诊断 PROP_ACTIVE=null provider=null 的根因）。 -->
+        <modelClass id="tier-wi3-misc" members="misc-model-a">
+            <candidates>
+                <candidate provider="test-accounts" model="misc-a"/>
+            </candidates>
+        </modelClass>
     </modelClasses>
 
 </modelClass>
