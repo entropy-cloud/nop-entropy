@@ -200,7 +200,14 @@ public class UsageQuotaManager {
         // plan 2683 Phase 2（D8）：响应时点 slot 折算 credit（单点函数 CostCalculator，审计同口径）；
         // 无定价表/未命中 → null = 不写列（缺表直通 D1，零回归）。折算在 try 内：与 DB 写同一
         // log-and-continue 出口（成本是观测维度，不因折算异常阻断响应路径）。
-        Long costCredit = CostCalculator.computeCostCredit(provider, model, promptTokens, completionTokens);
+        // plan 2689 C8 B1 Fix（design D10 L158「false = 全链直通零回归」收敛）：enabled=false
+        // → 局部 null——costCredit 不折算不写列、钱包不入账（off 形态价格表/钱包不被任何
+        // 链路消费，含 record 持久面）。守卫落点钉死在 record 内 computeCostCredit 调用点：
+        // 不放 CostCalculator 内部（其另有审计拦截器调用方与 off 底座单测断言非 null），
+        // 不放钱包入账点（否则 off+有价格表 costCredit=null 断言不成立）。
+        Long costCredit = io.nop.ai.gateway.cost.CostMetricsImpl.costEnabled()
+                ? CostCalculator.computeCostCredit(provider, model, promptTokens, completionTokens)
+                : null;
         // plan 2684 C3（同步双写裁定）：costCredit 非 null → 折算当前周期入钱包账，
         // 同步执行于响应完成回调（不加异步线程池——与 §3.7 进程内近似口径一致；
         // 请求路径 DB 写 1→2 次，recordCredit 自身 log-and-continue 不影响响应）。

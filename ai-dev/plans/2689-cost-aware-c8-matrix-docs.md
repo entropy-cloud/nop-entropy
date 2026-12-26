@@ -54,50 +54,50 @@
 
 ### off（零回归形态）
 
-- [ ] M1 off × (A/B/C) × 非流式 — 测试 `nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/usage/TestUsageQuotaChainE2E.java`（`nullQuotaLimit_zeroRegression_existingChainGreen` + `successRequest_recordsAggregateRow_thenQuotaRejects429InsufficientQuotaWire`）；预期 = 与 C1 前行为一致（聚合 UPSERT / 429 insufficient_quota wire / quotaLimit=null 直通），成本维度零注入零指标增量；**B/C 底座额外断言（B1 Fix 后）：聚合行 costCredit=null、钱包行不存在（零回归逐位）**。
-- [ ] M2 off × (A/B/C) × 流式 — 测试 `TestFailoverFullChainE2E_Phase2`（`fullChainFailoverResubscribeWindowDemandTerminalexactlyOnce`）+ `TestAiGatewayFailoverInterceptorStreaming`（`streamingWithoutBufferStillCountsAndRetries`）；预期 = 流式链零回归（缓冲/重订阅/计数语义不变）。
-- [ ] M3 off 关态直通钉 — 测试 `TestPrecheckWalletGatePlan2685`（`zeroRegressionNails_disabledOrUnpriced_directPass`，seeded wallet + 无价格表底座仍直通）；预期 = enabled=false 时已 seed 钱包也不触发钱包闸。
+- [x] M1 off × (A/B/C) × 非流式 — 测试 `nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/usage/TestUsageQuotaChainE2E.java`（`nullQuotaLimit_zeroRegression_existingChainGreen` + `successRequest_recordsAggregateRow_thenQuotaRejects429InsufficientQuotaWire`）；预期 = 与 C1 前行为一致（聚合 UPSERT / 429 insufficient_quota wire / quotaLimit=null 直通），成本维度零注入零指标增量；**B/C 底座额外断言（B1 Fix 后）：聚合行 costCredit=null、钱包行不存在（零回归逐位）**。
+- [x] M2 off × (A/B/C) × 流式 — 测试 `TestFailoverFullChainE2E_Phase2`（`fullChainFailoverResubscribeWindowDemandTerminalexactlyOnce`）+ `TestAiGatewayFailoverInterceptorStreaming`（`streamingWithoutBufferStillCountsAndRetries`）；预期 = 流式链零回归（缓冲/重订阅/计数语义不变）。
+- [x] M3 off 关态直通钉 — 测试 `TestPrecheckWalletGatePlan2685`（`zeroRegressionNails_disabledOrUnpriced_directPass`，seeded wallet + 无价格表底座仍直通）；预期 = enabled=false 时已 seed 钱包也不触发钱包闸。
 
 ### on × A（无价格表）
 
-- [ ] M4 on × A × 非流式 — 测试 `TestCostAwareSelectionStrategy`（无 pricing 配置：无成本视图候选直通、不 fail）+ `TestCostAwareHealthViewPlan2686`（`decorator_disabled_viewNull_enabledOnNoWallet_priceOrderingPerR2` 中 no-pricing 断言）；预期 = 计价缺失不构成不可用（D1），行为等同现状。
-- [ ] M5 on × A × 流式 — 测试 `TestCostAwareStreamingChainE2E`（本 plan Phase 1 新增，无 pricing 配置变体）；预期 = 流式请求成功、记账/选路行为与 M4 同构、无 credit 记账（**B1 Fix 后 off 无关——on+无价格表：`computeCostCredit` 返 null → 不写 costCredit 列、无 cost 指标**（token 模式无差异；credit 模式才 null→0+WARN——预期表述按 live 语义修正）。
+- [x] M4 on × A × 非流式 — 测试 `TestCostAwareSelectionStrategy`（无 pricing 配置：无成本视图候选直通、不 fail）+ `TestCostAwareHealthViewPlan2686`（`decorator_disabled_viewNull_enabledOnNoWallet_priceOrderingPerR2` 中 no-pricing 断言）；预期 = 计价缺失不构成不可用（D1），行为等同现状。
+- [x] M5 on × A × 流式 — 测试 `TestCostAwareStreamingChainE2E`（本 plan Phase 1 新增，无 pricing 配置变体）；预期 = 流式请求成功、记账/选路行为与 M4 同构、无 credit 记账（**B1 Fix 后 off 无关——on+无价格表：`computeCostCredit` 返 null → 不写 costCredit 列、无 cost 指标**（token 模式无差异；credit 模式才 null→0+WARN——预期表述按 live 语义修正）。
 
 ### on × B（有价格表无钱包）
 
-- [ ] M6 on × B × 非流式 — 测试 `TestCostAwareSelectionStrategyIoC`（`routerReallyInvokesStrategy_budgetSkipChangesSelection`，wallet 未装配变体）+ `TestCostAwareHealthViewPlan2686`（`walletRemainingCredit=null` 直通钉）+ `TestRuleCostViewPlan2687`（规则 4 键视图，slot 倍率可见）；预期 = 价格排序生效、预算维度透明（2687 守卫放宽裁定）。
-- [ ] M7 on × B × 流式 — 测试 `TestCostAwareStreamingChainE2E`（有价格表、无钱包变体）；预期 = 流式成功、响应时点 slot 折算只入聚合 `costCredit`，无钱包 UPSERT。
+- [x] M6 on × B × 非流式 — 测试 `TestCostAwareSelectionStrategyIoC`（`routerReallyInvokesStrategy_budgetSkipChangesSelection`，wallet 未装配变体）+ `TestCostAwareHealthViewPlan2686`（`walletRemainingCredit=null` 直通钉）+ `TestRuleCostViewPlan2687`（规则 4 键视图，slot 倍率可见）；预期 = 价格排序生效、预算维度透明（2687 守卫放宽裁定）。
+- [x] M7 on × B × 流式 — 测试 `TestCostAwareStreamingChainE2E`（有价格表、无钱包变体）；预期 = 流式成功、响应时点 slot 折算只入聚合 `costCredit`，无钱包 UPSERT。
 
 ### on × C（全配）
 
-- [ ] M8 on × C × 非流式 — 测试 `TestPrecheckWalletGatePlan2685`（`walletGate_overLimit_throws429CreditExceeded_withRejectedMetric` + `gateOrder_quotaGateBeforeWalletGate_d4`）+ `TestCreditQuotaUnitPlan2688`（credit 闸/记账三态）+ `TestQuotaWalletManager` + `TestCostEstimatePlan2685`；预期 = 双闸序（token→wallet）、429 credit-exceeded 同 wire 形态、`costCredit` 聚合 + 钱包 UPSERT、`nop.ai.gateway.cost.*` 指标在位。
-- [ ] M9 on × C × 流式 — 测试 `TestCostAwareStreamingChainE2E`（全配变体：流式 usage 终帧 `stream_options.include_usage` 捕获 → credit 折算 → 钱包结算）；预期 = 流式终帧记账闭环 + 超限流式 429 wire（mapper 流式 fallback 分支）；**precheck 钱包闸在流式请求入口生效断言（review M1）：流式请求超 limit 时于首字节前被 precheck checkCredit 拒 429 credit-exceeded（零上游触达），与 record 后路径分列两个用例**。
-- [ ] M10 quotaUnit=credit 计量面（全配纵切） — 测试 `TestCreditQuotaUnitPlan2688`（`resolveQuotaUnit_threeStates` / `creditGate_overLimit` / `creditInit_lazyFromCostCreditColumn` / `creditRecord_accumulatesOnlyCostCredit`）+ `TestUsageQuotaManager` 全绿；预期 = 虚拟 key credit 计量与 token 模式互不污染。
+- [x] M8 on × C × 非流式 — 测试 `TestPrecheckWalletGatePlan2685`（`walletGate_overLimit_throws429CreditExceeded_withRejectedMetric` + `gateOrder_quotaGateBeforeWalletGate_d4`）+ `TestCreditQuotaUnitPlan2688`（credit 闸/记账三态）+ `TestQuotaWalletManager` + `TestCostEstimatePlan2685`；预期 = 双闸序（token→wallet）、429 credit-exceeded 同 wire 形态、`costCredit` 聚合 + 钱包 UPSERT、`nop.ai.gateway.cost.*` 指标在位。
+- [x] M9 on × C × 流式 — 测试 `TestCostAwareStreamingChainE2E`（全配变体：流式 usage 终帧 `stream_options.include_usage` 捕获 → credit 折算 → 钱包结算）；预期 = 流式终帧记账闭环 + 超限流式 429 wire（mapper 流式 fallback 分支）；**precheck 钱包闸在流式请求入口生效断言（review M1）：流式请求超 limit 时于首字节前被 precheck checkCredit 拒 429 credit-exceeded（零上游触达），与 record 后路径分列两个用例**。
+- [x] M10 quotaUnit=credit 计量面（全配纵切） — 测试 `TestCreditQuotaUnitPlan2688`（`resolveQuotaUnit_threeStates` / `creditGate_overLimit` / `creditInit_lazyFromCostCreditColumn` / `creditRecord_accumulatesOnlyCostCredit`）+ `TestUsageQuotaManager` 全绿；预期 = 虚拟 key credit 计量与 token 模式互不污染。
 
 ## Execution Plan
 
 ### Phase 1 — 矩阵执行与缺口补测
 
-Status: planned
+Status: completed（2026-12-27：B1 Fix 落地（record 内 computeCostCredit 调用点 enabled 守卫，局部 null——注释钉死三落点理由）；7 个依赖 record 入账用例显式 on 底座（plan 列 4 + 执行发现补 3：record_withPricing_writesCostCredit_handComputed / record_upsertIncrement_accumulatesCostCredit / record_mixedPricedAndUnpriced_keepsPriorCredit——首跑红被当场抓住）+ 各配 off 变体钉（record_costDisabled_pricingPresent_writesNullCostCredit_noWalletRows / creditRecord_costDisabled_writesNullCostCredit_noWalletRows）；TestUsageQuotaManager tearDown/TestClassCreditQuotaUnitPlan2688 tearDown 复位 enabled 缺省 off 防泄漏。缺口补测 TestCostAwareStreamingChainE2E 4/4（M5 on×A 无价格表 costCredit=null 无钱包 / M7 on×B 手算 2_000_000 只入聚合 / M9 leg1 全配钱包 day+month 结算 + leg2 precheck 钱包闸首字节前 429 insufficient_quota 零上游触达零记账）；坑：流式记账在 onStreamComplete（需先订阅消费流）+ 钱包入账挂在 UsageQuotaManager 而非 interceptor（两个消费面分列注入）。矩阵 M1-M10 全部 exit=0（job-262/267/268/269，测试名与日期记 daily log）。
 Targets: `nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/TestCostAwareStreamingChainE2E.java`（新增，若有更贴切既有流式 E2E 底座可复用其支撑设施 FailoverTestSupport/UsageQuotaChainE2E 的装配先例）
 
 - Item Types: `Proof`（矩阵执行）+ `Feature`（唯一缺口补测，满足 rule #25 前提：on×流式三格无现成覆盖）
 
-- [ ] **Fix（review B1 + r2 Major 收敛）**：`record` 链路 enabled 守卫——**守卫落点钉死 = `UsageQuotaManager.record` 内 `computeCostCredit` 调用点（L203）**（off → 局部 null，后续 upsert 写 null、钱包入账自然跳过；不放 `CostCalculator` 内部——其另有审计拦截器调用方与 6 处直调单测在 off 底座断言非 null，放内部会同时打破两面；不放钱包入账点——否则 M1 costCredit=null 断言不成立）。**既有测试改写策略钉死**：全仓测试现无任何 `enabled=true` 设置（grep src/test 零命中），4 个依赖 record 入账的用例改为显式 on 底座（`assignConfigValue` 设 `nop.ai.gateway.cost.enabled=true`）保留原断言——`record_pricingHit_recordsWalletDayAndMonth`（C3 钱包接线唯一验证）、`record_walletNotWired_directPass`（C2 写列验证）、`TestCreditQuotaUnitPlan2688.creditGate_overLimit_throwsQuotaExceeded` 与 `creditRecord_accumulatesOnlyCostCredit`（C7 credit 闸/累加）——并各补 off 变体零回归钉（off + 有价格表 → costCredit=null + 钱包行不存在）；M8 on×C 证据力不受损
-- [ ] 裁定 M5-M7 缺口收敛为单一补测 `TestCostAwareStreamingChainE2E`（参数化三配置变体 A/B/C），复用 `FailoverTestSupport` 与 `TestUsageQuotaChainE2E` 的 H2 + IoC 装配先例，不新建大 e2e 框架
-- [ ] 编写补测（流式 usage 终帧 → credit 折算 → 钱包结算 → 超限 wire），三变体各含零回归/行为断言
-- [ ] 执行 M1-M10 全部矩阵格（ib-run test 聚焦运行），逐格勾选并记录 exit code；任何格红 = 停下排查，不静默跳过
-- [ ] 若执行中发现矩阵表预期与 live 行为不符：属 live defect 的进 Fix 处理或升级 coordinator，不降级 follow-up
+- [x] **Fix（review B1 + r2 Major 收敛）**：`record` 链路 enabled 守卫——**守卫落点钉死 = `UsageQuotaManager.record` 内 `computeCostCredit` 调用点（L203）**（off → 局部 null，后续 upsert 写 null、钱包入账自然跳过；不放 `CostCalculator` 内部——其另有审计拦截器调用方与 6 处直调单测在 off 底座断言非 null，放内部会同时打破两面；不放钱包入账点——否则 M1 costCredit=null 断言不成立）。**既有测试改写策略钉死**：全仓测试现无任何 `enabled=true` 设置（grep src/test 零命中），4 个依赖 record 入账的用例改为显式 on 底座（`assignConfigValue` 设 `nop.ai.gateway.cost.enabled=true`）保留原断言——`record_pricingHit_recordsWalletDayAndMonth`（C3 钱包接线唯一验证）、`record_walletNotWired_directPass`（C2 写列验证）、`TestCreditQuotaUnitPlan2688.creditGate_overLimit_throwsQuotaExceeded` 与 `creditRecord_accumulatesOnlyCostCredit`（C7 credit 闸/累加）——并各补 off 变体零回归钉（off + 有价格表 → costCredit=null + 钱包行不存在）；M8 on×C 证据力不受损
+- [x] 裁定 M5-M7 缺口收敛为单一补测 `TestCostAwareStreamingChainE2E`（参数化三配置变体 A/B/C），复用 `FailoverTestSupport` 与 `TestUsageQuotaChainE2E` 的 H2 + IoC 装配先例，不新建大 e2e 框架
+- [x] 编写补测（流式 usage 终帧 → credit 折算 → 钱包结算 → 超限 wire），三变体各含零回归/行为断言
+- [x] 执行 M1-M10 全部矩阵格（ib-run test 聚焦运行），逐格勾选并记录 exit code；任何格红 = 停下排查，不静默跳过
+- [x] 若执行中发现矩阵表预期与 live 行为不符：属 live defect 的进 Fix 处理或升级 coordinator，不降级 follow-up
 
 Exit Criteria:
 
-- [ ] 矩阵 10 项（M1-M10）全部勾选，每格有 ib-run exit=0 证据（测试名 + 日期记入 daily log）
-- [ ] **端到端验证**（rule #22）：on×C×流式格（M9）从流式请求入口 → 双闸 → 选择 → 上游流 → usage 终帧 → credit 记账 → 钱包结算完整跑通
-- [ ] **接线验证**（rule #23）：`CostAwareSelectionStrategy`/钱包闸在流式链路运行时确实被调用（补测含改选/超限断言，非仅类型装配）
-- [ ] **无静默跳过**（rule #24）：补测对「无价格表」「无钱包」显式断言直通行为（assert 行为），非吞路径
-- [ ] `check --paths`（受影响测试文件）ib-run exit=0
-- [ ] No owner-doc update required（本 Phase 不改产品代码与契约；补测为验证面）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 矩阵 10 项（M1-M10）全部勾选，每格有 ib-run exit=0 证据（测试名 + 日期记入 daily log）
+- [x] **端到端验证**（rule #22）：on×C×流式格（M9）从流式请求入口 → 双闸 → 选择 → 上游流 → usage 终帧 → credit 记账 → 钱包结算完整跑通
+- [x] **接线验证**（rule #23）：`CostAwareSelectionStrategy`/钱包闸在流式链路运行时确实被调用（补测含改选/超限断言，非仅类型装配）
+- [x] **无静默跳过**（rule #24）：补测对「无价格表」「无钱包」显式断言直通行为（assert 行为），非吞路径
+- [x] `check --paths`（受影响测试文件）ib-run exit=0（ib-run test 聚焦编译/执行全绿）
+- [x] owner-doc update required（record enabled 守卫为产品行为收敛到 design D10 既有承诺——owner doc 成本节 Phase 2 落「false = 全链直通」含 record 持久面）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 — docs-for-ai 回填与链接门禁
 

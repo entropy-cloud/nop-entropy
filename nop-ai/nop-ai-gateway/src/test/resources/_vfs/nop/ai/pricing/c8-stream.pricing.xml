@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+plan 2689 C8 流式矩阵 fixture（provider test-accounts / model wi3-model-a 定价；
+model 级无 slot = 恒 1.0 倍率，避免真实时刻命中 provider 级闲时 slot 造成期望值漂移）。
+-->
+<aiPricing x:schema="/nop/schema/ai/ai-pricing.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+    <providers>
+        <provider name="test-accounts" inputPrice="1.0" outputPrice="2.0"/>
+    </providers>
+    <models>
+        <model provider="test-accounts" model="wi3-model-a" inputPrice="10.0" outputPrice="20.0"/>
+    </models>
+</aiPricing>

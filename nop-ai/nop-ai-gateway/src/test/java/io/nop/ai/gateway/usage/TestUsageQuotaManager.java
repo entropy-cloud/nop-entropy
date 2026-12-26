@@ -140,6 +140,8 @@ public class TestUsageQuotaManager {
         if (factoryBean != null) {
             factoryBean.destroy();
         }
+        // plan 2689 B1：cost.enabled 用后复位缺省 off（显式 on 底座不外泄同 fork 其它用例）
+        setCostEnabled(false);
     }
 
     private IEntityDao<NopAiUsageAggregate> dao() {
@@ -286,6 +288,8 @@ public class TestUsageQuotaManager {
     void record_withPricing_writesCostCredit_handComputed() {
         // plan 2683 Phase 2 手算钉公式（cost-model-probe 无 slot，倍率恒 1.0，与运行时刻无关）：
         // (500×10.0 + 250×20.0)/1000 × 1.0 × 1_000_000 = 10_000_000（fixture 见 gateway 测试 VFS）
+        // plan 2689 B1：显式 on 底座（写列断言以 enabled 为前置守卫）
+        setCostEnabled(true);
         IGatewayContext ctx = contextWithPrincipal("uc1", "hash-uc1", null);
         manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
         NopAiUsageAggregate row = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).get(0);
@@ -307,6 +311,8 @@ public class TestUsageQuotaManager {
     @Test
     void record_upsertIncrement_accumulatesCostCredit() {
         // UPSERT 增量分支累加语义：同键两次定价命中 → credit 累加
+        // plan 2689 B1：显式 on 底座
+        setCostEnabled(true);
         IGatewayContext ctx = contextWithPrincipal("uc3", "hash-uc3", null);
         manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
         manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
@@ -318,6 +324,8 @@ public class TestUsageQuotaManager {
     @Test
     void record_mixedPricedAndUnpriced_keepsPriorCredit() {
         // 增量分支：先定价命中再缺表直通 → 既有 credit 保持不被抹（null 不覆盖）
+        // plan 2689 B1：显式 on 底座
+        setCostEnabled(true);
         IGatewayContext ctx = contextWithPrincipal("uc4", "hash-uc4", null);
         manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
         manager.record(ctx, "cost-off", "acct-a", "cost-model-probe", 100, 100, 200);
@@ -400,10 +408,19 @@ public class TestUsageQuotaManager {
 
     // ===== plan 2684 C3：record → recordCredit 钱包接线（同步双写裁定）=====
 
+    private static void setCostEnabled(boolean on) {
+        // plan 2689 C8 B1 Fix：record 入账链路以 enabled 为前置守卫（off → costCredit=null
+        // 不写列不入钱包）——依赖入账的用例显式 on 底座；键名经 CostConfigs 引用防漂移
+        AppConfig.getConfigProvider().assignConfigValue(
+                io.nop.ai.gateway.cost.CostConfigs.CFG_AI_GATEWAY_COST_ENABLED.getName(), on);
+    }
+
     @Test
     void record_pricingHit_recordsWalletDayAndMonth() {
         // 接线验证（plan Exit Criteria）：costCredit 非 null → day+month 钱包行落库 +
         // 内存计数（手算 10_000_000，与聚合行 costCredit 同源同口径）
+        // plan 2689 B1：显式 on 底座（record 入账以 enabled 为前置守卫）
+        setCostEnabled(true);
         io.nop.ai.gateway.wallet.QuotaWalletManager walletManager =
                 new io.nop.ai.gateway.wallet.QuotaWalletManager();
         walletManager.setDaoProvider(daoProvider);
@@ -427,6 +444,28 @@ public class TestUsageQuotaManager {
         String monthStart = walletManager.periodStartOf("uw1", "month");
         assertEquals(10_000_000L, walletManager.creditUsedOf("uw1", "day", dayStart));
         assertEquals(10_000_000L, walletManager.creditUsedOf("uw1", "month", monthStart));
+    }
+
+    @Test
+    void record_costDisabled_pricingPresent_writesNullCostCredit_noWalletRows() {
+        // plan 2689 C8 B1 Fix off 变体零回归钉（M1 B/C 底座断言）：enabled=false + 有价格表
+        // + 钱包装配 → costCredit 局部 null：聚合行不写列、钱包零行（D10 全链直通逐位）
+        io.nop.ai.gateway.wallet.QuotaWalletManager walletManager =
+                new io.nop.ai.gateway.wallet.QuotaWalletManager();
+        walletManager.setDaoProvider(daoProvider);
+        walletManager.setOrmTemplate(orm);
+        manager.setQuotaWalletManager(walletManager);
+
+        IGatewayContext ctx = contextWithPrincipal("uw1-off", "hash-uw1-off", null);
+        manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
+
+        IEntityDao<NopAiQuotaWallet> walletDao = daoProvider.daoFor(NopAiQuotaWallet.class);
+        assertTrue(walletDao.findAllByQuery(new io.nop.api.core.beans.query.QueryBean()).isEmpty(),
+                "off：钱包不入账（B1 Fix）");
+        List<NopAiUsageAggregate> rows = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
+        assertEquals(1, rows.size());
+        assertNull(rows.get(0).getCostCredit(), "off：costCredit 不写列（有价格表也不折算）");
+        assertEquals(750L, rows.get(0).getTotalTokens(), "token 计量照常");
     }
 
     @Test
@@ -456,6 +495,8 @@ public class TestUsageQuotaManager {
     void record_walletNotWired_directPass() {
         // null-safe 直通钉子：quotaWalletManager 未装配（精简 classpath/旧部署）→
         // 定价命中也不入钱包账，聚合行为不变（与 credentialResolver 同款 null-safe）
+        // plan 2689 B1：显式 on 底座（写列断言以 enabled 为前置）
+        setCostEnabled(true);
         IGatewayContext ctx = contextWithPrincipal("uw3", "hash-uw3", null);
         manager.record(ctx, "cost-test", "acct-a", "cost-model-probe", 500, 250, 750);
         IEntityDao<NopAiQuotaWallet> walletDao =

@@ -38,6 +38,7 @@ import java.util.List;
 
 import static io.nop.ai.gateway.error.NopAiGatewayErrors.ERR_AI_GATEWAY_QUOTA_EXCEEDED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -134,6 +135,14 @@ public class TestCreditQuotaUnitPlan2688 {
         }
         AppConfig.getConfigProvider().assignConfigValue(
                 "nop.ai.gateway.cost.quota-unit", "token");
+        // plan 2689 B1：cost.enabled 用后复位缺省 off（显式 on 底座不外泄同 fork 其它用例）
+        setCostEnabled(false);
+    }
+
+    private static void setCostEnabled(boolean on) {
+        // plan 2689 C8 B1 Fix：record 入账链路以 enabled 为前置守卫——依赖入账的用例显式 on 底座
+        AppConfig.getConfigProvider().assignConfigValue(
+                io.nop.ai.gateway.cost.CostConfigs.CFG_AI_GATEWAY_COST_ENABLED.getName(), on);
     }
 
     private static void clearStaleOrmCache() {
@@ -184,6 +193,8 @@ public class TestCreditQuotaUnitPlan2688 {
     @Test
     void creditGate_overLimit_throwsQuotaExceeded() {
         // credit 模式：quotaLimit=credit 上限；record 累加 costCredit；超限 429 wire 不变
+        // plan 2689 B1：显式 on 底座（credit 累加以 enabled 为前置守卫）
+        setCostEnabled(true);
         IGatewayContext ctx = contextWith("cu1", "hash-cu1", 500L, "credit");
         manager.record(ctx, "cost-off", "acct", "m", 10, 5, 15); // costCredit null → +0 fail-open
         manager.record(ctx, "cost-test", "acct", "cost-model-probe", 500, 250, 750); // +10M credit
@@ -192,6 +203,21 @@ public class TestCreditQuotaUnitPlan2688 {
         assertEquals(ERR_AI_GATEWAY_QUOTA_EXCEEDED.getErrorCode(), ex.getErrorCode(),
                 "credit 超限 → 既有 quota-exceeded 专用码（wire 形态不变）");
         assertEquals(429, ex.getStatus());
+    }
+
+    @Test
+    void creditRecord_costDisabled_writesNullCostCredit_noWalletRows() {
+        // plan 2689 C8 B1 Fix off 变体零回归钉：enabled=false + credit 模式 + 有价格表
+        // → costCredit 局部 null：窗口累加仅 null（按 0 fail-open 不腐蚀判定），聚合列 null
+        IGatewayContext ctx = contextWith("cu4", "hash-cu4", null, "credit");
+        manager.record(ctx, "cost-test", "acct", "cost-model-probe", 500, 250, 750);
+
+        List<NopAiUsageAggregate> rows = dao().findAllByQuery(new io.nop.api.core.beans.query.QueryBean());
+        assertEquals(1, rows.size());
+        assertNull(rows.get(0).getCostCredit(), "off：有价格表也不折算（B1 Fix）");
+        // 窗口计数未累加 credit → 同 key credit 闸限额内直通
+        manager.checkQuota(new GatewayTokenIdentity("cu4", List.of(), null, null,
+                10_000_000L, "hash-cu4", "credit"));
     }
 
     @Test
@@ -222,6 +248,8 @@ public class TestCreditQuotaUnitPlan2688 {
     @Test
     void creditRecord_accumulatesOnlyCostCredit() {
         // credit 模式窗口累加 costCredit；costCredit null 按 0（不退回 totalTokens）
+        // plan 2689 B1：显式 on 底座
+        setCostEnabled(true);
         IGatewayContext ctx = contextWith("cu3", "hash-cu3", null, "credit");
         manager.record(ctx, "cost-off", "acct", "m", 100, 100, 200);   // null → +0
         manager.record(ctx, "cost-test", "acct", "cost-model-probe", 500, 250, 750); // +10M
