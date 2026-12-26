@@ -48,6 +48,8 @@
 
 外部 agent 以「网关 URL + token」接入：token 为虚拟 key 或 Keycloak JWT，网关解析用户后按 (user, model) 换取真实凭据并过滤授权后端。三个 SPI（token 解析 / user 凭据解析 / 候选过滤）与失败语义、拦截器挂载链、Responses 语义子集、部署约束——设计文档 03-multi-user-access-design.md（位于 ai-dev/design/nop-ai-gateway/ 目录，platform-dev 文档，非 docs-for-ai 路由）为权威来源。
 
+token resolver 链已落地（plan 2672 WI4）：`IGatewayTokenResolver` 下沉 nop-gateway，`nopAiAuthGatewayInterceptor` 按注册序尝试；部署配置面 `nop.gateway.ai-auth.multi-user` / `nop.gateway.ai-auth.token-table.enabled` / `nop.gateway.ai-auth.valid-keys` 与 JWT（`nop.gateway.ai-auth.jwt.*`）——契约以 03-multi-user-access-design.md 为准。
+
 ## 连带依赖清单
 
 引入 channel/login 能力时随 nop-ai-gateway 一并引入的依赖（均为 compile scope，除非标注可选）：

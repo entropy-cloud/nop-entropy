@@ -42,6 +42,13 @@
         <property name="bizObjName" value="NopAiChannelSession"/>
     </bean>
 
+    <bean id="io.nop.ai.service.entity.NopAiGatewayTokenBizModel" ioc:type="@bean:id" ioc:default="true"/>
+
+    <bean id="biz_NopAiGatewayToken" class="io.nop.biz.proxy.BizProxyFactoryBean"
+          ioc:type="io.nop.ai.biz.INopAiGatewayTokenBiz" ioc:force-lazy-property="true" lazy-init="true" primary="true">
+        <property name="bizObjName" value="NopAiGatewayToken"/>
+    </bean>
+
     <bean id="io.nop.ai.service.entity.NopAiProjectConfigBizModel" ioc:type="@bean:id" ioc:default="true"/>
 
     <bean id="biz_NopAiProjectConfig" class="io.nop.biz.proxy.BizProxyFactoryBean"

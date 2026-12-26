@@ -80,6 +80,23 @@ CREATE TABLE nop_ai_channel_session(
 
 create unique index uk_nop_ai_channel_session_channel on nop_ai_channel_session (channel_type,channel_id) ;
 create index ix_nop_ai_channel_session_engine on nop_ai_channel_session (session_id) ;
+CREATE TABLE nop_ai_gateway_token(
+  id VARCHAR(36) NOT NULL ,
+  token_hash VARCHAR(64) NOT NULL ,
+  user_id VARCHAR(64) NOT NULL ,
+  scope VARCHAR(500)  ,
+  expire_time TIMESTAMP  ,
+  quota_limit INT8  ,
+  enabled BOOLEAN NOT NULL ,
+  version INT4 NOT NULL ,
+  created_by VARCHAR(50) NOT NULL ,
+  create_time TIMESTAMP NOT NULL ,
+  updated_by VARCHAR(50) NOT NULL ,
+  update_time TIMESTAMP NOT NULL ,
+  constraint PK_nop_ai_gateway_token primary key (id)
+);
+
+create unique index uk_nop_ai_gateway_token_hash on nop_ai_gateway_token (token_hash) ;
 CREATE TABLE nop_ai_project_config(
   id VARCHAR(36) NOT NULL ,
   project_id VARCHAR(36) NOT NULL ,
@@ -497,6 +514,32 @@ CREATE TABLE nop_ai_test_result(
       COMMENT ON COLUMN nop_ai_channel_session.update_time IS '修改时间';
                     
       COMMENT ON COLUMN nop_ai_channel_session.last_active_at IS '最近活跃时间';
+                    
+      COMMENT ON TABLE nop_ai_gateway_token IS '网关虚拟key';
+                
+      COMMENT ON COLUMN nop_ai_gateway_token.id IS '主键';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.token_hash IS 'Token哈希';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.user_id IS '用户ID';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.scope IS 'Scope';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.expire_time IS '过期时间';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.quota_limit IS '配额上限';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.enabled IS '启用';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.version IS '数据版本';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.created_by IS '创建人';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.create_time IS '创建时间';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.updated_by IS '修改人';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.update_time IS '修改时间';
                     
       COMMENT ON TABLE nop_ai_project_config IS '项目配置';
                 

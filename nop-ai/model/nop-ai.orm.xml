@@ -1468,5 +1468,65 @@
                 </index>
             </indexes>
         </entity>
+
+        <!-- =====================================================
+             NopAiGatewayToken: AI 网关虚拟 key（plan 2672 WI4）
+             token 只存 SHA-256 hex（小写）hash，绝不存明文；
+             查表用 hash 等值匹配。scope 为逗号分隔的路由组/模型名
+             元数据（仅透传，本计划无 scope 校验生产者）。
+             quotaLimit 字段就位，配额执行延后至 WI7。
+             ===================================================== -->
+        <entity className="io.nop.ai.dao.entity.NopAiGatewayToken" displayName="网关虚拟key" i18n-en:displayName="Gateway Token"
+                name="io.nop.ai.dao.entity.NopAiGatewayToken" registerShortName="true"
+                tableName="nop_ai_gateway_token" ext:icon="tablet-alt" versionProp="version"
+                createTimeProp="createTime" createrProp="createdBy" updateTimeProp="updateTime" updaterProp="updatedBy">
+            <columns>
+                <column code="id" displayName="主键" mandatory="true" name="id" precision="36" primary="true" propId="1"
+                        stdDataType="string" stdSqlType="VARCHAR" tagSet="seq" ui:show="X"
+                        i18n-en:displayName="Id"/>
+                <column code="token_hash" comment="SHA-256(normalizedToken) 的 hex 小写，不存明文" displayName="Token哈希"
+                        mandatory="true" name="tokenHash" precision="64" propId="2"
+                        stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Token Hash"/>
+                <column code="user_id" comment="该虚拟key归属的用户身份" displayName="用户ID"
+                        mandatory="true" name="userId" precision="64" propId="3"
+                        stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="User Id"/>
+                <column code="scope" comment="逗号分隔的路由组/模型名列表（元数据透传，WI7 消费）" displayName="Scope"
+                        name="scope" precision="500" propId="4"
+                        stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Scope"/>
+                <column code="expire_time" comment="过期时间（null=不过期）" displayName="过期时间"
+                        name="expireTime" propId="5" stdDataType="timestamp" stdSqlType="TIMESTAMP"
+                        i18n-en:displayName="Expire Time"/>
+                <column code="quota_limit" comment="配额上限（字段就位，执行属 WI7；null=不限）" displayName="配额上限"
+                        name="quotaLimit" propId="6" stdDataType="long" stdSqlType="BIGINT"
+                        i18n-en:displayName="Quota Limit"/>
+                <column code="enabled" comment="启停（停用即拒绝，fail-closed）" displayName="启用"
+                        mandatory="true" name="enabled" propId="7" stdDataType="boolean" stdSqlType="BOOLEAN"
+                        i18n-en:displayName="Enabled"/>
+                <column code="version" displayName="数据版本" domain="version" mandatory="true" name="version"
+                        propId="8" stdDataType="int" stdSqlType="INTEGER"
+                        i18n-en:displayName="Version"/>
+                <column code="created_by" displayName="创建人" domain="createdBy" mandatory="true" name="createdBy"
+                        propId="9" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Created By"/>
+                <column code="create_time" displayName="创建时间" domain="createTime" mandatory="true"
+                        name="createTime" propId="10" stdDataType="timestamp" stdSqlType="TIMESTAMP"
+                        i18n-en:displayName="Create Time"/>
+                <column code="updated_by" displayName="修改人" domain="updatedBy" mandatory="true" name="updatedBy"
+                        propId="11" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Updated By"/>
+                <column code="update_time" displayName="修改时间" domain="updateTime" mandatory="true"
+                        name="updateTime" propId="12" stdDataType="timestamp" stdSqlType="TIMESTAMP"
+                        i18n-en:displayName="Update Time"/>
+            </columns>
+            <comment>AI网关虚拟key（hash不存明文，防枚举fail-closed）</comment>
+            <indexes>
+                <index name="uk_nop_ai_gateway_token_hash" unique="true">
+                    <column name="tokenHash"/>
+                </index>
+            </indexes>
+        </entity>
     </entities>
 </orm>

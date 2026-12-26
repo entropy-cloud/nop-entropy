@@ -48,6 +48,7 @@
 1. **SPI 分层**（03-design §四.4 已裁定，本计划遵守不再议）：接口下沉 `nop-gateway`（纯 JDK 类型，零 AI 依赖核实仍成立，见 Current Baseline）；实现 + DAO 查表落 `nop-ai-gateway`（复用其既有 `nop-ai-dao` 依赖，先例 `ChannelSessionStoreImpl`）。跨层状态码契约：resolver 抛出的异常统一携带 `NopException` 建议 httpStatus（401/403），nop-gateway 拦截器只读建议码转出口，不感知实现模块错误码段（03-design §3.2）。
 2. **白名单过渡形态**：既有 `validKeys` 配置保留为过渡期等价内置静态 resolver（03-design §3.3 迁移规则），在 resolver 链末位兜底；最终删除在其 successor（WI7 管理面收口后）裁定，本计划保留其测试面（`AiAuthGatewayInterceptorTest` / `AiAuthGatewayInterceptorDefaultAssemblyTest` 既有 8 case 不回退）。
 3. **JWT 库选型**在 Phase 2 内以最小依赖面裁定（候选 nimbus-jose-jwt / jjwt，倾向 nimbus：JWKS 拉取内建、Spring 生态主流、单 jar 依赖）；选型记录进 daily log 与本计划 Decision 附录；pom 变更后跑 `ib-run model refresh`。
+   - **裁定（2026-12-24 执行落定）**：`com.nimbusds:nimbus-jose-jwt`，版本由 quarkus-bom 4.0.0.Beta1 管理 @10.9.1（不本地钉）。理由：JWKS 拉取/解析内建（jjwt 无内建 JWKS 拉取）、单 jar、Spring/Quarkus 生态主流；`dependency:tree` 核实 nop-ai-gateway 引入前零 jwt/jose/jwk 依赖（Current Baseline 中「平台无 JWT 库依赖」已过时：nop-dependencies 现有 jjwt-impl 0.12.6 管理条目（WI10 plan 2444），但无任何消费者，未选用）。
 4. **虚拟 key hash 算法裁定**：存库值 = `SHA-256(normalizedToken)` 的 hex 小写（无盐——查表等值匹配禁止 per-token salt；HMAC-SHA-256 + 全局 secret 为部署侧可选增强，缺省关闭）。归一规则：trim 前后空白后按原样编码（**不**改大小写——token 是大小写敏感凭据）；secret 若启用经 `nop.gateway.ai-auth.hash-secret` 注入，绝不落日志。禁止把「不存明文」降级理解为任何 hash 形态即可——测试断言库中字段值 == SHA-256 hex。
 5. **token 表 ORM 走 model-first**（AGENTS.md 生成文件硬规则）：只编辑 `nop-ai/model/nop-ai.orm.xml`，重生成 `_app.orm.xml` / `_gen`，不手改任何 `_` 前缀文件。
 6. **scope 语义裁定（评审 Major-3）**：本计划 scope 仅作元数据透传（resolver 结果携带 scope，供 WI7 配额执行与后续 scope 判定消费），**不落 403 scope 不足出口**——本计划无 scope 校验调用点，落了即 hollow 死路径；403 形态由 WI3 error wire 出口支持，本计划不产生 403 生产者。scope 字段格式 = 逗号分隔的路由组/模型名 string 列，格式细化随 WI7 消费时演进。
@@ -57,78 +58,78 @@
 
 ### Phase 1 - SPI 接口 + VirtualKeyTokenResolver（token 表 model-first）
 
-Status: in progress
+Status: completed
 Targets: `nop-service-framework/nop-gateway`（接口）、`nop-ai/model/nop-ai.orm.xml`、`nop-ai/nop-ai-dao`（重生成物）、`nop-ai/nop-ai-gateway`（实现）
 
 - Item Types: `Feature`（SPI 接口、resolver、token 表）、`Proof`（单测）
 
-- [ ] `IGatewayTokenResolver` 接口落 nop-gateway：`supports(token)` / `resolve(token)` / not-supported 语义（JWT 形态判据 = 恰含两个 '.' 且三段均可 base64url 解码——Minor-5；supports 只做形态判定，禁止查表/网络 I/O 进 supports）（不适用返回 not-supported 让链继续；适用但失败抛 `NopException` 带 401/403 建议 httpStatus；解析结果为空按失败，不产生匿名用户——03-design §3.2 契约）
-- [ ] resolver 结果类型（userId、roles、token 元数据：过期/scope（逗号分隔 string，Decision #6 仅透传）/配额字段就位）落 nop-gateway，纯 JDK 类型
-- [ ] `nop_ai_gateway_token` 表 model-first：编辑 `nop-ai/model/nop-ai.orm.xml`（先例 :1419 `NopAiChannelSession`），字段 = token hash（唯一索引，不存明文）、userId、scope、expireTime、quotaLimit、enabled；重生成经既有 codegen 链 `nop-ai-codegen/postcompile/gen-orm.xgen`（nop-ai 无 nop-ib.tasks.json；owner doc model-first-development.md:43 触发面）：优先 `~/nop-ib/bin/ib-run compile --paths nop-ai/model/nop-ai.orm.xml` 触发；若服务不执行该 xgen，回退 `./mvnw install -pl nop-ai/nop-ai-codegen -am`（最终打包类 mvn 场景，AGENTS 允许面）——**严禁手改 `_` 生成物**；ORM 模型属 Protected Area（plan-first），本计划即该裁定载体
-- [ ] `VirtualKeyTokenResolver` 实现（nop-ai-gateway）：hash 等值查表、过期/启停校验、scope 元数据随结果返回（配额执行不在本计划）；查无/停用/过期一律拒绝且对外同形态（防枚举）
-- [ ] 单元测试（guide rule #25）：SPI not-supported/适用失败/空身份三分支；hash 查表 hit / miss / 停用 / 过期；DB 侧沿用 `nop-ai-dao` 测试先例（`TestNopAiOrmEntityMapping`）验证表映射
-- [ ] 新错误码落 `nop.err.ai.gateway.*` 段（`error/NopAiGatewayErrors.java` 沿用 `ErrorCode.define` 形态）
+- [x] `IGatewayTokenResolver` 接口落 nop-gateway：`supports(token)` / `resolve(token)` / not-supported 语义（JWT 形态判据 = 恰含两个 '.' 且三段均可 base64url 解码——Minor-5；supports 只做形态判定，禁止查表/网络 I/O 进 supports）（不适用返回 not-supported 让链继续；适用但失败抛 `NopException` 带 401/403 建议 httpStatus；解析结果为空按失败，不产生匿名用户——03-design §3.2 契约）
+- [x] resolver 结果类型（userId、roles、token 元数据：过期/scope（逗号分隔 string，Decision #6 仅透传）/配额字段就位）落 nop-gateway，纯 JDK 类型
+- [x] `nop_ai_gateway_token` 表 model-first：编辑 `nop-ai/model/nop-ai.orm.xml`（先例 :1419 `NopAiChannelSession`），字段 = token hash（唯一索引，不存明文）、userId、scope、expireTime、quotaLimit、enabled；重生成经既有 codegen 链 `nop-ai-codegen/postcompile/gen-orm.xgen`（nop-ai 无 nop-ib.tasks.json；owner doc model-first-development.md:43 触发面）：优先 `~/nop-ib/bin/ib-run compile --paths nop-ai/model/nop-ai.orm.xml` 触发；若服务不执行该 xgen，回退 `./mvnw install -pl nop-ai/nop-ai-codegen -am`（最终打包类 mvn 场景，AGENTS 允许面）——**严禁手改 `_` 生成物**；ORM 模型属 Protected Area（plan-first），本计划即该裁定载体
+- [x] `VirtualKeyTokenResolver` 实现（nop-ai-gateway）：hash 等值查表、过期/启停校验、scope 元数据随结果返回（配额执行不在本计划）；查无/停用/过期一律拒绝且对外同形态（防枚举）
+- [x] 单元测试（guide rule #25）：SPI not-supported/适用失败/空身份三分支；hash 查表 hit / miss / 停用 / 过期；DB 侧沿用 `nop-ai-dao` 测试先例（`TestNopAiOrmEntityMapping`）验证表映射
+- [x] 新错误码落 `nop.err.ai.gateway.*` 段（`error/NopAiGatewayErrors.java` 沿用 `ErrorCode.define` 形态）
 
 Exit Criteria:
 
 > 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
 
-- [ ] `IGatewayTokenResolver` 在 nop-gateway 源码中存在且为纯 JDK 类型（无 nop-ai-* import）；nop-gateway pom 依赖面零变化（grep 无 nop-ai 新增）
-- [ ] `nop_ai_gateway_token` 在 `nop-ai/model/nop-ai.orm.xml` 有 entity 定义；`_app.orm.xml` / `_gen` 实体由 codegen 重新生成（git diff 显示生成物与模型一致），无手改生成文件
-- [ ] `VirtualKeyTokenResolver` 单测覆盖：hash 命中→身份返回；停用 token → 401 形态失败；过期 → 401；不存在的 hash → 与「无效」同形态失败（防枚举断言）
-- [ ] **无静默跳过**：resolver 失败路径抛异常（带建议 httpStatus），不返回 null/空对象当成功（rule #24）
-- [ ] focused tests（nop-gateway + nop-ai-dao + nop-ai-gateway 相关模块）经 nop-ib 服务全绿
-- [ ] No owner-doc update required（03-design 已含 token 表字段契约 §3.3；实现落地不改变设计结论）
-- [ ] `ai-dev/logs/2026/12-24.md`（或实际执行日）条目已更新
+- [x] `IGatewayTokenResolver` 在 nop-gateway 源码中存在且为纯 JDK 类型（无 nop-ai-* import）；nop-gateway pom 依赖面零变化（grep 无 nop-ai 新增）
+- [x] `nop_ai_gateway_token` 在 `nop-ai/model/nop-ai.orm.xml` 有 entity 定义；`_app.orm.xml` / `_gen` 实体由 codegen 重新生成（git diff 显示生成物与模型一致），无手改生成文件
+- [x] `VirtualKeyTokenResolver` 单测覆盖：hash 命中→身份返回；停用 token → 401 形态失败；过期 → 401；不存在的 hash → 与「无效」同形态失败（防枚举断言）
+- [x] **无静默跳过**：resolver 失败路径抛异常（带建议 httpStatus），不返回 null/空对象当成功（rule #24）
+- [x] focused tests（nop-gateway + nop-ai-dao + nop-ai-gateway 相关模块）经 nop-ib 服务全绿（偏差注记：nop-ib check 的全仓 scope 被共享 worktree 中其他 agent 未完成的 nop-cli-core 编译错误阻塞，nop-gateway/nop-ai-dao/nop-ai-gateway 三模块改走直接 Maven（`./mvnw -o test -pl ... -Dtest=...`），全部全绿——同 12-23/12-24 daily log 先例）
+- [x] No owner-doc update required（03-design 已含 token 表字段契约 §3.3；实现落地不改变设计结论）
+- [x] `ai-dev/logs/2026/12-24.md`（或实际执行日）条目已更新
 
 ### Phase 2 - KeycloakJwtTokenResolver（JWKS 缓存验签）
 
-Status: planned
+Status: completed
 Targets: `nop-ai/nop-ai-gateway`（实现 + pom）、`nop-ai/pom.xml`（依赖管理）
 
 - Item Types: `Feature`、`Decision`（JWT 库选型）、`Proof`（本地密钥对单测）
 
-- [ ] JWT/JWKS 依赖引入（最小依赖面；先核对 transitive classpath——nop-ai-gateway 已依赖 nop-auth-api/nop-biz-auth-core，`mvnw dependency:tree -pl nop-ai/nop-ai-gateway | grep -iE 'jwt|jose|jwk'` 确认无既有库再引入），pom 变更后 `~/nop-ib/bin/ib-run model refresh`；选型裁定（Decision #3）落 daily log
-- [ ] `KeycloakJwtTokenResolver` 实现：JWKS 拉取 + 本地缓存（TTL 配置 + kid 未命中强制刷新一次）、iss/aud/exp 校验（配置项注入 issuer/audience）、claims 映射 `preferred_username`→userId（缺失回退 `sub`）、`realm_access.roles`→roles
-- [ ] 解析结果缓存（仅 JWT 侧）：键 = token hash（对齐 03-design §3.5 owner 表），TTL = min(剩余寿命, 配置值)；签名失败/过期不缓存。**VirtualKeyTokenResolver 不做解析结果缓存**（查表本身廉价 + token 表启停需即时生效，无失效广播手段——显式裁定，非遗漏）
-- [ ] JWKS 端点不可达 / kid 持续未命中 / claims 缺失：fail-closed 拒绝（401 形态），不降级放行
-- [ ] 单元测试（本地生成 RSA/EC 密钥对自签 JWT，起本地 JWKS 端点 stub，不依赖 Keycloak）：验签通过/签名篡改/exp 过期/iss 不符/aud 不符/kid 轮换刷新/结果缓存 TTL 取 min 语义/JWKS 不可达 fail-closed
+- [x] JWT/JWKS 依赖引入（最小依赖面；先核对 transitive classpath——nop-ai-gateway 已依赖 nop-auth-api/nop-biz-auth-core，`mvnw dependency:tree -pl nop-ai/nop-ai-gateway | grep -iE 'jwt|jose|jwk'` 确认无既有库再引入），pom 变更后 `~/nop-ib/bin/ib-run model refresh`；选型裁定（Decision #3）落 daily log
+- [x] `KeycloakJwtTokenResolver` 实现：JWKS 拉取 + 本地缓存（TTL 配置 + kid 未命中强制刷新一次）、iss/aud/exp 校验（配置项注入 issuer/audience）、claims 映射 `preferred_username`→userId（缺失回退 `sub`）、`realm_access.roles`→roles
+- [x] 解析结果缓存（仅 JWT 侧）：键 = token hash（对齐 03-design §3.5 owner 表），TTL = min(剩余寿命, 配置值)；签名失败/过期不缓存。**VirtualKeyTokenResolver 不做解析结果缓存**（查表本身廉价 + token 表启停需即时生效，无失效广播手段——显式裁定，非遗漏）
+- [x] JWKS 端点不可达 / kid 持续未命中 / claims 缺失：fail-closed 拒绝（401 形态），不降级放行
+- [x] 单元测试（本地生成 RSA/EC 密钥对自签 JWT，起本地 JWKS 端点 stub，不依赖 Keycloak）：验签通过/签名篡改/exp 过期/iss 不符/aud 不符/kid 轮换刷新/结果缓存 TTL 取 min 语义/JWKS 不可达 fail-closed
 
 Exit Criteria:
 
-- [ ] 依赖面记录在案（引入的 artifact + 版本 + 引入理由），nop-ib model refresh 已执行且构建事实恢复快路径
-- [ ] kid 轮换场景单测：旧 kid 缓存命中后新 kid token 进来触发 JWKS 刷新并验签成功
-- [ ] 缓存 TTL 单测：长寿命 token 缓存 TTL = 配置值；短寿命 token 缓存 TTL = 剩余寿命（不过期 token 被缓存续命）
-- [ ] 全部失败路径单测断言 401 形态异常，无静默跳过（rule #24）
-- [ ] focused tests（nop-ai-gateway）经 nop-ib 服务全绿
-- [ ] No owner-doc update required（JWKS 缓存/claims 映射契约 03-design §3.3 已定义）
-- [ ] `ai-dev/logs/` 对应日期条目已更新（含 JWT 库选型裁定）
+- [x] 依赖面记录在案（引入的 artifact + 版本 + 引入理由），nop-ib model refresh 已执行且构建事实恢复快路径
+- [x] kid 轮换场景单测：旧 kid 缓存命中后新 kid token 进来触发 JWKS 刷新并验签成功
+- [x] 缓存 TTL 单测：长寿命 token 缓存 TTL = 配置值；短寿命 token 缓存 TTL = 剩余寿命（不过期 token 被缓存续命）
+- [x] 全部失败路径单测断言 401 形态异常，无静默跳过（rule #24）
+- [x] focused tests（nop-ai-gateway）经 nop-ib 服务全绿（同上偏差注记：直接 Maven 兜底，全部全绿）
+- [x] No owner-doc update required（JWKS 缓存/claims 映射契约 03-design §3.3 已定义）
+- [x] `ai-dev/logs/` 对应日期条目已更新（含 JWT 库选型裁定）
 
 ### Phase 3 - 拦截器迁移 + 部署模式配置 + 单测接线
 
-Status: planned
+Status: completed
 Targets: `nop-service-framework/nop-gateway`（AiAuthGatewayInterceptor）、`nop-ai/nop-ai-gateway`（beans 装配）、`nop-demo/nop-spring-gateway`（部署验证面）
 
 - Item Types: `Feature`（resolver 链 + 配置项 + attribute 传递）、`Fix`（白名单静态判定的替换）、`Proof`
 
-- [ ] `AiAuthGatewayInterceptor` 迁移：`validKeys.contains` 判定点（现 :53）改为注入 resolver 列表按注册序尝试；「适用但失败」即拒绝；链空/全 not-supported → 401；`skipPathPatterns` / maskKey 纪律 / 缺失 Authorization 401 行为保持
-- [ ] 过渡期内置静态 resolver 消费既有 `validKeys` 配置（Decision #2），链末位兜底
-- [ ] resolver 实现 bean 装配落 `nop-ai/nop-ai-gateway/src/main/resources/_vfs/nop/ai/gateway/beans/ai-gateway-defaults.beans.xml`（`ioc:type` 指向 nop-gateway 接口；注意 nop-ai-gateway 依赖 nop-gateway，接口注入方向成立）；`IGatewayTokenResolver` 注入形态支持多实现按序（bean 列表/order 属性）
-- [ ] `nop.gateway.ai-auth.multi-user` 配置项接入拦截器（默认 false）；**resolver 链构成裁定落地**（评审 Major-2）：两种取值下链的 bean 构成显式化——multi-user=false：链 = [VirtualKeyTokenResolver（启用判据 = 配置项 `nop.gateway.ai-auth.token-table.enabled`，默认 true 当且仅当部署提供了 token 表 DAO 数据源配置；无该配置面时 bean 不注册）, 静态白名单过渡 resolver（兜底）]。注：单用户模式下 validKeys 与 token 表并存时，plain token 若非 JWT 形态即被 VirtualKey「适用但失败」拒绝、触不到白名单——该混合配置行为是有意裁定（防降级绕过），零回归钉子测试覆盖「仅 validKeys」配置面（token-table 未启用）；multi-user=true：链 = [VirtualKeyTokenResolver, KeycloakJwtTokenResolver]（静态白名单退出链）。**静态过渡 resolver supports 语义 = 仅当 validKeys 非空**（空集合 = not-supported，维持 fail-closed 空集合拒绝现状）；**VirtualKeyTokenResolver supports = token 形态判据（评审 Minor-5）**，查表绝不放入 supports——supports 仅做形态判定（不匹配 JWT 三段式且非空即视为虚拟 key 形态候选），失败一律走 resolve 失败路径（防「查表失败折叠成 not-supported」降级绕过）。零回归钉子：multi-user=false + 仅 valid-keys 配置下，既有 plain token 行为与今日逐字节一致（回归测试）
-- [ ] 身份解析失败语义 fail-closed（403 scope 出口裁定见 Decision #6；「无绑定」判别属 WI5 路由阶段，不在本计划）
-- [ ] `userPrincipal` 经 `IGatewayContext.setAttribute`（键 `nop.gateway.ai-auth.userPrincipal`）传递（03-design §3.4），后端组件不重复解析 token
-- [ ] 401 出口接入 WI3 error wire：auth 拒绝（SSE 首字节前）真实 HTTP status + 裸 error body，走 plan 2671 已落 `nopGatewayErrorResponseMapper_<routeId>` 扩展点，AUTH_INVALID 统一文案防枚举（403 无本计划生产者，Decision #6）
-- [ ] 单元测试：resolver 链顺序（第一个适用且成功胜出；适用但失败不降级到后续 resolver）；链空 401；静态白名单过渡 resolver 兜底语义；multi-user=false 与 =true 的行为差异；userPrincipal attribute 写入断言；既有 `AiAuthGatewayInterceptorTest` 8 case 语义等价迁移（fail-closed/掩码/缺失 header 不回退）
+- [x] `AiAuthGatewayInterceptor` 迁移：`validKeys.contains` 判定点（现 :53）改为注入 resolver 列表按注册序尝试；「适用但失败」即拒绝；链空/全 not-supported → 401；`skipPathPatterns` / maskKey 纪律 / 缺失 Authorization 401 行为保持
+- [x] 过渡期内置静态 resolver 消费既有 `validKeys` 配置（Decision #2），链末位兜底
+- [x] resolver 实现 bean 装配落 `nop-ai/nop-ai-gateway/src/main/resources/_vfs/nop/ai/gateway/beans/ai-gateway-defaults.beans.xml`（`ioc:type` 指向 nop-gateway 接口；注意 nop-ai-gateway 依赖 nop-gateway，接口注入方向成立）；`IGatewayTokenResolver` 注入形态支持多实现按序（bean 列表/order 属性）
+- [x] `nop.gateway.ai-auth.multi-user` 配置项接入拦截器（默认 false）；**resolver 链构成裁定落地**（评审 Major-2）：两种取值下链的 bean 构成显式化——multi-user=false：链 = [VirtualKeyTokenResolver（启用判据 = 配置项 `nop.gateway.ai-auth.token-table.enabled`，默认 true 当且仅当部署提供了 token 表 DAO 数据源配置；无该配置面时 bean 不注册）, 静态白名单过渡 resolver（兜底）]。注：单用户模式下 validKeys 与 token 表并存时，plain token 若非 JWT 形态即被 VirtualKey「适用但失败」拒绝、触不到白名单——该混合配置行为是有意裁定（防降级绕过），零回归钉子测试覆盖「仅 validKeys」配置面（token-table 未启用）；multi-user=true：链 = [VirtualKeyTokenResolver, KeycloakJwtTokenResolver]（静态白名单退出链）。**静态过渡 resolver supports 语义 = 仅当 validKeys 非空**（空集合 = not-supported，维持 fail-closed 空集合拒绝现状）；**VirtualKeyTokenResolver supports = token 形态判据（评审 Minor-5）**，查表绝不放入 supports——supports 仅做形态判定（不匹配 JWT 三段式且非空即视为虚拟 key 形态候选），失败一律走 resolve 失败路径（防「查表失败折叠成 not-supported」降级绕过）。零回归钉子：multi-user=false + 仅 valid-keys 配置下，既有 plain token 行为与今日逐字节一致（回归测试）
+- [x] 身份解析失败语义 fail-closed（403 scope 出口裁定见 Decision #6；「无绑定」判别属 WI5 路由阶段，不在本计划）
+- [x] `userPrincipal` 经 `IGatewayContext.setAttribute`（键 `nop.gateway.ai-auth.userPrincipal`）传递（03-design §3.4），后端组件不重复解析 token
+- [x] 401 出口接入 WI3 error wire：auth 拒绝（SSE 首字节前）真实 HTTP status + 裸 error body，走 plan 2671 已落 `nopGatewayErrorResponseMapper_<routeId>` 扩展点，AUTH_INVALID 统一文案防枚举（403 无本计划生产者，Decision #6）
+- [x] 单元测试：resolver 链顺序（第一个适用且成功胜出；适用但失败不降级到后续 resolver）；链空 401；静态白名单过渡 resolver 兜底语义；multi-user=false 与 =true 的行为差异；userPrincipal attribute 写入断言；既有 `AiAuthGatewayInterceptorTest` 8 case 语义等价迁移（fail-closed/掩码/缺失 header 不回退）
 
 Exit Criteria:
 
-- [ ] **接线验证**（rule #23）：端到端测试（nop-ai-gateway 既有 gateway 测试基建，`wi3-openai.gateway.xml` 挂载形态）证明拦截器在运行时确实调用 resolver 链——用计数/标志断言 resolver 被消费，且 `/v1/**` 请求经 auth → failover → error wire 挂载序完整走通
-- [ ] **端到端验证**（rule #22）：虚拟 key 形态从 `Authorization: Bearer <virtual-key>` 入口 → resolver 查表 → userPrincipal attribute → 路由放行 全链测试通过；无效 token → 401 + AUTH_INVALID error wire 形态断言
-- [ ] 静态白名单零回归：未配 resolver、仅配 `valid-keys` 的部署行为与迁移前等价（既有装配单测 `AiAuthGatewayInterceptorDefaultAssemblyTest` 语义保留并适配）
-- [ ] **无静默跳过**：无 resolver 适用时显式 401，不静默放行（rule #24）
-- [ ] focused tests（nop-gateway + nop-ai-gateway）经 nop-ib 服务全绿；`nop-spring-gateway` 部署面 `app.gateway.xml` 无需变更（bean id 不变）或有变更时部署验证通过
-- [ ] `docs-for-ai/03-modules/nop-ai-gateway.md`（或 nop-gateway owner doc）如涉及使用面变化已补 ≤3 行摘要链接 03-design；`docs-for-ai/INDEX.md` / `source-anchors.md` 如锚点变化已对账；doc link checker 0 error
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] **接线验证**（rule #23）：端到端测试（nop-ai-gateway 既有 gateway 测试基建，`wi3-openai.gateway.xml` 挂载形态）证明拦截器在运行时确实调用 resolver 链——用计数/标志断言 resolver 被消费，且 `/v1/**` 请求经 auth → failover → error wire 挂载序完整走通
+- [x] **端到端验证**（rule #22）：虚拟 key 形态从 `Authorization: Bearer <virtual-key>` 入口 → resolver 查表 → userPrincipal attribute → 路由放行 全链测试通过；无效 token → 401 + AUTH_INVALID error wire 形态断言
+- [x] 静态白名单零回归：未配 resolver、仅配 `valid-keys` 的部署行为与迁移前等价（既有装配单测 `AiAuthGatewayInterceptorDefaultAssemblyTest` 语义保留并适配）
+- [x] **无静默跳过**：无 resolver 适用时显式 401，不静默放行（rule #24）
+- [x] focused tests（nop-gateway + nop-ai-gateway）经 nop-ib 服务全绿（同上偏差注记：直接 Maven 兜底）；`nop-spring-gateway` 部署面 `app.gateway.xml` 无需变更（bean id 不变）（bean id 不变）或有变更时部署验证通过
+- [x] `docs-for-ai/03-modules/nop-ai-gateway.md`（或 nop-gateway owner doc）如涉及使用面变化已补 ≤3 行摘要链接 03-design；`docs-for-ai/INDEX.md` / `source-anchors.md` 如锚点变化已对账；doc link checker 0 error
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - E-3 Keycloak 实测（roadmap WI4 出口项）
 

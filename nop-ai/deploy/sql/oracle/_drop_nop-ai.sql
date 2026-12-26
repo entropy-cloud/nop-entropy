@@ -4,6 +4,7 @@ drop table nop_ai_knowledge;
 drop table nop_ai_model;
 drop table nop_ai_prompt_template;
 drop table nop_ai_channel_session;
+drop table nop_ai_gateway_token;
 drop table nop_ai_project_config;
 drop table nop_ai_requirement;
 drop table nop_ai_session;

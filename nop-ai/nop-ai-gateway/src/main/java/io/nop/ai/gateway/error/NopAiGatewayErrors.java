@@ -26,4 +26,32 @@ public interface NopAiGatewayErrors {
      */
     ErrorCode ERR_AI_GATEWAY_MODEL_CLASS_CONFIG_INVALID = define("nop.err.ai.gateway.model-class-config-invalid",
             "Model-class config path does not point to a model-class model: {path}", ARG_PATH);
+
+    /**
+     * plan 2672 WI4：虚拟 key / JWT 身份解析失败统一码（防枚举：不区分「token 不存在 /
+     * 无效 / 停用 / 过期」，对外同形态同文案）。建议 httpStatus = 401，AiAuthGatewayInterceptor
+     * 经 nopGatewayErrorResponseMapper_<routeId> 扩展点统一转 AUTH_INVALID error wire。
+     */
+    ErrorCode ERR_AI_GATEWAY_TOKEN_INVALID = define(401, "nop.err.ai.gateway.token-invalid",
+            "API key is invalid or expired");
+
+    /**
+     * JWT 形态 token 校验失败（签名 / iss / aud / exp / claims 缺失）：
+     * fail-closed 401（plan 2672 WI4 Phase 2，03-design §3.3）。
+     */
+    ErrorCode ERR_AI_GATEWAY_JWT_INVALID = define(401, "nop.err.ai.gateway.jwt-invalid",
+            "API key is invalid or expired");
+
+    /**
+     * JWKS 端点不可达 / kid 持续未命中：fail-closed 401，不降级放行（plan 2672 WI4 Phase 2）。
+     */
+    ErrorCode ERR_AI_GATEWAY_JWKS_UNAVAILABLE = define(401, "nop.err.ai.gateway.jwks-unavailable",
+            "API key is invalid or expired");
+
+    /**
+     * JWT resolver 部署配置缺失（issuer / jwks-uri 未配置）：fail-closed 401，
+     * 绝不降级放行（plan 2672 WI4 Phase 2）。
+     */
+    ErrorCode ERR_AI_GATEWAY_JWT_CONFIG_MISSING = define(401, "nop.err.ai.gateway.jwt-config-missing",
+            "API key is invalid or expired");
 }

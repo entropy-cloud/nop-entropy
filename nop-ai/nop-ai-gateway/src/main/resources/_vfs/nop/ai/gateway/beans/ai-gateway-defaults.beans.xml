@@ -341,4 +341,42 @@
         </ioc:condition>
     </bean>
 
+    <!-- plan 2672 WI4：token resolver 链（03-multi-user-access-design.md §3.1/§3.3）。
+         两个实现经 ioc:type 注册为 IGatewayTokenResolver，由 nop-gateway 的
+         nopAiAuthGatewayInterceptor 按 ioc:collect-beans 收集（ioc:sort-order = 注册序，
+         sort 越小越先尝试）。链构成裁定（评审 Major-2）：
+         - VirtualKeyTokenResolver：启用判据 = 配置项 nop.gateway.ai-auth.token-table.enabled
+           （默认缺省 = 不注册，零回归）；multi-user=false/true 均在链上。
+         - KeycloakJwtTokenResolver：启用判据 = nop.gateway.ai-auth.multi-user=true
+           （multi-user=false 时不注册——静态白名单退出链以外的单用户行为不变）。
+         supports 只做形态判定（评审 Minor-5），查表/验签失败走 resolve 401 路径，
+         绝不折叠成 not-supported（防降级绕过）。 -->
+
+    <bean id="nopAiVirtualKeyTokenResolver"
+          class="io.nop.ai.gateway.auth.VirtualKeyTokenResolver"
+          ioc:type="io.nop.gateway.core.auth.IGatewayTokenResolver"
+          ioc:sort-order="100">
+        <ioc:condition>
+            <on-class>io.nop.ai.dao.entity.NopAiGatewayToken</on-class>
+            <if-property name="nop.gateway.ai-auth.token-table.enabled" value="true"
+                         enableIfMissing="false"/>
+        </ioc:condition>
+    </bean>
+
+    <bean id="nopAiKeycloakJwtTokenResolver"
+          class="io.nop.ai.gateway.auth.KeycloakJwtTokenResolver"
+          ioc:type="io.nop.gateway.core.auth.IGatewayTokenResolver"
+          ioc:sort-order="200">
+        <property name="jwksUri" value="@cfg:nop.gateway.ai-auth.jwt.jwks-uri|"/>
+        <property name="issuer" value="@cfg:nop.gateway.ai-auth.jwt.issuer|"/>
+        <property name="audience" value="@cfg:nop.gateway.ai-auth.jwt.audience|"/>
+        <property name="jwksCacheTtlMs" value="@cfg:nop.gateway.ai-auth.jwt.jwks-cache-ttl-ms|300000"/>
+        <property name="resultCacheTtlMs" value="@cfg:nop.gateway.ai-auth.jwt.result-cache-ttl-ms|60000"/>
+        <ioc:condition>
+            <on-class>com.nimbusds.jose.jwk.JWK</on-class>
+            <if-property name="nop.gateway.ai-auth.multi-user" value="true"
+                         enableIfMissing="false"/>
+        </ioc:condition>
+    </bean>
+
 </beans>
