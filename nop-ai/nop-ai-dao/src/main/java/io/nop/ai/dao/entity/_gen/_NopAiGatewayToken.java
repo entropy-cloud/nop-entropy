@@ -69,15 +69,19 @@ public class _NopAiGatewayToken extends DynamicOrmEntity{
     public static final String PROP_NAME_updateTime = "updateTime";
     public static final int PROP_ID_updateTime = 12;
     
+    /* 配额单位: quota_unit VARCHAR */
+    public static final String PROP_NAME_quotaUnit = "quotaUnit";
+    public static final int PROP_ID_quotaUnit = 13;
+    
 
-    private static int _PROP_ID_BOUND = 13;
+    private static int _PROP_ID_BOUND = 14;
 
     
 
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_id);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_id};
 
-    private static final String[] PROP_ID_TO_NAME = new String[13];
+    private static final String[] PROP_ID_TO_NAME = new String[14];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -117,6 +121,9 @@ public class _NopAiGatewayToken extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_updateTime] = PROP_NAME_updateTime;
           PROP_NAME_TO_ID.put(PROP_NAME_updateTime, PROP_ID_updateTime);
       
+          PROP_ID_TO_NAME[PROP_ID_quotaUnit] = PROP_NAME_quotaUnit;
+          PROP_NAME_TO_ID.put(PROP_NAME_quotaUnit, PROP_ID_quotaUnit);
+      
     }
 
     
@@ -155,6 +162,9 @@ public class _NopAiGatewayToken extends DynamicOrmEntity{
     
     /* 修改时间: update_time */
     private java.sql.Timestamp _updateTime;
+    
+    /* 配额单位: quota_unit */
+    private java.lang.String _quotaUnit;
     
 
     public _NopAiGatewayToken(){
@@ -265,6 +275,9 @@ public class _NopAiGatewayToken extends DynamicOrmEntity{
         
             case PROP_ID_updateTime:
                return getUpdateTime();
+        
+            case PROP_ID_quotaUnit:
+               return getQuotaUnit();
         
            default:
               return super.orm_propValue(propId);
@@ -397,6 +410,16 @@ public class _NopAiGatewayToken extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_quotaUnit:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_quotaUnit));
+               }
+               setQuotaUnit(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -486,6 +509,13 @@ public class _NopAiGatewayToken extends DynamicOrmEntity{
             case PROP_ID_updateTime:{
                onInitProp(propId);
                this._updateTime = (java.sql.Timestamp)value;
+               
+               break;
+            }
+        
+            case PROP_ID_quotaUnit:{
+               onInitProp(propId);
+               this._quotaUnit = (java.lang.String)value;
                
                break;
             }
@@ -720,6 +750,25 @@ public class _NopAiGatewayToken extends DynamicOrmEntity{
         if(onPropSet(PROP_ID_updateTime,value)){
             this._updateTime = value;
             internalClearRefs(PROP_ID_updateTime);
+            
+        }
+    }
+    
+    /**
+     * 配额单位: quota_unit
+     */
+    public final java.lang.String getQuotaUnit(){
+         onPropGet(PROP_ID_quotaUnit);
+         return _quotaUnit;
+    }
+
+    /**
+     * 配额单位: quota_unit
+     */
+    public final void setQuotaUnit(java.lang.String value){
+        if(onPropSet(PROP_ID_quotaUnit,value)){
+            this._quotaUnit = value;
+            internalClearRefs(PROP_ID_quotaUnit);
             
         }
     }

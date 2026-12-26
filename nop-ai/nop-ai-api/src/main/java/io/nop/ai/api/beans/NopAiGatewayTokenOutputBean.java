@@ -181,4 +181,18 @@
         }
 
 
+        private String _quotaUnit;
+
+    
+        @PropMeta(propId=13)
+    
+        public String getQuotaUnit(){
+            return _quotaUnit;
+        }
+
+        public void setQuotaUnit(String value){
+            this._quotaUnit = value;
+        }
+
+
     }

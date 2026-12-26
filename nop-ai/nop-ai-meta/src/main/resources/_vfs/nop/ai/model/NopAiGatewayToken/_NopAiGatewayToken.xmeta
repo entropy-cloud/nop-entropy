@@ -67,5 +67,9 @@
               queryable="true" sortable="true" insertable="false" updatable="false">
             <schema domain="updateTime" type="java.sql.Timestamp"/>
         </prop>
+        <prop name="quotaUnit" displayName="配额单位" propId="13" i18n-en:displayName="Quota Unit" queryable="true"
+              sortable="true" insertable="true" updatable="true">
+            <schema type="java.lang.String" precision="16"/>
+        </prop>
     </props>
 </meta>

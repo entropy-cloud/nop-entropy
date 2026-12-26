@@ -102,6 +102,7 @@ prop:
       expireTime: 过期时间
       id: 主键
       quotaLimit: 配额上限
+      quotaUnit: 配额单位
       scope: Scope
       tokenHash: Token哈希
       updateTime: 修改时间

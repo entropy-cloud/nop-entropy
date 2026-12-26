@@ -1520,6 +1520,9 @@
                 <column code="update_time" displayName="修改时间" domain="updateTime" mandatory="true"
                         name="updateTime" propId="12" stdDataType="timestamp" stdSqlType="TIMESTAMP"
                         i18n-en:displayName="Update Time"/>
+                <column code="quota_unit" comment="quotaUnit=credit 时 quotaLimit 语义 = credit 上限（plan 2688 R3）；null/缺省 = token；值域 token/credit" displayName="配额单位"
+                        name="quotaUnit" precision="16" propId="13" stdDataType="string" stdSqlType="VARCHAR"
+                        i18n-en:displayName="Quota Unit"/>
             </columns>
             <comment>AI网关虚拟key（hash不存明文，防枚举fail-closed）</comment>
             <indexes>

@@ -108,6 +108,7 @@ prop:
       createTime: Create Time
       updatedBy: Updated By
       updateTime: Update Time
+      quotaUnit: Quota Unit
     NopAiGenFile:
       id: null
       projectId: null

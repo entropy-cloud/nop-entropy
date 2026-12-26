@@ -93,6 +93,7 @@ CREATE TABLE nop_ai_gateway_token(
   CREATE_TIME TIMESTAMP NOT NULL ,
   UPDATED_BY VARCHAR2(50) NOT NULL ,
   UPDATE_TIME TIMESTAMP NOT NULL ,
+  QUOTA_UNIT VARCHAR2(16)  ,
   constraint PK_nop_ai_gateway_token primary key (ID)
 );
 
@@ -595,6 +596,8 @@ CREATE TABLE nop_ai_test_result(
       COMMENT ON COLUMN nop_ai_gateway_token.UPDATED_BY IS '修改人';
                     
       COMMENT ON COLUMN nop_ai_gateway_token.UPDATE_TIME IS '修改时间';
+                    
+      COMMENT ON COLUMN nop_ai_gateway_token.QUOTA_UNIT IS '配额单位';
                     
       COMMENT ON TABLE nop_ai_user_account IS '用户后端账号绑定';
                 

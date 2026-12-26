@@ -47,6 +47,9 @@
 
                 <!--修改时间-->
                 <col id="updateTime" mandatory="true" sortable="true"/>
+
+                <!--配额单位-->
+                <col id="quotaUnit" sortable="true"/>
             </cols>
         </grid>
         <grid id="pick-list" x:prototype="list" x:abstract="true"/>
@@ -60,6 +63,7 @@
  quotaLimit[配额上限] enabled[启用]
  createdBy[创建人] createTime[创建时间]
  updatedBy[修改人] updateTime[修改时间]
+ quotaUnit[配额单位] 
 </layout>
         </form>
         <form id="add" editMode="add" title="新增-网关虚拟key" i18n-en:title="Add Gateway Token" x:prototype="edit"/>
@@ -71,6 +75,7 @@
  expireTime[过期时间]
  quotaLimit[配额上限]
  enabled[启用]
+ quotaUnit[配额单位]
 </layout>
         </form>
         <form id="query" editMode="query" title="查询条件" i18n-en:title="Query Condition" x:abstract="true"/>

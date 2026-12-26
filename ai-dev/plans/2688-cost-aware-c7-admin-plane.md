@@ -71,17 +71,17 @@ Targets: `nop-ai/model/nop-ai.orm.xml`、nop-ai-dao/api/meta/web 生成面、`no
 
 - Item Types: `Feature`
 
-- [ ] `NopAiGatewayToken` 加列 `quota_unit`（name=quotaUnit，VARCHAR precision=16，nullable，propId=13 续号；comment：「quotaUnit=credit 时 quotaLimit 语义 = credit 上限（plan 2688 R3）；null/缺省 = token；值域 token/credit」）
-- [ ] Maven postcompile 重生成全部面（照 plan 2684 Phase 1 先例与 AGENTS mvn 例外裁定，理由入 daily log）；`_create_nop-ai.sql` diff 防无关漂移；三方言 `upgrade-nop-ai-gateway-token-quota-unit.sql` 增量脚本（部署侧人工执行，说明入 daily log）
-- [ ] 生成面完整性核对：api beans（`NopAiGatewayTokenInputBean/OutputBean` 含 quotaUnit，照 quotaLimit L85-96 先例）、xmeta、web view、i18n 条目
+- [x] `NopAiGatewayToken` 加列 `quota_unit`（name=quotaUnit，VARCHAR precision=16，nullable，propId=13 续号；comment：「quotaUnit=credit 时 quotaLimit 语义 = credit 上限（plan 2688 R3）；null/缺省 = token；值域 token/credit」）
+- [x] Maven postcompile 重生成全部面（照 plan 2684 Phase 1 先例与 AGENTS mvn 例外裁定，理由入 daily log）；`_create_nop-ai.sql` diff 防无关漂移；三方言 `upgrade-nop-ai-gateway-token-quota-unit.sql` 增量脚本（部署侧人工执行，说明入 daily log）
+- [x] 生成面完整性核对：api beans（`NopAiGatewayTokenInputBean/OutputBean` 含 quotaUnit，照 quotaLimit L85-96 先例）、xmeta、web view、i18n 条目
 
 Exit Criteria:
 
-- [ ] 实体 + `_gen` + api beans + xmeta + i18n 全部含 quotaUnit 且 propId 与 orm.xml 一致
-- [ ] 三方言增量脚本语法正确；既有列零变更（diff 仅含新列）
-- [ ] nop-ai-dao/api 既有测试零回归（nop-ib 聚焦路径）
-- [ ] No owner-doc update required（C8 统一回填；迁移说明在 daily log）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 实体 + `_gen` + api beans + xmeta + i18n 全部含 quotaUnit 且 propId 与 orm.xml 一致
+- [x] 三方言增量脚本语法正确；既有列零变更（diff 仅含新列）
+- [x] nop-ai-dao/api 既有测试零回归（nop-ib 聚焦路径）
+- [x] No owner-doc update required（C8 统一回填；迁移说明在 daily log）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 — quotaUnit 语义接线（identity 扩展 + checkQuota credit 分支 + record 累加）
 
