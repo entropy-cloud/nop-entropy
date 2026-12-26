@@ -854,10 +854,16 @@ public class BufferedStreamingPublisher implements Flow.Publisher<Object> {
                         // onComplete——缓冲的尾部元素（如携带 finish_reason/usage 的最后 chunk）
                         // 不得丢弃（C3-001 正确先例：pendingComplete）
                         buffer.setPendingComplete(true);
-                        return;
+                    } else {
+                        signalQueue.add(Signal.complete(state));
                     }
-                    signalQueue.add(Signal.complete(state));
                 }
+                // D1（plan 2672 WI4 E-3 live blocker）修复：pendingComplete 挂起路径此前
+                // 直接 return，enqueueFlushAllLocked 已入队的元素信号永不投递——下游
+                //（servlet 逐 chunk request(1) 反压）只有收到字节才再授信 request，
+                // 队列无人 drain = 永久悬挂（客户端零字节 + 完成回调不触发 + servlet
+                // filter park 在 syncGet）。窗口内完成的短流（元素数 < bufferSize 且
+                // 全程未越窗）必现；修复 = 挂起路径同样出锁 drain 投递已冲刷元素。
                 drain();
             }
         }

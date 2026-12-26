@@ -69,6 +69,23 @@ G-3 两半判定：JWT 形态 E2E（C1-C6/C9）PASS；虚拟 key 形态 E2E（C8
 - owner：nop-gateway `GatewayHttpFilter.writeStreamingResponse` / servlet filter 完成回调链路。
 - 解除条件：流式响应字节到达客户端且连接终止；复测 C7 + 一家 agent（opencode）经网关全链通过后，G-3 agent 面补测，plan 2672 Phase 4 才能闭环。
 
+### D1 修复小节（2026-12-24 同日，fixer/fix-d1-streaming）
+
+**根因（已定位并修复）**：`BufferedStreamingPublisher.AttemptSubscriber.onComplete`（nop-gateway `io.nop.gateway.core.executor` 包）在「缓冲区尚有元素 + 下游 demand 耗尽」时走 `pendingComplete` 挂起分支——`enqueueFlushAllLocked()` 已把冲刷元素信号入队，但随即 **`return` 跳过了 `drain()`**。下游 servlet 逐 chunk `request(1)` 反压（`ServletHttpServerContext.sendStreamingResponse` 形态）只有收到字节才再授信，队列从此无人 drain = 永久悬挂：客户端零字节、完成 future 永不触发（servlet filter park 在 `syncGet`）、无任何 WARN/ERROR。触发面 = **窗口期内完成的短流**（元素数 < bufferSize=10 且 < bufferTimeMs=1000ms 全程未越窗）——E-3 的 llama 短应答（~290ms 内完成）恰为该形态。12-24 seam 三变更（ATTR_FIRST_ELEMENT_EMITTED / StreamingProcessor 首元素标记 / writeStreamingResponse 3-arg + fallback）经证据核查**均非根因**（既有 tests 全绿 + 逐路径排除；G-2 12-23 PASS 系上游长流越窗走了 demand 驱动转发路径未踩中此边）。该缺陷为 `pendingComplete`（C3-001）机制自带的悬挂边，非 12-24 引入。
+
+**修复**：`onComplete` 的 `pendingComplete` 挂起路径同样出锁 `drain()`（投递已冲刷元素；终态补发仍由后续 `request()` 冲空缓冲触发，语义不变）。保留 12-24 seam 全部新增能力（终止元素 unwrap / onError mapper fallback / 首元素标记）零改动。
+
+**回归钉子**：`nop-gateway` `TestGatewayFilterNormalStreamingEndToEnd`（3 case，servlet 忠实 mock：逐 chunk `request(1)` 反压 + onComplete 收口，区别于既有 mock 的 `request(Long.MAX_VALUE)` 预取）：
+  1. `normalStreamingDeliversAllChunksAndTerminatesUnderServletBackpressure`——bufferEnabled=true、31 元素越窗形态：全 chunk 送达 + 连接终止（修复前绿，非悬挂边）；
+  2. `smallStreamCompletingInsideWindowDeliversAllChunksAndTerminates`——**D1 同形**：4 元素窗口内完成；修复前 20s 超时悬挂（复现 D1），修复后绿；
+  3. `passthroughStreamingDeliversAllChunksAndTerminatesUnderServletBackpressure`——直通档零回归。
+
+**验证**：
+  - nop-gateway 全模块 **166 tests / 0 failed**（nop-ib，含修复后全部既有流式面：StreamingProcessorBufferingTest / TestFailoverPendingComplete_C3_001 等）；
+  - nop-ai-gateway focused（nop-ib `--class`）：TestOpenAiEntryGateway **8/8**、TestOpenAiErrorWireContrast、TestAiGatewayFailoverInterceptorStreaming 全绿；
+  - **真实冒烟复现→修复→PASS**：llama-server（8096，StartLux Q4_K_M）+ 网关 exec jar（含修复重建，8095）+ 虚拟 key `stream:true` curl：**HTTP 200 / 1.47s / 848 字节 SSE 全部送达客户端、连接正常终止**（修复前同形态 HTTP=000 零字节永不终止）；`data: [DONE]` 不出现于网关出口为平台既有语义（SSE 客户端层 4.3-C3-033 将 `[DONE]` 作为终态标记消费，不作为元素转发），与 G-2 12-23 PASS 行为一致，非本缺陷回归面。
+  - 预先存在失败（与 D1 无关，如实注记）：TestVirtualKeyAuthChainE2E（orm-interceptor-cache 同 JVM 重复注册，fork 共享面，去掉本修复同样红）；TestOpenAiInvokeWrapResponse（JdkHttpClient client null NPE，测试支撑面，发生在 InvokeProcessor 非流式路径，与本修复无关）；模块级全量跑时另有 fork 内初始化串扰（commit 87be4165db 时代的验证同为 focused 子集口径）。
+
 ## 7. 进程/环境清理
 
 - Keycloak：`docker compose down`（`deploy/keycloak-e3`）；llama-server（8096）、网关（8095）执行结束时统一 kill，pid 清单见执行报告。H2 虚拟 key 测试行随 `gw/db` 目录（`_tmp/`）保留不清理（时效性证据）。
