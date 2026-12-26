@@ -38,41 +38,62 @@ Nop 的代码生成把"编译期代码生成"物化成了签入的源码：ORM �
 ```xml
 <code-semantics xmlns:x="/nop/schema/xdsl.xdef"
                 x:schema="/nop/code/schema/code-semantics.xdef">
+  <!-- 结构为 xdef 共形形态：规则族置于包装集合元素下（propertyMappings/…），
+       列表项带 key 属性（accessor@pattern / context@role / rename@target /
+       forbiddenEdit@pathGlob）。与生产基线 nop-baseline.code-semantics.xml 同构。 -->
   <!-- ① 属性归一：accessor 命名约定 → 属性符号 -->
-  <propertyMapping id="java-bean" language="java">
-    <accessor pattern="get{name}" propStyle="camelLower" kind="read"/>
-    <accessor pattern="set{name}" propStyle="camelLower" kind="write"/>
-    <accessor pattern="is{name}" propStyle="camelLower" kind="read" appliesTo="boolean"/>
-    <!-- 例外：OrmEntity 的 id 特殊识别，不走 JavaBean 映射（与 xlang-and-xpl-basics 口径一致） -->
-    <exclude pattern="getId" owner="io.nop.dao.api.IOrmEntity"/>
-  </propertyMapping>
+  <propertyMappings>
+    <propertyMapping id="java-bean" language="java">
+      <accessors>
+        <accessor pattern="get{name}" propStyle="camelLower" kind="read"/>
+        <accessor pattern="set{name}" propStyle="camelLower" kind="write"/>
+        <accessor pattern="is{name}" propStyle="camelLower" kind="read" appliesTo="boolean"/>
+      </accessors>
+      <excludes>
+        <!-- 例外：OrmEntity 实体族的 id 特殊识别，不走 JavaBean 映射
+             （引擎按类型层级解析 owner：声明类沿 superClassName 链与继承边可达 IOrmEntity 即豁免） -->
+        <exclude pattern="getId" owner="io.nop.orm.IOrmEntity"/>
+      </excludes>
+    </propertyMapping>
+  </propertyMappings>
 
   <!-- ② 字符串属性路径：哪些字面量是对属性符号的引用 -->
-  <stringPropPath id="nop-prop-usage">
-    <context fileGlob="**/*.xmeta" role="schema-prop-ref"/>
-    <context fileGlob="**/*.orm.xml" role="column-to-prop"/>      <!-- EQL 列名 → 属性 -->
-    <context call="io.nop.core.reflect.BeanTool#getComplexProperty,setComplexProperty"
-             argIndex="0" role="prop-path"/>                      <!-- 点路径逐段归一 -->
-    <context call="io.nop.core.lang.eval.FilterBeans#eq,ge,le,like,..."
-             argIndex="0" role="prop-ref"/>
-    <context fileGlob="**/*.graphql*" pattern="@selection" role="selection-prop"/>
-  </stringPropPath>
+  <stringPropPaths>
+    <stringPropPath id="nop-prop-usage">
+      <contexts>
+        <context fileGlob="**/*.xmeta" role="schema-prop-ref"/>
+        <context fileGlob="**/*.orm.xml" role="column-to-prop"/>      <!-- EQL 列名 → 属性 -->
+        <context call="io.nop.core.reflect.BeanTool#getComplexProperty,setComplexProperty"
+                 argIndex="0" role="prop-path"/>                      <!-- 点路径逐段归一 -->
+        <context call="io.nop.core.lang.eval.FilterBeans#eq,ge,le,lt,gt,like,in,notEq,isNull,isNotNull"
+                 argIndex="0" role="prop-ref"/>
+        <context fileGlob="**/*.graphql" pattern="@selection" role="selection-prop"/>
+      </contexts>
+    </stringPropPath>
+  </stringPropPaths>
 
   <!-- ③ 拆分类折叠：Xxx extends _Xxx → 单一逻辑类 -->
-  <classFold id="nop-gen-split">
-    <match subclassPattern="{base}" baseNamePattern="_{base}"/>
-    <guard baseInGenDir="true" sourceModelExists="true"/>   <!-- 三重佐证之二；extends 边由语言适配器确认 -->
-    <fold generatedMembers="redirect-to-base"/>             <!-- 成员符号归属逻辑类 -->
-    <ownerModel glob="**/model/*.orm.xml" linkBy="entityName"/> <!-- 符号定义归属源模型 -->
-    <visibility generatedClass="implementation-detail"/>     <!-- 查询默认过滤，显式请求才返回 -->
-  </classFold>
+  <classFolds>
+    <classFold id="nop-gen-split" subclassPattern="{base}" baseNamePattern="_{base}">
+      <guard baseInGenDir="true" sourceModelExists="true"/>   <!-- 三重佐证之二；extends 边由语言适配器确认 -->
+      <fold generatedMembers="redirect-to-base"/>             <!-- 成员符号归属逻辑类 -->
+      <ownerModel glob="**/model/*.orm.xml" linkBy="entityName"/> <!-- 符号定义归属源模型 -->
+      <visibility generatedClass="implementation-detail"/>     <!-- 查询默认过滤，显式请求才返回 -->
+    </classFold>
+  </classFolds>
 
   <!-- ④ 重构策略：影响面、禁改面、重生成路由 -->
-  <refactorPolicy id="nop-gen-refactor">
-    <rename target="property" propagate="accessors,PROP_NAME_const,ownerModelColumn,xmetaProp,selectionRefs,stringPropPaths"/>
-    <forbiddenEdit pathGlob="**/_gen/**,_*.java,_*.xml,_*.xmeta"
-                   action="redirect-to-model" hint="regenerate"/>
-  </refactorPolicy>
+  <refactorPolicies>
+    <refactorPolicy id="nop-gen-refactor">
+      <renames>
+        <rename target="property" propagate="accessors,PROP_NAME_const,ownerModelColumn,xmetaProp,selectionRefs,stringPropPaths"/>
+      </renames>
+      <forbiddenEdits>
+        <forbiddenEdit pathGlob="**/_gen/**,_*.java,_*.xml,_*.xmeta"
+                       action="redirect-to-model" hint="regenerate"/>
+      </forbiddenEdits>
+    </refactorPolicy>
+  </refactorPolicies>
 </code-semantics>
 ```
 

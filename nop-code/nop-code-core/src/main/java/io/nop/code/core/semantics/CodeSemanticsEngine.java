@@ -67,31 +67,37 @@ public final class CodeSemanticsEngine {
         CodeSemanticsApplicationReport report = new CodeSemanticsApplicationReport();
         if (models.isEmpty())
             return report;
-        applyPropertyMappings(analysis, report);
+        applyPropertyMappings(analysis, fileResults, report);
         applyClassFolds(analysis, fileResults, report);
         return report;
     }
 
-    private void applyPropertyMappings(ProjectAnalysisResult analysis, CodeSemanticsApplicationReport report) {
+    private void applyPropertyMappings(ProjectAnalysisResult analysis, List<CodeFileAnalysisResult> fileResults,
+                                       CodeSemanticsApplicationReport report) {
         Collection<CodeSymbol> all = analysis.getGlobalSymbolTable().getAll();
         // (ownerQn + "#" + accessorName) → resolved [rule, propName]；跨模型冲突消解用
         Map<String, PropertyResolution> resolved = new HashMap<>();
+        // N10.2 (plan 38)：继承边索引（subType symbol id → superType QN 列表），层级解析 exclude 用
+        Map<String, List<String>> inheritanceBySubType = collectInheritances(fileResults);
 
         for (CodeSymbol symbol : all) {
             if (symbol.getKind() != CodeSymbolKind.METHOD || StringHelper.isEmpty(symbol.getName()))
                 continue;
             String ownerQn = ownerQualifiedName(symbol, analysis);
+            CodeSymbol ownerSymbol = ownerSymbol(symbol, analysis);
             for (CodeSemanticsModel model : models) {
                 for (PropertyMappingRule rule : model.getPropertyMappings()) {
                     if (!languageMatches(rule.language(), symbol.getLanguage()))
                         continue;
                     PropertyMappingRule.AccessorRule accessor = matchAccessor(rule, symbol.getName());
                     if (accessor == null) {
-                        if (isExcluded(rule, symbol.getName(), ownerQn))
+                        if (isExcluded(rule, symbol.getName(), ownerQn, ownerSymbol, analysis,
+                                inheritanceBySubType))
                             report.incrementAccessorExcluded();
                         continue;
                     }
-                    if (isExcluded(rule, symbol.getName(), ownerQn)) {
+                    if (isExcluded(rule, symbol.getName(), ownerQn, ownerSymbol, analysis,
+                            inheritanceBySubType)) {
                         report.incrementAccessorExcluded();
                         continue;
                     }
@@ -136,8 +142,15 @@ public final class CodeSemanticsEngine {
                     report.incrementPropertySymbolsReused();
                 } else {
                     propSymbol = new CodeSymbol();
-                    propSymbol.setId(propQn);
+                    // N10.2：id = 确定性哈希（36 字符域，沿 SymbolIds 约定；全 QN 超出列宽）
+                    String propNaturalKey = "prop:" + propQn;
+                    propSymbol.setId(io.nop.code.core.identity.SymbolIds.edgeId(
+                            io.nop.code.core.identity.SymbolIds.UNSCOPED, propNaturalKey));
                     propSymbol.setQualifiedName(propQn);
+                    // 符号身份（symbol-identity 设计）：PROPERTY 的 key 以属性名为准，
+                    // accessor 不单独成 key；确定性 key 供持久化 NOT-NULL 约束
+                    propSymbol.setSymbolKey(propNaturalKey);
+                    propSymbol.setSymbolKeyVersion(1);
                     propSymbol.setName(resolution.propName());
                     propSymbol.setKind(CodeSymbolKind.PROPERTY);
                     CodeSymbol owner = analysis.getGlobalSymbolTable().getByQualifiedName(ownerQn);
@@ -145,9 +158,29 @@ public final class CodeSemanticsEngine {
                     propSymbol.setExtData(EXT_PROPERTY_MAPPING + "={\"ruleId\":\"" + resolution.rule().id()
                             + "\",\"accessor\":\"" + accessorName + "\"}");
                     analysis.getGlobalSymbolTable().add(propSymbol);
+                    // N10.2 (plan 38, R-audit Fix)：PROPERTY 符号必须随 owner 所在文件的
+                    // fileResult 持久化——否则生产索引路径上 INFERRED 边引用未持久化符号，
+                    // 触发 NOP_CODE_SEMANTIC_EDGE 完整性冲突
+                    attachToOwnerFile(propSymbol, ownerQn, fileResults);
                     report.incrementPropertySymbolsCreated();
                 }
                 created.put(propQn, propSymbol);
+            }
+        }
+    }
+
+    private static void attachToOwnerFile(CodeSymbol propSymbol, String ownerQn,
+                                          List<CodeFileAnalysisResult> fileResults) {
+        if (fileResults == null)
+            return;
+        for (CodeFileAnalysisResult file : fileResults) {
+            if (file.getSymbols() == null)
+                continue;
+            for (CodeSymbol symbol : file.getSymbols()) {
+                if (ownerQn.equals(symbol.getQualifiedName())) {
+                    file.getSymbols().add(propSymbol);
+                    return;
+                }
             }
         }
     }
@@ -256,7 +289,8 @@ public final class CodeSemanticsEngine {
         if (target == null) {
             return null;
         }
-        edge.setSourceSymbolId(declClassQn);
+        CodeSymbol source = table.getByQualifiedName(declClassQn);
+        edge.setSourceSymbolId(source != null ? source.getId() : declClassQn);
         edge.setTargetSymbolId(target.getId());
         edge.setDirected(true);
         edge.setRelationType(io.nop.code.core.semantic.SemanticRelationType.REFERENCES_PROPERTY);
@@ -278,11 +312,16 @@ public final class CodeSemanticsEngine {
             }
             return literals;
         }
-        // call 上下文：在源码中定位 callName("literal"...) 形态的第一实参字符串字面量
+        // call 上下文：在源码中定位 callName("literal"...) 形态的第一实参字符串字面量。
+        // call 值形如 `fqn.Class#m1,m2`（设计 §3.1）：类前缀仅作文档性限定，方法段支持逗号分隔。
         if (!StringHelper.isEmpty(context.call()) && source != null) {
             String[] callParts = context.call().split("#");
-            String methodName = callParts.length > 1 ? callParts[1] : callParts[0];
-            literals.addAll(findFirstStringArgs(source, methodName, 8));
+            String methodSegment = callParts[callParts.length - 1];
+            for (String methodName : methodSegment.split(",")) {
+                String name = methodName.trim();
+                if (!name.isEmpty())
+                    literals.addAll(findFirstStringArgs(source, name, 8));
+            }
         }
         return literals;
     }
@@ -384,17 +423,122 @@ public final class CodeSemanticsEngine {
         return methodName.endsWith(suffix) && methodName.length() > prefix.length() + suffix.length();
     }
 
-    private static boolean isExcluded(PropertyMappingRule rule, String methodName, String ownerQn) {
+    /**
+     * N10.2 (plan 38)：exclude 命中为**层级感知**——除声明类 QN 直接匹配外，沿
+     * superClassName 链与继承边（CodeInheritance，implements/extends）做有界祖先
+     * 解析后再匹配 exclude.owner。真实实体链
+     * {@code NopCodeFile -> DynamicOrmEntity -> OrmEntity implements IOrmEntity}
+     * 必须命中 {@code getId}@{@code io.nop.orm.IOrmEntity} 豁免（plan 37 版本仅比对
+     * 声明类 QN，对真实实体全量 no-op——closure audit 前发现的契约缺口）。
+     */
+    private boolean isExcluded(PropertyMappingRule rule, String methodName, String ownerQn,
+                               CodeSymbol ownerSymbol, ProjectAnalysisResult analysis,
+                               Map<String, List<String>> inheritanceBySubType) {
         for (PropertyMappingRule.ExcludeRule exclude : rule.excludes()) {
             if (!methodName.equals(exclude.pattern()))
                 continue;
             if (StringHelper.isEmpty(exclude.owner()))
                 return true;
-            if (ownerQn.equals(exclude.owner()) || ownerQn.endsWith("." + exclude.owner())
-                    || ownerQn.contains(exclude.owner()))
+            if (ownerOrAncestorMatches(exclude.owner(), ownerSymbol, analysis, inheritanceBySubType))
                 return true;
         }
         return false;
+    }
+
+    private boolean ownerOrAncestorMatches(String owner, CodeSymbol ownerSymbol,
+                                           ProjectAnalysisResult analysis,
+                                           Map<String, List<String>> inheritanceBySubType) {
+        java.util.ArrayDeque<CodeSymbol> queue = new java.util.ArrayDeque<>();
+        java.util.Set<String> visited = new java.util.HashSet<>();
+        if (ownerSymbol != null)
+            queue.add(ownerSymbol);
+        int depth = 0;
+        while (!queue.isEmpty() && depth < 32) {
+            CodeSymbol cur = queue.poll();
+            depth++;
+            if (cur.getQualifiedName() != null && typeRefMatches(cur.getQualifiedName(), owner))
+                return true;
+            // superClassName 链
+            if (!StringHelper.isEmpty(cur.getSuperClassName())) {
+                if (typeRefMatches(cur.getSuperClassName(), owner))
+                    return true;
+                CodeSymbol superSym = resolveClassSymbol(analysis, cur.getSuperClassName(), cur);
+                if (superSym != null && visited.add(superSym.getId()))
+                    queue.add(superSym);
+            }
+            // 继承边（implements/extends，经 CodeInheritance）
+            if (cur.getId() != null) {
+                for (String superQn : inheritanceBySubType.getOrDefault(cur.getId(), List.of())) {
+                    if (typeRefMatches(superQn, owner))
+                        return true;
+                    CodeSymbol superSym = analysis.getGlobalSymbolTable().getByQualifiedName(superQn);
+                    if (superSym == null)
+                        superSym = resolveClassSymbol(analysis, simpleName(superQn), cur);
+                    if (superSym != null && visited.add(superSym.getId()))
+                        queue.add(superSym);
+                }
+            }
+        }
+        return false;
+    }
+
+    private CodeSymbol ownerSymbol(CodeSymbol method, ProjectAnalysisResult analysis) {
+        if (method.getParentId() != null)
+            return analysis.getGlobalSymbolTable().getById(method.getParentId());
+        return null;
+    }
+
+    private CodeSymbol resolveClassSymbol(ProjectAnalysisResult analysis, String className,
+                                          CodeSymbol context) {
+        SymbolTable table = analysis.getGlobalSymbolTable();
+        if (className == null)
+            return null;
+        if (context != null && context.getQualifiedName() != null) {
+            int dot = context.getQualifiedName().lastIndexOf('.');
+            if (dot > 0) {
+                CodeSymbol sym = table.getByQualifiedName(
+                        context.getQualifiedName().substring(0, dot + 1) + className);
+                if (sym != null)
+                    return sym;
+            }
+        }
+        CodeSymbol byQn = table.getByQualifiedName(className);
+        if (byQn != null)
+            return byQn;
+        // findBaseClass 按简名匹配
+        return findBaseClass(table, simpleName(className));
+    }
+
+    /** 类型引用匹配：全等 / 任一方向的后缀段匹配 / 简名相等。 */
+    static boolean typeRefMatches(String typeRef, String owner) {
+        if (typeRef == null || owner == null)
+            return false;
+        if (typeRef.equals(owner) || typeRef.endsWith("." + owner) || owner.endsWith("." + typeRef))
+            return true;
+        return simpleName(typeRef).equals(simpleName(owner));
+    }
+
+    private static String simpleName(String qn) {
+        if (qn == null)
+            return "";
+        int dot = qn.lastIndexOf('.');
+        return dot < 0 ? qn : qn.substring(dot + 1);
+    }
+
+    private static Map<String, List<String>> collectInheritances(List<CodeFileAnalysisResult> fileResults) {
+        Map<String, List<String>> map = new HashMap<>();
+        if (fileResults == null)
+            return map;
+        for (CodeFileAnalysisResult file : fileResults) {
+            if (file.getInheritances() == null)
+                continue;
+            for (io.nop.code.core.model.CodeInheritance inh : file.getInheritances()) {
+                if (inh.getSubTypeId() != null && !StringHelper.isEmpty(inh.getSuperTypeQualifiedName()))
+                    map.computeIfAbsent(inh.getSubTypeId(), k -> new ArrayList<>())
+                            .add(inh.getSuperTypeQualifiedName());
+            }
+        }
+        return map;
     }
 
     private static String propertyName(String methodName, PropertyMappingRule.AccessorRule accessor) {

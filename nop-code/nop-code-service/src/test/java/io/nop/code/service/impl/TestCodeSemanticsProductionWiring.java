@@ -18,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -72,9 +73,40 @@ public class TestCodeSemanticsProductionWiring {
 
         CodeSemanticsEngine engine = service.getAnalyzer().getCodeSemanticsEngine();
         assertNotNull(engine, "production assembly must attach the code-semantics engine");
-        assertEquals(1, engine.getModels().size(), "wiring fixture model must be loaded");
-        assertEquals("wiring-refactor", engine.getModels().get(0).getRefactorPolicies().get(0).id());
+        // N10.2：基线模型随 nop-code-meta 分发后，引擎 models = nop-baseline + wiring fixture
+        assertEquals(2, engine.getModels().size(), "baseline + wiring fixture must both load");
+        assertEquals("nop-baseline", engine.getModels().get(0).getName());
+
+        // 基线四规则族字段断言（xdef 包装结构）
+        assertEquals(1, engine.getModels().get(0).getPropertyMappings().size());
+        var pm = engine.getModels().get(0).getPropertyMappings().get(0);
+        assertEquals("java-bean", pm.id());
+        assertEquals(3, pm.accessors().size());
+        assertEquals(1, pm.excludes().size());
+        assertEquals("getId", pm.excludes().get(0).pattern());
+        assertEquals("io.nop.orm.IOrmEntity", pm.excludes().get(0).owner());
+        assertEquals(1, engine.getModels().get(0).getStringPropPaths().size());
+        assertEquals(5, engine.getModels().get(0).getStringPropPaths().get(0).contexts().size(),
+                "baseline nop-prop-usage has 5 contexts (xmeta/orm.xml/BeanTool/FilterBeans/graphql)");
+        assertEquals(1, engine.getModels().get(0).getClassFolds().size());
+        assertEquals("nop-gen-split", engine.getModels().get(0).getClassFolds().get(0).id());
+
+        assertEquals("wiring-refactor", engine.getModels().get(1).getRefactorPolicies().get(0).id());
         assertTrue(engine.getForbiddenEditGlobs().contains("**/_gen/**"),
-                "refactorPolicy surface must be loaded from the wiring fixture");
+                "refactorPolicy surface must be loaded (baseline + fixture)");
+    }
+
+    @Test
+    void testOffSwitchDisablesEngine() {
+        System.setProperty("nop.code.code-semantics.enabled", "false");
+        try {
+            assertNull(CodeIndexService.buildCodeSemanticsEngine(),
+                    "off-switch must return null (engine not attached)");
+        } finally {
+            System.clearProperty("nop.code.code-semantics.enabled");
+        }
+        // 默认恢复为 on
+        assertNotNull(CodeIndexService.buildCodeSemanticsEngine(),
+                "default must be enabled (baseline loaded)");
     }
 }

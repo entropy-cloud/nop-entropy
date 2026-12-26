@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef"
+                name="nop-baseline">
+    <!--
+      N10.2 (plan 38): Nop 平台基线语义模型（设计 ai-dev/design/nop-code/platform-semantics-design.md
+      §3.1；结构按 code-semantics.xdef 包装集合形态，非设计示例字面形态）。
+      命名空间：nop-baseline（设计 §4.2；应用项目经 _delta 只覆盖自有命名空间）。
+    -->
+
+    <propertyMappings>
+        <propertyMapping id="java-bean" language="java">
+            <accessors>
+                <accessor pattern="get{name}" propStyle="camelLower" kind="read"/>
+                <accessor pattern="set{name}" propStyle="camelLower" kind="write"/>
+                <accessor pattern="is{name}" propStyle="camelLower" kind="read" appliesTo="boolean"/>
+            </accessors>
+            <excludes>
+                <!-- 设计 §结论1 例外：OrmEntity 实体族的 getId 特殊识别，不走 JavaBean 映射
+                     （引擎按类型层级解析 owner：声明类沿 superClassName 链与
+                     CodeInheritance 边可达 io.nop.orm.IOrmEntity 即豁免） -->
+                <exclude pattern="getId" owner="io.nop.orm.IOrmEntity"/>
+            </excludes>
+        </propertyMapping>
+    </propertyMappings>
+
+    <stringPropPaths>
+        <stringPropPath id="nop-prop-usage">
+            <contexts>
+                <context fileGlob="**/*.xmeta" role="schema-prop-ref"/>
+                <context fileGlob="**/*.orm.xml" role="column-to-prop"/>
+                <context call="io.nop.core.reflect.BeanTool#getComplexProperty,setComplexProperty"
+                         argIndex="0" role="prop-path"/>
+                <context call="io.nop.core.lang.eval.FilterBeans#eq,ge,le,lt,gt,like,in,notEq,isNull,isNotNull"
+                         argIndex="0" role="prop-ref"/>
+                <context fileGlob="**/*.graphql" pattern="@selection" role="selection-prop"/>
+            </contexts>
+        </stringPropPath>
+    </stringPropPaths>
+
+    <classFolds>
+        <classFold id="nop-gen-split" subclassPattern="{base}" baseNamePattern="_{base}">
+            <guard baseInGenDir="true" sourceModelExists="true"/>
+            <fold generatedMembers="redirect-to-base"/>
+            <ownerModel glob="**/model/*.orm.xml" linkBy="entityName"/>
+            <visibility generatedClass="implementation-detail"/>
+        </classFold>
+    </classFolds>
+
+    <refactorPolicies>
+        <refactorPolicy id="nop-gen-refactor">
+            <renames>
+                <rename target="property"
+                        propagate="accessors,PROP_NAME_const,ownerModelColumn,xmetaProp,selectionRefs,stringPropPaths"/>
+            </renames>
+            <forbiddenEdits>
+                <forbiddenEdit pathGlob="**/_gen/**,_*.java,_*.xml,_*.xmeta"
+                               action="redirect-to-model" hint="regenerate"/>
+            </forbiddenEdits>
+        </refactorPolicy>
+    </refactorPolicies>
+</code-semantics>

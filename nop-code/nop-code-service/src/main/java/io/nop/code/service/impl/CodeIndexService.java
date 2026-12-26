@@ -467,6 +467,10 @@ public class CodeIndexService implements ICodeIndexService {
      *         单个模型装载失败 fail-closed 抛出，不静默跳过。
      */
     static CodeSemanticsEngine buildCodeSemanticsEngine() {
+        // N10.2 (plan 38) R1 收容开关：分析类测试可用 -Dnop.code.code-semantics.enabled=false
+        // 关闭基线引擎（默认开启）；生产默认必须为 on
+        if (!Boolean.parseBoolean(System.getProperty("nop.code.code-semantics.enabled", "true")))
+            return null;
         // VFS 要求规范虚拟路径（不以 / 结尾）；目录不存在时 depthIterator 返回空迭代
         String semanticsDir = "/nop/code-semantics";
         List<CodeSemanticsModel> models = new ArrayList<>();
