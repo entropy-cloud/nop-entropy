@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef"
+                name="test-fixture">
+    <propertyMappings>
+        <propertyMapping id="fixture-bean" language="java">
+            <accessors>
+                <accessor pattern="get{name}" propStyle="camelLower" kind="read"/>
+                <accessor pattern="set{name}" propStyle="camelLower" kind="write"/>
+                <accessor pattern="is{name}" propStyle="camelLower" kind="read" appliesTo="boolean"/>
+            </accessors>
+            <excludes>
+                <exclude pattern="getId" owner="io.nop.dao.api.IOrmEntity"/>
+            </excludes>
+        </propertyMapping>
+    </propertyMappings>
+
+    <stringPropPaths>
+        <stringPropPath id="fixture-prop-usage">
+            <contexts>
+                <context fileGlob="**/*.xmeta" role="schema-prop-ref"/>
+                <context call="io.nop.core.reflect.BeanTool#getComplexProperty" argIndex="0" role="prop-path"/>
+            </contexts>
+        </stringPropPath>
+    </stringPropPaths>
+
+    <classFolds>
+        <classFold id="fixture-gen-split" subclassPattern="{base}" baseNamePattern="_{base}">
+            <guard baseInGenDir="true" sourceModelExists="true"/>
+            <fold generatedMembers="redirect-to-base"/>
+            <ownerModel glob="**/model/*.orm.xml" linkBy="entityName"/>
+            <visibility generatedClass="implementation-detail"/>
+        </classFold>
+    </classFolds>
+
+    <refactorPolicies>
+        <refactorPolicy id="fixture-refactor">
+            <renames>
+                <rename target="property" propagate="accessors,ownerModelColumn,stringPropPaths"/>
+            </renames>
+            <forbiddenEdits>
+                <forbiddenEdit pathGlob="**/_gen/**,_*.java" action="redirect-to-model" hint="regenerate"/>
+            </forbiddenEdits>
+        </refactorPolicy>
+    </refactorPolicies>
+</code-semantics>

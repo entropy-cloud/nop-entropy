@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef"
+                name="wiring-fixture">
+    <!-- 生产接线测试 fixture：仅 refactorPolicy（不产出符号/边，避免扰动既有
+         分析类测试的符号计数断言），用于验证引擎在服务装配路径上被真实挂接。 -->
+    <refactorPolicies>
+        <refactorPolicy id="wiring-refactor">
+            <renames>
+                <rename target="property" propagate="accessors,stringPropPaths"/>
+            </renames>
+            <forbiddenEdits>
+                <forbiddenEdit pathGlob="**/_gen/**" action="redirect-to-model" hint="regenerate"/>
+            </forbiddenEdits>
+        </refactorPolicy>
+    </refactorPolicies>
+</code-semantics>

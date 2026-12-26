@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef">
+    <!-- 结构非法：propertyMapping 缺 id —— 必须加载失败（fail-closed） -->
+    <propertyMappings>
+        <propertyMapping language="java">
+            <accessors>
+                <accessor pattern="get{name}" kind="read"/>
+            </accessors>
+        </propertyMapping>
+    </propertyMappings>
+</code-semantics>

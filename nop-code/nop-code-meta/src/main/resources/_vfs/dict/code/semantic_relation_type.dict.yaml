@@ -37,3 +37,7 @@ options:
     value: 80
     description: 
   
+  - label: 属性引用
+    value: 90
+    description: 
+  

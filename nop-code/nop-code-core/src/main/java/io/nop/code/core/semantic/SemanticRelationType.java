@@ -11,5 +11,8 @@ public enum SemanticRelationType {
     ALTERNATIVE_OF,
     DOCUMENTED_BY,
     RATIONALE_FOR,
-    CROSS_LANGUAGE_PEER
+    CROSS_LANGUAGE_PEER,
+    // N10.1（plan 37）：stringPropPath 规则产出的属性引用边
+    // （字符串字面量上下文 → PROPERTY 符号，INFERRED/FRAMEWORK_INFERENCE）
+    REFERENCES_PROPERTY
 }

@@ -51,8 +51,47 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
 
     private IResourceLoader resourceLoader;
 
+    /** N10.1: code-semantics 规则引擎（可空；注册后语义应用阶段实际消费，见 applyCodeSemantics）。 */
+    private io.nop.code.core.semantics.CodeSemanticsEngine codeSemanticsEngine;
+
     public void registerSemanticExtractor(ISemanticEdgeExtractor extractor) {
         semanticExtractors.add(extractor);
+    }
+
+    /**
+     * N10.1 集成点 ②：注册 code-semantics 规则引擎。注册后，全量与流式两条分析
+     * 路径的语义应用阶段都会调用
+     * {@link io.nop.code.core.semantics.CodeSemanticsEngine#applySymbolSemantics}：
+     * propertyMapping 归一（METHOD accessor → PROPERTY 符号）与 classFold 折叠投影。
+     * stringPropPath 边走集成点 ①（{@link io.nop.code.core.semantics.CodeSemanticsPropPathExtractor}）。
+     */
+    public void setCodeSemanticsEngine(io.nop.code.core.semantics.CodeSemanticsEngine engine) {
+        this.codeSemanticsEngine = engine;
+    }
+
+    /** N10.1：生产接线断言面（wiring 测试用）。 */
+    public io.nop.code.core.semantics.CodeSemanticsEngine getCodeSemanticsEngine() {
+        return codeSemanticsEngine;
+    }
+
+    private void applyCodeSemantics(ProjectAnalysisResult result, List<CodeFileAnalysisResult> fileResults) {
+        if (codeSemanticsEngine == null)
+            return;
+        io.nop.code.core.semantics.CodeSemanticsApplicationReport report =
+                codeSemanticsEngine.applySymbolSemantics(result, fileResults);
+        if (!report.getAmbiguous().isEmpty()) {
+            LOG.warn("code-semantics resolved {} ambiguous rule conflicts: {}",
+                    report.getAmbiguous().size(), report.getAmbiguous());
+        }
+        if (!report.getUnresolved().isEmpty()) {
+            LOG.warn("code-semantics registered {} unresolved property references (not silently dropped)",
+                    report.getUnresolved().size());
+        }
+        LOG.info("code-semantics applied: {} PROPERTY symbols created ({} reused), {} accessor excluded, "
+                        + "{} classes folded ({} members redirected), {} prop edges",
+                report.getPropertySymbolsCreated(), report.getPropertySymbolsReused(),
+                report.getAccessorExcluded(), report.getClassesFolded(),
+                report.getMembersRedirected(), report.getPropEdges());
     }
 
     private static final int DEFAULT_BATCH_SIZE = 1000;
@@ -405,6 +444,9 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
         ProjectAnalysisResult result = new ProjectAnalysisResult(fileResults, globalSymbolTable, stats);
         result.setTruncated(envelope.truncated);
         List<CodeSemanticEdge> semanticEdges = new ArrayList<>();
+        // N10.1：集成点 ② 先于 extractor 边通道——PROPERTY 符号/折叠视图必须先就绪，
+        // stringPropPath 边解析才能定位归一后的目标符号
+        applyCodeSemantics(result, fileResults);
         runSemanticExtractors(globalSymbolTable, result.buildCallGraph(), semanticEdges);
         runFileResultExtractors(fileResults, globalSymbolTable, semanticEdges);
         result.setSemanticEdges(semanticEdges);
@@ -505,6 +547,8 @@ public class ProjectAnalyzer implements IProjectAnalyzer {
         ProjectAnalysisResult result = new ProjectAnalysisResult(allFileResults, globalSymbolTable, stats);
         result.setTruncated(envelope.truncated);
         List<CodeSemanticEdge> semanticEdges = new ArrayList<>();
+        // N10.1：同全量路径——集成点 ② 先于 extractor 边通道
+        applyCodeSemantics(result, allFileResults);
         runSemanticExtractors(globalSymbolTable, result.buildCallGraph(), semanticEdges);
         runFileResultExtractors(allFileResults, globalSymbolTable, semanticEdges);
         result.setSemanticEdges(semanticEdges);

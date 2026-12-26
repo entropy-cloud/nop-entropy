@@ -21,6 +21,13 @@
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-core</artifactId>
         </dependency>
+        <!-- N10.1: code-semantics DSL 基座——xdef 校验与 XDSL Delta 合成机制在 nop-xlang
+             （DslModelParser / xdsl-loader）。运行期规则引擎在 ProjectAnalyzer 语义应用阶段
+             经 ResourceComponentManager 加载 *.code-semantics.xml，需 compile scope。 -->
+        <dependency>
+            <groupId>io.github.entropy-cloud</groupId>
+            <artifactId>nop-xlang</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-graph-api</artifactId>

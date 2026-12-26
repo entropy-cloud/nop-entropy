@@ -144,6 +144,11 @@ public interface _NopCodeDaoConstants {
     String SYMBOL_KIND_EXTERNAL_NODE = "110";
                     
     /**
+     * 符号类型: 逻辑属性 
+     */
+    String SYMBOL_KIND_PROPERTY = "111";
+                    
+    /**
      * 访问修饰符: 公开 
      */
     String ACCESS_MODIFIER_PUBLIC = "10";
@@ -472,6 +477,11 @@ public interface _NopCodeDaoConstants {
      * 语义关系类型: 跨语言对等 
      */
     String SEMANTIC_RELATION_TYPE_CROSS_LANGUAGE_PEER = "80";
+                    
+    /**
+     * 语义关系类型: 属性引用 
+     */
+    String SEMANTIC_RELATION_TYPE_REFERENCES_PROPERTY = "90";
                     
     /**
      * 图度量类型: 社区归属 

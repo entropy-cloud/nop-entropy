@@ -45,6 +45,7 @@
             <option code="XLIB_TAG" label="标签库标签" value="108"/>
             <option code="BIZ_METHOD" label="业务方法" value="109"/>
             <option code="EXTERNAL_NODE" label="外部节点" value="110"/>
+            <option code="PROPERTY" label="逻辑属性" value="111"/>
         </dict>
         <dict label="访问修饰符" name="code/access_modifier" valueType="string">
             <description>符号的访问级别</description>
@@ -144,6 +145,7 @@
             <option code="DOCUMENTED_BY" label="被文档记录" value="60"/>
             <option code="RATIONALE_FOR" label="原因说明" value="70"/>
             <option code="CROSS_LANGUAGE_PEER" label="跨语言对等" value="80"/>
+            <option code="REFERENCES_PROPERTY" label="属性引用" value="90"/>
         </dict>
         <dict label="图度量类型" name="code/metric_type" valueType="string">
             <description>全局图算法物化结果的度量类型</description>

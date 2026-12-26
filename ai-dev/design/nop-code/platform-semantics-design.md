@@ -1,7 +1,7 @@
 # nop-code 平台语义层设计（属性映射归一 / 拆分类折叠 / code-semantics DSL）
 
 **范围**：`nop-code-core`（语义规则引擎与模型投影）、`nop-code-lang-java` 等语言适配器（规则消费点）、`nop-code-meta`（规则模型持久化）、`nop-code-service`（查询归一）、未来的 `nop-refactor`（重构消费者）
-**状态**：目标架构（尚未实现）
+**状态**：DSL 基座已实现（N10.1，plan 37：xdef `code-semantics.xdef` + 加载/Delta + 四类规则引擎 + `ProjectAnalyzer` 双集成点 + 规则文件增量检测）；Nop 基线模型/跨框架矩阵/重构执行见 roadmap N10.2–N10.4
 **灵感来源**：Nop 平台自身的代码约定——JavaBean accessor 与属性的双视图、`Xxx extends _Xxx` 生成基类拆分（partial class 物化形态）
 
 > 本档为规范性文档：只描述当前有效设计；变更历史见 git 与 AI 开发记录区的时效性文档。
@@ -11,7 +11,7 @@
 ## 一、设计结论
 
 1. **平台代码约定是一等分析事实**：Nop（以及同类框架）的代码有两个"字面源码看不到"的语义层——① JavaBean accessor（`getXXX`/`setXXX`/`isXXX`）与属性 `xxx` 是同一逻辑符号的双视图，XLang/表达式层写 `obj.xxx` 实际解析到 accessor；② `Xxx extends _Xxx` 是类拆分（等价 C# partial class / Lombok 落盘版），带 `_` 前缀的生成基类只是非下划线类的**一部分**，不是独立逻辑单元。分析、查询、重构都必须在这两个语义层之上工作，而非字面 AST 之上。
-2. **语义关系以 `code-semantics` XDSL 声明式描述**：文件形态 `*.code-semantics.xml`，xdef 定义于 `/nop/schema/code/code-semantics.xdef.xml`，模型放 `_vfs/nop/code-semantics/`，支持 Delta 覆盖。规则种类：`propertyMapping`（accessor ↔ 属性归一）、`stringPropPath`（字符串属性路径上下文）、`classFold`（拆分类折叠）、`refactorPolicy`（重构影响面与编辑路由）。
+2. **语义关系以 `code-semantics` XDSL 声明式描述**：文件形态 `*.code-semantics.xml`，xdef 定义于 `/nop/code/schema/code-semantics.xdef`（模块自有 schema 命名空间，随 `nop-code-core` 分发；nop-lint/nop-ai 同款先例），模型经 `code-semantics.register-model.xml` 注册的 xdsl-loader 加载，支持 Delta 覆盖。规则种类：`propertyMapping`（accessor ↔ 属性归一）、`stringPropPath`（字符串属性路径上下文）、`classFold`（拆分类折叠）、`refactorPolicy`（重构影响面与编辑路由）。
 3. **单一事实源同时驱动分析与重构**：nop-code 索引期消费同一份 `code-semantics` 模型做归一/折叠/补边；`nop-refactor`（未来模块）消费同一份模型做改名传播、合法编辑面判定与"改模型重新生成"路由。不出现"分析一套规则、重构另一套规则"的平行事实。
 4. **产出物仍走通用代码模型**：语义归一与折叠不引入 Nop 专属节点/边——属性符号是 `CodeSymbol`（kind=PROPERTY），折叠是符号归属重定向 + 查询期合并视图，隐式引用边是 INFERRED `CodeUsage`（provenance=FRAMEWORK_INFERENCE）。符合 `00-vision.md` 约束 9（框架适配不入核心）：DSL 是规则的**载体**，`code-semantics` 规则引擎是 SPI 消费端，核心模型不感知任何具体框架。
 5. **折叠识别必须三重佐证，防误伤**：`extends _Xxx` 折叠仅在"基类名 = 子类名前加 `_` 且基类位于 `_gen/` 目录且存在对应源模型文件"三条件同时成立时应用；普通继承（含 `_XxxEx extends Xxx` 反向派生）与手写 `_` 前缀类不折叠。
@@ -37,7 +37,7 @@ Nop 的代码生成把"编译期代码生成"物化成了签入的源码：ORM �
 
 ```xml
 <code-semantics xmlns:x="/nop/schema/xdsl.xdef"
-                x:schema="/nop/schema/code/code-semantics.xdef">
+                x:schema="/nop/code/schema/code-semantics.xdef">
   <!-- ① 属性归一：accessor 命名约定 → 属性符号 -->
   <propertyMapping id="java-bean" language="java">
     <accessor pattern="get{name}" propStyle="camelLower" kind="read"/>

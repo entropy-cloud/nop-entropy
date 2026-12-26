@@ -1,0 +1,6 @@
+<model x:schema="/nop/schema/register-model.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       name="code-semantics">
+    <loaders>
+        <xdsl-loader fileType="code-semantics.xml" schemaPath="/nop/code/schema/code-semantics.xdef"/>
+    </loaders>
+</model>

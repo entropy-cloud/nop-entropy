@@ -48,7 +48,7 @@ audit-rounds: 2
 
 > **唯一动态状态区。** Milestone 仅为分组（无状态）。AI 取第一个 `todo`（**WI deps 是唯一正确性屏障**；里程碑顺序 M0→…→M9→MG 是默认调度序，并为无 deps 项定序；无 deps 关系的 WI 允许并行），起草 plan → 独立草案审查 → 执行 → 独立 closure audit 通过后标 `done`。WI 编号全文件递增，完成或裁决移出的 WI 不复用编号（见文末审查记录的移出登记）。
 
-**汇总**：done 33 · deferred 6 · todo 4
+**汇总**：done 34 · deferred 6 · todo 3
 
 ### M0 — 基线与文档-代码对齐
 
@@ -143,7 +143,7 @@ audit-rounds: 2
 
 | Work Item | Status | Depends |
 |-----------|--------|---------|
-| N10.1 `code-semantics` DSL 基座（xdef `/nop/schema/code/code-semantics.xdef.xml` + 模型加载/Delta 覆盖 + 四类规则（propertyMapping/stringPropPath/classFold/refactorPolicy）的规则引擎，挂接符号解析后语义应用阶段；命名空间隔离与冲突消解按设计 §4.2；与 N5.3 `FrameworkPatternDsl` 的关系裁定按设计 §4.3——独立规则族不合并）<br>（Deliverable: xdef + 规则引擎 + focused tests；deps: N5.3；Item Type: Fix；**nop-code-core 变更 plan-first**） | todo | N5.3 |
+| N10.1 `code-semantics` DSL 基座（xdef `/nop/code/schema/code-semantics.xdef`（随 `nop-code-core` 分发，模块自有 schema 命名空间）+ 模型加载/Delta 覆盖 + 四类规则（propertyMapping/stringPropPath/classFold/refactorPolicy）的规则引擎，挂接符号解析后语义应用阶段；命名空间隔离与冲突消解按设计 §4.2；与 N5.3 `FrameworkPatternDsl` 的关系裁定按设计 §4.3——独立规则族不合并；plan `ai-dev/plans/nop-code/37-n10-1-code-semantics-dsl.md`）<br>（Deliverable: xdef + 规则引擎 + focused tests；deps: N5.3；Item Type: Fix；**nop-code-core 变更 plan-first**；执行修正：xdef `enum:` 值域落地为 string + 解析器 fail-closed 校验；dict SSOT=`nop-code/model/nop-code.orm.xml` 内联 dict（`_app.orm.xml`/dict yaml 经 nop-code-codegen orm-render 任务重生成）；规则文件变更检测为独立指纹通道（`CodeIndexService.detectSemanticsRuleChange`，规则变更退化 full rebuild 整体重投影）） | done | N5.3 |
 | N10.2 Nop 基线语义模型 + 自索引验证（把本仓自身约定落为平台基线 `code-semantics` 模型：java-bean accessor 归一（含 `OrmEntity.getId` 排除）、`nop-gen-split` 拆分类折叠、`nop-prop-usage` 字符串属性路径、`nop-gen-refactor` 禁改面；对 nop-entropy 重跑自索引，输出折叠/归一前后符号数与边数对比基线）<br>（Deliverable: 基线模型 + 自索引对比报告 + 测试；deps: N10.1；Item Type: Fix） | todo | N10.1 |
 | N10.3 跨框架表达力配置测试矩阵（常见外部代码生成/转换框架的「`code-semantics` 配置 + fixture 源码 + 期望断言」三件套，每框架一组：Lombok（accessor 归一 + 未落盘生成变体的边界裁定）、MyBatis Generator（`Xxx extends XxxBase` 折叠 + `property="..."` 字符串映射）、JPA/Hibernate（`mappedBy`/`@Access` 属性路径）、MapStruct（映射字段联动）、protobuf/gRPC（`XxxGrpc` 外壳折叠 + builder accessor）、C# `partial class`（经 `nop-code-lang-csharp` 验证跨语言复用）；断言面 = 归一符号 identity、INFERRED 边集合、折叠视图、unresolved 登记；表达力缺口回灌为规则种类扩展的裁定记录，不得以 per-framework 硬编码兜底）<br>（Deliverable: 矩阵 fixture 集 + 配置 + 断言测试 + 缺口裁定记录；deps: N10.1；Item Type: Fix） | todo | N10.1 |
 | N10.4 重构影响面执行验证（用 N10.3 矩阵配置驱动 rename 传播与 `forbiddenEdit` 路由的端到端执行：逐框架断言受影响文件集完整性（Java 直引/accessor/常量/owner 模型/字符串路径边/selection 边各面）与禁改面重定向动作（"改模型 + 重新生成"提示）；这是语义层"实际执行效果"的验收面）<br>（Deliverable: 端到端重构验证测试 + 报告；deps: N10.3；Item Type: Fix） | todo | N10.3 |

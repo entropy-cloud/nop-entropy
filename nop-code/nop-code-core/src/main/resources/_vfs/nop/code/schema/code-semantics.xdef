@@ -1,0 +1,55 @@
+<code-semantics x:schema="/nop/schema/xdef.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef"
+                xmlns:xdef="/nop/schema/xdef.xdef"
+                xdef:name="CodeSemanticsModel"
+                name="string">
+    <!--
+      N10.1: 平台语义层 DSL（设计 ai-dev/design/nop-code/platform-semantics-design.md §3.1）。
+      四类规则彼此独立、可按需组合；每条规则必须携带非空 id（规则命名空间标识，
+      冲突消解按 设计 §4.2：特异性优先 → 置信度 → 模型装载序）。结构性唯一性、
+      引用合法性由 io.nop.code.core.semantics.CodeSemanticsParser 在运行期强制（fail-closed）。
+    -->
+
+    <propertyMappings xdef:body-type="list" xdef:key-attr="id">
+        <propertyMapping id="!string" language="!string">
+            <accessors xdef:body-type="list" xdef:key-attr="pattern">
+                <accessor pattern="!string" propStyle="string"
+                          kind="string" appliesTo="string"/>
+            </accessors>
+            <excludes xdef:body-type="list" xdef:key-attr="pattern">
+                <exclude pattern="!string" owner="string"/>
+            </excludes>
+        </propertyMapping>
+    </propertyMappings>
+
+    <stringPropPaths xdef:body-type="list" xdef:key-attr="id">
+        <stringPropPath id="!string">
+            <contexts xdef:body-type="list" xdef:key-attr="role">
+                <context fileGlob="string" call="string" argIndex="int"
+                         pattern="string" role="!string"/>
+            </contexts>
+        </stringPropPath>
+    </stringPropPaths>
+
+    <classFolds xdef:body-type="list" xdef:key-attr="id">
+        <classFold id="!string" subclassPattern="!string" baseNamePattern="!string">
+            <guard baseInGenDir="!boolean=false" sourceModelExists="!boolean=false"/>
+            <fold generatedMembers="string=redirect-to-base"/>
+            <ownerModel glob="string" linkBy="string"/>
+            <visibility generatedClass="string=implementation-detail"/>
+        </classFold>
+    </classFolds>
+
+    <refactorPolicies xdef:body-type="list" xdef:key-attr="id">
+        <refactorPolicy id="!string">
+            <renames xdef:body-type="list" xdef:key-attr="target">
+                <rename target="!string" propagate="string"/>
+            </renames>
+            <forbiddenEdits xdef:body-type="list" xdef:key-attr="pathGlob">
+                <forbiddenEdit pathGlob="!string"
+                               action="string=redirect-to-model"
+                               hint="string"/>
+            </forbiddenEdits>
+        </refactorPolicy>
+    </refactorPolicies>
+</code-semantics>

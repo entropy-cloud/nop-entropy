@@ -33,7 +33,10 @@ public enum CodeSymbolKind {
     XLIB_TAG(108, "标签库标签"),
     BIZ_METHOD(109, "业务方法"),
     // WI16（plan 2641）：外部 analysis store 节点（合成 store 文件下的外部符号）
-    EXTERNAL_NODE(110, "外部节点");
+    EXTERNAL_NODE(110, "外部节点"),
+    // N10.1（plan 37）：code-semantics propertyMapping 归一出的逻辑属性符号
+    // （accessor get/set/is 与属性 xxx 归一为同一 PROPERTY 符号，设计 §结论 1）
+    PROPERTY(111, "逻辑属性");
 
     private final int value;
     private final String label;

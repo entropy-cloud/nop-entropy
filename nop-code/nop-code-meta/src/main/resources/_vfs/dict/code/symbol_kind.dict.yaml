@@ -117,3 +117,7 @@ options:
     value: 110
     description: 
   
+  - label: 逻辑属性
+    value: 111
+    description: 
+  

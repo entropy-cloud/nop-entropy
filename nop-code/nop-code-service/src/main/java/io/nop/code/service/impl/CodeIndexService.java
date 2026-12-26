@@ -46,6 +46,10 @@ import io.nop.code.core.incremental.DependencyPropagator;
 import io.nop.code.core.incremental.FileFingerprint;
 import io.nop.code.core.incremental.IFingerprintStore;
 import io.nop.code.core.incremental.IncrementalDetector;
+import io.nop.code.core.semantics.CodeSemanticsEngine;
+import io.nop.code.core.semantics.CodeSemanticsModel;
+import io.nop.code.core.semantics.CodeSemanticsParser;
+import io.nop.code.core.semantics.CodeSemanticsPropPathExtractor;
 import io.nop.code.core.model.*;
 import io.nop.code.core.model.HeuristicContext;
 import io.nop.code.core.model.IHeuristicEdgeSynthesizer;
@@ -119,6 +123,20 @@ public class CodeIndexService implements ICodeIndexService {
 
     static final int MAX_QUERY_RESULTS = 10000;
     private static final int BATCH_SIZE = 1000;
+
+    /** N10.1 (plan 37): code-semantics 规则文件指纹的独立 key 空间后缀。 */
+    static final String SEMANTICS_FINGERPRINT_NS = ":semantics";
+
+    /** path → contentHash 视图（FileFingerprint 未覆写 equals，稳定比较用）。 */
+    static java.util.Map<String, String> fingerprintMap(List<FileFingerprint> fingerprints) {
+        java.util.Map<String, String> map = new java.util.HashMap<>();
+        if (fingerprints != null) {
+            for (FileFingerprint fp : fingerprints) {
+                map.put(fp.getFilePath(), fp.getContentHash());
+            }
+        }
+        return map;
+    }
     // W-13 (plan 2565): edge save batch size — matches the file/symbol BatchQueue(500) oracle
     private static final int EDGE_SAVE_BATCH = 500;
 
@@ -154,6 +172,11 @@ public class CodeIndexService implements ICodeIndexService {
     protected ProjectAnalyzer analyzer;
     protected final Map<String, IImportResolver> importResolvers = new HashMap<>();
     protected final List<IHeuristicEdgeSynthesizer> heuristicSynthesizers = new ArrayList<>();
+
+    /** N10.1：生产接线断言面（wiring 测试用）。 */
+    public ProjectAnalyzer getAnalyzer() {
+        return analyzer;
+    }
 
     @Inject
     protected IDaoProvider daoProvider;
@@ -423,9 +446,41 @@ public class CodeIndexService implements ICodeIndexService {
     }
 
     private void registerSemanticExtractors() {
+        // N10.1 (plan 37): code-semantics 规则引擎生产接线——装载 _vfs/nop/code-semantics/
+        // 下的基线/Delta 模型（N10.2 落地平台基线后自动生效；当前模型集为空时引擎为
+        // 装配好的 no-op，不改变既有行为），挂接双集成点（引擎后处理 + extractor 边通道）。
+        CodeSemanticsEngine semanticsEngine = buildCodeSemanticsEngine();
+        if (semanticsEngine != null) {
+            analyzer.setCodeSemanticsEngine(semanticsEngine);
+            analyzer.registerSemanticExtractor(new CodeSemanticsPropPathExtractor(semanticsEngine));
+        }
         for (ISemanticEdgeExtractor extractor : discoverSemanticExtractors()) {
             analyzer.registerSemanticExtractor(extractor);
         }
+    }
+
+    /**
+     * N10.1 (plan 37): 装载 {@code /nop/code-semantics/} 下的全部
+     * {@code *.code-semantics.xml} 模型（平台基线 + Delta 覆盖，设计 §3.1）。
+     *
+     * @return 引擎；VFS 中无任何规则模型时返回 {@code null}（不挂接，避免空引擎开销）；
+     *         单个模型装载失败 fail-closed 抛出，不静默跳过。
+     */
+    static CodeSemanticsEngine buildCodeSemanticsEngine() {
+        // VFS 要求规范虚拟路径（不以 / 结尾）；目录不存在时 depthIterator 返回空迭代
+        String semanticsDir = "/nop/code-semantics";
+        List<CodeSemanticsModel> models = new ArrayList<>();
+        IterableIterator<IResource> it = VirtualFileSystem.instance().depthIterator(semanticsDir, false,
+                resource -> !resource.isDirectory() && resource.getName().endsWith(".code-semantics.xml"));
+        while (it.hasNext()) {
+            IResource res = it.next();
+            if (res.isDirectory())
+                continue;
+            models.add(CodeSemanticsParser.load(res.getPath()));
+        }
+        if (models.isEmpty())
+            return null;
+        return new CodeSemanticsEngine(models);
     }
 
     private List<ISemanticEdgeExtractor> discoverSemanticExtractors() {
@@ -1289,6 +1344,16 @@ public class CodeIndexService implements ICodeIndexService {
             try {
                 IFingerprintStore store = new OrmFingerprintStore(daoProvider, ormTemplate, pathMapper);
                 List<FileFingerprint> previousFingerprints = store.loadFingerprints(indexId);
+
+                // N10.1 (plan 37): code-semantics 规则文件变更检测——独立指纹通道
+                // （规则文件无语言适配器，不进入源码资源集；独立 key 空间避免与
+                // detectResourceChanges 的 deleted 判定互相干扰）。规则变更 → 整体重投影
+                // （full rebuild 退化），语义应用阶段在重建路径上重新消费规则引擎。
+                if (detectSemanticsRuleChange(indexId, vfsPath, store)) {
+                    fullRebuildRequired[0] = true;
+                    LOG.info("Incremental index for {}: code-semantics rule file changed; "
+                            + "degrading to full rebuild for full semantic re-projection", indexId);
+                }
 
                 IResourceLoader vfs = VirtualFileSystem.instance();
                 List<IResource> currentResources = collectResourcesFromVfs(vfs, vfsPath);
@@ -3022,6 +3087,44 @@ public class CodeIndexService implements ICodeIndexService {
             offset += BATCH_SIZE;
         }
         return paths;
+    }
+
+    /**
+     * N10.1 (plan 37): code-semantics 规则文件（{@code *.code-semantics.xml}）变更检测。
+     * 独立指纹 key 空间（{@code indexId + SEMANTICS_FINGERPRINT_NS}），与源码资源集互不干扰。
+     *
+     * @return true 表示规则文件相对上次记录发生新增/修改，调用方必须退化 full rebuild
+     *         以整体重投影语义应用阶段。
+     */
+    static boolean detectSemanticsRuleChange(String indexId, String vfsPath, IFingerprintStore store) {
+        try {
+            // VFS 要求规范虚拟路径（不以 / 结尾）
+            String normalizedPath = vfsPath.endsWith("/") && vfsPath.length() > 1
+                    ? vfsPath.substring(0, vfsPath.length() - 1) : vfsPath;
+            IResourceLoader vfs = VirtualFileSystem.instance();
+            List<IResource> ruleResources = new ArrayList<>();
+            IterableIterator<IResource> it = vfs.depthIterator(normalizedPath, false,
+                    resource -> !resource.isDirectory() && resource.getName().endsWith(".code-semantics.xml"));
+            while (it.hasNext()) {
+                IResource res = it.next();
+                if (!res.isDirectory()) {
+                    ruleResources.add(res);
+                }
+            }
+            IncrementalDetector detector = new IncrementalDetector();
+            List<FileFingerprint> current = detector.computeResourceFingerprints(ruleResources);
+            List<FileFingerprint> previous = store.loadFingerprints(indexId + SEMANTICS_FINGERPRINT_NS);
+            // FileFingerprint 未覆写 equals：按 path→contentHash 映射做稳定比较
+            boolean changed = !fingerprintMap(current).equals(fingerprintMap(previous));
+            if (changed) {
+                store.saveFingerprints(indexId + SEMANTICS_FINGERPRINT_NS, current);
+            }
+            return changed;
+        } catch (Exception e) {
+            // 规则变更检测失败不得静默：退化为 full rebuild（整体重投影是安全方向）
+            LOG.warn("code-semantics rule change detection failed for index {}; degrading to full rebuild", indexId, e);
+            return true;
+        }
     }
 
     private List<IResource> collectResourcesFromVfs(IResourceLoader resourceLoader, String vfsPath) {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef"
+                x:extends="super"
+                name="test-fixture">
+    <!-- Delta 覆盖：_delta/default 同路径资源经 x:extends=super 与基线合并，
+         覆盖 propertyMappings 规则族（name 语言改 kotlin、accessor 收敛为 1 条）。 -->
+    <propertyMappings>
+        <propertyMapping id="fixture-bean" language="kotlin">
+            <accessors>
+                <accessor pattern="get{name}" propStyle="kotlin-language" kind="read"/>
+            </accessors>
+            <excludes/>
+        </propertyMapping>
+    </propertyMappings>
+</code-semantics>
