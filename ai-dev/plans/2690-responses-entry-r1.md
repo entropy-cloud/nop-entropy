@@ -1,0 +1,233 @@
+# 2690 /v1/responses 入口 R1 最小可用
+
+> Plan Status: active
+> Last Reviewed: 2026-12-27
+> Source: `ai-dev/design/nop-ai-gateway/05-responses-entry-design.md`（权威设计，D1-D6）
+> Related: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md` C9；plan 2671 WI3 入口先例
+
+## Purpose
+
+为 nop-ai-gateway 新增 `/v1/responses` OpenAI Responses API 外部入口（R1 最小可用：
+route + converter + 错误 wire + 流式/非流式 + usage 记账 + 成本语义继承 + e2e），
+落地设计 05 的 D1-D5 承诺；D6/R2/R3 范围显式留白。
+
+## Current Baseline
+
+- 扩展点：`RouteExecutor.getConverter` 以 bean-name 约定
+  `"nopBackendMessageConverter_" + route.getBackendMessageConverter()` 解析 converter
+  （`nop-service-framework/nop-gateway/src/main/java/io/nop/gateway/core/executor/RouteExecutor.java:165-174`）；
+  `IBackendMessageConverter` 三方法契约
+  （`.../gateway/conversion/IBackendMessageConverter.java:8-14`）。
+- wrapper 先例：`OpenAiEntryBackendMessageConverter`（错误规范化 + delegate 注入，
+  `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/openai/OpenAiEntryBackendMessageConverter.java:42-93`）；
+  通用链 `AiDialectBackendMessageConverter`（frontend 可为 responses 已声明，
+  `nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/AiDialectBackendMessageConverter.java:36-42`；
+  toBackendRequest/toFrontendResponse/toFrontendStreamChunk :56-125）。
+- bean 注册先例：`nopBackendMessageConverter_OPENAI_ENTRY`、MOUNT CONTRACT 注释、
+  error mapper bean 命名约定
+  （`nop-ai/nop-ai-gateway/src/main/resources/_vfs/nop/ai/gateway/beans/ai-gateway-defaults.beans.xml:383-414`）。
+- Responses 方言：事件常集 `ResponsesDialect.java:45-54`、parseRequestBody :66、
+  buildBody :168、parseResponse :381、parseStreamChunk :495、buildResponse :591、
+  buildStreamChunk :673（usage 入 response.completed :690-700）、parts fail-loud
+  :271-274、usage 归一 `parseUsageFromResponses` :472-486；注册
+  `LlmDialectFactory.java:19-26`（ApiStyle.responses → ResponsesDialect）。
+- 记账链：`AiGatewayFailoverInterceptor` onStreamElement → captureStreamUsage
+  （`nop-ai/nop-ai-gateway/src/main/java/io/nop/ai/gateway/failover/AiGatewayFailoverInterceptor.java:560-565`）；
+  `UsageQuotaManager.extractUsageTotals` / `captureStreamUsage`
+  （`.../usage/UsageQuotaManager.java:289-322`）。
+  **已知形态差异（design 05 D5）**：`extractUsageTotals` 读顶层 `usage` +
+  `prompt_tokens/completion_tokens`；responses 前端 wire 的 usage 在
+  `response.completed` 的 `response.usage` 嵌套且键名 `input_tokens/output_tokens`。
+  不补归一读取 = 流式 usage 静默按 0 记账。
+- 流式：`StreamingProcessor` 透传快径与 onStreamElement 变换
+  （`nop-service-framework/nop-gateway/src/main/java/io/nop/gateway/core/executor/StreamingProcessor.java:176-200`）、
+  终止错误 unwrap seam `unwrapTerminalErrorElement`（`{"error":` 前缀判定，
+  :281-306，对 Responses 错误 wire 兼容，零改动）。
+- 入口 fixture / 测试模板：`nop-ai/nop-ai-gateway/src/test/resources/_vfs/nop/test/wi3-openai.gateway.xml:19-60`
+  （interceptors `/v1/**` match + route 声明形态）、
+  `src/test/java/io/nop/ai/gateway/failover/TestOpenAiEntryGateway.java:47-80`（BEANS 装配 + 接线验证模式）、
+  `TestResponsesDialectIntegration.java:211-220`。
+- 真正 gap：`/v1/responses` 无 route/converter bean；responses 前端 wire 的
+  usage 记账归一缺失（见上）；owner doc `docs-for-ai/03-modules/nop-ai-gateway.md`
+  入口清单无该端点。
+
+## Goals
+
+- deployment gateway.xml 声明 `/v1/responses` route 即获得 Responses 入口；
+  backend=responses 近透传，非 responses fail-loud（design 05 D1/D3）。
+- 错误 wire 与 `/v1/chat/completions` 同构（`{"error":...}`；design 05 D4）。
+- 流式与非流式 usage 记账闭环（含 D5 归一读取补齐），成本双闸语义零改动继承。
+- 既有 `/v1/chat/completions` 全链与成本矩阵零回归。
+
+## Non-Goals
+
+- backend=openai 转译（R2）、buildStreamChunk 事件集补齐（R2）、多模态 parts（R3）。
+- 字节级 wire 透传、Responses server-side 状态（store/previous_response_id）。
+- 新增拦截器、新错误 wire 形态、平台 nop-gateway 代码改动。
+
+## Scope
+
+### In Scope
+
+- `ResponsesEntryBackendMessageConverter` + bean `nopBackendMessageConverter_RESPONSES_ENTRY`
+  + 测试 gateway.xml route fixture。
+- D5 usage 归一读取补齐（responses wire 形态 → extractUsageTotals 可消费）。
+- 网关 e2e：非流式/流式/usage 记账/错误 wire/成本语义继承/组合 fail-loud 断言。
+- owner doc 入口清单补行 + design 05 D6.3 的 SSE `event:` 行核实裁定回写。
+
+### Out Of Scope
+
+- R2/R3 演进项（roadmap 演进项节承载）。
+- nop-ai-core 方言生成侧事件补齐（R2）。
+
+## Execution Plan
+
+### Phase 1 - converter + bean + route fixture
+
+Status: planned
+Targets: `nop-ai/nop-ai-gateway`（converter 类、beans、测试 fixture）
+
+- Item Types: `Feature`, `Decision`, `Proof`
+
+- [ ] `ResponsesEntryBackendMessageConverter`：frontendLlm=responses，delegate
+      注入 AI_DIALECT；backend apiStyle ≠ responses 时 `toBackendRequest` 抛
+      `NopException`（错误码 + param，映射既有 error-wire），无静默降级
+      （design 05 D3 R1 裁定）
+- [ ] beans 注册 `nopBackendMessageConverter_RESPONSES_ENTRY`
+      （ai-gateway-defaults.beans.xml，OPENAI_ENTRY 同位 + ioc:condition on-class）
+- [ ] 测试 gateway.xml route fixture：`/v1/responses` POST route +
+      `backendMessageConverter="RESPONSES_ENTRY"` + 条件 streaming
+- [ ] **核实项（design 05 D6.3）**：读 WI3 流式出口链，核实 SSE `event:` 行
+      再生机制是否为「出口序列化层按 data payload 再生」；结论回写 design 05 D6.3，
+      与假设不符则在本 plan 执行偏差记录中裁定
+- [ ] 单测：converter 请求方向（responses body → backend responses body 等构）、
+      组合 fail-loud 分支、delegate 缺失 fail-loud
+
+Exit Criteria:
+
+> 每个 Phase 完成后，必须逐条勾选本节。所有 `[x]` 后才能将 Phase Status 改为 `completed`。
+
+- [ ] `RouteExecutor.getConverter("RESPONSES_ENTRY")` 命名约定可解析到新 bean
+      （单测断言 BeanContainer 命中）
+- [ ] backend=responses 时请求经 frontend parseRequestBody → backend buildBody
+      往返，input items 语义等构（单测钉住）
+- [ ] backend≠responses 抛异常且错误码可观测（单测断言，非静默转译）
+- [ ] **接线验证**：converter bean 经 RouteExecutor bean-name 约定在测试 route
+      上被实际解析（Minimum Rules #23）
+- [ ] **无静默跳过**：未支持组合/缺 delegate 均显式抛错（Minimum Rules #24）
+- [ ] design 05 D6.3 核实结论已回写
+- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [ ] **input 归一读取（review Blocker 配套）**：`AiGatewayFailoverInterceptor.messagesOf`（:825-831）回退读取 `data.input`（responses 形态序列化）——precheck 估算与 cost-aware health estIn 共用该收口；单测钉双形态
+
+
+### Phase 2 - 网关 e2e + usage 记账归一 + owner doc
+
+Status: planned
+Targets: `UsageQuotaManager`（归一读取）、`TestResponsesEntryGateway`（新 e2e）、
+`docs-for-ai/03-modules/nop-ai-gateway.md`
+
+- Item Types: `Fix`, `Feature`, `Proof`
+
+- [ ] D5 归一补齐（**钉死落点 = `extractUsageTotals` 本体**——流式捕获/非流式 recordUsage/审计 usage 三消费方单一收口，双形态回退读取互不误读；非流式同样受影响，不只流式）：支持 `response.completed`
+      的 `response.usage` 嵌套 + `input_tokens/output_tokens` 键名归一，非流式
+      `recordUsage` 路径同口径核实/补齐；既有 openai 形态键名读取零回归
+- [ ] **钱包信用闸 e2e（review Blocker）**：input 归一读取生效断言（responses 请求 `data.input` 参与预检估算——超额请求在 precheck 被拒 429 credit-exceeded，非事后透支）；`messagesOf` 归一（`data.input` 回退）单测钉
+- [ ] e2e 测试类 `TestResponsesEntryGateway`（复用 TestOpenAiEntryGateway /
+      wi3 gateway.xml fixture 模式）：
+      - 非流式：POST `/v1/responses` → stub 后端 responses wire → 前端等构响应
+      - 流式：SSE 事件流往返 + `response.completed` usage 终帧
+      - usage 记账：流式/非流式 usage 三元组落 `UsageQuotaManager` 记账出口
+        （断言非 0，D5 差异回归钉）
+      - 错误 wire：auth 拒绝 401 / 上游非 2xx → `{"error":...}` wire；
+        流式终止错误经 unwrap seam 以裸 data 事件写出
+      - 成本语义继承：cost.enabled + 价格表下，responses 入口请求走同一
+        CostAwareSelectionStrategy/双闸路径（复用成本 fixture，断言候选选择
+        与 429 wire 与 chat 入口同语义）
+      - 组合 fail-loud：backend apiStyle=openai 的 route → 显式错误 wire
+- [ ] owner doc `docs-for-ai/03-modules/nop-ai-gateway.md` 入口清单补
+      `/v1/responses` 一行（含 R1 backend=responses 限制）
+
+Exit Criteria:
+
+- [ ] e2e 从 `POST /v1/responses` 入口到记账出口/前端 wire 全链断言通过
+      （Minimum Rules #22 端到端验证）
+- [ ] 流式 usage 记账断言非 0（D5 归一真接通，非类型存在）
+- [ ] 错误路径接线证据：无 auth key 不触达后端、上游 429 经 mapper 得 429 wire
+- [ ] **无静默跳过**：记账归一对无 usage 帧/畸形 usage 按既有「按 0 记 + 请求计数」
+      既有口径（非新引入的静默分支），行为有测试钉住
+- [ ] 既有 openai wire usage 键名读取回归测试通过
+- [ ] owner doc 已更新；`node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [ ] `ai-dev/logs/` 对应日期条目已更新
+
+### Phase 3 - 回归收口
+
+Status: planned
+Targets: nop-ai-gateway 全测试面
+
+- Item Types: `Proof`
+
+- [ ] 既有 `/v1/chat/completions` 全链回归：TestOpenAiEntryGateway 及 WI3 相关
+      测试全绿，wire 逐字节零回归
+- [ ] 成本矩阵不受影响：cost 开/关 × 流式/非流式既有矩阵测试全绿
+      （C8 既有矩阵不因新入口漂移）
+- [ ] nop-ai-core 方言测试全绿（ResponsesDialect 未被入口侧改动波及；Phase 1 若
+      未改 nop-ai-core 则注明）
+
+Exit Criteria:
+
+- [ ] nop-ib `check`/`compile`/`test`（nop-ai-gateway、涉改模块）退出码 0
+- [ ] 既有测试面零回归证据（测试报告或日志引用）
+- [ ] No owner-doc update required（本 Phase 纯回归验证）
+- [ ] `ai-dev/logs/` 对应日期条目已更新
+
+## Closure Gates
+
+> **关闭条件**：只有本 section 所有条目以及每个 Phase 的 Exit Criteria 全部勾选为 `[x]` 后，才能将 `Plan Status` 改为 `completed`。
+
+- [ ] `/v1/responses` 入口 R1 承诺面（近透传 + 错误 wire + 记账 + 成本继承）e2e 闭环
+- [ ] design 05 D5 形态差异已收敛并有回归测试；D6.3 核实结论已回写
+- [ ] 无 in-scope live defect / contract drift 被降级到 deferred
+- [ ] 受影响 owner docs（nop-ai-gateway.md 入口清单、design 05）已同步 live baseline
+- [ ] 独立子 agent closure-audit 已完成并记录证据（本 section 的 Closure Audit Evidence）
+- [ ] **Anti-Hollow Check**：closure audit 验证 converter 被 RouteExecutor 运行时调用、
+      入口→后端→记账全链连通、无空方法体/静默跳过
+- [ ] nop-ib 构建与测试通过（AGENTS.md Commands 纪律，不直用 mvn）
+- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-gateway --severity high` 退出码 0
+
+## Deferred But Adjudicated
+
+### R2 backend=openai 转译 + 事件集补齐
+
+- Classification: `out-of-scope improvement`
+- Why Not Blocking Closure: R1 承诺面显式限定 backend=responses；非 responses
+  fail-loud 保证无静默语义丢失，转译取向（多事件枚举绕过 merge）由 design 05 D3
+  承载，随 R2 plan 落地
+- Successor Required: `yes`
+- Successor Path: roadmap C9 演进项 / 后续 R2 plan
+
+### R3 多模态 parts
+
+- Classification: `out-of-scope improvement`
+- Why Not Blocking Closure: 现状 fail-loud（assertNoNonTextParts）为安全行为，
+  非缺陷；扩展面独立成 plan
+- Successor Required: `yes`
+- Successor Path: roadmap 演进项节 R3 行
+
+## Non-Blocking Follow-ups
+
+- buildStreamChunk `sequence_number`/`item.id` 字段补齐随 R2 转译收敛。
+
+## Closure
+
+Status Note:
+Completed:
+
+Closure Audit Evidence:
+
+- Reviewer / Agent:
+- Evidence:
+
+Follow-up:
+
+- no remaining plan-owned work（关闭时填写）
