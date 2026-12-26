@@ -136,6 +136,22 @@ CREATE TABLE nop_ai_usage_aggregate(
 );
 
 create unique index uk_nop_ai_usage_aggregate on nop_ai_usage_aggregate (user_id,account_key,model,window_start) ;
+CREATE TABLE nop_ai_quota_wallet(
+  id VARCHAR(36) NOT NULL ,
+  user_id VARCHAR(64) NOT NULL ,
+  period_type VARCHAR(10) NOT NULL ,
+  period_start VARCHAR(10) NOT NULL ,
+  credit_limit INT8  ,
+  credit_used INT8 NOT NULL ,
+  version INT4 NOT NULL ,
+  created_by VARCHAR(50) NOT NULL ,
+  create_time TIMESTAMP NOT NULL ,
+  updated_by VARCHAR(50) NOT NULL ,
+  update_time TIMESTAMP NOT NULL ,
+  constraint PK_nop_ai_quota_wallet primary key (id)
+);
+
+create unique index uk_nop_ai_quota_wallet on nop_ai_quota_wallet (user_id,period_type,period_start) ;
 CREATE TABLE nop_ai_project_config(
   id VARCHAR(36) NOT NULL ,
   project_id VARCHAR(36) NOT NULL ,
@@ -641,6 +657,30 @@ CREATE TABLE nop_ai_test_result(
       COMMENT ON COLUMN nop_ai_usage_aggregate.update_time IS '修改时间';
                     
       COMMENT ON COLUMN nop_ai_usage_aggregate.cost_credit IS 'Cost Credit';
+                    
+      COMMENT ON TABLE nop_ai_quota_wallet IS '订阅钱包';
+                
+      COMMENT ON COLUMN nop_ai_quota_wallet.id IS '主键';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.user_id IS '用户ID';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.period_type IS '周期类型';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.period_start IS '周期起点';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.credit_limit IS 'Credit上限';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.credit_used IS '已用Credit';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.version IS '数据版本';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.created_by IS '创建人';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.create_time IS '创建时间';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.updated_by IS '修改人';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.update_time IS '修改时间';
                     
       COMMENT ON TABLE nop_ai_project_config IS '项目配置';
                 

@@ -58,16 +58,16 @@ Targets: `nop-ai/model/nop-ai.orm.xml`、nop-ai-dao/api/meta/web 各生成面、
 
 - Item Types: `Feature`
 
-- [ ] orm.xml 新增 `NopAiQuotaWallet` entity（列：id UUID PK、userId、periodType（day/month/fixed，mandatory）、periodStart（mandatory VARCHAR precision=10，**裁定（review M1）**：`yyyy-MM-dd` 字符串口径——day=`LocalDate` 当日、month=月首 `yyyy-MM-01`、fixed=行内起点同格式；三态统一、手工 SQL 与 `FilterBeans.eq(String)` 天然闭环、无时区歧义；与 windowStart TIMESTAMP 先例差异理由：钱包键是日历日本非时刻，字符串等值匹配即唯一键命中）、creditLimit（nullable BIGINT，comment「null=不限」）、creditUsed（BIGINT 缺省 0）、审计列；唯一索引 `uk_nop_ai_quota_wallet(userId, periodType, periodStart)` 照 `uk_nop_ai_user_account` 写法；照 NopAiUserAccount 属性套路）
-- [ ] Maven postcompile 重生成全部面（gen-orm/gen-meta/gen-crud-api/gen-i18n/gen-page；AGENTS mvn 例外同 plan 2683 裁定，理由入 daily log）；手写保留层（非 _gen xmeta、view.xml 空覆盖、`_templates/_NopAiQuotaWallet.json`、dao 手写薄壳）手维护 zh-CN `_nop-ai.i18n.yaml` 条目（先例 L26）随保留层补齐；`_create_nop-ai.sql` 重生成后 diff 防无关漂移；三方言 `upgrade-nop-ai-quota-wallet.sql` 增量脚本（部署侧人工执行，说明入 daily log）
-- [ ] 生成面完整性核对清单执行（对照 C2 8340666af4 的 7 文件参照，逐面确认产物存在）
+- [x] orm.xml 新增 `NopAiQuotaWallet` entity（列：id UUID PK、userId、periodType（day/month/fixed，mandatory）、periodStart（mandatory VARCHAR precision=10，**裁定（review M1）**：`yyyy-MM-dd` 字符串口径——day=`LocalDate` 当日、month=月首 `yyyy-MM-01`、fixed=行内起点同格式；三态统一、手工 SQL 与 `FilterBeans.eq(String)` 天然闭环、无时区歧义；与 windowStart TIMESTAMP 先例差异理由：钱包键是日历日本非时刻，字符串等值匹配即唯一键命中）、creditLimit（nullable BIGINT，comment「null=不限」）、creditUsed（BIGINT 缺省 0）、审计列；唯一索引 `uk_nop_ai_quota_wallet(userId, periodType, periodStart)` 照 `uk_nop_ai_user_account` 写法；照 NopAiUserAccount 属性套路）
+- [x] Maven postcompile 重生成全部面（gen-orm/gen-meta/gen-crud-api/gen-i18n/gen-page；AGENTS mvn 例外同 plan 2683 裁定，理由入 daily log）；手写保留层（非 _gen xmeta、view.xml 空覆盖、`_templates/_NopAiQuotaWallet.json`、dao 手写薄壳）手维护 zh-CN `_nop-ai.i18n.yaml` 条目（先例 L26）随保留层补齐；`_create_nop-ai.sql` 重生成后 diff 防无关漂移；三方言 `upgrade-nop-ai-quota-wallet.sql` 增量脚本（部署侧人工执行，说明入 daily log）
+- [x] 生成面完整性核对清单执行（对照 C2 8340666af4 的 7 文件参照，逐面确认产物存在）
 
 Exit Criteria:
 
-- [ ] 实体 + `_gen` + api beans + xmeta + i18n + web view 全部存在且 propId/唯一索引与 orm.xml 一致
+- [x] 实体 + `_gen` + api beans + xmeta + i18n + web view 全部存在且 propId/唯一索引与 orm.xml 一致
 - [ ] nop-ai-dao 既有测试零回归（nop-ib check 绿）
-- [ ] 三方言增量脚本语法正确
-- [ ] No owner-doc update required（C8 统一回填；迁移说明在 daily log）
+- [x] 三方言增量脚本语法正确
+- [x] No owner-doc update required（C8 统一回填；迁移说明在 daily log）
 - [ ] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 — QuotaWalletManager 与 record 接线

@@ -136,6 +136,22 @@ CREATE TABLE nop_ai_usage_aggregate(
 );
 
 create unique index uk_nop_ai_usage_aggregate on nop_ai_usage_aggregate (USER_ID,ACCOUNT_KEY,MODEL,WINDOW_START) ;
+CREATE TABLE nop_ai_quota_wallet(
+  ID VARCHAR2(36) NOT NULL ,
+  USER_ID VARCHAR2(64) NOT NULL ,
+  PERIOD_TYPE VARCHAR2(10) NOT NULL ,
+  PERIOD_START VARCHAR2(10) NOT NULL ,
+  CREDIT_LIMIT NUMBER(20)  ,
+  CREDIT_USED NUMBER(20) NOT NULL ,
+  VERSION INTEGER NOT NULL ,
+  CREATED_BY VARCHAR2(50) NOT NULL ,
+  CREATE_TIME TIMESTAMP NOT NULL ,
+  UPDATED_BY VARCHAR2(50) NOT NULL ,
+  UPDATE_TIME TIMESTAMP NOT NULL ,
+  constraint PK_nop_ai_quota_wallet primary key (ID)
+);
+
+create unique index uk_nop_ai_quota_wallet on nop_ai_quota_wallet (USER_ID,PERIOD_TYPE,PERIOD_START) ;
 CREATE TABLE nop_ai_project_config(
   ID VARCHAR2(36) NOT NULL ,
   PROJECT_ID VARCHAR2(36) NOT NULL ,
@@ -641,6 +657,30 @@ CREATE TABLE nop_ai_test_result(
       COMMENT ON COLUMN nop_ai_usage_aggregate.UPDATE_TIME IS '修改时间';
                     
       COMMENT ON COLUMN nop_ai_usage_aggregate.COST_CREDIT IS 'Cost Credit';
+                    
+      COMMENT ON TABLE nop_ai_quota_wallet IS '订阅钱包';
+                
+      COMMENT ON COLUMN nop_ai_quota_wallet.ID IS '主键';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.USER_ID IS '用户ID';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.PERIOD_TYPE IS '周期类型';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.PERIOD_START IS '周期起点';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.CREDIT_LIMIT IS 'Credit上限';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.CREDIT_USED IS '已用Credit';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.VERSION IS '数据版本';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.CREATED_BY IS '创建人';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.CREATE_TIME IS '创建时间';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.UPDATED_BY IS '修改人';
+                    
+      COMMENT ON COLUMN nop_ai_quota_wallet.UPDATE_TIME IS '修改时间';
                     
       COMMENT ON TABLE nop_ai_project_config IS '项目配置';
                 

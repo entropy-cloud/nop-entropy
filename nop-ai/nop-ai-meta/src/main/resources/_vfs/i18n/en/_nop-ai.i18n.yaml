@@ -14,6 +14,7 @@ entity:
     NopAiProjectRule: Project Rule
     NopAiPromptTemplate: Prompt Template
     NopAiPromptTemplateHistory: Template History
+    NopAiQuotaWallet: Quota Wallet
     NopAiRequirement: Requirement Item
     NopAiRequirementHistory: Requirement History
     NopAiSession: Agent Session
@@ -243,6 +244,18 @@ prop:
       updatedBy: null
       updateTime: null
       template: null
+    NopAiQuotaWallet:
+      id: Id
+      userId: User Id
+      periodType: Period Type
+      periodStart: Period Start
+      creditLimit: Credit Limit
+      creditUsed: Credit Used
+      version: Version
+      createdBy: Created By
+      createTime: Create Time
+      updatedBy: Updated By
+      updateTime: Update Time
     NopAiRequirement:
       id: null
       projectId: null

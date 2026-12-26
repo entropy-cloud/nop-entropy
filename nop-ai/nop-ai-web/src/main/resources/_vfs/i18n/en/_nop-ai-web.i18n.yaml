@@ -56,6 +56,10 @@ site:
       displayName: Modify Template History
     FNPT:NopAiPromptTemplateHistory:query:
       displayName: Query Template History
+    FNPT:NopAiQuotaWallet:mutation:
+      displayName: Modify Quota Wallet
+    FNPT:NopAiQuotaWallet:query:
+      displayName: Query Quota Wallet
     FNPT:NopAiRequirement:mutation:
       displayName: Modify Requirement Item
     FNPT:NopAiRequirement:query:
@@ -128,6 +132,8 @@ site:
       displayName: Prompt Template
     NopAiPromptTemplateHistory-main:
       displayName: Template History
+    NopAiQuotaWallet-main:
+      displayName: Quota Wallet
     NopAiRequirement-main:
       displayName: Requirement Item
     NopAiRequirementHistory-main:

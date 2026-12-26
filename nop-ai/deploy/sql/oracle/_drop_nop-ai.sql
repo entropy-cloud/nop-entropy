@@ -7,6 +7,7 @@ drop table nop_ai_channel_session;
 drop table nop_ai_gateway_token;
 drop table nop_ai_user_account;
 drop table nop_ai_usage_aggregate;
+drop table nop_ai_quota_wallet;
 drop table nop_ai_project_config;
 drop table nop_ai_requirement;
 drop table nop_ai_session;

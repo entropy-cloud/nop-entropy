@@ -14,6 +14,7 @@ entity:
     NopAiProjectRule: 项目规则
     NopAiPromptTemplate: 提示词模板
     NopAiPromptTemplateHistory: 模板历史
+    NopAiQuotaWallet: 订阅钱包
     NopAiRequirement: 需求条目
     NopAiRequirementHistory: 需求历史
     NopAiSession: Agent会话
@@ -243,6 +244,18 @@ prop:
       updateTime: 修改时间
       updatedBy: 修改人
       version: 版本号
+    NopAiQuotaWallet:
+      createTime: 创建时间
+      createdBy: 创建人
+      creditLimit: Credit上限
+      creditUsed: 已用Credit
+      id: 主键
+      periodStart: 周期起点
+      periodType: 周期类型
+      updateTime: 修改时间
+      updatedBy: 修改人
+      userId: 用户ID
+      version: 数据版本
     NopAiRequirement:
       aiSummary: AI摘要
       children: 子需求

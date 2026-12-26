@@ -136,6 +136,22 @@ CREATE TABLE nop_ai_usage_aggregate(
 )CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 
 create unique index uk_nop_ai_usage_aggregate on nop_ai_usage_aggregate (USER_ID,ACCOUNT_KEY,MODEL,WINDOW_START) ;
+CREATE TABLE nop_ai_quota_wallet(
+  ID VARCHAR(36) NOT NULL    COMMENT '主键',
+  USER_ID VARCHAR(64) NOT NULL    COMMENT '用户ID',
+  PERIOD_TYPE VARCHAR(10) NOT NULL    COMMENT '周期类型',
+  PERIOD_START VARCHAR(10) NOT NULL    COMMENT '周期起点',
+  CREDIT_LIMIT BIGINT NULL    COMMENT 'Credit上限',
+  CREDIT_USED BIGINT NOT NULL    COMMENT '已用Credit',
+  VERSION INTEGER NOT NULL    COMMENT '数据版本',
+  CREATED_BY VARCHAR(50) NOT NULL    COMMENT '创建人',
+  CREATE_TIME DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)  NOT NULL    COMMENT '创建时间',
+  UPDATED_BY VARCHAR(50) NOT NULL    COMMENT '修改人',
+  UPDATE_TIME DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)  NOT NULL    COMMENT '修改时间',
+  constraint PK_nop_ai_quota_wallet primary key (ID)
+)CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
+
+create unique index uk_nop_ai_quota_wallet on nop_ai_quota_wallet (USER_ID,PERIOD_TYPE,PERIOD_START) ;
 CREATE TABLE nop_ai_project_config(
   ID VARCHAR(36) NOT NULL    COMMENT '主键',
   PROJECT_ID VARCHAR(36) NOT NULL    COMMENT '项目ID',
@@ -441,6 +457,8 @@ CREATE TABLE nop_ai_test_result(
    ALTER TABLE nop_ai_user_account COMMENT '用户后端账号绑定';
                 
    ALTER TABLE nop_ai_usage_aggregate COMMENT 'AI用量聚合';
+                
+   ALTER TABLE nop_ai_quota_wallet COMMENT '订阅钱包';
                 
    ALTER TABLE nop_ai_project_config COMMENT '项目配置';
                 

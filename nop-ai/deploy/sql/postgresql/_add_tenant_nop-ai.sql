@@ -15,6 +15,8 @@ alter table nop_ai_user_account add NOP_TENANT_ID VARCHAR(32) DEFAULT '0' NOT NU
 
 alter table nop_ai_usage_aggregate add NOP_TENANT_ID VARCHAR(32) DEFAULT '0' NOT NULL;
 
+alter table nop_ai_quota_wallet add NOP_TENANT_ID VARCHAR(32) DEFAULT '0' NOT NULL;
+
 alter table nop_ai_project_config add NOP_TENANT_ID VARCHAR(32) DEFAULT '0' NOT NULL;
 
 alter table nop_ai_requirement add NOP_TENANT_ID VARCHAR(32) DEFAULT '0' NOT NULL;
@@ -72,6 +74,9 @@ alter table nop_ai_user_account add constraint PK_nop_ai_user_account primary ke
 
 alter table nop_ai_usage_aggregate drop constraint PK_nop_ai_usage_aggregate;
 alter table nop_ai_usage_aggregate add constraint PK_nop_ai_usage_aggregate primary key (NOP_TENANT_ID, id);
+
+alter table nop_ai_quota_wallet drop constraint PK_nop_ai_quota_wallet;
+alter table nop_ai_quota_wallet add constraint PK_nop_ai_quota_wallet primary key (NOP_TENANT_ID, id);
 
 alter table nop_ai_project_config drop constraint PK_nop_ai_project_config;
 alter table nop_ai_project_config add constraint PK_nop_ai_project_config primary key (NOP_TENANT_ID, id);
