@@ -1,6 +1,6 @@
 # 2688 Cost-Aware C7 — 管理面（钱包 CRUD + 余额查询页 + 虚拟 key quotaUnit + 价格表校验页 + allowCall 时序收敛）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-26
 > Source: `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md`（D4 fixed 起点管理面写入、D2/D10 quotaUnit、§3.7 进程内近似）
 > Related: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md`（C7）；前置 plan 2682-2687（C1-C6）done；承接 plan 2685 Deferred（fixed 写入语义）与 plan 2686 Deferred（allowCall 扫描期时序偏差，Successor Required: yes）
@@ -186,14 +186,14 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] C7 全部 in-scope 项落地且语义有 focused tests 证明（R1-R5 各有直接测试）
-- [ ] 零回归钉子存在且绿（quotaUnit 缺省/token/非法、无钱包行、enabled off、既有 wire/策略/路由测试）
-- [ ] 无被静默降级的 in-scope live defect / contract drift（2686 allowCall 偏差以 Fix 落地非 follow-up）
-- [ ] ORM plan-first 证据齐备（加列 owner 依据 = 本 plan + daily log 迁移说明）
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] **Anti-Hollow Check**：管理页入口 → biz action → DB 全链连通；credit 配置 → checkQuota credit 判定真实执行（非键面存在）；无空方法/no-op
-- [ ] nop-ib check（受影响模块）聚焦验证 exit=0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2688-cost-aware-c7-admin-plane.md --strict` 退出码 0
+- [x] C7 全部 in-scope 项落地且语义有 focused tests 证明（R1-R5 各有直接测试——audit #1-#6 逐条 PASS）
+- [x] 零回归钉子存在且绿（token 缺省 28/28 逐位、quota-exceeded wire 4/4、enabled off/无钱包/缺表直通钉在——audit #3/#9）
+- [x] 无被静默降级的 in-scope live defect / contract drift（2686 allowCall 偏差以 Fix 落地非 follow-up；audit Minor 2 项 watch-only 登记）
+- [x] ORM plan-first 证据齐备（加列 owner 依据 = 本 plan + daily log 迁移说明 + dao/api/web 生成面测试）
+- [x] 独立子 agent closure audit 完成并记录证据（audit-c7-closure，APPROVED 无条件，0 Blocker/0 Major）
+- [x] **Anti-Hollow Check**：管理页入口 → biz action → DB 全链连通（拒后 DB 行数=0、remaining=880 具体值断言）；credit 配置 → checkQuota credit 判定真实执行（300>=300 拒手算一致）；无空方法/no-op（audit #8）
+- [x] nop-ib check（受影响模块）聚焦验证 exit=0（audit 独立重跑 10 类全绿，audit #9）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2688-cost-aware-c7-admin-plane.md --strict` 退出码 0（audit 运行 + 收口后复跑见 daily log）
 
 ## Deferred But Adjudicated
 
@@ -211,14 +211,20 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: <<完成或关闭时填写>>
-Completed:
-
+Status Note: C7（钱包 CRUD 校验 + queryBalance/余额页 + AMIS 价格表只读校验页 + 虚拟 key quotaUnit 字段与 credit 计量分支 + allowCall 竞选时序收敛）全部落地并有 focused tests 证明；实现 commits（0fc5aa78b3 / e33f63b6fc / 42a48b0d14 / 8a48d2f4fb / 7805859198 / 02c9e97b40）；独立 closure audit APPROVED 无条件。roadmap C7 → done。
+Completed: 2026-12-27
 Closure Audit Evidence:
 
-- Reviewer / Agent: <<独立审阅者或独立子 agent>>
-- Evidence: <<每条 Exit Criterion / Closure Gate 验证结果>>
+- Reviewer / Agent: subagent audit-c7-closure（独立 fresh session，未参与实现）
+- Audit Session: 2026-12-27，本仓库
+- Evidence:
+  - Phase 1-6 全部 Exit Criteria：PASS（audit #1-#6 逐条 file:line：quotaUnit orm L1523-1525 + _gen/bean/xmeta/i18n/view 全含、三方言 upgrade、SPI 回归面 main2+测试14+消费点 instanceof 核对、resolveQuotaUnit 单点归一、credit 分支/init 单位感知/fail-open WARN 去重、R1 全矩阵 + 5 新错误码、queryBalance DB 权威 + 依赖方向核实、loadValidatedPricing 同源守卫、allowCall 重排语义与 D6 一致性（静态投影先于排序、winner 必然已过前提）、2686 Deferred 承接指向）
+  - 独立验算 PASS（credit 闸 300>=300 拒、10M+10M>=20M 拒、null 按 0 不腐蚀判定、>= 含等号边界）
+  - 测试证据（audit fresh 重跑 10 类 exit=0）：4/4、28/28、3/3、5/5、10/10、2/2、5/5、8/8、5/5、2/2
+  - Anti-Hollow：拒后 DB 行数=0、remaining=880 具体值、allowCall 零迁移真实计数
+  - `check-plan-checklist.mjs --strict` 退出码 0（收口后复跑见 daily log）
+  - audit Minor 2 项 watch-only（测试路径≠包名既有形态、quotaUnit bogus 回退全局键语义）登记 C8 顺手项
 
 Follow-up:
 
-- <<只记录 non-blocking follow-up>>
+- audit Minor：TestUsageQuotaChainE2E / TestCostAwareSelectionStrategyIoC 文件路径与包名不一致归位、quotaUnit bogus 回退语义注释明示——C8 顺手项（watch-only，非 live defect）

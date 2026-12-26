@@ -23,7 +23,7 @@
 
 ## Tests
 
-- `nop-code-cli/src/test/java/io/nop/code/cli/TestNopCodeCliDbSpec.java` — 既有 3 处断言改为无 AUTO_COMPACT 形态；新增 `h2FileUrlAppendsAutoCompactOnlyForH1`（major=1 追加、major=2/0 不追加，确定性、不连库）。
+- `nop-code/nop-code-cli/src/test/java/io/nop/code/cli/TestNopCodeCliDbSpec.java` — 既有 3 处断言改为无 AUTO_COMPACT 形态；新增 `h2FileUrlAppendsAutoCompactOnlyForH1`（major=1 追加、major=2/0 不追加，确定性、不连库）。
 
 ## Affected Files
 

@@ -30,8 +30,8 @@
 
 ## Tests
 
-- `nop-code-lang-java/src/test/java/io/nop/code/lang/java/TestJavaCrossClassCallResolution.java` — 源码根注册后跨类调用解析出全限定名；无根时保持旧行为（钉住回归面）；适配器同根集合共享实例、清空重建。
-- `nop-code-core/src/test/java/io/nop/code/core/util/TestSourceRootLocator.java` — 多模块根定位、确定性排序、target 子树不入遍历、深度上限、非法形态。
+- `nop-code/nop-code-lang-java/src/test/java/io/nop/code/lang/java/TestJavaCrossClassCallResolution.java` — 源码根注册后跨类调用解析出全限定名；无根时保持旧行为（钉住回归面）；适配器同根集合共享实例、清空重建。
+- `nop-code/nop-code-core/src/test/java/io/nop/code/core/util/TestSourceRootLocator.java` — 多模块根定位、确定性排序、target 子树不入遍历、深度上限、非法形态。
 - 既有 `TestJavaFileAnalyzerConcurrent`（单实例并发 analyze 契约）、`TestCodeSemanticsProductionWiring` 继续通过。
 
 ## Affected Files
