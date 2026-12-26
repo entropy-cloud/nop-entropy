@@ -46,6 +46,7 @@
             <option code="BIZ_METHOD" label="业务方法" value="109"/>
             <option code="EXTERNAL_NODE" label="外部节点" value="110"/>
             <option code="PROPERTY" label="逻辑属性" value="111"/>
+            <option code="CONFIG_VAR" label="配置变量" value="112"/>
         </dict>
         <dict label="访问修饰符" name="code/access_modifier" valueType="string">
             <description>符号的访问级别</description>
@@ -58,8 +59,8 @@
         </dict>
         <dict label="引用类型" name="code/reference_kind" valueType="string">
             <description>符号引用的类型</description>
-            <option code="READ" label="读取" value="10"/>
-            <option code="WRITE" label="写入" value="20"/>
+            <option code="READ" label="读取（档位见 metadata.usage:v1.readDegree）" value="10"/>
+            <option code="WRITE" label="写入（原因见 metadata.usage:v1.writeReason）" value="20"/>
             <option code="CALL" label="调用" value="30"/>
             <option code="TYPE_REFERENCE" label="类型引用" value="40"/>
             <option code="EXTENDS" label="继承" value="50"/>
@@ -619,6 +620,10 @@
                         stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="METADATA" displayName="元数据" domain="jsonContent" name="metadata" precision="4096"
                         propId="11" stdDataType="string" stdDomain="json" stdSqlType="VARCHAR" ui:control="textarea"/>
+                <column code="CHANNEL" displayName="使用通道" name="channel" precision="20" propId="12" stdDataType="string"
+                        stdSqlType="VARCHAR"/>
+                <column code="NATURE" displayName="使用性质" name="nature" precision="20" propId="13" stdDataType="string"
+                        stdSqlType="VARCHAR"/>
             </columns>
             <comment>符号引用关系</comment>
             <indexes>
@@ -628,6 +633,14 @@
                 <index name="ix_nop_code_usage_index_id_kind">
                     <column name="indexId"/>
                     <column name="kind"/>
+                </index>
+                <index name="ix_nop_code_usage_index_id_channel">
+                    <column name="indexId"/>
+                    <column name="channel"/>
+                </index>
+                <index name="ix_nop_code_usage_index_id_nature">
+                    <column name="indexId"/>
+                    <column name="nature"/>
                 </index>
                 <index name="ix_nop_code_usage_file_id">
                     <column name="fileId"/>
@@ -867,7 +880,7 @@
                         tagSet="disp"/>
                 <column code="TARGET_FILE_PATH" displayName="目标文件路径" domain="filePath" name="targetFilePath"
                         precision="500" propId="4" stdDataType="string" stdSqlType="VARCHAR"/>
-                <column code="IMPORT_STATEMENT" displayName="导入语句" name="importStatement" precision="500" propId="5"
+                <column code="IMPORT_STATEMENT" displayName="导入语句" name="importStatement" precision="4000" propId="5"
                         stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="RESOLVED" displayName="是否已解析" name="resolved" propId="6" stdDataType="boolean"
                         stdSqlType="BOOLEAN"/>

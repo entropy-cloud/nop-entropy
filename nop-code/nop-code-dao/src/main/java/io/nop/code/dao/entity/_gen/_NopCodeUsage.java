@@ -65,8 +65,16 @@ public class _NopCodeUsage extends DynamicOrmEntity{
     public static final String PROP_NAME_metadata = "metadata";
     public static final int PROP_ID_metadata = 11;
     
+    /* 使用通道: CHANNEL VARCHAR */
+    public static final String PROP_NAME_channel = "channel";
+    public static final int PROP_ID_channel = 12;
+    
+    /* 使用性质: NATURE VARCHAR */
+    public static final String PROP_NAME_nature = "nature";
+    public static final int PROP_ID_nature = 13;
+    
 
-    private static int _PROP_ID_BOUND = 12;
+    private static int _PROP_ID_BOUND = 14;
 
     
     /* relation:  */
@@ -88,7 +96,7 @@ public class _NopCodeUsage extends DynamicOrmEntity{
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_id);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_id};
 
-    private static final String[] PROP_ID_TO_NAME = new String[12];
+    private static final String[] PROP_ID_TO_NAME = new String[14];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -125,6 +133,12 @@ public class _NopCodeUsage extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_metadata] = PROP_NAME_metadata;
           PROP_NAME_TO_ID.put(PROP_NAME_metadata, PROP_ID_metadata);
       
+          PROP_ID_TO_NAME[PROP_ID_channel] = PROP_NAME_channel;
+          PROP_NAME_TO_ID.put(PROP_NAME_channel, PROP_ID_channel);
+      
+          PROP_ID_TO_NAME[PROP_ID_nature] = PROP_NAME_nature;
+          PROP_NAME_TO_ID.put(PROP_NAME_nature, PROP_ID_nature);
+      
     }
 
     
@@ -160,6 +174,12 @@ public class _NopCodeUsage extends DynamicOrmEntity{
     
     /* 元数据: METADATA */
     private java.lang.String _metadata;
+    
+    /* 使用通道: CHANNEL */
+    private java.lang.String _channel;
+    
+    /* 使用性质: NATURE */
+    private java.lang.String _nature;
     
 
     public _NopCodeUsage(){
@@ -267,6 +287,12 @@ public class _NopCodeUsage extends DynamicOrmEntity{
         
             case PROP_ID_metadata:
                return getMetadata();
+        
+            case PROP_ID_channel:
+               return getChannel();
+        
+            case PROP_ID_nature:
+               return getNature();
         
            default:
               return super.orm_propValue(propId);
@@ -389,6 +415,26 @@ public class _NopCodeUsage extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_channel:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_channel));
+               }
+               setChannel(typedValue);
+               break;
+            }
+        
+            case PROP_ID_nature:{
+               java.lang.String typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toString(value,
+                       err-> newTypeConversionError(PROP_NAME_nature));
+               }
+               setNature(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -471,6 +517,20 @@ public class _NopCodeUsage extends DynamicOrmEntity{
             case PROP_ID_metadata:{
                onInitProp(propId);
                this._metadata = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_channel:{
+               onInitProp(propId);
+               this._channel = (java.lang.String)value;
+               
+               break;
+            }
+        
+            case PROP_ID_nature:{
+               onInitProp(propId);
+               this._nature = (java.lang.String)value;
                
                break;
             }
@@ -686,6 +746,44 @@ public class _NopCodeUsage extends DynamicOrmEntity{
         if(onPropSet(PROP_ID_metadata,value)){
             this._metadata = value;
             internalClearRefs(PROP_ID_metadata);
+            
+        }
+    }
+    
+    /**
+     * 使用通道: CHANNEL
+     */
+    public final java.lang.String getChannel(){
+         onPropGet(PROP_ID_channel);
+         return _channel;
+    }
+
+    /**
+     * 使用通道: CHANNEL
+     */
+    public final void setChannel(java.lang.String value){
+        if(onPropSet(PROP_ID_channel,value)){
+            this._channel = value;
+            internalClearRefs(PROP_ID_channel);
+            
+        }
+    }
+    
+    /**
+     * 使用性质: NATURE
+     */
+    public final java.lang.String getNature(){
+         onPropGet(PROP_ID_nature);
+         return _nature;
+    }
+
+    /**
+     * 使用性质: NATURE
+     */
+    public final void setNature(java.lang.String value){
+        if(onPropSet(PROP_ID_nature,value)){
+            this._nature = value;
+            internalClearRefs(PROP_ID_nature);
             
         }
     }

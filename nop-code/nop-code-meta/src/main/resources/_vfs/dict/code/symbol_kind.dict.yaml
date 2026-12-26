@@ -121,3 +121,7 @@ options:
     value: 111
     description: 
   
+  - label: 配置变量
+    value: 112
+    description: 
+  

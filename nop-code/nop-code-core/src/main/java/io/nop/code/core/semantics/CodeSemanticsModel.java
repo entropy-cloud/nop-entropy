@@ -18,16 +18,27 @@ public final class CodeSemanticsModel {
     private final List<StringPropPathRule> stringPropPaths;
     private final List<ClassFoldRule> classFolds;
     private final List<RefactorPolicyRule> refactorPolicies;
+    private final List<UsagePolicyRule> usagePolicies;
 
+    /** 兼容既有调用面（Plan 45 前的四族签名）：usagePolicies 视为空。 */
     public CodeSemanticsModel(String name, List<PropertyMappingRule> propertyMappings,
                               List<StringPropPathRule> stringPropPaths,
                               List<ClassFoldRule> classFolds,
                               List<RefactorPolicyRule> refactorPolicies) {
+        this(name, propertyMappings, stringPropPaths, classFolds, refactorPolicies, null);
+    }
+
+    public CodeSemanticsModel(String name, List<PropertyMappingRule> propertyMappings,
+                              List<StringPropPathRule> stringPropPaths,
+                              List<ClassFoldRule> classFolds,
+                              List<RefactorPolicyRule> refactorPolicies,
+                              List<UsagePolicyRule> usagePolicies) {
         this.name = name;
         this.propertyMappings = immutable(propertyMappings);
         this.stringPropPaths = immutable(stringPropPaths);
         this.classFolds = immutable(classFolds);
         this.refactorPolicies = immutable(refactorPolicies);
+        this.usagePolicies = immutable(usagePolicies);
     }
 
     private static <T> List<T> immutable(List<T> list) {
@@ -52,5 +63,9 @@ public final class CodeSemanticsModel {
 
     public List<RefactorPolicyRule> getRefactorPolicies() {
         return refactorPolicies;
+    }
+
+    public List<UsagePolicyRule> getUsagePolicies() {
+        return usagePolicies;
     }
 }

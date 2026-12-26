@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef"
+                name="usage-base-fixture">
+    <!-- Plan 45 Phase 1 fixture: usagePolicies 规则族装载证明 -->
+    <usagePolicies>
+        <usagePolicy id="fixture-usage">
+            <channels>
+                <channel fileGlob="**/*.view.xml" name="FRONTEND"/>
+                <channel fileGlob="**/*.java" name="BACKEND"/>
+            </channels>
+            <generatedGlobs>
+                <generatedGlob glob="**/_gen/**"/>
+                <generatedGlob glob="**/_*"/>
+            </generatedGlobs>
+            <standardActions>
+                <standardAction pattern="__findPage" matchBases="true"/>
+                <standardAction pattern="customAction" matchBases="false"/>
+            </standardActions>
+            <observationExcludes>
+                <observationExclude id="log-calls" role="OBSERVABILITY" call="org.slf4j.Logger*"/>
+                <observationExclude id="test-sources" role="TEST" fileGlob="**/src/test/**/*.java"/>
+            </observationExcludes>
+            <readDegrees>
+                <readDegree call="io.nop.api.core.config.AppConfig#var" degree="VALUE"/>
+                <readDegree call="java.util.Objects#isNull" degree="DECISION"/>
+            </readDegrees>
+        </usagePolicy>
+    </usagePolicies>
+</code-semantics>

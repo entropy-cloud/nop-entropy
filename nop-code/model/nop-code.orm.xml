@@ -51,6 +51,7 @@
             <option code="BIZ_METHOD" label="业务方法" value="109"/>
             <option code="EXTERNAL_NODE" label="外部节点" value="110"/>
             <option code="PROPERTY" label="逻辑属性" value="111"/>
+            <option code="CONFIG_VAR" label="配置变量" value="112"/>
         </dict>
         <dict label="访问修饰符" name="code/access_modifier" valueType="string">
             <description>符号的访问级别</description>
@@ -63,8 +64,8 @@
         </dict>
         <dict label="引用类型" name="code/reference_kind" valueType="string">
             <description>符号引用的类型</description>
-            <option code="READ" label="读取" value="10"/>
-            <option code="WRITE" label="写入" value="20"/>
+            <option code="READ" label="读取（档位见 metadata.usage:v1.readDegree）" value="10"/>
+            <option code="WRITE" label="写入（原因见 metadata.usage:v1.writeReason）" value="20"/>
             <option code="CALL" label="调用" value="30"/>
             <option code="TYPE_REFERENCE" label="类型引用" value="40"/>
             <option code="EXTENDS" label="继承" value="50"/>
@@ -594,6 +595,10 @@
                         propId="4" stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="KIND" displayName="引用类型" mandatory="true" name="kind"
                         precision="20" propId="5" stdDataType="string" stdSqlType="VARCHAR" ext:dict="code/reference_kind"/>
+                <column code="CHANNEL" displayName="使用通道" name="channel"
+                        precision="20" propId="12" stdDataType="string" stdSqlType="VARCHAR"/>
+                <column code="NATURE" displayName="使用性质" name="nature"
+                        precision="20" propId="13" stdDataType="string" stdSqlType="VARCHAR"/>
                 <column code="LINE" displayName="行号" domain="lineNumber" mandatory="true" name="line"
                         propId="6" stdDataType="int" stdSqlType="INTEGER"/>
                 <column code="COLUMN" displayName="列号" domain="columnNumber" name="column"
@@ -641,6 +646,14 @@
                 <index name="ix_nop_code_usage_index_id_kind">
                     <column name="indexId"/>
                     <column name="kind"/>
+                </index>
+                <index name="ix_nop_code_usage_index_id_channel">
+                    <column name="indexId"/>
+                    <column name="channel"/>
+                </index>
+                <index name="ix_nop_code_usage_index_id_nature">
+                    <column name="indexId"/>
+                    <column name="nature"/>
                 </index>
                 <index name="ix_nop_code_usage_file_id">
                     <column name="fileId"/>

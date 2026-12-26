@@ -91,6 +91,13 @@
   - `code-semantics` XDSL（propertyMapping / stringPropPath / classFold / refactorPolicy 四类规则）
   - 单一规则模型同时驱动 nop-code 分析索引与未来 nop-refactor 重构影响面
 
+- `usage-analysis-design.md`
+  - 使用面分析：读写分离（READ/WRITE）、通道（前端/后端）、性质（标准/业务/测试/观测）
+  - 读档位三档（REFERENCE/VALUE/DECISION，过程内判定 + 查询期跨过程推导）与写原因封闭词表
+  - 标准面推导（生成物 ∪ DSL 声明）与业务面分桶（BUSINESS_USED / MANUAL_CRUD_USED / CRUD_ONLY / UNREFERENCED）
+  - `CONFIG_VAR` 符号与配置键关联规则（Configs varRef / AppConfig.var / @cfg: 注入 / XLang cfg.）
+  - 定义位置双源对账（静态索引 ⋈ actuator config 快照）与 drift 分类
+
 - `index-export-design.md`
   - 整索引导出 API（`NopCodeIndex__exportIndex`：JSON 单文件 / NDJSON split 两档）
   - 按实体集合导出、字段显式白名单（逐列锚定 ORM，剔除解析中间产物）

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef"
+                x:extends="super"
+                name="usage-fixture">
+    <!-- Delta 覆盖：usagePolicies 规则族按 key（fileGlob / glob / pattern / role / call）合并，
+         同 key 覆盖、新 key 追加。 -->
+    <usagePolicies>
+        <usagePolicy id="fixture-usage">
+            <channels>
+                <!-- 同 fileGlob 覆盖：view.xml 从 FRONTEND 改为 BACKEND -->
+                <channel fileGlob="**/*.view.xml" name="BACKEND"/>
+                <!-- 新 fileGlob 追加 -->
+                <channel fileGlob="**/*.xpl" name="BACKEND"/>
+            </channels>
+        </usagePolicy>
+    </usagePolicies>
+</code-semantics>

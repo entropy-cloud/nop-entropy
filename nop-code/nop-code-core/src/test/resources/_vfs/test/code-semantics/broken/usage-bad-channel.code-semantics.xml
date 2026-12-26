@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef">
+    <!-- 结构非法：channel.name 越值域（仅 FRONTEND|BACKEND） —— 必须加载失败（fail-closed） -->
+    <usagePolicies>
+        <usagePolicy id="broken-usage">
+            <channels>
+                <channel fileGlob='**/*.x' name='LEFT'/>
+            </channels>
+        </usagePolicy>
+    </usagePolicies>
+</code-semantics>

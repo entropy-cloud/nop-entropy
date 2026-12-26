@@ -335,6 +335,8 @@ prop:
       context: null
       provenance: null
       metadata: null
+      channel: null
+      nature: null
       index: null
       symbol: null
       symbol.name: null

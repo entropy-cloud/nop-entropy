@@ -323,6 +323,7 @@ prop:
       status: 状态
       status_label: 状态
     NopCodeUsage:
+      channel: 使用通道
       column: 列号
       context: 上下文
       enclosingSymbol: null
@@ -339,6 +340,7 @@ prop:
       line: 行号
       metadata: 元数据
       metadataComponent: null
+      nature: 使用性质
       provenance: 来源
       symbol: null
       symbol.name: null

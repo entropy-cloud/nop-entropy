@@ -149,6 +149,11 @@ public interface _NopCodeDaoConstants {
     String SYMBOL_KIND_PROPERTY = "111";
                     
     /**
+     * 符号类型: 配置变量 
+     */
+    String SYMBOL_KIND_CONFIG_VAR = "112";
+                    
+    /**
      * 访问修饰符: 公开 
      */
     String ACCESS_MODIFIER_PUBLIC = "10";
@@ -179,12 +184,12 @@ public interface _NopCodeDaoConstants {
     String ACCESS_MODIFIER_NO_MODIFIER = "50";
                     
     /**
-     * 引用类型: 读取 
+     * 引用类型: 读取（档位见 metadata.usage:v1.readDegree） 
      */
     String REFERENCE_KIND_READ = "10";
                     
     /**
-     * 引用类型: 写入 
+     * 引用类型: 写入（原因见 metadata.usage:v1.writeReason） 
      */
     String REFERENCE_KIND_WRITE = "20";
                     

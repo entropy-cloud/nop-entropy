@@ -47,6 +47,12 @@
 
                 <!--元数据-->
                 <col id="metadata" sortable="true"/>
+
+                <!--使用通道-->
+                <col id="channel" sortable="true"/>
+
+                <!--使用性质-->
+                <col id="nature" sortable="true"/>
             </cols>
         </grid>
         <grid id="pick-list" x:prototype="list" x:abstract="true"/>
@@ -60,6 +66,7 @@
  line[行号] column[列号]
  enclosingSymbolId[所在符号ID] context[上下文]
  provenance[来源] metadata[元数据]
+ channel[使用通道] nature[使用性质]
 </layout>
         </form>
         <form id="add" editMode="add" title="新增-符号引用" i18n-en:title="Add Symbol Usage" x:prototype="edit"/>
@@ -70,6 +77,7 @@
  line[行号] column[列号]
  enclosingSymbolId[所在符号ID] context[上下文]
  provenance[来源] metadata[元数据]
+ channel[使用通道] nature[使用性质]
 </layout>
         </form>
         <form id="query" editMode="query" title="查询条件" i18n-en:title="Query Condition" x:abstract="true"/>

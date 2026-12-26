@@ -59,4 +59,38 @@
             </forbiddenEdits>
         </refactorPolicy>
     </refactorPolicies>
+
+    <usagePolicies>
+        <!-- Plan 45（设计 usage-analysis-design.md §3.4）：Nop 平台基线使用分类。
+             生成物定性 = x:extends 的 _ 前缀文件与 _gen 目录（与 nop-gen-refactor.forbiddenEdits 同源口径）。 -->
+        <usagePolicy id="nop-usage-baseline">
+            <channels>
+                <channel fileGlob="**/*.view.xml" name="FRONTEND"/>
+                <channel fileGlob="**/*.page.yaml" name="FRONTEND"/>
+                <channel fileGlob="**/*.xjs" name="FRONTEND"/>
+                <channel fileGlob="**/*.java" name="BACKEND"/>
+                <channel fileGlob="**/*.xpl" name="BACKEND"/>
+                <channel fileGlob="**/*.xlib" name="BACKEND"/>
+            </channels>
+            <generatedGlobs>
+                <generatedGlob glob="**/_gen/**"/>
+                <generatedGlob glob="**/_*"/>
+            </generatedGlobs>
+            <standardActions>
+                <!-- 生成 CRUD 面的标准动作（AbstractBizModel 继承链 + 生成 view 标准按钮） -->
+                <standardAction pattern="__findPage" matchBases="true"/>
+                <standardAction pattern="__get" matchBases="true"/>
+                <standardAction pattern="__find" matchBases="true"/>
+                <standardAction pattern="__save" matchBases="true"/>
+                <standardAction pattern="__update" matchBases="true"/>
+                <standardAction pattern="__delete" matchBases="true"/>
+                <standardAction pattern="__batchDelete" matchBases="true"/>
+            </standardActions>
+            <observationExcludes>
+                <!-- 日志/诊断调用参数中的读取 = OBSERVABILITY 限定（值来源仍记录） -->
+                <observationExclude id="log-calls" role="OBSERVABILITY" call="org.slf4j.Logger*"/>
+                <observationExclude id="log-helper-calls" role="OBSERVABILITY" call="io.nop.commons.lang.LogHelper*"/>
+            </observationExcludes>
+        </usagePolicy>
+    </usagePolicies>
 </code-semantics>

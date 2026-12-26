@@ -179,6 +179,34 @@
         }
 
 
+        private String _channel;
+
+    
+        @PropMeta(propId=12)
+    
+        public String getChannel(){
+            return _channel;
+        }
+
+        public void setChannel(String value){
+            this._channel = value;
+        }
+
+
+        private String _nature;
+
+    
+        @PropMeta(propId=13)
+    
+        public String getNature(){
+            return _nature;
+        }
+
+        public void setNature(String value){
+            this._nature = value;
+        }
+
+
         private Map<String,Object> _index;
 
         public Map<String,Object> getIndex(){

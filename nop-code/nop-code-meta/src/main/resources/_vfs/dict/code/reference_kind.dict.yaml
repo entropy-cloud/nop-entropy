@@ -5,11 +5,11 @@ valueType: string
 description: 符号引用的类型
 options:
 
-  - label: 读取
+  - label: "读取（档位见 metadata.usage:v1.readDegree）"
     value: 10
     description: 
   
-  - label: 写入
+  - label: "写入（原因见 metadata.usage:v1.writeReason）"
     value: 20
     description: 
   

@@ -58,7 +58,8 @@ public final class CodeSemanticsParser {
                 parsePropertyMappings(dyn),
                 parseStringPropPaths(dyn),
                 parseClassFolds(dyn),
-                parseRefactorPolicies(dyn));
+                parseRefactorPolicies(dyn),
+                parseUsagePolicies(dyn));
     }
 
     private static List<PropertyMappingRule> parsePropertyMappings(DynamicObject dyn) {
@@ -205,6 +206,77 @@ public final class CodeSemanticsParser {
                         text(fe, "hint")));
             }
             result.add(new RefactorPolicyRule(id, renames, forbiddenEdits));
+        }
+        return result;
+    }
+
+    private static final java.util.Set<String> CHANNEL_NAMES = java.util.Set.of("FRONTEND", "BACKEND");
+    private static final java.util.Set<String> OBSERVATION_ROLES = java.util.Set.of("TEST", "OBSERVABILITY");
+    private static final java.util.Set<String> READ_DEGREES = java.util.Set.of("REFERENCE", "VALUE", "DECISION");
+
+    private static List<UsagePolicyRule> parseUsagePolicies(DynamicObject dyn) {
+        List<UsagePolicyRule> result = new ArrayList<>();
+        for (Object item : list(dyn, "usagePolicies")) {
+            DynamicObject node = asDyn(item, "usagePolicy");
+            String id = requireId(node, "usagePolicy");
+
+            List<UsagePolicyRule.ChannelRule> channels = new ArrayList<>();
+            for (Object c : list(node, "channels")) {
+                DynamicObject ch = asDyn(c, "channel");
+                String fileGlob = requireText(ch, id, "channel.fileGlob");
+                String name = requireText(ch, id, "channel.name");
+                if (!CHANNEL_NAMES.contains(name))
+                    throw new IllegalArgumentException("usagePolicy '" + id
+                            + "' declares unsupported channel.name '" + name
+                            + "' (only FRONTEND|BACKEND are supported; fail-closed)");
+                channels.add(new UsagePolicyRule.ChannelRule(fileGlob, name));
+            }
+
+            List<UsagePolicyRule.GeneratedGlob> generatedGlobs = new ArrayList<>();
+            for (Object g : list(node, "generatedGlobs")) {
+                DynamicObject gg = asDyn(g, "generatedGlob");
+                generatedGlobs.add(new UsagePolicyRule.GeneratedGlob(
+                        requireText(gg, id, "generatedGlob.glob")));
+            }
+
+            List<UsagePolicyRule.StandardAction> standardActions = new ArrayList<>();
+            for (Object a : list(node, "standardActions")) {
+                DynamicObject sa = asDyn(a, "standardAction");
+                standardActions.add(new UsagePolicyRule.StandardAction(
+                        requireText(sa, id, "standardAction.pattern"), bool(sa, "matchBases")));
+            }
+
+            List<UsagePolicyRule.ObservationExclude> observationExcludes = new ArrayList<>();
+            for (Object o : list(node, "observationExcludes")) {
+                DynamicObject oe = asDyn(o, "observationExclude");
+                String role = requireText(oe, id, "observationExclude.role");
+                if (!OBSERVATION_ROLES.contains(role))
+                    throw new IllegalArgumentException("usagePolicy '" + id
+                            + "' declares unsupported observationExclude.role '" + role
+                            + "' (only TEST|OBSERVABILITY are supported; fail-closed)");
+                String fileGlob = text(oe, "fileGlob");
+                String call = text(oe, "call");
+                if (StringHelper.isEmpty(fileGlob) && StringHelper.isEmpty(call)) {
+                    throw new IllegalArgumentException("usagePolicy '" + id
+                            + "' declares an observationExclude with neither fileGlob nor call (fail-closed)");
+                }
+                observationExcludes.add(new UsagePolicyRule.ObservationExclude(role, fileGlob, call));
+            }
+
+            List<UsagePolicyRule.ReadDegreeRule> readDegrees = new ArrayList<>();
+            for (Object r : list(node, "readDegrees")) {
+                DynamicObject rd = asDyn(r, "readDegree");
+                String call = requireText(rd, id, "readDegree.call");
+                String degree = requireText(rd, id, "readDegree.degree");
+                if (!READ_DEGREES.contains(degree))
+                    throw new IllegalArgumentException("usagePolicy '" + id
+                            + "' declares unsupported readDegree.degree '" + degree
+                            + "' (only REFERENCE|VALUE|DECISION are supported; fail-closed)");
+                readDegrees.add(new UsagePolicyRule.ReadDegreeRule(call, degree));
+            }
+
+            result.add(new UsagePolicyRule(id, channels, generatedGlobs, standardActions,
+                    observationExcludes, readDegrees));
         }
         return result;
     }

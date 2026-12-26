@@ -65,6 +65,14 @@
               updatable="true" graphql:jsonComponentProp="metadataComponent" ui:control="textarea">
             <schema stdDomain="json" domain="jsonContent" type="java.lang.String" precision="4096"/>
         </prop>
+        <prop name="channel" displayName="使用通道" propId="12" queryable="true" sortable="true" insertable="true"
+              updatable="true">
+            <schema type="java.lang.String" precision="20"/>
+        </prop>
+        <prop name="nature" displayName="使用性质" propId="13" queryable="true" sortable="true" insertable="true"
+              updatable="true">
+            <schema type="java.lang.String" precision="20"/>
+        </prop>
         <prop name="index" tagSet="pub" ext:kind="to-one" internal="true" queryable="true" ext:joinLeftProp="indexId"
               ext:joinRightProp="id" insertable="false" updatable="false" mandatory="true" lazy="true">
             <schema bizObjName="NopCodeIndex"/>

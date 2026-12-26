@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<code-semantics x:schema="/nop/code/schema/code-semantics.xdef"
+                xmlns:x="/nop/schema/xdsl.xdef">
+    <!-- 结构非法：observationExclude 既无 fileGlob 也无 call —— 必须加载失败（fail-closed） -->
+    <usagePolicies>
+        <usagePolicy id="broken-usage">
+            <observationExcludes>
+                <observationExclude id='bad' role='TEST'/>
+            </observationExcludes>
+        </usagePolicy>
+    </usagePolicies>
+</code-semantics>

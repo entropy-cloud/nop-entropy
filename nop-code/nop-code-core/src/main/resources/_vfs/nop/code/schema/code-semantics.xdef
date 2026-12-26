@@ -52,4 +52,29 @@
             </forbiddenEdits>
         </refactorPolicy>
     </refactorPolicies>
+
+    <!--
+      Plan 45（使用面分析，设计 ai-dev/design/nop-code/usage-analysis-design.md §3.4/§3.5）：
+      使用事实分类规则族。channel/nature 取值域（FRONTEND|BACKEND；STANDARD|BUSINESS|TEST|OBSERVABILITY）
+      与写原因词表的合法性由 CodeSemanticsParser 运行期 fail-closed 强制。
+    -->
+    <usagePolicies xdef:body-type="list" xdef:key-attr="id">
+        <usagePolicy id="!string">
+            <channels xdef:body-type="list" xdef:key-attr="fileGlob">
+                <channel fileGlob="!string" name="!string"/>
+            </channels>
+            <generatedGlobs xdef:body-type="list" xdef:key-attr="glob">
+                <generatedGlob glob="!string"/>
+            </generatedGlobs>
+            <standardActions xdef:body-type="list" xdef:key-attr="pattern">
+                <standardAction pattern="!string" matchBases="boolean=true"/>
+            </standardActions>
+            <observationExcludes xdef:body-type="list" xdef:key-attr="id">
+                <observationExclude id="!string" role="!string" fileGlob="string" call="string"/>
+            </observationExcludes>
+            <readDegrees xdef:body-type="list" xdef:key-attr="call">
+                <readDegree call="!string" degree="!string"/>
+            </readDegrees>
+        </usagePolicy>
+    </usagePolicies>
 </code-semantics>

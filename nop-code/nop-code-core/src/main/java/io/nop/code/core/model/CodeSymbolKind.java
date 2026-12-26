@@ -36,7 +36,10 @@ public enum CodeSymbolKind {
     EXTERNAL_NODE(110, "外部节点"),
     // N10.1（plan 37）：code-semantics propertyMapping 归一出的逻辑属性符号
     // （accessor get/set/is 与属性 xxx 归一为同一 PROPERTY 符号，设计 §结论 1）
-    PROPERTY(111, "逻辑属性");
+    PROPERTY(111, "逻辑属性"),
+    // Plan 45（使用面分析）：配置变量符号——键名即身份（qualifiedName=规范化配置键），
+    // 声明来自 Configs varRef / beans.xml @cfg: / 配置文件键（设计 §3.5）
+    CONFIG_VAR(112, "配置变量");
 
     private final int value;
     private final String label;
