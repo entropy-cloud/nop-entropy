@@ -36,8 +36,8 @@
 - **C5** CostAwareSelectionStrategy：`ISelectionStrategy` 新实现（授权×健康×预算×成本排序，健康永不次位于成本）+ `IModelClassHealth` cost 视图扩展（可选标量，null = 无价格透明）+ `quotaUnit=credit` 配置键面 + 总开关 `nop.ai.gateway.cost.enabled`（设计 D2/D6/D10）：`done`
 - **C6** 规则策略成本视图：RuleBasedSelectionStrategy 输入视图扩展（slot 倍率/钱包余量对规则 DSL 可见），支持「闲时优先走 X」类规则（设计 D6）：`done`
 - **C7** 管理面：钱包 CRUD + 余额查询页（AMIS）+ 虚拟 key `quotaUnit` 字段 + 价格表校验页（重叠 slot / 负倍率 fail-fast）（设计 D4/D10）：`done`
-- **C8** 全链回归 + docs-for-ai 同步：cost 开/关两形态矩阵（无价格表 / 有价格表无钱包 / 全配三态 × 流式/非流式）、`check-doc-links --strict`、owner doc `nop-ai-gateway.md` 成本节 + INDEX/source-anchors 回填：`todo`
-- ★ **Milestone: 分时段计价 + 预算感知选路落地**（C1-C8 全部 done）：`todo`
+- **C8** 全链回归 + docs-for-ai 同步：cost 开/关两形态矩阵（无价格表 / 有价格表无钱包 / 全配三态 × 流式/非流式）、`check-doc-links --strict`、owner doc `nop-ai-gateway.md` 成本节 + INDEX/source-anchors 回填：`done`
+- ★ **Milestone: 分时段计价 + 预算感知选路落地**（C1-C8 全部 done）：`done`
 
 ## 演进项（不进本图 Work Items，设计 §六 owner）
 

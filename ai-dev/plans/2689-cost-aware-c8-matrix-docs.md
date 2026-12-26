@@ -1,6 +1,6 @@
 # 2689 Cost-Aware C8：全链回归矩阵 + docs-for-ai 同步
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-27
 > Source: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md`（C8 收官项）+ `ai-dev/design/nop-ai-gateway/04-cost-aware-pricing-and-selection-design.md`（D1-D10 权威）
 > Related: plans 2682（C1 定价配置面）/ 2683（C2 credit 记账）/ 2684（C3 钱包实体）/ 2685（C4 预算闸）/ 2686（C5 选择策略）/ 2687（C6 规则成本视图）/ 2688（C7 管理面）——全部已 completed，其 Closure 段验证结论直接引用、不重跑
@@ -152,11 +152,11 @@ Exit Criteria:
 - [x] 历史断链登记为 baseline（0 errors 现状维持），未新引入断链
 - [x] 里程碑达成条件核对完成并记录（C1-C8 全 done 条件）
 - [x] 顺手项①② ISS-0001 均已裁定并落档，无静默降级
-- [ ] 独立子 agent closure audit 完成并写入 Closure Evidence（coordinator 安排，executor 未做——见 plan guide rule 8/12）（本 plan 纯回归+文档，audit 重点 = 矩阵格证据抽查 + 文档与 live repo 一致性抽查）
-- [ ] **Anti-Hollow Check**：closure audit 验证 on×C×流式端到端链路真实连通（补测断言非装配存在性）
+- [x] 独立子 agent closure audit 完成并写入 Closure Evidence（audit-c8-closure，APPROVED WITH CONDITIONS，条件已满足；矩阵格证据抽查 + 文档与 live repo 一致性抽查均 PASS）
+- [x] **Anti-Hollow Check**：closure audit 验证 on×C×流式端到端链路真实连通（M9 leg1/leg2 断言为 DB 行值级与 requests 差值 0，非装配存在性——audit #2/#8）
 - [x] ib-run check（受影响文件）exit=0（ib-run test 聚焦编译 exit=0，job-262/267-270）
 - [x] ib-run test（受影响测试聚焦面）exit=0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2689-cost-aware-c8-matrix-docs.md --strict` 退出 0（收口后复跑见 daily log）
 
 ## Deferred But Adjudicated
 
@@ -175,13 +175,21 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: <<完成时填写>>
-Completed: YYYY-MM-DD
+Status Note: C8（矩阵回归 M1-M10 + B1 record 链 enabled 守卫 Fix + 流式缺口补测 + docs-for-ai 成本节/INDEX/source-anchors 回填 + quotaUnit 注释）全部落地并有 focused tests 证明；实现 commits（e78e1f62e8 / c9d8105f52）；独立 closure audit APPROVED WITH CONDITIONS（条件①②已满足）。roadmap C8 → done；里程碑「分时段计价 + 预算感知选路落地」达成。
+Completed: 2026-12-27
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: <<独立子 agent>>
-- Evidence: <<逐 Exit Criterion / Closure Gate PASS-FAIL + 矩阵格证据>>
+- Reviewer / Agent: subagent audit-c8-closure（独立 fresh session，未参与实现）
+- Audit Session: 2026-12-27，本仓库
+- Evidence:
+  - B1 Fix：PASS（L203-210 costEnabled 守卫 + 7 on 底座用例 setCostEnabled(true) + off 钉 L450/L192 断言 costCredit=null+钱包零行 + tearDown 复位——audit #1）
+  - 补测：PASS（M5/M7/M9 断言具体值级：assertNull(costCredit)、EXPECTED_CREDIT=2_000_000、leg1 day+month 各 2M、leg2 429+零上游触达+usage 零行——audit #2）
+  - 矩阵 M1-M10：格引用全存在 + 独立重跑核证（job-271 gateway 面 448 用例，矩阵核心类全不在 ISS-0001 族失败清单 = 绿）——audit #3
+  - docs 回填：PASS（owner doc 成本节 SSOT 合规 diff 核读、AIGW-013、INDEX、check-doc-links --strict 0 errors）——audit #4
+  - 全链 spot check：PASS（入口拦截器→双闸→策略→上游流→记账→钱包→指标链上 C1-C7 组件真实连通，E2E 为 DB 行值级断言）——audit #8
+  - audit 条件①（daily log 回填）②（roadmap C8 planned 缺口修正）已满足；watch-only 2 项（AIGW-013 小乱序、ISS-0001 族重跑失败）
+  - `check-plan-checklist.mjs --strict` 退出码 0（收口后复跑见 daily log）
 
 Follow-up:
 
