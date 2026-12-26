@@ -2,6 +2,8 @@ package io.nop.ai.gateway.wallet;
 
 import io.nop.ai.dao.entity.NopAiQuotaWallet;
 import io.nop.ai.gateway.cost.CostConfigs;
+import io.nop.ai.gateway.error.NopAiGatewayErrors;
+import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.beans.FilterBeans;
 import io.nop.api.core.beans.query.QueryBean;
@@ -192,6 +194,61 @@ public class QuotaWalletManager {
             // MANAGED 实体只做字段增量（session flush 持久化）
             row.setCreditUsed(nvl(row.getCreditUsed()) + credit);
         }
+    }
+
+    /**
+     * 查询指定周期钱包 creditLimit（plan 2685 C4）：periodStartOf 折算当前周期起点 →
+     * DB 查行 creditLimit。
+     *
+     * @return 行内 creditLimit；无行 / limit null（=不限）/ fixed（不折算，C7 承接）→
+     * <b>null</b> 直通。
+     */
+    public Long creditLimitOf(String userId, String periodType) {
+        String periodStart = periodStartOf(userId, periodType);
+        if (periodStart == null) {
+            return null; // fixed 不折算（C7 承接）
+        }
+        NopAiQuotaWallet row = dao().findFirstByQuery(byKeyQuery(userId, periodType, periodStart));
+        return row == null ? null : row.getCreditLimit();
+    }
+
+    /**
+     * 钱包闸判定（plan 2685 Phase 2，设计 D4 双闸第二闸）：双周期（day+month）各判
+     * {@code creditUsed + estimatedCost > creditLimit} → 抛
+     * {@link NopAiGatewayErrors#ERR_AI_GATEWAY_CREDIT_EXCEEDED}（429；拦截器零 catch
+     * 逻辑，与 checkQuota 抛错风格一致）。
+     *
+     * <p>直通形态（逐位零回归）：estimatedCost null（无价格表）/ fixed / 无钱包行 /
+     * creditLimit null / enabled=false（由调用方守卫，见 precheck）。</p>
+     *
+     * <p><b>一致性口径（review F2）</b>：used 读内存计数（本方法先 ensure 惰性 init 自
+     * DB，防「计数器未建 → used=0 漏放」的反向分叉）、limit 读 DB；内存 &gt; DB 的分叉
+     * 方向保守安全（只提前拒不漏放），重启窗口近似沿 §3.7。</p>
+     */
+    public void checkCredit(String userId, Long estimatedCost) {
+        if (estimatedCost == null) {
+            return; // 无价格表直通（D1/D5 口径一致）
+        }
+        for (String periodType : new String[]{PERIOD_DAY, PERIOD_MONTH}) {
+            String periodStart = periodStartOf(userId, periodType);
+            Long limit = creditLimitOf(userId, periodType);
+            if (limit == null) {
+                continue; // 无行 / limit null = 不限直通
+            }
+            long used = ensureCreditUsed(userId, periodType, periodStart);
+            if (used + estimatedCost > limit) {
+                throw new NopException(NopAiGatewayErrors.ERR_AI_GATEWAY_CREDIT_EXCEEDED)
+                        .param(NopAiGatewayErrors.ARG_USER_ID, userId);
+            }
+        }
+    }
+
+    /**
+     * 内存计数确保已建（惰性 init 自 DB creditUsed）——闸判定用，防漏放。
+     */
+    private long ensureCreditUsed(String userId, String periodType, String periodStart) {
+        return periodUsage.computeIfAbsent(counterKey(userId, periodType, periodStart),
+                k -> new AtomicLong(initCreditUsed(userId, periodType, periodStart))).get();
     }
 
     private static long nvl(Long value) {

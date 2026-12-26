@@ -85,6 +85,15 @@ public class UsageQuotaManager {
     }
 
     /**
+     * 成本指标（plan 2685 C4；null-safe——未装配时 request.credit 不打，观测面独立控制面）。
+     */
+    private io.nop.ai.gateway.cost.ICostMetrics costMetrics;
+
+    public void setCostMetrics(io.nop.ai.gateway.cost.ICostMetrics costMetrics) {
+        this.costMetrics = costMetrics;
+    }
+
+    /**
      * 进程内配额计数器：键 = tokenHash + "@" + windowStart，值 = 该窗口已用 totalTokens。
      * 惰性初始化自 DB 聚合行（Major-3 协议）。
      */
@@ -183,6 +192,17 @@ public class UsageQuotaManager {
                     io.nop.ai.gateway.wallet.QuotaWalletManager.PERIOD_MONTH,
                     quotaWalletManager.periodStartOf(identity.getUserId(),
                             io.nop.ai.gateway.wallet.QuotaWalletManager.PERIOD_MONTH),
+                    costCredit);
+        }
+        // plan 2685 C4：request.credit 指标（review F5）——record 出口经
+        // CostCalculator.slotTagOf 对 pricing 重解析 slot tag（格式 begin-end×mult；
+        // D3 口径：usage 终帧时点 slot，与记账倍率同时点）；缺价格表 / enabled=false 不打
+        // （r2 Major：零回归——registry 无 cost meter）。
+        if (costMetrics != null && costCredit != null
+                && io.nop.ai.gateway.cost.CostMetricsImpl.costEnabled()) {
+            costMetrics.onRequestCredit(identity.getUserId(), provider, model,
+                    io.nop.ai.gateway.cost.CostCalculator.slotTagOf(
+                            io.nop.ai.core.service.PricingConfigHelper.resolvePricing(provider, model)),
                     costCredit);
         }
         try {

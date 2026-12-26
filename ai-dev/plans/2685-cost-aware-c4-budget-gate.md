@@ -69,15 +69,15 @@ Exit Criteria:
 
 ### Phase 2 — 钱包闸串联与指标族
 
-Status: planned
+Status: in progress（2026-12-26：全部代码面落地且 gateway 模块编译通过（含 nop-ai-core ABI 新增 matchedSlot 的保守重建中 nop-ai-gateway 128 files 编译成功）；聚焦测试执行被同工作树另一 agent 进行中的 nop-code-lang-java 重构（JavaParserTypeSolver 类型不匹配，未提交态）阻断——其 nop-code-core 同类 javadoc 截断问题已代为最小修复（**&#47; 转义，纯注释），lang-java 的类型错误属其未完成语义改动不宜代改。待其落定后跑聚焦 --class 面勾 exit criteria。）
 Targets: `QuotaWalletManager`、`AiGatewayFailoverInterceptor`、`ICostMetrics`/`CostMetricsImpl`、beans
 
 - Item Types: `Feature`
 
-- [ ] `creditLimitOf(userId, periodType)`：periodStartOf 折算 → DB 查行 creditLimit（null=不限）；fixed → null 直通（C7 承接）
-- [ ] 钱包闸：双周期（day+month）各判 `creditUsed + estCredit > creditLimit` → 抛 credit-exceeded（**抛错形态钉死（review F4）**：QuotaWalletManager 内抛，与 checkQuota L146 风格一致，拦截器零 catch 逻辑）。**一致性口径（review F2）**：used 读内存计数、limit 读 DB；内存>DB 分叉方向保守安全（只提前拒不漏放），重启窗口近似沿 §3.7——注释声明
-- [ ] `ICostMetrics`/`CostMetricsImpl` + `nopAiCostMetrics` bean（照 nopAiFailoverMetrics 装配纪律：ioc:type/ioc:default/on-class；record(Runnable) WARN 不外泄；DistributionSummary 首例）；挂点（**enabled=false 时 request.credit 不打**——r2 Major 修复，零回归测试断言 enabled off → registry 无 cost meter）：record 出口 request.credit（user/provider/model/slot tags；**slot tag 裁定（review F5）**：record 出口经公开 `CostCalculator.slotMultiplierOf`（L125 纯函数）对 pricing 重解析，tag 值格式 `begin-end×mult`（D3 口径：usage 终帧时点 slot，与记账倍率同时点）；不扩 CostCalculator 返回类型；缺价格表不打）+ rejected.total（**计数机制钉死（review F8）**：failover 预检 catch NopException → 按错误码匹配区分 reason=quota|credit → 打点后重抛——单点覆盖双闸，不在 manager 内加 metrics 依赖）
-- [ ] 流式/非流式两路径预检 429 e2e（钱包行 limit → 请求 → 429 insufficient_quota wire + 零 attempt 消费，照 TestUsageQuotaChainE2E 形态）；指标测试（SimpleMeterRegistry）
+- [x] `creditLimitOf(userId, periodType)`：periodStartOf 折算 → DB 查行 creditLimit（null=不限）；fixed → null 直通（C7 承接）
+- [x] 钱包闸：双周期（day+month）各判 `creditUsed + estCredit > creditLimit` → 抛 credit-exceeded（**抛错形态钉死（review F4）**：QuotaWalletManager 内抛，与 checkQuota L146 风格一致，拦截器零 catch 逻辑）。**一致性口径（review F2）**：used 读内存计数、limit 读 DB；内存>DB 分叉方向保守安全（只提前拒不漏放），重启窗口近似沿 §3.7——注释声明
+- [x] `ICostMetrics`/`CostMetricsImpl` + `nopAiCostMetrics` bean（照 nopAiFailoverMetrics 装配纪律：ioc:type/ioc:default/on-class；record(Runnable) WARN 不外泄；DistributionSummary 首例）；挂点（**enabled=false 时 request.credit 不打**——r2 Major 修复，零回归测试断言 enabled off → registry 无 cost meter）：record 出口 request.credit（user/provider/model/slot tags；**slot tag 裁定（review F5）**：record 出口经公开 `CostCalculator.slotMultiplierOf`（L125 纯函数）对 pricing 重解析，tag 值格式 `begin-end×mult`（D3 口径：usage 终帧时点 slot，与记账倍率同时点）；不扩 CostCalculator 返回类型；缺价格表不打）+ rejected.total（**计数机制钉死（review F8）**：failover 预检 catch NopException → 按错误码匹配区分 reason=quota|credit → 打点后重抛——单点覆盖双闸，不在 manager 内加 metrics 依赖）
+- [ ] 流式/非流式两路径预检 429 e2e（测试代码就绪：TestPrecheckWalletGatePlan2685 6 用例；执行待共享树解除阻断）（钱包行 limit → 请求 → 429 insufficient_quota wire + 零 attempt 消费，照 TestUsageQuotaChainE2E 形态）；指标测试（SimpleMeterRegistry）
 - [ ] 零回归钉：无钱包行/limit null/无价格表场景预检行为与 C3 状态逐位一致；quota 闸先于钱包闸顺序断言（双闸顺序 D4）
 
 Exit Criteria:

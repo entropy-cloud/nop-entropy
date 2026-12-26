@@ -217,6 +217,23 @@ public class PricingConfigHelper {
         return DEFAULT_MULTIPLIER;
     }
 
+    /**
+     * 返回命中的 slot（含 begin 不含 end / days 过滤 / 跨午夜，语义同
+     * {@link #resolveSlotMultiplier(List, LocalDateTime)}）；无命中 → null。
+     * 供 gateway 侧 slot tag（格式 begin-end×mult）重解析使用（plan 2685 review F5）。
+     */
+    public static AiPricingSlotModel matchedSlot(List<AiPricingSlotModel> slots, LocalDateTime time) {
+        if (slots == null || time == null) {
+            return null;
+        }
+        for (AiPricingSlotModel slot : slots) {
+            if (hits(slot, time)) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
     private static boolean hits(AiPricingSlotModel slot, LocalDateTime time) {
         if (!dayMatches(slot.getDays(), time.getDayOfWeek())) {
             return false;

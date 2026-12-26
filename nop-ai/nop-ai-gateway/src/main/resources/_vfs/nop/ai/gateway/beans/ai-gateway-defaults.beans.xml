@@ -292,6 +292,14 @@
         <property name="usageQuotaManager">
             <ref bean="nopAiUsageQuotaManager" ioc:optional="true"/>
         </property>
+        <!-- plan 2684/2685 C3/C4：钱包记账/闸 + 成本指标（均 null-safe optional——
+             精简 classpath 直通零改动）。钱包闸插入点 = precheck entitlement.filter 后。 -->
+        <property name="quotaWalletManager">
+            <ref bean="nopAiQuotaWalletManager" ioc:optional="true"/>
+        </property>
+        <property name="costMetrics">
+            <ref bean="nopAiCostMetrics" ioc:optional="true"/>
+        </property>
         <ioc:condition>
             <on-class>io.nop.gateway.core.interceptor.IGatewayInterceptor</on-class>
         </ioc:condition>
@@ -304,6 +312,17 @@
     <!-- plan 2684 C3：订阅钱包记账（同步双写裁定，record 响应回调内执行；null-safe
          ioc:optional 注入——精简 classpath 无钱包实体时直通零改动）。MOUNT CONTRACT：
          本 bean 仅被 nopAiUsageQuotaManager 消费，无独立挂载面。 -->
+    <!-- plan 2685 C4：成本指标（request.credit/rejected.total；enabled=false 不打——
+         r2 Major 零回归）。on-class PricingConfigHelper（nop-ai-core，定价视图前置依赖）。 -->
+    <bean id="nopAiCostMetrics"
+          class="io.nop.ai.gateway.cost.CostMetricsImpl"
+          ioc:type="io.nop.ai.gateway.cost.ICostMetrics"
+          ioc:default="true">
+        <ioc:condition>
+            <on-class>io.nop.ai.core.service.PricingConfigHelper</on-class>
+        </ioc:condition>
+    </bean>
+
     <bean id="nopAiQuotaWalletManager"
           class="io.nop.ai.gateway.wallet.QuotaWalletManager">
         <ioc:condition>
@@ -316,6 +335,9 @@
         <property name="windowMs" value="@cfg:nop.gateway.ai-auth.quota.window-ms|3600000"/>
         <property name="quotaWalletManager">
             <ref bean="nopAiQuotaWalletManager" ioc:optional="true"/>
+        </property>
+        <property name="costMetrics">
+            <ref bean="nopAiCostMetrics" ioc:optional="true"/>
         </property>
         <ioc:condition>
             <on-class>io.nop.ai.dao.entity.NopAiUsageAggregate</on-class>

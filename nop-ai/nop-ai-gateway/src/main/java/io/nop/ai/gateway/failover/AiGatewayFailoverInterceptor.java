@@ -120,6 +120,24 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
     }
 
     /**
+     * 订阅钱包记账/闸（plan 2684/2685 C3/C4；null = 未装配 → 钱包路径零改动直通）。
+     */
+    private io.nop.ai.gateway.wallet.QuotaWalletManager quotaWalletManager;
+
+    public void setQuotaWalletManager(io.nop.ai.gateway.wallet.QuotaWalletManager quotaWalletManager) {
+        this.quotaWalletManager = quotaWalletManager;
+    }
+
+    /**
+     * 成本指标（plan 2685 C4；null = 未装配 → cost 指标不打，观测面独立控制面）。
+     */
+    private io.nop.ai.gateway.cost.ICostMetrics costMetrics;
+
+    public void setCostMetrics(io.nop.ai.gateway.cost.ICostMetrics costMetrics) {
+        this.costMetrics = costMetrics;
+    }
+
+    /**
      * 可选：选择策略（null = 默认策略 {@code DefaultSelectionStrategy}，经 ModelClassRouter）。
      */
     public void setStrategy(ISelectionStrategy strategy) {
@@ -715,30 +733,79 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
      * userPrincipal attribute（§3.4 契约）；userId null（本地适配器形态 / auth 未接管）
      * = 全部直通零回归。
      */
-    private void precheckMultiUserAccess(IGatewayContext svcCtx, ModelClassRouter router) {
+    void precheckMultiUserAccess(IGatewayContext svcCtx, ModelClassRouter router) {
         String userId = userIdOf(svcCtx);
         if (userId == null) {
             return;
         }
-        if (usageQuotaManager != null) {
-            // plan 2675 WI7 D2：配额预检（auth 解析后、路由前的快路径，零 attempt 消费；
-            // identity null / quotaLimit null / tokenHash null 各自显式直通，见 manager）。
-            usageQuotaManager.checkQuota(identityOf(svcCtx));
-        }
-        if (credentialResolver != null) {
-            // 多用户模式无绑定 / 全停用 → 403（fail-closed；实现内部按部署模式判别，
-            // 单用户模式直通零回归）。
-            credentialResolver.checkAccess(userId);
-        }
-        if (entitlement != null) {
-            List<ModelClassCandidate> filtered = entitlement.filter(userId, router.getInClassCandidates());
-            if (filtered.isEmpty()) {
-                // 过滤后候选为空 → 403 拒绝不静默放行（§3.2）。
-                throw new NopException(NopAiGatewayErrors.ERR_AI_GATEWAY_ENTITLEMENT_EMPTY)
-                        .param(NopAiGatewayErrors.ARG_USER_ID, userId)
-                        .param(NopAiGatewayErrors.ARG_MODEL_CLASS, router.getModelClassId());
+        try {
+            if (usageQuotaManager != null) {
+                // plan 2675 WI7 D2：配额预检（auth 解析后、路由前的快路径，零 attempt 消费；
+                // identity null / quotaLimit null / tokenHash null 各自显式直通，见 manager）。
+                // D4 双闸顺序钉：token 闸先于钱包闸（Phase 2 测试断言）。
+                usageQuotaManager.checkQuota(identityOf(svcCtx));
             }
+            if (credentialResolver != null) {
+                // 多用户模式无绑定 / 全停用 → 403（fail-closed；实现内部按部署模式判别，
+                // 单用户模式直通零回归）。
+                credentialResolver.checkAccess(userId);
+            }
+            List<ModelClassCandidate> gateCandidates = router.getInClassCandidates();
+            if (entitlement != null) {
+                List<ModelClassCandidate> filtered = entitlement.filter(userId, gateCandidates);
+                if (filtered.isEmpty()) {
+                    // 过滤后候选为空 → 403 拒绝不静默放行（§3.2）。
+                    throw new NopException(NopAiGatewayErrors.ERR_AI_GATEWAY_ENTITLEMENT_EMPTY)
+                            .param(NopAiGatewayErrors.ARG_USER_ID, userId)
+                            .param(NopAiGatewayErrors.ARG_MODEL_CLASS, router.getModelClassId());
+                }
+                gateCandidates = filtered;
+            }
+            // plan 2685 C4（review F3 修复）：钱包闸插入点 = entitlement.filter 之后
+            // （候选已按该用户授权过滤，预估价不掺他人后端；仍在零 attempt 快路径内）。
+            // 开关关闭 / 未装配钱包管理器 → 直通零回归（D10 enabled 缺省 false）。
+            if (quotaWalletManager != null && io.nop.ai.gateway.cost.CostMetricsImpl.costEnabled()) {
+                Long estCredit = io.nop.ai.gateway.cost.CostCalculator.estimateMaxCredit(
+                        messagesOf(svcCtx), gateCandidates);
+                quotaWalletManager.checkCredit(userId, estCredit);
+            }
+        } catch (NopException e) {
+            // plan 2685 C4（review F8 钉死）：rejected.total 单点覆盖双闸——预检 catch
+            // NopException → 按错误码匹配 reason=quota|credit → 打点后原样重抛；
+            // 403 entitlement 等其它码不计数原样重抛。观测面异常不外泄（record WARN 契约）。
+            if (costMetrics != null && io.nop.ai.gateway.cost.CostMetricsImpl.costEnabled()) {
+                String code = e.getCode();
+                String reason = null;
+                if (NopAiGatewayErrors.ERR_AI_GATEWAY_QUOTA_EXCEEDED.getErrorCode().equals(code)) {
+                    reason = "quota";
+                } else if (NopAiGatewayErrors.ERR_AI_GATEWAY_CREDIT_EXCEEDED.getErrorCode().equals(code)) {
+                    reason = "credit";
+                }
+                if (reason != null) {
+                    io.nop.ai.gateway.cost.ICostMetrics m = costMetrics;
+                    String u = userId;
+                    try {
+                        m.onRejected(u, reason);
+                    } catch (Throwable t) {
+                        LoggerFactory.getLogger(AiGatewayFailoverInterceptor.class)
+                                .warn("nop.ai.gateway.cost metric recording failed, ignored", t);
+                    }
+                }
+            }
+            throw e;
         }
+    }
+
+    /**
+     * 入口请求 messages（OpenAI 入口 dialect Map 形态，{@code data.get("messages")} 为
+     * List&lt;Map&gt;；requestOf 先例取请求）。D5.1 预估粗判输入。
+     */
+    private static Object messagesOf(IGatewayContext svcCtx) {
+        ApiRequest<?> request = svcCtx != null ? svcCtx.getRequest() : null;
+        if (request != null && request.getData() instanceof Map) {
+            return ((Map<?, ?>) request.getData()).get("messages");
+        }
+        return null;
     }
 
     /**

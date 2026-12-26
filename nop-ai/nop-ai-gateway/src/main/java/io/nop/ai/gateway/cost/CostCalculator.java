@@ -127,6 +127,25 @@ public final class CostCalculator {
         return PricingConfigHelper.resolveSlotMultiplier(slots, time);
     }
 
+    /**
+     * slot tag 重解析（plan 2685 review F5 裁定）：record 出口对 pricing 重解析当前
+     * 命中 slot，tag 值格式 {@code begin-end×mult}（D3 口径：usage 终帧时点 slot，
+     * 与记账倍率同时点）；无命中 slot → {@code none}；pricing null → null（缺价格表
+     * 不打 request.credit，由调用方守卫）。
+     */
+    public static String slotTagOf(PricingConfigHelper.ResolvedPricing pricing) {
+        if (pricing == null) {
+            return null;
+        }
+        AiPricingSlotModel slot = PricingConfigHelper.matchedSlot(
+                pricing.getSlots(), LocalDateTime.now(costTimeZone()));
+        if (slot == null) {
+            return "none";
+        }
+        double mult = slot.getMultiplier() == null ? 1.0 : slot.getMultiplier();
+        return slot.getBegin() + "-" + slot.getEnd() + "×" + mult;
+    }
+
     // ===== plan 2685 C4 Phase 1：D5.1 预估成本粗判（钱包闸输入，单点函数）=====
 
     /**
