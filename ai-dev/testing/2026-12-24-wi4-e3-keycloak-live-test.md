@@ -86,6 +86,24 @@ G-3 两半判定：JWT 形态 E2E（C1-C6/C9）PASS；虚拟 key 形态 E2E（C8
   - **真实冒烟复现→修复→PASS**：llama-server（8096，StartLux Q4_K_M）+ 网关 exec jar（含修复重建，8095）+ 虚拟 key `stream:true` curl：**HTTP 200 / 1.47s / 848 字节 SSE 全部送达客户端、连接正常终止**（修复前同形态 HTTP=000 零字节永不终止）；`data: [DONE]` 不出现于网关出口为平台既有语义（SSE 客户端层 4.3-C3-033 将 `[DONE]` 作为终态标记消费，不作为元素转发），与 G-2 12-23 PASS 行为一致，非本缺陷回归面。
   - 预先存在失败（与 D1 无关，如实注记）：TestVirtualKeyAuthChainE2E（orm-interceptor-cache 同 JVM 重复注册，fork 共享面，去掉本修复同样红）；TestOpenAiInvokeWrapResponse（JdkHttpClient client null NPE，测试支撑面，发生在 InvokeProcessor 非流式路径，与本修复无关）；模块级全量跑时另有 fork 内初始化串扰（commit 87be4165db 时代的验证同为 focused 子集口径）。
 
-## 7. 进程/环境清理
+## 7. D1 修复后补测（2026-12-24，retest-c7）
+
+- Executor: retest-c7（subagent of lead）；范围 = D1 解除条件复测：C7（JWT 流式 SSE）+ 一家真实 agent（opencode）经网关 JWT 全链。HEAD 含 D1 修复 `0e337a11ad`。
+- 环境：与 §1 相同（Keycloak 8090 / 网关 8095 / llama-server 8096，StartLux Q4_K_M）；网关 exec jar 本轮重新 package（`./mvnw -o package -pl nop-demo/nop-spring-gateway -am -Dmaven.test.skip=true -rf :nop-dao`，BUILD SUCCESS）；网关日志 `gateway-retest.log` / `gateway-retest2.log`（重启后）。
+
+| case | 结果 |
+|---|---|
+| C7-r1 JWT 流式 SSE（首次） | **PASS**：password flow JWT → `curl -N stream:true` → **HTTP 200 / 1.48s / 2590 字节 SSE 全量送达、连接正常终止**（对照 D1 修复前 HTTP=000 零字节永不终止）；`e3-userPrincipal: userId=alice, roles=[ai-user]`；`nop.gateway.streaming-response` 含完整聚合（`delta.content:"OK"` + usage chunk） |
+| C7-r3 重启后复测（read-timeout 放宽后） | **PASS**：HTTP 200 / 0.88s / 2586 字节，`finish_reason:"stop"` chunk 送达，curl 正常退出（无超时） |
+| opencode 一轮真实 agent（v2.4.5，provider baseURL=`http://127.0.0.1:8095/v1` + Bearer Keycloak JWT，`stream:true`） | **PASS**：`opencode run -m nopgw/startlux-decision "Reply with exactly two characters: OK"` → exit 0，输出 `OK`；网关日志 `e3-userPrincipal: userId=alice` + 请求/`streaming-response` 配对（~5.7s 完成）；流式传输路径全程无悬挂 |
+
+**判定：D1 解除条件满足**——流式响应字节到达客户端且连接终止（C7 两次 PASS）+ 真实 agent（opencode）经网关 JWT 全链通过。E-3 agent 面阻塞解除。
+
+### 补测过程中的两个非 D1 环境面发现（如实注记）
+
+1. **nop http client `read-timeout` 默认 30s 会掐断慢 TTFB 的 LLM 上游流**（`nop-http-api` `HttpClientConfig.readTimeout=30s`）：opencode agent 请求 system prompt ~8k token，llama prompt 处理 >30s，网关 JDK 上游客户端在首字节到达前报 `nop.err.http.error`（`IOException: closed`）并重试。部署面修复：`nop-demo/nop-spring-gateway/src/main/resources/application.yaml` 增加 `nop.http.client.read-timeout: 600s`（本文件同批未 commit 的部署配置面改动，非产品代码；>30s TTFB 属真实 agent 形态，是否上调平台默认值待 owner 裁定）。
+2. 测试操作面（非平台缺陷）：补测期间临时经 KC admin REST 将 realm `accessTokenLifespan` 60s→3600s（60s 短寿命会中断真实 agent 会话），测试后已恢复 60s 并复核 password grant 正常；C7 复测用 curl 均为取 token 后立即使用。
+
+## 8. 进程/环境清理
 
 - Keycloak：`docker compose down`（`deploy/keycloak-e3`）；llama-server（8096）、网关（8095）执行结束时统一 kill，pid 清单见执行报告。H2 虚拟 key 测试行随 `gw/db` 目录（`_tmp/`）保留不清理（时效性证据）。

@@ -1,7 +1,7 @@
 nop:
   ioc:
     app-beans:
-      files: /nop/main/beans/wi3-g2.beans.xml
+      files: /nop/main/beans/wi3-g2.beans.xml,/nop/main/beans/wi4-e3.beans.xml
   ai:
     # failover provider 链 primary 键（resolvePrimaryProvider 缺省解析）= 本机 llama-server
     service:
@@ -9,14 +9,30 @@ nop:
     llm:
       llama-local:
         api-key: sk-wi3-local-llama
+  # 2026-12-24 D1 修复后补测：agent（opencode）请求 prompt 处理常 >30s，默认 read-timeout(30s)
+  # 会在首字节到达前掐断上游 LLM 流（nop.err.http.error / IOException: closed）。部署面放宽。
+  http:
+    client:
+      read-timeout: 600s
+      connect-timeout: 10s
   gateway:
     logging:
       enabled: true
     http-filter:
       enabled: true
     ai-auth:
-      # plan 2671 WI3 D2：静态白名单（WI4 token resolver 前置占位），fail-closed
+      # plan 2671 WI3 D2：静态白名单（multi-user=true 时退出 resolver 链，仅保留作单用户回退面）
       valid-keys: sk-wi3-live-2026
+      # plan 2672 WI4 Phase 4（E-3）：multi-user + Keycloak JWT resolver + 虚拟 key 表
+      multi-user: true
+      token-table:
+        enabled: true
+      jwt:
+        jwks-uri: http://127.0.0.1:8090/realms/e3/protocol/openid-connect/certs
+        issuer: http://127.0.0.1:8090/realms/e3
+        audience: nop-gateway
+        jwks-cache-ttl-ms: 300000
+        result-cache-ttl-ms: 60000
 
 
   # 启用DB模式的服务发现

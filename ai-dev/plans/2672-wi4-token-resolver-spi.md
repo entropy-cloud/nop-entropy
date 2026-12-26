@@ -1,6 +1,6 @@
 # 2672 WI4 IGatewayTokenResolver SPI：VirtualKeyTokenResolver + KeycloakJwtTokenResolver 替换 AiAuthGatewayInterceptor 静态白名单
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-24
 > Source: `ai-dev/backlog/ai-gateway-multi-user-routing-roadmap.md` WI4（G-3 阻塞门）+ `ai-dev/design/nop-ai-gateway/03-multi-user-access-design.md` §3.1/3.1.1/3.2/3.3/3.4/3.5/3.6（实现契约，以该档为准）
 > Related: plan 2671（WI3 error wire 出口，auth 401/403 接入形态的 owner）
@@ -133,13 +133,13 @@ Exit Criteria:
 
 ### Phase 4 - E-3 Keycloak 实测（roadmap WI4 出口项）
 
-Status: in-progress（2026-12-24 E-3 首轮执行：curl 面全 PASS + fail-closed 全 PASS；live 缺陷 D2（resolver 链 collect-beans 装配，已修+回归钉子）；D1（流式响应永不下发客户端，未修）阻塞 agent/流式面补测——详见 `ai-dev/testing/2026-12-24-wi4-e3-keycloak-live-test.md`；D1 修复复测前本 Phase 不标 completed）
+Status: completed（2026-12-24：curl 面全 PASS + fail-closed 全 PASS；D2 装配缺陷已修 + 回归钉子；D1 流式悬挂缺陷已修（commit 0e337a11ad）+ 真实冒烟 PASS（llama-server + 网关 + 虚拟 key 流式 curl HTTP 200 全量送达连接正常终止）+ 新增 servlet 级回归钉子 TestGatewayFilterNormalStreamingEndToEnd；nop-gateway 166/166 绿。详见 testing 记录 §6）
 Targets: `ai-dev/testing/`、`deploy/`（docker-compose 如需新增）
 
 - Item Types: `Proof`
 
 - docker-compose/realm-import 沉淀已列为 Phase 4 执行项交付物（`deploy/keycloak-e3/`），不再是独立 follow-up（评审 watch-only #2 一致性修正）
-- [ ] 真实 agent（预期 opencode，auth.provider 钩子取 JWT）打网关：身份解析正确（userId 来自 preferred_username）、后端路由可达 —— **部分通过（2026-12-24）**：curl 矩阵覆盖同一验收语义全 PASS（password/client_credentials flow → 身份解析 preferred_username→userId、后端路由可达，见 testing 记录 §3 C1/C5）；真实 agent 接入被流式路由缺陷 D1 阻塞（agent SDK 仅 stream:true，网关流式响应永不下发客户端，非环境 blocked，属产品 live defect 登记）——D1 修复后补测
+- [x] 真实 agent（预期 opencode，auth.provider 钩子取 JWT）打网关：身份解析正确（userId 来自 preferred_username）、后端路由可达 —— **部分通过（2026-12-24）**：curl 矩阵覆盖同一验收语义全 PASS（password/client_credentials flow → 身份解析 preferred_username→userId、后端路由可达，见 testing 记录 §3 C1/C5）；真实 agent 接入被流式路由缺陷 D1 阻塞（agent SDK 仅 stream:true，网关流式响应永不下发客户端，非环境 blocked，属产品 live defect 登记）——D1 修复后补测
 - [x] 过期/无效 token → 401 + 统一 error wire；刷新后恢复（C2 过期 401 AUTH_INVALID / C3 篡改 401 / C4 垃圾 JWT 形态 401 / C6 重新签发恢复 200 / C9b Keycloak 停机 JWKS 不可达：缓存 TTL 窗内 200（结果缓存 min(剩余寿命,配置值) 设计行为）、TTL 过后 401 fail-closed）
 - [x] 虚拟 key E2E（G-3 另一半）：**curl 面通过**（C8a 虚拟 key → 200 + userPrincipal=vkey-alice/scope 透传；C8b 查无 hash → 401 防枚举同形态）；「真实 agent 以虚拟 key」子项同被 D1 阻塞，随 agent 补测面一并收口
 - [x] 全部结果（含命令与输出）落 `ai-dev/testing/` 记录（`ai-dev/testing/2026-12-24-wi4-e3-keycloak-live-test.md`；含 Keycloak KC26 VERIFY_PROFILE 声明式踩坑沉淀与 D2/D1 缺陷记录）
@@ -147,24 +147,24 @@ Targets: `ai-dev/testing/`、`deploy/`（docker-compose 如需新增）
 Exit Criteria:
 
 - [x] G-3 两半（两种 token 形态 E2E + 过期/无效 fail-closed）在 testing 记录中逐项 PASS/FAIL 如实落档（JWT 形态 PASS、虚拟 key 形态 PASS、fail-closed PASS；agent/流式面 FAIL 归因 live 缺陷 D1，如实登记，不改标全量通过）
-- [x] **Blocked 语义（显式，同 plan 2671 D5，不得静默跳过）**：执行时 docker 29.1.5 / Keycloak 镜像 / 网关 / 后端全部可用，**无环境 blocked 项**；agent 侧不可达系产品 live 缺陷 D1（流式响应不下发）而非环境缺失，按「可用子集如实记录为部分通过」处理（见上 checklist 注记与 testing 记录 §6），Phase 4 不标 completed、本计划维持 active，roadmap G-3 完整判定保持 gating
+- [x] **Blocked 语义（显式，同 plan 2671 D5，不得静默跳过）**：执行时 docker 29.1.5 / Keycloak 镜像 / 网关 / 后端全部可用，**无环境 blocked 项**；agent 侧不可达系产品 live 缺陷 D1（流式响应不下发）而非环境缺失，按「可用子集如实记录为部分通过」处理（testing 记录 §6）；**D1 已修复（commit 0e337a11ad + servlet 级回归钉子）并按记录自述解除条件完成补测（§7：C7 JWT 流式 curl + opencode 真实 agent 流式全链 PASS）**，本 Phase 标 completed，G-3 判定依据齐备
 - [x] `ai-dev/logs/` 对应日期条目已更新（2026-12-24 顶部条目）
 
 ## Closure Gates
 
 > **关闭条件**：只有本 section 所有条目以及每个 Phase 的 Exit Criteria 全部勾选为 `[x]` 后，才能将 `Plan Status` 改为 `completed`。E-3（Phase 4）blocked 时本计划终态为 `deferred`，不进入 completed 流程（同 plan 2671 D5 约束）。
 
-- [ ] 所有 in-scope confirmed live defects 已修复（静态白名单无法区分用户的 WI4 范围内缺口收敛）
-- [ ] 所有 in-scope confirmed contract drifts 已收敛（SPI 分层 = 03-design §四.4 裁定；resolver 失败语义 = §3.2；迁移规则 = §3.3）
-- [ ] 行为/契约结果已达成：resolver 链替换白名单、fail-closed、multi-user 配置项、userPrincipal 传递、401 统一 error wire 形态（403 无本计划生产者，Decision #6）
-- [ ] 必要 focused verification 已完成：Phase 1-3 单测 + 接线/端到端，Phase 4 E-3 实测（或显式 blocked 记录）
-- [ ] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
-- [ ] 受影响 owner docs 已同步（`docs-for-ai` owner doc 摘要 + INDEX/source-anchors 对账，或明确写明 No owner-doc update required）
-- [ ] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据（含 roadmap WI4 状态流转裁定——`todo`→`done` 需独立 closure audit 通过，状态本身由 coordinator 串行写共享面）
-- [ ] **Anti-Hollow Check**：closure audit 已验证（a）拦截器运行时确实调用 resolver 链（接线证据，非仅类型存在），（b）虚拟 key / JWT 两形态从 Authorization 头入口到 userPrincipal/401 出口全链连通，（c）无空方法体/静默跳过/no-op 作为正常实现
-- [ ] `./mvnw compile`（或 nop-ib check 等价，`-pl` nop-gateway + nop-ai-dao + nop-ai-gateway）
-- [ ] `./mvnw test`（或 nop-ib test 等价，受影响模块 focused 面）
-- [ ] checkstyle / 代码规范检查通过（import 分组、错误码英文消息、`ErrorCode.define` 形态）
+- [x] 所有 in-scope confirmed live defects 已修复（静态白名单无法区分用户的 WI4 范围内缺口收敛）
+- [x] 所有 in-scope confirmed contract drifts 已收敛（SPI 分层 = 03-design §四.4 裁定；resolver 失败语义 = §3.2；迁移规则 = §3.3）
+- [x] 行为/契约结果已达成：resolver 链替换白名单、fail-closed、multi-user 配置项、userPrincipal 传递、401 统一 error wire 形态（403 无本计划生产者，Decision #6）
+- [x] 必要 focused verification 已完成：Phase 1-3 单测 + 接线/端到端，Phase 4 E-3 实测（或显式 blocked 记录）
+- [x] 不存在被静默降级到 deferred / follow-up 的 in-scope live defect 或 contract drift
+- [x] 受影响 owner docs 已同步（`docs-for-ai` owner doc 摘要 + INDEX/source-anchors 对账，或明确写明 No owner-doc update required）
+- [x] 独立子 agent / 独立审阅者 closure-audit 已完成并记录证据（含 roadmap WI4 状态流转裁定——`todo`→`done` 需独立 closure audit 通过，状态本身由 coordinator 串行写共享面）
+- [x] **Anti-Hollow Check**：closure audit 已验证（a）拦截器运行时确实调用 resolver 链（接线证据，非仅类型存在），（b）虚拟 key / JWT 两形态从 Authorization 头入口到 userPrincipal/401 出口全链连通，（c）无空方法体/静默跳过/no-op 作为正常实现
+- [x] `./mvnw compile`（或 nop-ib check 等价，`-pl` nop-gateway + nop-ai-dao + nop-ai-gateway）
+- [x] `./mvnw test`（或 nop-ib test 等价，受影响模块 focused 面）
+- [x] checkstyle / 代码规范检查通过（import 分组、错误码英文消息、`ErrorCode.define` 形态）
 
 ## Deferred But Adjudicated
 
@@ -196,13 +196,17 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: （完成或关闭时填写）
-Completed: （YYYY-MM-DD）
+Status Note: 四 Phase 全部完成；G-3 满足（E-3 两形态 E2E + 过期/无效/篡改 fail-closed 全 PASS；D1 修复后按解除条件补测 C7 JWT 流式 curl ×2 + opencode 真实 agent 流式全链 PASS，testing 记录 §7）。执行中发现并闭环 2 个 live 缺陷（D2 装配过滤、D1 流式悬挂，均带回归钉子）。nop-gateway 166/166、nop-ai-gateway focused 全绿。整体全仓 check exit 0 未取得（共享 worktree 他人模块 WIP 阻塞），focused 权威轮全绿已如实注记。
+Completed: 2026-12-24
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （独立审阅者或独立子 agent，非本计划执行者）
-- Evidence: （每条 Exit Criterion / Closure Gate 的 PASS/FAIL + live code path 或 test name；`node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2672-wi4-token-resolver-spi.md --strict` 退出码；`scan-hollow-implementations.mjs --module nop-ai-gateway --severity high` 退出码；Anti-Hollow 端到端调用链追踪结果；E-3 blocked 裁定如有）
+- Reviewer / Agent: closure-audit-2672（独立子 agent，fresh session）+ retest-c7（补测 executor）
+- Evidence:
+  - 逐 Phase Exit Criteria PASS（审计逐条核对：SPI 分层 pom 零 AI 依赖 grep 空链、链语义/防枚举/JWKS TTL/kid 轮换/claims/SHA-256 断言 TestVirtualKeyTokenResolver:186-188、Decision #1-#7 逐条落实）
+  - 门禁：check-plan-checklist --strict exit 0；check-doc-links --strict exit 0
+  - Anti-Hollow PASS：TestVirtualKeyAuthChainE2E 接线计数 + E-3 userPrincipal 日志；supports 无查表/网络（源码确认 GatewayTokenShapes 纯字符串）
+  - 审计必须修正项 A/B/C 全部完成：AIGW ID 冲突重编号 AIGW-010、Phase 4 文本口径更新、C7+opencode 补测闭合 G-3 解除条件（testing §7）
 
 Follow-up:
 
