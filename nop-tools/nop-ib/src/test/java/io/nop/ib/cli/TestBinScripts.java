@@ -121,4 +121,34 @@ class TestBinScripts {
         assertEquals(3, devProc.waitFor(), "ib-run-dev must reject '../outside' with exit 3; stderr=" + devErr);
         assertTrue(devErr.contains("invalid module path"), devErr);
     }
+
+    @Test
+    void windowsCmdScriptsArePinned() throws Exception {
+        Path pkgScript = findPackageScript();
+        Assumptions.assumeTrue(pkgScript != null, "package-ib.sh not found");
+
+        String pkgText = Files.readString(pkgScript, StandardCharsets.UTF_8);
+        for (String file : List.of("ib.cmd", "ib-run.cmd", "start.cmd", "stop.cmd")) {
+            assertTrue(pkgText.contains("$DEST/bin/" + file),
+                    "package-ib.sh must emit Windows counterpart " + file);
+        }
+
+        for (String marker : List.of("IB_CMD", "IBRUN_CMD", "START_CMD", "STOP_CMD")) {
+            String body = extractHeredoc(pkgText, marker);
+            assertTrue(body.startsWith("@echo off\n"),
+                    marker + " cmd script must start with @echo off");
+        }
+
+        assertTrue(extractHeredoc(pkgText, "IB_CMD").contains("io.nop.ib.NopIbMain"),
+                "ib.cmd must launch the CLI main class");
+        String ibRunCmd = extractHeredoc(pkgText, "IBRUN_CMD");
+        assertTrue(ibRunCmd.contains("io.nop.ib.ibrun.Main"),
+                "ib-run.cmd must launch the same client main as bin/ib-run");
+        assertTrue(ibRunCmd.contains("IB_CP"),
+                "ib-run.cmd must keep the IB_CP test-classpath seam");
+        assertTrue(extractHeredoc(pkgText, "START_CMD").contains("serve --http --port"),
+                "start.cmd must start the HTTP service");
+        assertTrue(extractHeredoc(pkgText, "STOP_CMD").contains("taskkill"),
+                "stop.cmd must terminate the service process");
+    }
 }

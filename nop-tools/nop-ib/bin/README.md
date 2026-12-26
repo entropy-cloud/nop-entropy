@@ -12,8 +12,10 @@
 │   ├── ib-run      # 服务 HTTP 薄壳（AI/脚本主入口，CLI 形态 + 队列治理）
 │   ├── ib-run-dev  # IDEA 式免打包启动（classpath argfile / PID / stop/restart）
 │   ├── start.sh    # 启动 HTTP 服务（默认端口 8188，env NOP_IB_PORT 可换）
-│   └── stop.sh     # 停止服务
-├── logback-service.xml  # 服务专用日志配置（root INFO，NOP_IB_LOG_LEVEL 可覆盖）
+│   ├── stop.sh     # 停止服务
+│   ├── ib.cmd / ib-run.cmd / start.cmd / stop.cmd
+│   │               # Windows cmd 对应入口（ib-run-dev 无 cmd 版：其进程管理依赖 POSIX 工具）
+│   └── logback-service.xml  # 服务专用日志配置（root INFO，NOP_IB_LOG_LEVEL 可覆盖）
 ├── nop-ib.log      # 服务日志（启动前按大小轮转，保留 .1/.2/.3）
 ├── nop-ib.pid      # pid 文件
 └── README.md       # 本文档

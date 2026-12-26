@@ -7,6 +7,7 @@
 #   ~/nop-ib/bin/ib            client CLI wrapper (any project, any cwd)
 #   ~/nop-ib/bin/start.sh      start the HTTP service
 #   ~/nop-ib/bin/stop.sh       stop the HTTP service
+#   ~/nop-ib/bin/*.cmd         Windows cmd counterparts (ib/ib-run/start/stop)
 #   ~/nop-ib/README.md         usage guide
 #
 # Usage: nop-tools/nop-ib/bin/package-ib.sh [target-dir]   (default ~/nop-ib)
@@ -360,6 +361,98 @@ esac
 IBRUNDEV
 
 chmod +x "$DEST/bin/ib" "$DEST/bin/ib-run" "$DEST/bin/ib-run-dev" "$DEST/bin/start.sh" "$DEST/bin/stop.sh"
+
+echo "== writing Windows cmd scripts =="
+# Windows counterparts of the sh wrappers (owner 2026-12-25: the packaged
+# distribution must carry BOTH cmd and sh entry points). ib-run-dev stays
+# sh-only — its process/argfile plumbing is deeply POSIX (nohup, pkill, ps -o).
+cat > "$DEST/bin/ib.cmd" <<'IB_CMD'
+@echo off
+rem ib - nop-ib CLI client (Windows counterpart of bin/ib)
+setlocal
+set "DIST=%~dp0.."
+java -Xmx2g -cp "%DIST%\nop-ib.jar" io.nop.ib.NopIbMain %*
+exit /b %errorlevel%
+IB_CMD
+
+cat > "$DEST/bin/ib-run.cmd" <<'IBRUN_CMD'
+@echo off
+rem ib-run - thin HTTP facade over the nop-ib serve service (Windows
+rem counterpart of bin/ib-run; same client logic in the shaded jar).
+rem IB_CP overrides the classpath (test seam), IB_PORT the service port.
+setlocal
+where java >nul 2>&1
+if errorlevel 1 (
+  echo ib-run requires a JDK 21+ 'java' on PATH (see AGENTS.md Java setup) 1>&2
+  exit /b 3
+)
+set "DIST=%~dp0.."
+set "CP=%DIST%\nop-ib.jar"
+if defined IB_CP set "CP=%IB_CP%"
+java -cp "%CP%" io.nop.ib.ibrun.Main %*
+exit /b %errorlevel%
+IBRUN_CMD
+
+cat > "$DEST/bin/start.cmd" <<'START_CMD'
+@echo off
+rem start.cmd - start the nop-ib HTTP service (Windows counterpart of start.sh;
+rem default port 8188, env NOP_IB_PORT overrides; idempotent by health probe).
+setlocal EnableDelayedExpansion
+set "DIST=%~dp0.."
+if "%NOP_IB_PORT%"=="" (set "PORT=8188") else (set "PORT=%NOP_IB_PORT%")
+set "HEALTH=http://127.0.0.1:!PORT!/v1/health"
+curl -sf "!HEALTH!" >nul 2>&1
+if not errorlevel 1 (
+  echo nop-ib already healthy on port !PORT!
+  curl -s "!HEALTH!"
+  exit /b 0
+)
+set "JAVAARGS=-Xmx4g"
+if defined NOP_IB_MAVEN set "JAVAARGS=!JAVAARGS! -Dnop.ib.maven=%NOP_IB_MAVEN%"
+if defined NOP_IB_MAVEN_TIMEOUT set "JAVAARGS=!JAVAARGS! -Dnop.ib.maven.timeout=%NOP_IB_MAVEN_TIMEOUT%"
+if defined NOP_IB_JOB_STALL_TIMEOUT_MS set "JAVAARGS=!JAVAARGS! -Dnop.ib.jobStallTimeoutMillis=%NOP_IB_JOB_STALL_TIMEOUT_MS%"
+if exist "%DIST%\logback-service.xml" set "JAVAARGS=!JAVAARGS! -Dlogback.configurationFile=%DIST%\logback-service.xml"
+start "nop-ib" /min cmd /c "java !JAVAARGS! -cp "%DIST%\nop-ib.jar" io.nop.ib.NopIbMain serve --http --port !PORT! >>"%DIST%\nop-ib.log" 2>&1"
+for /l %%i in (1,1,60) do (
+  timeout /t 1 /nobreak >nul
+  curl -sf "!HEALTH!" >nul 2>&1
+  if not errorlevel 1 (
+    rem pid discovery: the java process listening on the service port
+    for /f "tokens=5" %%p in ('netstat -a -n -o ^| findstr ":!PORT! .*LISTENING"') do echo nop-ib started (pid %%p, port !PORT!, log %DIST%\nop-ib.log^)
+    curl -s "!HEALTH!"
+    exit /b 0
+  )
+)
+echo nop-ib failed to become healthy - see %DIST%\nop-ib.log 1>&2
+exit /b 1
+START_CMD
+
+cat > "$DEST/bin/stop.cmd" <<'STOP_CMD'
+@echo off
+rem stop.cmd - stop the nop-ib HTTP service (Windows counterpart of stop.sh).
+setlocal EnableDelayedExpansion
+set "DIST=%~dp0.."
+if "%NOP_IB_PORT%"=="" (set "PORT=8188") else (set "PORT=%NOP_IB_PORT%")
+set "PID="
+if exist "%DIST%\nop-ib.pid" set /p PID=<"%DIST%\nop-ib.pid"
+if defined PID (
+  tasklist /FI "PID eq !PID!" 2>nul | find /i "java.exe" >nul
+  if not errorlevel 1 (
+    taskkill /PID !PID! >nul 2>&1
+    echo nop-ib stopped (pid !PID!^)
+  ) else (
+    echo stale pidfile (pid !PID! not running^)
+  )
+  del "%DIST%\nop-ib.pid" >nul 2>&1
+  exit /b 0
+)
+rem pidfile missing: fall back to the listener on the service port
+for /f "tokens=5" %%p in ('netstat -a -n -o ^| findstr ":!PORT! .*LISTENING"') do (
+  taskkill /PID %%p >nul 2>&1
+  echo nop-ib stopped (pid %%p on port !PORT!^)
+)
+exit /b 0
+STOP_CMD
 
 cp "$BIN_DIR/README.md" "$DEST/README.md"
 echo "== done: $DEST =="
