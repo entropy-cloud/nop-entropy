@@ -29,7 +29,7 @@
 > **全文件唯一的动态状态区。更新状态只改这里。**
 > 格式约束：状态必须是该行**最后一个反引号 token**。
 
-- **C1** 定价配置面：`ai-pricing.xdef`（provider/model → 输入/输出单价 + slot 倍率表 + days/时区）+ VFS 解析 helper（落 nop-ai-core，model-class 先例）+ 热更新（模型缓存 check-changed）+ 缺表候选零回归直通（设计 D1/D3）：`todo`
+- **C1** 定价配置面：`ai-pricing.xdef`（provider/model → 输入/输出单价 + slot 倍率表 + days/时区）+ VFS 解析 helper（落 nop-ai-core，model-class 先例）+ 热更新（模型缓存 check-changed）+ 缺表候选零回归直通（设计 D1/D3）：`planned`
 - **C2** credit 折算与记账：`UsageQuotaManager.recordUsage` 扩展（响应时点 slot 折算 credit）+ `nop_ai_usage_aggregate` 加列 `costCredit`（ORM 加性变更，plan-first）+ 审计日志 `costCredit` 字段（设计 D8）：`todo`
 - **C3** 订阅钱包：`NopAiQuotaWallet` 实体（`(userId, periodType, periodStart)` 唯一键，creditLimit/creditUsed；ORM 模型 plan-first）+ day/month/fixed 周期折算 + 进程内近似计数（惰性初始化，§3.7 同口径）（设计 D4）：`todo`
 - **C4** 预算闸与错误 wire：预检快路径双闸（token 闸 → 钱包闸）+ 预估成本粗判（chars-per-token / output-tokens 配置）+ `nop.err.ai.gateway.credit-exceeded` 错误码 + insufficient_quota wire 复用 + 指标 `nop.ai.gateway.cost.*`（设计 D5/D9）：`todo`
