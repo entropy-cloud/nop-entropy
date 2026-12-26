@@ -77,15 +77,19 @@ public class _NopAiUsageAggregate extends DynamicOrmEntity{
     public static final String PROP_NAME_updateTime = "updateTime";
     public static final int PROP_ID_updateTime = 14;
     
+    /* Cost Credit: cost_credit BIGINT */
+    public static final String PROP_NAME_costCredit = "costCredit";
+    public static final int PROP_ID_costCredit = 15;
+    
 
-    private static int _PROP_ID_BOUND = 15;
+    private static int _PROP_ID_BOUND = 16;
 
     
 
     protected static final List<String> PK_PROP_NAMES = Arrays.asList(PROP_NAME_id);
     protected static final int[] PK_PROP_IDS = new int[]{PROP_ID_id};
 
-    private static final String[] PROP_ID_TO_NAME = new String[15];
+    private static final String[] PROP_ID_TO_NAME = new String[16];
     private static final Map<String,Integer> PROP_NAME_TO_ID = new HashMap<>();
     static{
       
@@ -131,6 +135,9 @@ public class _NopAiUsageAggregate extends DynamicOrmEntity{
           PROP_ID_TO_NAME[PROP_ID_updateTime] = PROP_NAME_updateTime;
           PROP_NAME_TO_ID.put(PROP_NAME_updateTime, PROP_ID_updateTime);
       
+          PROP_ID_TO_NAME[PROP_ID_costCredit] = PROP_NAME_costCredit;
+          PROP_NAME_TO_ID.put(PROP_NAME_costCredit, PROP_ID_costCredit);
+      
     }
 
     
@@ -175,6 +182,9 @@ public class _NopAiUsageAggregate extends DynamicOrmEntity{
     
     /* 修改时间: update_time */
     private java.sql.Timestamp _updateTime;
+    
+    /* Cost Credit: cost_credit */
+    private java.lang.Long _costCredit;
     
 
     public _NopAiUsageAggregate(){
@@ -291,6 +301,9 @@ public class _NopAiUsageAggregate extends DynamicOrmEntity{
         
             case PROP_ID_updateTime:
                return getUpdateTime();
+        
+            case PROP_ID_costCredit:
+               return getCostCredit();
         
            default:
               return super.orm_propValue(propId);
@@ -443,6 +456,16 @@ public class _NopAiUsageAggregate extends DynamicOrmEntity{
                break;
             }
         
+            case PROP_ID_costCredit:{
+               java.lang.Long typedValue = null;
+               if(value != null){
+                   typedValue = ConvertHelper.toLong(value,
+                       err-> newTypeConversionError(PROP_NAME_costCredit));
+               }
+               setCostCredit(typedValue);
+               break;
+            }
+        
            default:
               super.orm_propValue(propId,value);
         }
@@ -546,6 +569,13 @@ public class _NopAiUsageAggregate extends DynamicOrmEntity{
             case PROP_ID_updateTime:{
                onInitProp(propId);
                this._updateTime = (java.sql.Timestamp)value;
+               
+               break;
+            }
+        
+            case PROP_ID_costCredit:{
+               onInitProp(propId);
+               this._costCredit = (java.lang.Long)value;
                
                break;
             }
@@ -818,6 +848,25 @@ public class _NopAiUsageAggregate extends DynamicOrmEntity{
         if(onPropSet(PROP_ID_updateTime,value)){
             this._updateTime = value;
             internalClearRefs(PROP_ID_updateTime);
+            
+        }
+    }
+    
+    /**
+     * Cost Credit: cost_credit
+     */
+    public final java.lang.Long getCostCredit(){
+         onPropGet(PROP_ID_costCredit);
+         return _costCredit;
+    }
+
+    /**
+     * Cost Credit: cost_credit
+     */
+    public final void setCostCredit(java.lang.Long value){
+        if(onPropSet(PROP_ID_costCredit,value)){
+            this._costCredit = value;
+            internalClearRefs(PROP_ID_costCredit);
             
         }
     }

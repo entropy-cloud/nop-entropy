@@ -131,6 +131,7 @@ CREATE TABLE nop_ai_usage_aggregate(
   create_time TIMESTAMP NOT NULL ,
   updated_by VARCHAR(50) NOT NULL ,
   update_time TIMESTAMP NOT NULL ,
+  cost_credit INT8  ,
   constraint PK_nop_ai_usage_aggregate primary key (id)
 );
 
@@ -638,6 +639,8 @@ CREATE TABLE nop_ai_test_result(
       COMMENT ON COLUMN nop_ai_usage_aggregate.updated_by IS '修改人';
                     
       COMMENT ON COLUMN nop_ai_usage_aggregate.update_time IS '修改时间';
+                    
+      COMMENT ON COLUMN nop_ai_usage_aggregate.cost_credit IS 'Cost Credit';
                     
       COMMENT ON TABLE nop_ai_project_config IS '项目配置';
                 

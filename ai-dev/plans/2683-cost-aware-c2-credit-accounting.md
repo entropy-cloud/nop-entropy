@@ -52,23 +52,23 @@
 
 ### Phase 1 — ORM 加列与 codegen 产物
 
-Status: planned
+Status: completed（2026-12-26：重生成走 Maven `./mvnw -pl nop-ai/nop-ai-codegen -am generate-test-resources -DskipTests`（AGENTS 例外情形：gen-orm.xgen 仅挂 Maven postcompile 生命周期，nop-ib 无等价入口，理由记录 daily log）；生成物 diff 仅加性变更无格式漂移；nop-ib check 大盘 run=3449 failed=2 + errors=1，失败为 TestOpenAiDialect 2 例既有失败 + TestPollingElectorLoopInsulation 1 例计时 flaky，均与 nop-ai 无关；nop-ai-dao 聚焦 test run=6 failed=0 exit=0。）
 Targets: `nop-ai/model/nop-ai.orm.xml`、nop-ai-dao 生成产物、`nop-ai/deploy/sql/*/` 增量脚本
 
 - Item Types: `Feature`
 
-- [ ] orm.xml NopAiUsageAggregate 加列 `costCredit`（BIGINT/nullable，propId=15，注释「credit 计量成本，null=未折算」）
-- [ ] 重生成 nop-ai-dao entity/_gen + 三方言 DDL。**生成机制（review Major 修复）**：实体生成链 = `nop-ai/nop-ai-codegen/postcompile/gen-orm.xgen`（Maven exec-maven-plugin postcompile 触发；nop-ai-dao 无 tasks.json，nop-ib check 不触发该链）——按 owner doc `docs-for-ai/02-core-guides/model-first-development.md` L43 既有约定改模型后走一次 Maven 构建（AGENTS「mvn 只用于最终打包」约定的例外情形：codegen 链仅挂 Maven 生命周期，仓内无等价 nop-ib 入口；此例外与理由记录 daily log）。
-- [ ] 三方言 DDL 增量脚本：手写 `nop-ai/deploy/sql/*/upgrade-nop-ai-usage-cost-credit.sql`（`ALTER TABLE nop_ai_usage_aggregate ADD COLUMN costCredit BIGINT NULL` 按各方言语法；命名照 `upgrade-*.sql` 先例）；`_create_nop-ai.sql` 为生成物整表重写，重生成后须 diff 检查排除无关格式漂移；脚本由部署侧人工执行，迁移说明记录 owner doc 措辞先例（`docs-for-ai/03-modules/nop-credential.md` L196）
-- [ ] 迁移说明写入 daily log（存量行 null=未折算；部署侧按需执行增量脚本）
+- [x] orm.xml NopAiUsageAggregate 加列 `costCredit`（BIGINT/nullable，propId=15，注释「credit 计量成本，null=未折算」）
+- [x] 重生成 nop-ai-dao entity/_gen + 三方言 DDL。**生成机制（review Major 修复）**：实体生成链 = `nop-ai/nop-ai-codegen/postcompile/gen-orm.xgen`（Maven exec-maven-plugin postcompile 触发；nop-ai-dao 无 tasks.json，nop-ib check 不触发该链）——按 owner doc `docs-for-ai/02-core-guides/model-first-development.md` L43 既有约定改模型后走一次 Maven 构建（AGENTS「mvn 只用于最终打包」约定的例外情形：codegen 链仅挂 Maven 生命周期，仓内无等价 nop-ib 入口；此例外与理由记录 daily log）。
+- [x] 三方言 DDL 增量脚本：手写 `nop-ai/deploy/sql/*/upgrade-nop-ai-usage-cost-credit.sql`（`ALTER TABLE nop_ai_usage_aggregate ADD COLUMN costCredit BIGINT NULL` 按各方言语法；命名照 `upgrade-*.sql` 先例）；`_create_nop-ai.sql` 为生成物整表重写，重生成后须 diff 检查排除无关格式漂移；脚本由部署侧人工执行，迁移说明记录 owner doc 措辞先例（`docs-for-ai/03-modules/nop-credential.md` L196）
+- [x] 迁移说明写入 daily log（存量行 null=未折算；部署侧按需执行增量脚本）
 
 Exit Criteria:
 
-- [ ] 生成实体含 `getCostCredit/setCostCredit`，orm.xml 与 `_gen` 一致
-- [ ] 三方言增量脚本存在且语法正确（方言差异显式处理）
-- [ ] 既有 nop-ai-dao 测试零回归（nop-ib check 绿）
-- [ ] No owner-doc update required（C8 统一回填；迁移说明在 daily log）
-- [ ] `ai-dev/logs/` 条目已更新
+- [x] 生成实体含 `getCostCredit/setCostCredit`，orm.xml 与 `_gen` 一致
+- [x] 三方言增量脚本存在且语法正确（方言差异显式处理）
+- [x] 既有 nop-ai-dao 测试零回归（nop-ib check 绿）
+- [x] No owner-doc update required（C8 统一回填；迁移说明在 daily log）
+- [x] `ai-dev/logs/` 条目已更新
 
 ### Phase 2 — 折算与记账扩展（gateway）
 
