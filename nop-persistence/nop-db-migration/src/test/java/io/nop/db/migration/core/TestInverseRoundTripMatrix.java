@@ -9,7 +9,15 @@ package io.nop.db.migration.core;
 
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.type.StdSqlType;
+import io.nop.core.lang.eval.IEvalAction;
 import io.nop.core.lang.sql.SQL;
+import io.nop.core.reflect.IClassModel;
+import io.nop.core.reflect.ReflectionManager;
+import io.nop.api.core.util.SourceLocation;
+import io.nop.db.migration.model.ScriptChange;
+import io.nop.xlang.api.XLang;
+import io.nop.xlang.api.XLangCompileTool;
+import io.nop.xlang.ast.definition.ImportClassDefinition;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.dataset.IDataFieldMeta;
 import io.nop.db.migration.api.ChangeTypes;
@@ -123,6 +131,8 @@ class TestInverseRoundTripMatrix extends BeforeImageTestSupport {
         ROUND_TRIP_TEST_BY_TYPE.put(ChangeTypes.INSERT_DATA, "testRoundTripInsertData");
         ROUND_TRIP_TEST_BY_TYPE.put(ChangeTypes.UPDATE_DATA, "testRoundTripUpdateDataPrimaryKeyChange");
         ROUND_TRIP_TEST_BY_TYPE.put(ChangeTypes.DELETE_DATA, "testRoundTripDeleteData");
+        // WI23 Phase 2: the declared-reversible script round-trips through <compensate>
+        ROUND_TRIP_TEST_BY_TYPE.put(ChangeTypes.SCRIPT, "testRoundTripScript");
     }
 
     // ------------------------------------------------------------------
@@ -338,6 +348,32 @@ class TestInverseRoundTripMatrix extends BeforeImageTestSupport {
         assertEquals("Alice", customerName(1L), "deleteData -> insertData restores the whole row");
         assertEquals(1, countCustomers());
         assertRolledBack("1.0.0", "insertData");
+    }
+
+    /**
+     * WI23 Phase 2: the declared-reversible script round-trips through its
+     * {@code <compensate>} body — the generated {@code inv:<id>} script is the inverse.
+     */
+    @Test
+    void testRoundTripScript() {
+        ScriptChange change = new ScriptChange();
+        change.setId("c0");
+        change.setType(ChangeTypes.SCRIPT);
+        change.setBody(compileXpl("sdk.getJdbcTemplate().executeUpdate("
+                + "SQL.begin().name('rt-script').sql('CREATE TABLE rt_script (id INT)').end())"));
+        change.setCompensate(compileXpl("sdk.getJdbcTemplate().executeUpdate("
+                + "SQL.begin().name('rt-script').sql('DROP TABLE rt_script').end())"));
+        DbMigrationModel migration = migration("1.0.0", changes(change));
+
+        assertTrue(engine.migrate(newContext(List.of(migration))).isSuccess());
+        assertTrue(jdbcTemplate.existsTable(QS, "rt_script"));
+
+        assertTrue(engine.rollback(RollbackSelection.last(),
+                newContext(List.of(migration))).isSuccess());
+
+        assertFalse(jdbcTemplate.existsTable(QS, "rt_script"),
+                "script -> compensate restores the schema");
+        assertRolledBack("1.0.0", "script");
     }
 
     // ------------------------------------------------------------------
@@ -751,5 +787,12 @@ class TestInverseRoundTripMatrix extends BeforeImageTestSupport {
         change.setDbTypes(new java.util.LinkedHashSet<>(List.of("h2")));
         change.setChanges(List.of(sqlModel()));
         return change;
+    }
+
+    private static IEvalAction compileXpl(String source) {
+        XLangCompileTool tool = XLang.newCompileTool().allowUnregisteredScopeVar(true);
+        IClassModel sqlClass = ReflectionManager.instance().loadClassModel(SQL.class.getName());
+        tool.getScope().addImportedClass("SQL", new ImportClassDefinition(sqlClass));
+        return tool.compileFullExpr(SourceLocation.fromPath("round-trip-script-test.xpl"), source);
     }
 }

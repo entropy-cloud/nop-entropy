@@ -32,6 +32,14 @@ import io.nop.db.migration.model.DropViewChange;
 import io.nop.db.migration.model.InsertDataChange;
 import io.nop.db.migration.model.RenameColumnChange;
 import io.nop.db.migration.model.RenameTableChange;
+import io.nop.db.migration.model.ScriptChange;
+import io.nop.core.lang.eval.IEvalAction;
+import io.nop.core.lang.sql.SQL;
+import io.nop.core.reflect.IClassModel;
+import io.nop.core.reflect.ReflectionManager;
+import io.nop.xlang.api.XLang;
+import io.nop.xlang.api.XLangCompileTool;
+import io.nop.xlang.ast.definition.ImportClassDefinition;
 import io.nop.db.migration.model.UpdateDataChange;
 import org.junit.jupiter.api.Test;
 
@@ -533,8 +541,26 @@ class TestInverseRegistry {
                 change.setTableName("t1");
                 return change;
             }
+            case ChangeTypes.SCRIPT: {
+                // WI23: the declared-reversible script representative carries a
+                // compensate body so the generator can produce its inverse
+                ScriptChange change = new ScriptChange();
+                change.setId("f-script");
+                change.setType(changeType);
+                change.setBody(compileXpl("null"));
+                change.setCompensate(compileXpl("null"));
+                return change;
+            }
             default:
                 throw new IllegalArgumentException("no representative model for " + changeType);
         }
+    }
+
+    private static IEvalAction compileXpl(String source) {
+        XLangCompileTool tool = XLang.newCompileTool().allowUnregisteredScopeVar(true);
+        IClassModel sqlClass = ReflectionManager.instance().loadClassModel(SQL.class.getName());
+        tool.getScope().addImportedClass("SQL", new ImportClassDefinition(sqlClass));
+        return tool.compileFullExpr(
+                io.nop.api.core.util.SourceLocation.fromPath("inverse-registry-test.xpl"), source);
     }
 }

@@ -47,6 +47,9 @@ class TestCustomChangeExecutorSdk extends AbstractMigrationTestCase {
         context.setJdbcTemplate(jdbcTemplate);
         context.setDialect(dialect);
         context.setQuerySpace("default");
+        // WI23 D1: customChange is a legacy form; the SDK tests exercise the
+        // legacy compatibility path
+        context.setParseMode(io.nop.db.migration.MigrationParseMode.LEGACY);
         return context;
     }
 

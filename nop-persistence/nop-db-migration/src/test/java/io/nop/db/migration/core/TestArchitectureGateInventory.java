@@ -46,7 +46,7 @@ class TestArchitectureGateInventory {
                     CORE + "TestZeroBareJdbcSourceScan#testRealSourceTreePassesGate")),
             new Gate("SINGLE-DISPATCH", List.of(
                     CORE + "TestMigrationEngineRegistry#testSingleConcurrentRegistryAndNoSecondDispatchTable",
-                    CORE + "TestMigrationHandlerRegistry#testAllEighteenChangeTypesAreRegisteredFromDayOne",
+                    CORE + "TestMigrationHandlerRegistry#testAllNineteenChangeTypesAreRegisteredFromDayOne",
                     CORE + "TestNoExecutorFallback#testOnlyTheTransitionalWrapperCallsTheLegacyExecutor")),
             new Gate("WRITE-ENTRY", List.of(
                     CORE + "TestMigrationWriteEntryRegistry#testEveryPublicMethodIsRegistered")),

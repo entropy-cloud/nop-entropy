@@ -325,6 +325,7 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
         replay.put(ChangeTypes.UPDATE_DATA, ReplayClass.NON_REPLAYABLE);
         replay.put(ChangeTypes.DELETE_DATA, ReplayClass.NON_REPLAYABLE);
         replay.put(ChangeTypes.CUSTOM_CHANGE, ReplayClass.MANUAL);
+        replay.put(ChangeTypes.SCRIPT, ReplayClass.MANUAL);
         replay.put(ChangeTypes.EQL, ReplayClass.NON_REPLAYABLE);
         replay.put(ChangeTypes.DB_TYPE_FILTER, ReplayClass.MANUAL);
 
@@ -335,6 +336,8 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
         reversibility.put(ChangeTypes.UPDATE_DATA, Reversibility.CONDITIONAL);
         reversibility.put(ChangeTypes.DELETE_DATA, Reversibility.CONDITIONAL);
         reversibility.put(ChangeTypes.CUSTOM_CHANGE, Reversibility.IMPOSSIBLE);
+        // WI23 Phase 2: the script is declared-reversible (compensate is its inverse)
+        reversibility.put(ChangeTypes.SCRIPT, Reversibility.EXACT);
         reversibility.put(ChangeTypes.EQL, Reversibility.IMPOSSIBLE);
         reversibility.put(ChangeTypes.DB_TYPE_FILTER, Reversibility.IMPOSSIBLE);
 
@@ -377,6 +380,9 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
         }
         map.put(ChangeTypes.CUSTOM_CHANGE,
                 "XPL runs arbitrary logic: the availability negative is a missing implementation,"
+                        + " not a dialect");
+        map.put(ChangeTypes.SCRIPT,
+                "XPL runs arbitrary logic: the availability negative is a missing body,"
                         + " not a dialect");
         map.put(ChangeTypes.EQL,
                 "the EQL runtime is unavailable on every dialect in this work item:"

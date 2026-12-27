@@ -73,7 +73,10 @@ class TestPreconditionModelV2 extends AbstractMigrationTestCase {
      * change must fail loudly.
      */
     private static final String GOLDEN_V2_CHECKSUM =
-        "230fe0b370d59cd1329bd7ee9e05a80f54d1ebbd7ee97002b3b61c685976bc5c";
+        // WI23: the v2_all_elements fixture's programmable slot moved from
+        // <customChange id=cc1> to <script id=sc1>, so the canonical projection
+        // (and this golden vector) changed with it.
+        "f43da8d2ad4e67bfc4f3a210e305bfaaf9c5480a9064dbfc0eaa1405e73b15d5";
 
     private final MigrationFileScanner scanner = new MigrationFileScanner();
 

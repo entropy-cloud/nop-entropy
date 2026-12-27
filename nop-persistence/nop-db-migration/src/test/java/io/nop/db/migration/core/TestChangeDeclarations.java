@@ -59,7 +59,7 @@ class TestChangeDeclarations {
         MigrationHandlerRegistry registry = new MigrationEngine().getHandlerRegistry();
 
         assertEquals(new TreeSet<>(ChangeTypes.ALL), new TreeSet<>(EXPECTED.keySet()),
-                "the matrix must cover exactly the eighteen change types");
+                "the matrix must cover exactly the nineteen change types");
         for (Map.Entry<String, ChangeDeclarations> entry : EXPECTED.entrySet()) {
             String changeType = entry.getKey();
             ChangeDeclarations expected = entry.getValue();
@@ -234,6 +234,12 @@ class TestChangeDeclarations {
                 BeforeImageRequirement.DATA));
         map.put(ChangeTypes.CUSTOM_CHANGE, declaration(GuardKind.NONE, ReplayClass.MANUAL,
                 Atomicity.MULTI_STATEMENT, Reversibility.IMPOSSIBLE, null,
+                BeforeImageRequirement.NONE));
+        // WI23 Phase 2: declared-reversible — the script is its own inverse type, the
+        // generator wraps <compensate>; a script without compensate yields the typed
+        // "no compensate" evidence (D4)
+        map.put(ChangeTypes.SCRIPT, declaration(GuardKind.NONE, ReplayClass.MANUAL,
+                Atomicity.MULTI_STATEMENT, Reversibility.EXACT, ChangeTypes.SCRIPT,
                 BeforeImageRequirement.NONE));
         map.put(ChangeTypes.EQL, declaration(GuardKind.NONE, ReplayClass.NON_REPLAYABLE,
                 Atomicity.SINGLE_STATEMENT, Reversibility.IMPOSSIBLE, null,

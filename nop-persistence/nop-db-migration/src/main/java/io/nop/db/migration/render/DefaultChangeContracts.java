@@ -104,6 +104,15 @@ public final class DefaultChangeContracts {
         declarations.put(ChangeTypes.CUSTOM_CHANGE, declaration(GuardKind.NONE, ReplayClass.MANUAL,
                 Atomicity.MULTI_STATEMENT, Reversibility.IMPOSSIBLE, null,
                 BeforeImageRequirement.NONE));
+        // WI23 Phase 1 skeleton: script is conservative until the declared-reversible
+        // (compensate) class lands in the rollback decision table (Phase 2).
+        // WI23 D4: declared-reversible. The script is its own inverse change type: the
+        // generator wraps <compensate> into the generated inv:<id> script; a script
+        // without compensate yields the typed "no compensate" evidence instead. The
+        // compensate correctness itself is the author contract (xdef annotation).
+        declarations.put(ChangeTypes.SCRIPT, declaration(GuardKind.NONE, ReplayClass.MANUAL,
+                Atomicity.MULTI_STATEMENT, Reversibility.EXACT, ChangeTypes.SCRIPT,
+                BeforeImageRequirement.NONE));
         declarations.put(ChangeTypes.EQL, declaration(GuardKind.NONE, ReplayClass.NON_REPLAYABLE,
                 Atomicity.SINGLE_STATEMENT, Reversibility.IMPOSSIBLE, null,
                 BeforeImageRequirement.NONE));
@@ -129,6 +138,7 @@ public final class DefaultChangeContracts {
         modelClasses.put(ChangeTypes.UPDATE_DATA, UpdateDataChange.class);
         modelClasses.put(ChangeTypes.DELETE_DATA, DeleteDataChange.class);
         modelClasses.put(ChangeTypes.CUSTOM_CHANGE, CustomChange.class);
+        modelClasses.put(ChangeTypes.SCRIPT, io.nop.db.migration.model.ScriptChange.class);
         modelClasses.put(ChangeTypes.EQL, EqlChange.class);
         modelClasses.put(ChangeTypes.DB_TYPE_FILTER, DbTypeFilterChange.class);
         MODEL_CLASSES = Collections.unmodifiableMap(modelClasses);

@@ -19,6 +19,8 @@ import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationMetrics;
 import io.nop.db.migration.model.CustomChange;
+import io.nop.db.migration.model.ScriptChange;
+import io.nop.db.migration.ScriptDryRun;
 import io.nop.orm.IOrmTemplate;
 
 import java.util.List;
@@ -122,6 +124,30 @@ public class MigrationStatementExecutor {
             }
             // design 04 §11: every sql escape-hatch use is counted (Phase 4 unsafe-sql meter)
             GlobalMeterRegistry.instance().counter(MigrationMetrics.METRIC_UNSAFE_SQL).increment();
+            return;
+        }
+        if (statement.getSource() == EscapeHatchSource.SCRIPT) {
+            if (!(statement.getInput() instanceof ScriptChange)) {
+                throw new NopException(ERR_DB_MIGRATION_EXECUTION_FAILED)
+                        .param(ARG_VERSION, (String) null)
+                        .param(ARG_DETAIL, "a script escape hatch must carry a ScriptChange model");
+            }
+            ScriptChange script = (ScriptChange) statement.getInput();
+            boolean dryRun = context.isDryRun();
+            // D3/D8: under a dry run the default strategy (skip) executes nothing;
+            // the plan reports the skip. dryRun="execute" runs the body with
+            // isDryRun=true (the explicit zero-write carve-out) and writes no ledger
+            // row (the engine never executes statements under a dry-run context, so
+            // this branch is the defensive seam for direct callers).
+            if (dryRun && ScriptDryRun.effective(script.getDryRun()) == ScriptDryRun.SKIP) {
+                return;
+            }
+            // the execution joins the transaction of the running change (D7): the
+            // engine's unit transaction is already opened around executeChange, so
+            // the runner opens no transaction of its own (migration unit seam
+            // MigrationTransactionCoordinator.runUnit, P2 落点裁定: join).
+            ScriptChangeRunner.run(script, context, context.getDialect(),
+                    statement.getVersion(), dryRun);
             return;
         }
         if (!(statement.getInput() instanceof CustomChange)) {

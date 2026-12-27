@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED;
-import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CUSTOM_CHANGE_IMPLEMENTATION_REQUIRED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CUSTOM_CHANGE_FORBIDDEN_IN_STRICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNSUPPORTED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_VIEW_BODY_CONFLICT;
@@ -90,6 +90,7 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         changes.put(ChangeTypes.UPDATE_DATA, updateData());
         changes.put(ChangeTypes.DELETE_DATA, deleteData());
         changes.put(ChangeTypes.CUSTOM_CHANGE, customChange());
+        changes.put(ChangeTypes.SCRIPT, script());
         changes.put(ChangeTypes.EQL, eql());
         changes.put(ChangeTypes.DB_TYPE_FILTER, dbTypeFilter());
 
@@ -109,7 +110,10 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         expected.put(ChangeTypes.INSERT_DATA, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
         expected.put(ChangeTypes.UPDATE_DATA, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
         expected.put(ChangeTypes.DELETE_DATA, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
-        expected.put(ChangeTypes.CUSTOM_CHANGE, ERR_DB_MIGRATION_CUSTOM_CHANGE_IMPLEMENTATION_REQUIRED);
+        // WI23 D1: the STRICT render context rejects the legacy form before the
+        // implementation check runs
+        expected.put(ChangeTypes.CUSTOM_CHANGE, ERR_DB_MIGRATION_CUSTOM_CHANGE_FORBIDDEN_IN_STRICT);
+        expected.put(ChangeTypes.SCRIPT, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
         expected.put(ChangeTypes.EQL, ERR_DB_MIGRATION_INVALID_EQL);
         expected.put(ChangeTypes.DB_TYPE_FILTER, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
 
@@ -257,6 +261,13 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         CustomChange change = new CustomChange();
         change.setId("noop-customChange");
         change.setType(ChangeTypes.CUSTOM_CHANGE);
+        return change;
+    }
+
+    private static io.nop.db.migration.model.ScriptChange script() {
+        io.nop.db.migration.model.ScriptChange change = new io.nop.db.migration.model.ScriptChange();
+        change.setId("noop-script");
+        change.setType(ChangeTypes.SCRIPT);
         return change;
     }
 

@@ -57,13 +57,15 @@ CLI 侧 9 个子命令（`nop-cli db-migration <sub>`）：`migrate` / `plan` / 
 - 迁移文件是 `migration.xdef` 模型（权威 xdef：`nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/db-migration/migration.xdef`；加载锚点：`MigrationFileScanner.java` :92）。文件命名遵循版本前缀约定（`V<version>__<desc>`），VERSIONED / REPEATABLE 类型由版本前缀推导。
 - 结构变更类型（xdef 声明的 change 模型族）：`CreateTableChange` / `DropTableChange` / `RenameTableChange` / `AddColumnChange` / `DropColumnChange` / `RenameColumnChange` / `AlterColumnChange` / `CreateIndexChange` / `DropIndexChange` / `CreateViewChange` / `DropViewChange` / `DbTypeFilterChange` 等；数据变更类型：`InsertDataChange` / `DeleteDataChange` / `SqlChange` / `CustomChange` / `EqlChange`。
 - **数据面优先用 EQL**：`EqlChange` 以平台方言无关的 EQL 表达数据变更，由引擎翻译为方言 SQL；`SqlChange` 是 escape hatch，每次执行都会计数并计入 `nop.db.migration.unsafe-sql` 指标，应少用并审计。
+- **`<script>` 变更（一等可编程变更类型）**：`<body>`（xpl 正向体，装载期编译）+ 可选 `<compensate>`（xpl 反向体）+ `dryRun="skip|execute"`（缺省 skip，`execute`=作者声明只读）。plan/preview 报告编译产物的 sourceLocation（指向迁移 XML 出处）；legacy 的 `customClegacy 的 `customChange`/`custom` 在 STRICT 档类型化拒绝，仅 LEGACY 档可解析。脚本上下文注入变量：`isDryRun`（布尔，是否 dry-run 执行）、`querySpace`、`version`、`changeId`；SDK 经 `sdk` 变量暴露数据库接口，`context` 暴露引擎上下文。作者契约（引擎不可验证，xdef 注记 + 威胁模型承载）：`dryRun="execute"` 的 body 必须只读（design 04 零写入不变量的唯一显式 carve-out）；`<compensate>` 必须是 `<body>` 的语义反向；compensate 只允许在一处定义（inline 或顶层 rollback 变更集反向 script，双定义类型化拒绝 `ERR_DB_MIGRATION_SCRIPT_DUAL_COMPENSATE`）。plan/`--dry-run --sql` 输出可报告 script 变更（id / kind / dryRun 策略 / body 全文）；script 变更不可预览豁免仅对 script 生效，`customChange` 恒为 NOT PREVIEWABLE。
+- **回滚三分类**：结构可逆（引擎自动生成逆变更，before-image 证据）/ 声明可逆（script 带 `<compensate>`，回滚=执行补偿体，账本 guard 防双重补偿；补偿正确性是作者契约）/ 不可逆（script 无 `<compensate>` 即归此类，`rollback` 类型化拒绝 `ERR_DB_MIGRATION_ROLLBACK_IMPOSSIBLE`，证据面含"script 无 compensate"）。
 - 前置条件（precondition）族支持列/表/索引/外键/序列存在性、DBms、行数与自定义条件检查，可组合 And/Or/Not。
 - **解析档**：v2 缺省 strict 解析（枚举 `MigrationParseMode`，锚点：`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/MigrationParseMode.java` :10）；v1 时代迁移文件需显式声明 legacy 档才能解析。既有 v1 资产的处置见下文「从旧文档迁移」。legacy 档行为 fixture 目录（14 个活引用示例，供契约测试消费，非模板库）：`nop-persistence/nop-db-migration/src/test/resources/_vfs/nop/db-migration/migrations/`。
 - 生成迁移文件的辅助路径：CLI `generate` 子命令基于新旧 ORM 模型 diff 生成变更集（gen 作者辅助包；依赖边界说明见 design 00 架构基线的依赖声明节）。
 
 ## 错误码
 
-本模块错误码统一定义在 `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/DbMigrationErrors.java`（自 :90 起，`ERR_DB_MIGRATION*` 前缀，全仓 111 处使用，2026-12-27 实测）。示例锚点：`ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE` :90、`ERR_DB_MIGRATION_PRECONDITION_FAILED` :95。错误处理两级策略与用法见 `../02-core-guides/error-handling.md`；错误码全表以源文件与 design 对应篇为准，本页不复制。
+本模块错误码统一定义在 `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/DbMigrationErrors.java`（自 :90 起，`ERR_DB_MIGRATION*` 前缀，113 个，2026-12-27 实测）。示例锚点：`ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE` :90、`ERR_DB_MIGRATION_PRECONDITION_FAILED` :95。错误处理两级策略与用法见 `../02-core-guides/error-handling.md`；错误码全表以源文件与 design 对应篇为准，本页不复制。
 
 ## 从旧文档迁移
 
@@ -71,10 +73,10 @@ CLI 侧 9 个子命令（`nop-cli db-migration <sub>`）：`migrate` / `plan` / 
 
 | 旧文件 | 现在看哪里 |
 |--------|-----------|
-| `README.md` | 本页（使用面）+ design 00（架构基线）；其"当前状态"节已过时 |
-| `design.md` | design 00（架构基线）+ design 01（迁移模型） |
-| `design-summary.md` | design 00-04 各篇开头结论节 |
-| `quick-reference.md` | 本页「命令面速查」「迁移文件编写要点」两节 |
+| `docs/db-migration/README.md` | 本页（使用面）+ design 00（架构基线）；其"当前状态"节已过时 |
+| `docs/db-migration/design.md` | design 00（架构基线）+ design 01（迁移模型） |
+| `docs/db-migration/design-summary.md` | design 00-04 各篇开头结论节 |
+| `docs/db-migration/quick-reference.md` | 本页「命令面速查」「迁移文件编写要点」两节 |
 | `xdef-corrections.md` | design 02（迁移模型）的 xdef 修订节；权威 xdef 见上文锚点 |
 | `xdef-usage-clarification.md` | design 02（迁移模型）+ 本页「迁移文件编写要点」 |
 

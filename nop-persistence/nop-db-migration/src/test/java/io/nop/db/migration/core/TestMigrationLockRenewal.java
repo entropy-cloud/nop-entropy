@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOCK_LOST;
@@ -55,22 +56,26 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
 
     @Test
     void testRenewalFailureAbortsBeforeNextChangeAndLedgerWrite() {
-        FailingRenewLockManager manager = new FailingRenewLockManager(1);
+        FailingRenewLockManager manager = new FailingRenewLockManager();
         AtomicInteger firstRuns = new AtomicInteger();
         AtomicInteger secondRuns = new AtomicInteger();
 
         MigrationEngine engine = new MigrationEngine() {
             @Override
             protected IMigrationLock newCommandLock(MigrationContext context) {
-                // short lease (renewal every 10ms) on the real main-path carrier
-                return new ResourceLockMigrationLock(manager, 1000, 30);
+                // Comfortable lease on the real main-path carrier: the failure below is
+                // injected by an armed renewal, never by real-time lease expiry (which under
+                // load could land before the first change even starts).
+                return new ResourceLockMigrationLock(manager, 1000, 5000);
             }
         };
         engine.registerExecutor("sql", (change, context, dialect) -> {
             DbChangeModel model = (DbChangeModel) change;
             if ("create-renew-probe-1".equals(model.getId())) {
                 firstRuns.incrementAndGet();
-                sleep(120); // longer than the renewal period (30ms / 3)
+                // D7 in-flight window: arm the renewal failure and run one renewal cycle
+                // synchronously on this thread while the change is still executing.
+                armRenewalFailureAndRenew(manager);
             } else {
                 secondRuns.incrementAndGet();
             }
@@ -148,13 +153,15 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
      */
     @Test
     void testRenewalFailureAbortsCommand() {
-        FailingRenewLockManager manager = new FailingRenewLockManager(1);
+        FailingRenewLockManager manager = new FailingRenewLockManager();
         AtomicInteger runs = new AtomicInteger();
 
         MigrationEngine engine = new MigrationEngine();
         engine.registerExecutor("sql", (change, context, dialect) -> {
-            runs.incrementAndGet();
-            sleep(120); // longer than the renewal period (30ms / 3)
+            if (runs.incrementAndGet() == 1) {
+                // same deterministic in-flight loss injection as the test above
+                armRenewalFailureAndRenew(manager);
+            }
             new SqlExecutor().execute(change, context, dialect);
         });
 
@@ -165,7 +172,9 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
         context.setLockManager(manager);
         context.setLockProvider(MigrationLockProvider.RESOURCE_LOCK);
         context.setLockWaitTimeoutMillis(1000L);
-        context.setLockLeaseTimeMillis(30L);
+        // Comfortable lease: the failure is injected by an armed renewal (see the test above),
+        // not by real-time lease expiry racing the change start under load.
+        context.setLockLeaseTimeMillis(5000L);
 
         NopException error = assertThrows(NopException.class, () -> engine.migrate(context));
 
@@ -316,18 +325,34 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
     }
 
     /**
-     * A lock manager whose {@code tryResetLease} fails on the configured renewal call, so the
-     * next change boundary must abort. Acquisition, release and ownership all delegate to a
-     * real {@link LocalResourceLockManager}; only the lease reset is intercepted.
+     * Arms the renewal failure and runs one renewal cycle synchronously on the calling
+     * (command) thread, while a change is in flight. {@code renewAllWithOutcome} drives the
+     * same registry renewal the renewer thread uses; the armed manager fails the command
+     * handle's reset, so the handle's {@code lostCause} is set on this thread before the
+     * executor returns and the next {@code MigrationLockSession.checkBoundary()} observes it
+     * deterministically - no dependency on the renewer thread's scheduling. (The previous
+     * renewal-call-counter design failed the FIRST renewal attempt, which under load could
+     * land before the first change started and abort with zero changes run.)
+     */
+    private static void armRenewalFailureAndRenew(FailingRenewLockManager manager) {
+        manager.failRenewals.set(true);
+        MigrationLeaseRegistry registry = MigrationLockSession.currentRegistry();
+        assertNotNull(registry, "the executor must run inside the command lock session");
+        MigrationLeaseRegistry.RenewalOutcome outcome = registry.renewAllWithOutcome();
+        assertFalse(outcome.isAllHeld(), "the armed renewal failure must lose a lease");
+        assertNotNull(outcome.getLostHandle(), "the lost handle must be reported");
+    }
+
+    /**
+     * A lock manager whose {@code tryResetLease} fails once {@link #failRenewals} is armed
+     * from inside an in-flight change, so the next change boundary must abort. Acquisition,
+     * release and ownership all delegate to a real {@link LocalResourceLockManager}; only the
+     * lease reset is intercepted.
      */
     static final class FailingRenewLockManager implements IResourceLockManager {
         private final LocalResourceLockManager delegate = new LocalResourceLockManager();
-        private final int failAtRenewal;
-        private final AtomicInteger renewCalls = new AtomicInteger();
-
-        FailingRenewLockManager(int failAtRenewal) {
-            this.failAtRenewal = failAtRenewal;
-        }
+        /** When set, every lease reset fails (armed from inside an in-flight change). */
+        final AtomicBoolean failRenewals = new AtomicBoolean();
 
         @Override
         public long getDefaultWaitTime() {
@@ -345,8 +370,8 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
             return (IResourceLock) Proxy.newProxyInstance(IResourceLock.class.getClassLoader(),
                     new Class<?>[]{IResourceLock.class}, (proxy, method, args) -> {
                         if ("tryResetLease".equals(method.getName())) {
-                            return renewCalls.incrementAndGet() < failAtRenewal
-                                    && (Boolean) invoke(real, method, args);
+                            if (failRenewals.get())
+                                return false;
                         }
                         return invoke(real, method, args);
                     });

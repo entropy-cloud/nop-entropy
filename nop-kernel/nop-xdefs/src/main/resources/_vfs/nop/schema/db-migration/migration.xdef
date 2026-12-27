@@ -683,6 +683,30 @@
             <implementation>xpl</implementation>
         </customChange>
 
+        <!--
+        脚本变更（WI23）：一等可编程变更类型，XPL 动作（无 lang 选择器——body 即 xpl，
+        多语言由 xpl 内部 c:script 组合承载（子节点模板形态），2026-12-27 用户裁定）。
+        <body> 正向体（与 SqlChange/EqlChange 同约定）；<compensate> 可选配对反向体
+        （声明可逆：回滚=执行 compensate；缺省=参与不可逆判定）。
+        body/compensate 为 xpl 域（装载期编译，fail-early）；plan/preview 报告编译产物的
+        sourceLocation（指回 migration.xml 出处，WI23 P3 方案 C），不重复记录脚本全文。
+        作者契约三条（引擎不可验证，由评审/威胁模型承载）：
+        1. dryRun="execute" 时脚本必须只读：isDryRun=true 注入的执行不得产生
+           不可撤回副作用（design 04 零写入不变量的唯一显式 carve-out）。
+        2. <compensate> 必须是 <body> 的语义反向操作；补偿正确性是作者契约。
+        3. <compensate> 只允许在一处定义：inline 或顶层 rollback 变更集反向 script，
+           双定义由 planner 类型化拒绝。
+        @dryRun dry-run 执行策略，缺省 skip：skip= dry-run 下不执行（plan 可报告）；
+          execute= dry-run 下执行并注入 isDryRun=true
+        -->
+        <script xdef:name="ScriptChange"
+                     xdef:bean-extends-type="io.nop.db.migration.model.DbChangeModel"
+                      id="!string"
+                dryRun="enum:io.nop.db.migration.ScriptDryRun">
+            <body>xpl</body>
+            <compensate>xpl</compensate>
+        </script>
+
         <!-- v1 别名：custom 等价于 customChange，只允许 legacy 兼容档 -->
         <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
 
@@ -728,6 +752,7 @@
                 <delete xdef:ref="DeleteDataChange"/>
                 <customChange xdef:ref="CustomChange"/>
                 <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
+                <script xdef:ref="ScriptChange"/>
                 <eql xdef:ref="EqlChange"/>
             </changes>
         </dbTypeFilter>
@@ -770,6 +795,7 @@
             <sql xdef:ref="SqlChange"/>
             <customChange xdef:ref="CustomChange"/>
             <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
+            <script xdef:ref="ScriptChange"/>
             <dbTypeFilter xdef:ref="DbTypeFilterChange"/>
             <eql xdef:ref="EqlChange"/>
         </changes>

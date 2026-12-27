@@ -8,6 +8,7 @@
 package io.nop.db.migration.render;
 
 import io.nop.api.core.exceptions.NopException;
+import io.nop.db.migration.MigrationParseMode;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.ChangeTypes;
 import io.nop.db.migration.api.EscapeHatchStatement;
@@ -21,6 +22,7 @@ import java.util.List;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CUSTOM_CHANGE_IMPLEMENTATION_REQUIRED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CUSTOM_CHANGE_FORBIDDEN_IN_STRICT;
 
 /**
  * Native {@code customChange} handler: XPL is carried by an
@@ -46,6 +48,13 @@ public class CustomChangeHandler implements IMigrationChangeHandler {
 
     @Override
     public void validate(DbChangeModel change, MigrationRenderContext context) {
+        // WI23 D1: STRICT rejects the legacy escape-hatch form per handler
+        // (DeleteDataHandler precedent); xdef:deprecated carries only the LEGACY
+        // warning semantics, never the rejection.
+        if (RenderSupport.parseMode(context) == MigrationParseMode.STRICT) {
+            throw new NopException(ERR_DB_MIGRATION_CUSTOM_CHANGE_FORBIDDEN_IN_STRICT)
+                    .param(ARG_CHANGE_ID, change.getId());
+        }
         if (((CustomChange) change).getImplementation() == null) {
             throw new NopException(ERR_DB_MIGRATION_CUSTOM_CHANGE_IMPLEMENTATION_REQUIRED)
                     .param(ARG_CHANGE_ID, change.getId());

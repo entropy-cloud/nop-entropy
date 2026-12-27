@@ -99,7 +99,7 @@ public class MigrationFileScanner {
     private static final String XML_EXTENSION = ".migration.xml";
     /** Change tags that dbTypeFilter may wrap (design 02 §4.1); custom is the v1 alias. */
     private static final Set<String> ESCAPE_HATCH_CHANGE_TAGS =
-        new HashSet<>(Arrays.asList("sql", "customChange", "custom"));
+        new HashSet<>(Arrays.asList("sql", "customChange", "custom", "script"));
 
     /**
      * 变更模型类 -> change type 的显式映射表。

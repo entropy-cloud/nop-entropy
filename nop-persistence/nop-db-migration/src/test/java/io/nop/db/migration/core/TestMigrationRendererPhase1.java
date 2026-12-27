@@ -86,8 +86,9 @@ class TestMigrationRendererPhase1 extends AbstractMigrationTestCase {
 
     @Test
     void testDeterministicRenderingTextAndParameterOrder() {
+        // WI23 D1: customChange renders only through the LEGACY compatibility mode
         for (DbChangeModel change : List.of(createTable("ct-1"), addColumn("ac-1"),
-                renameTable("rt-1"), insertData("in-1"), sql("sql-1"), customChange("cc-1"))) {
+                renameTable("rt-1"), insertData("in-1"), sql("sql-1"))) {
             List<MigrationStatement> first = renderer.render(change, "1.0.0", 0);
             List<MigrationStatement> second = renderer.render(change, "1.0.0", 0);
             assertEquals(describe(first), describe(second),
@@ -102,7 +103,7 @@ class TestMigrationRendererPhase1 extends AbstractMigrationTestCase {
         assertKinds(renameTable("rt-1"), MigrationStatementKind.DDL);
         assertKinds(insertData("in-1"), MigrationStatementKind.DML);
         assertKinds(sql("sql-1"), MigrationStatementKind.ESCAPE_HATCH);
-        assertKinds(customChange("cc-1"), MigrationStatementKind.ESCAPE_HATCH);
+        assertKindsLegacy(customChange("cc-1"), MigrationStatementKind.ESCAPE_HATCH);
     }
 
     @Test
@@ -295,6 +296,26 @@ class TestMigrationRendererPhase1 extends AbstractMigrationTestCase {
             assertEquals(expected, statement.getKind(), change.getType());
             assertFalse(statement.getKind() == MigrationStatementKind.EQL,
                     "this work item has no EQL producer: " + change.getType());
+        }
+    }
+
+    /**
+     * WI23 D1: the legacy-form assertion twin of {@link #assertKinds}; customChange
+     * renders only under the LEGACY compatibility mode.
+     */
+    private void assertKindsLegacy(DbChangeModel change, MigrationStatementKind expected) {
+        MigrationContext legacyContext = new MigrationContext();
+        legacyContext.setJdbcTemplate(jdbcTemplate);
+        legacyContext.setDialect(dialect);
+        legacyContext.setQuerySpace("default");
+        legacyContext.setParseMode(io.nop.db.migration.MigrationParseMode.LEGACY);
+        legacyContext.setSqlEscapeHatchPolicy(io.nop.db.migration.SqlEscapeHatchPolicy.ALLOW);
+        MigrationRenderer legacyRenderer = new MigrationRenderer(engine.getHandlerRegistry(),
+                legacyContext, dialect);
+        List<MigrationStatement> statements = legacyRenderer.render(change, "1.0.0", 0);
+        assertFalse(statements.isEmpty());
+        for (MigrationStatement statement : statements) {
+            assertEquals(expected, statement.getKind(), change.getType());
         }
     }
 

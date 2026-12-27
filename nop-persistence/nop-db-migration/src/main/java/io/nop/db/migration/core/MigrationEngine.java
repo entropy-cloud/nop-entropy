@@ -74,6 +74,7 @@ import io.nop.db.migration.render.CreateIndexHandler;
 import io.nop.db.migration.render.CreateTableHandler;
 import io.nop.db.migration.render.CreateViewHandler;
 import io.nop.db.migration.render.CustomChangeHandler;
+import io.nop.db.migration.render.ScriptChangeHandler;
 import io.nop.db.migration.render.DbTypeFilterHandler;
 import io.nop.db.migration.render.DeleteDataHandler;
 import io.nop.db.migration.render.DropColumnHandler;
@@ -178,6 +179,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_GUARD_CONFL
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_HISTORY_QUERY_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_JDBC_TEMPLATE_MISSING;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_FAKE_DRY_RUN_CONFLICT;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_UNIT_FAILED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_INCONSISTENT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_SCHEMA_MISMATCH;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LEDGER_UPGRADE_INCOMPLETE;
@@ -362,7 +364,7 @@ public class MigrationEngine implements IMigrationEngine {
     }
 
     /**
-     * Registers the single handler table: all 18 change types as native
+     * Registers the single handler table: all 19 change types as native
      * handlers (D1/F11). There is no transitional handler in the default
      * registry; the ratchet test pins the set to empty.
      */
@@ -383,6 +385,7 @@ public class MigrationEngine implements IMigrationEngine {
         handlerRegistry.register(new UpdateDataHandler());
         handlerRegistry.register(new DeleteDataHandler());
         handlerRegistry.register(new CustomChangeHandler());
+        handlerRegistry.register(new ScriptChangeHandler());
         handlerRegistry.register(new EqlHandler());
         handlerRegistry.register(new DbTypeFilterHandler());
 
@@ -998,6 +1001,50 @@ public class MigrationEngine implements IMigrationEngine {
                         "would skip: guard ALREADY_SATISFIED", List.of()));
                 trackSchemaChange(pc.getChange(), tablesCreated, tablesAltered);
                 continue;
+            }
+            if (pc.getChange() instanceof io.nop.db.migration.model.ScriptChange) {
+                // WI23 D3/D8: the dry-run strategy of the script decides. SKIP (the
+                // default) executes nothing and is reported; EXECUTE runs the body with
+                // isDryRun=true inside the suspended dry-run scope and writes no ledger
+                // row (a dry run never writes). M4(a): the compensate body never runs
+                // under a dry run — a dry-run rollback resolves without executing.
+                io.nop.db.migration.model.ScriptChange script =
+                        (io.nop.db.migration.model.ScriptChange) pc.getChange();
+                if (io.nop.db.migration.ScriptDryRun.effective(script.getDryRun())
+                        == io.nop.db.migration.ScriptDryRun.SKIP) {
+                    // WI23 D5: the script change stays plan-reportable even when its
+                    // dry-run strategy skips: previewable=true with the explicit skip
+                    // note and the body-carrying statement (never a NOT PREVIEWABLE
+                    // marker, which remains the customChange/sql channel semantics).
+                    rendered.add(changePlan.withPreview(true,
+                            "script skips in dry-run (dryRun=skip)",
+                            List.of(MigrationPreviewStatement.of(
+                                    io.nop.db.migration.api.EscapeHatchStatement.script(script,
+                                            version),
+                                    version, i))));
+                    trackSchemaChange(pc.getChange(), tablesCreated, tablesAltered);
+                    continue;
+                }
+                try {
+                    io.nop.db.migration.executor.ScriptChangeRunner.run(script, context,
+                            context.getDialect(), version, true);
+                } catch (Exception failure) {
+                    // unit failure mirror: a script failure under dry-run stops this
+                    // migration's changes like a render failure does
+                    NopException typed = failure instanceof NopException
+                            ? (NopException) failure
+                            : new NopException(ERR_DB_MIGRATION_UNIT_FAILED, failure)
+                            .param(ARG_VERSION, version);
+                    recordDryRunUnitFailure(entry, migration, previewProblems, typed);
+                    rendered.add(changePlan == null ? null
+                            : changePlan.withPreview(false,
+                            "script failed in dry-run: " + typed.getErrorCode(), List.of()));
+                    if (context.isFailFast() && migration.isFailOnError()) {
+                        throw typed;
+                    }
+                    stopped = true;
+                    continue;
+                }
             }
             if (previewRenderer != null) {
                 try {

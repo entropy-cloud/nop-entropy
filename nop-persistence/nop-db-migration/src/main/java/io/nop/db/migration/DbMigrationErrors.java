@@ -33,6 +33,11 @@ public interface DbMigrationErrors {
     String ARG_EXPECTED = "expected";
     String ARG_ACTUAL = "actual";
     String ARG_DETAIL = "detail";
+
+    /**
+     * The script dialect declared by a {@code <script>} change (WI23).
+     */
+    String ARG_LANG = "lang";
     String ARG_STATE = "state";
     String ARG_EXPECTED_STATE = "expectedState";
     String ARG_ACTUAL_STATE = "actualState";
@@ -508,6 +513,32 @@ public interface DbMigrationErrors {
         "nop.err.db-migration.custom-change-implementation-required",
         "The <customChange> change {changeId} must declare an <implementation> XPL script",
         ARG_CHANGE_ID);
+
+    /**
+     * WI23 D1: {@code customChange} (and its {@code custom} alias) is a legacy
+     * escape-hatch form. The STRICT parse mode rejects it with this typed error;
+     * the LEGACY compatibility mode keeps resolving it. The first-class
+     * programmable change of the current model is {@code <script>}.
+     */
+    ErrorCode ERR_DB_MIGRATION_CUSTOM_CHANGE_FORBIDDEN_IN_STRICT = ErrorCode.define(
+        "nop.err.db-migration.custom-change-forbidden-in-strict",
+        "The change [{changeId}] uses customChange, which the STRICT parse mode rejects: "
+            + "author a <script> change instead (the LEGACY compatibility mode still resolves "
+            + "customChange)",
+        ARG_CHANGE_ID);
+
+    /**
+     * WI23 D6: a script change must define its reverse operation in exactly one place.
+     * An inline {@code <compensate>} together with a reverse {@code <script>} at the
+     * paired position of the top-level {@code <rollback>} changeset is a typed planner
+     * rejection before any execution, never a last-wins ambiguity.
+     */
+    ErrorCode ERR_DB_MIGRATION_SCRIPT_DUAL_COMPENSATE = ErrorCode.define(
+        "nop.err.db-migration.script-dual-compensate",
+        "The script change [{changeId}] of version {version} defines its reverse twice: "
+            + "{detail}. Keep either the inline <compensate> or the reverse script in the "
+            + "rollback changeset, never both",
+        ARG_CHANGE_ID, ARG_VERSION, ARG_DETAIL);
 
     /**
      * The migration context has no JDBC template, so no SQL and no transaction seam exists.

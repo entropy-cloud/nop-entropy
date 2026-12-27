@@ -33,6 +33,7 @@ import io.nop.db.migration.model.DropTableChange;
 import io.nop.db.migration.model.DropViewChange;
 import io.nop.db.migration.model.RenameColumnChange;
 import io.nop.db.migration.model.RenameTableChange;
+import io.nop.db.migration.model.ScriptChange;
 
 import java.util.List;
 
@@ -55,6 +56,27 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVERSE_NOT
 final class InverseGenerators {
 
     private InverseGenerators() {
+    }
+
+    // ------------------------------------------------------------------
+    // WI23 D4: the declared-reversible script change
+    // ------------------------------------------------------------------
+
+    /**
+     * The inverse of a script change is its {@code <compensate>} body wrapped into a
+     * generated {@code inv:<id>} script change. A script without compensate has no
+     * inverse: the typed rejection carries the evidence the rollback judgment table
+     * needs ("script declares no compensate").
+     */
+    static DbChangeModel script(InverseChangeContext context) {
+        ScriptChange forward = (ScriptChange) context.getForwardChange();
+        if (forward.getCompensate() == null) {
+            throw rejection(context, InverseEvidence.FORWARD_PROPERTIES,
+                    "the script change declares no <compensate>: it is not reversible");
+        }
+        ScriptChange inverse = init(new ScriptChange(), context, ChangeTypes.SCRIPT);
+        inverse.setBody(forward.getCompensate());
+        return inverse;
     }
 
     // ------------------------------------------------------------------

@@ -288,7 +288,9 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
                 "sdk.getJdbcTemplate().executeUpdate(SQL.begin().querySpace('default')"
                         + ".append('CREATE TABLE mx_cc (id INT)').end())"));
 
-        migrateOk(context(change));
+        // WI23 D1: customChange is a legacy form; the LEGACY compatibility mode
+        // keeps executing it. The STRICT rejection is pinned in TestScriptChange.
+        migrateOk(legacyContext(change));
 
         assertTrue(tableExists("mx_cc"));
     }
@@ -502,7 +504,7 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
     @Test
     void testEveryTypeRendersDeterministicallyOnEveryLoadableDialect() {
         Map<String, DbChangeModel> changes = representativeChanges();
-        assertEquals(18, changes.size(), "the matrix must cover all eighteen change types");
+        assertEquals(19, changes.size(), "the matrix must cover all nineteen change types");
         assertEquals(new TreeSet<>(ChangeTypes.ALL), new TreeSet<>(changes.keySet()));
 
         Set<String> loadable = new TreeSet<>();
@@ -712,6 +714,11 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         custom.setType(ChangeTypes.CUSTOM_CHANGE);
         custom.setImplementation(evalContext -> null);
         changes.put(ChangeTypes.CUSTOM_CHANGE, custom);
+        io.nop.db.migration.model.ScriptChange script = new io.nop.db.migration.model.ScriptChange();
+        script.setId("rep-sc");
+        script.setType(ChangeTypes.SCRIPT);
+        script.setBody(compileXpl("null"));
+        changes.put(ChangeTypes.SCRIPT, script);
         EqlChange eql = new EqlChange();
         eql.setId("rep-eql");
         eql.setType(ChangeTypes.EQL);

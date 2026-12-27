@@ -45,6 +45,8 @@ public final class MigrationPreviewStatement {
     private final boolean unsafeLegacyWhere;
     private final boolean executable;
     private final String note;
+    /** WI23 decision C: the compiled script body's source location, or {@code null}. */
+    private final String sourceLocation;
 
     public MigrationPreviewStatement(MigrationStatementKind kind, String sql, List<Object> params,
                                      String version, String changeId, int changeOrder,
@@ -52,6 +54,16 @@ public final class MigrationPreviewStatement {
                                      boolean multiStatement, boolean unsafe,
                                      boolean unsafeLegacyWhere, boolean executable,
                                      String note) {
+        this(kind, sql, params, version, changeId, changeOrder, ddlKind, source, multiStatement,
+                unsafe, unsafeLegacyWhere, executable, note, null);
+    }
+
+    public MigrationPreviewStatement(MigrationStatementKind kind, String sql, List<Object> params,
+                                     String version, String changeId, int changeOrder,
+                                     DdlKind ddlKind, EscapeHatchSource source,
+                                     boolean multiStatement, boolean unsafe,
+                                     boolean unsafeLegacyWhere, boolean executable,
+                                     String note, String sourceLocation) {
         this.kind = kind;
         this.sql = sql;
         this.params = params == null || params.isEmpty()
@@ -67,6 +79,7 @@ public final class MigrationPreviewStatement {
         this.unsafeLegacyWhere = unsafeLegacyWhere;
         this.executable = executable;
         this.note = note;
+        this.sourceLocation = sourceLocation;
     }
 
     /** The preview attribute view of one rendered statement of the top-level change. */
@@ -97,12 +110,19 @@ public final class MigrationPreviewStatement {
             case ESCAPE_HATCH: {
                 EscapeHatchStatement escape = (EscapeHatchStatement) statement;
                 String changeId = escape.getInput() == null ? null : escape.getInput().getId();
-                String note = escape.getSource() == EscapeHatchSource.CUSTOM_CHANGE
-                        ? "customChange runs XPL: no SQL preview" : null;
+                String note;
+                if (escape.getSource() == EscapeHatchSource.CUSTOM_CHANGE) {
+                    note = "customChange runs XPL: no SQL preview";
+                } else if (escape.getSource() == EscapeHatchSource.SCRIPT) {
+                    // WI23 D3: the plan reports the dry-run strategy of the script
+                    note = dryRunStrategyNote(escape);
+                } else {
+                    note = null;
+                }
                 return new MigrationPreviewStatement(MigrationStatementKind.ESCAPE_HATCH,
                         escape.getPayload(), null, version, changeId, changeOrder, null,
                         escape.getSource(), escape.isMultiStatement(), escape.isUnsafe(),
-                        false, true, note);
+                        false, true, note, scriptSourceLocation(escape));
             }
             default:
                 throw new IllegalStateException("unknown statement kind: " + statement.getKind());
@@ -161,12 +181,25 @@ public final class MigrationPreviewStatement {
         return executable;
     }
 
-    /** An explicit marker (customChange not previewable), or {@code null}. */
+    /** An explicit marker (customChange stays not previewable), or a script dry-run strategy note, or {@code null}. */
     public String getNote() {
         return note;
     }
 
-    /** Whether the statement has SQL text to show. */
+    /**
+     * WI23 decision C: the source location of the compiled script body (it points
+     * back at the migration XML, the storage of the script source), or
+     * {@code null} for non-script statements.
+     */
+    public String getSourceLocation() {
+        return sourceLocation;
+    }
+
+    /**
+     * Whether the statement has text to show. WI23 D5: the script channel reports
+     * its body text here (not-previewable fails for script); {@code customChange}
+     * keeps the not-previewable semantics.
+     */
     public boolean isPreviewable() {
         return sql != null && !sql.isEmpty();
     }
@@ -203,12 +236,46 @@ public final class MigrationPreviewStatement {
                 map.put("sql", sql);
                 map.put("multiStatement", multiStatement);
                 map.put("unsafe", unsafe);
+                map.put("sourceLocation", sourceLocation);
                 break;
             }
             default:
                 throw new IllegalStateException("unknown statement kind: " + kind);
         }
         return map;
+    }
+
+    /**
+     * WI23 D3: the plan note of a script statement names its dry-run strategy, so the
+     * skip is reported (not silent) and the execute carve-out is visible in the plan.
+     */
+    private static String dryRunStrategyNote(EscapeHatchStatement escape) {
+        if (escape.getInput() instanceof io.nop.db.migration.model.ScriptChange) {
+            io.nop.db.migration.ScriptDryRun strategy = io.nop.db.migration.ScriptDryRun
+                    .effective(((io.nop.db.migration.model.ScriptChange) escape.getInput()).getDryRun());
+            return strategy == io.nop.db.migration.ScriptDryRun.EXECUTE
+                    ? "script runs XPL and executes in dry-run with isDryRun=true: no SQL preview"
+                    : "script runs XPL and skips in dry-run (dryRun=skip): no SQL preview";
+        }
+        return "script runs XPL: no SQL preview";
+    }
+
+    /**
+     * WI23 decision C: the source location of the compiled script body. The xpl
+     * compile receives the XML node location, so this points back at the
+     * migration file — the storage of the script source.
+     */
+    private static String scriptSourceLocation(EscapeHatchStatement escape) {
+        if (escape.getInput() instanceof io.nop.db.migration.model.ScriptChange) {
+            io.nop.core.lang.eval.IEvalAction body =
+                    ((io.nop.db.migration.model.ScriptChange) escape.getInput()).getBody();
+            if (body instanceof io.nop.api.core.util.ISourceLocationGetter) {
+                io.nop.api.core.util.SourceLocation loc =
+                        ((io.nop.api.core.util.ISourceLocationGetter) body).getLocation();
+                return loc == null ? null : loc.toString();
+            }
+        }
+        return null;
     }
 
     @Override

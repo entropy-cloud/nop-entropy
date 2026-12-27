@@ -22,11 +22,17 @@ import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DbMigrationModel;
 import io.nop.db.migration.model.DeleteDataChange;
 import io.nop.db.migration.model.RollbackDefinition;
+import io.nop.db.migration.model.ScriptChange;
 import io.nop.db.migration.model.UpdateDataChange;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
+import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
+import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SCRIPT_DUAL_COMPENSATE;
+import io.nop.api.core.exceptions.NopException;
 /**
  * Builds the per-change plan metadata (plan D1/M3) from the handler declarations and the
  * migration model. It is pure: no database access, no guard evaluation, no inverse generation
@@ -58,6 +64,19 @@ public final class MigrationChangePlanner {
             IMigrationChangeHandler handler = change == null ? null : handlers.get(change.getType());
             ChangeDeclarations declarations = handler == null ? null : handler.getDeclarations();
             DbChangeModel explicit = pairable ? explicitInverses.get(forwardCount - 1 - j) : null;
+
+            // WI23 D6: a script change defines its reverse in exactly one place. An
+            // inline <compensate> together with a reverse <script> at the paired
+            // rollback position is a typed rejection before any execution.
+            if (change instanceof ScriptChange && explicit instanceof ScriptChange
+                    && ((ScriptChange) change).getCompensate() != null) {
+                throw new NopException(ERR_DB_MIGRATION_SCRIPT_DUAL_COMPENSATE)
+                        .param(ARG_CHANGE_ID, change.getId())
+                        .param(ARG_VERSION, migration.getVersion())
+                        .param(ARG_DETAIL, "inline <compensate> on [" + change.getId()
+                                + "] and a reverse script [" + explicit.getId()
+                                + "] at the paired rollback position");
+            }
 
             ReplayClass replayClass = declarations == null ? null : declarations.getReplayClass();
             Atomicity atomicity = declarations == null ? null : declarations.getAtomicity();

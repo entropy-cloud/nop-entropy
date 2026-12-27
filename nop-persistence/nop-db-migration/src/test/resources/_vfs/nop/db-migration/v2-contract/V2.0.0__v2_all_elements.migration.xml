@@ -81,9 +81,10 @@
             </dbSpecific>
         </sql>
 
-        <customChange id="cc1">
-            <implementation>1 + 1</implementation>
-        </customChange>
+        <!-- WI23: the programmable slot is now <script>; customChange is STRICT-rejected -->
+        <script id="sc1">
+            <body>1 + 1</body>
+        </script>
 
         <dbTypeFilter id="f1" dbTypes="h2">
             <changes>
