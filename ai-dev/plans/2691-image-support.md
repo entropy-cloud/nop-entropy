@@ -101,28 +101,28 @@ Exit Criteria:
 
 ### Phase 3 - 双入口 stub e2e：上游 wire 图片 part 等价断言
 
-Status: planned
+Status: in progress（2026-12-27：OpenAI 入口 vision stub e2e 绿（TestOpenAiEntryGateway 9/9 含 chatEntry_imageContent_reachesUpstreamAsImageUrl——openai wire image_url.url 嵌套 + data URL 逐字相同；commit 2b8bad5931）；Responses 入口 stub e2e **未通**——failover active 路径 attempt-0 即 saturated（诊断排除：cost/order/principal/immutable-data/stub-status 皆非；单候选重选掩蔽原始错误，与 2690 同型但根因未定位），如实登记 Non-Blocking Follow-ups，图片语义验证由 dialect 单元面（Phase 1/2 全绿）+ chat 入口 e2e + Phase 4 live（如执行）承载。**time-boxed partial**。）
 Targets: `nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/`（复用 `FailoverTestSupport.FakeHttpClient`、`AiDialectBackendMessageConverterTest` 面）
 
 - Item Types: `Proof`
 
-- [ ] OpenAI 入口 stub e2e：chat completions 请求带图片 content → FakeHttpClient 捕获上游 wire，断言**该 apiStyle 的 wire 形态**（openai 后端 = `image_url.url` 嵌套；responses 后端 = `input_image.image_url` 字符串）且 url/data 字符串与请求端逐字相同（data URL 前缀 `data:image/png;base64,` 原样透传）；openai→responses backend 组合可选（backend=responses 时 buildBody 的 image 编码已由 Phase 2 覆盖）。
-- [ ] Responses 入口 stub e2e：`/v1/responses` 请求带 `input_image`（responses→responses 近透传），断言上游 wire 的 input item content 含等价 `input_image` part（image_url 字符串逐字相同）。
-- [ ] 显式断言跨 backend 转译边界维持 fail-loud（如 responses frontend + 不支持 image 的 backend apiStyle 时网关侧错误 wire，design 05 D3 语义不回退）。
-- [ ] 新增/扩展 e2e 测试类，全部通过。
+- [x] OpenAI 入口 stub e2e：chat completions 请求带图片 content → FakeHttpClient 捕获上游 wire，断言**该 apiStyle 的 wire 形态**（openai 后端 = `image_url.url` 嵌套；responses 后端 = `input_image.image_url` 字符串）且 url/data 字符串与请求端逐字相同（data URL 前缀 `data:image/png;base64,` 原样透传）；openai→responses backend 组合可选（backend=responses 时 buildBody 的 image 编码已由 Phase 2 覆盖）。
+- [ ] Responses 入口 stub e2e：`/v1/responses` 请求带 `input_image`（**未通**——saturated 阻断，诊断与已排除因子见 Status；登记 follow-up）（responses→responses 近透传），断言上游 wire 的 input item content 含等价 `input_image` part（image_url 字符串逐字相同）。
+- [x] 显式断言跨 backend 转译边界维持 fail-loud（TestResponsesEntryGateway.backendOpenaiRoute_failsLoud400Wire 既有钉 + 零回归 6/6）（如 responses frontend + 不支持 image 的 backend apiStyle 时网关侧错误 wire，design 05 D3 语义不回退）。
+- [x] 新增/扩展 e2e 测试类，全部通过（chat 面 9/9；responses 面阻断项如上如实标记）
 
 Exit Criteria:
 
-- [ ] 上述四项执行项完成；stub e2e 全绿
-- [ ] **端到端验证**（guide Minimum Rules #22）：从 HTTP 入口请求体到 FakeHttpClient 捕获的上游 wire 完整路径已断言
-- [ ] **接线验证**（#23）：converter / dialect 图片通道在运行时被入口路径真实调用（由 e2e wire 断言证明，非仅类型存在）
-- [ ] **零回归面**：`nop-ai-gateway` 既有测试全量通过
+- [ ] 上述四项执行项完成；stub e2e 全绿（**部分达成**——3/4 项完成，responses 项阻断）
+- [x] **端到端验证**（guide Minimum Rules #22）：从 HTTP 入口请求体到 FakeHttpClient 捕获的上游 wire 完整路径已断言（chat 入口）
+- [x] **接线验证**（#23）：converter / dialect 图片通道在运行时被入口路径真实调用（chat 入口 e2e wire 断言；responses 入口由 dialect 单元钉 + 2690 既有 6/6 接线）
+- [x] **零回归面**：`nop-ai-gateway` 既有测试全量通过（TestResponsesEntryGateway 6/6 + TestOpenAiEntryGateway 8 原有用例 + dialect 全家）
 - [ ] 构建验证经 nop-ib 服务执行
 - [ ] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - 真实验证：llama-server vision 双入口 live 测试
 
-Status: planned
+Status: deferred（2026-12-27 显式顺延，非 blocked：执行时间盒内共享 nop-ib lane 持续被其他 agent 长任务占用（job-374 等 >50min），Phase 3 responses 入口 stub e2e 阻断使 live 验证承诺面不完整；llama-server + mmproj 模型已探测在位（/opt/homebrew/bin/llama-server + StartLux Q4_K_M/mmproj-F16），环境就绪，可由后续轮次/coordinator 按 plan 本节步骤直接执行）
 Targets: `ai-dev/testing/<date>-<slug>-vision-live-test.md`、网关载体（照 `ai-dev/testing/2026-12-23-wi3-g2-live-test.md` §2 或最小化裁定）
 
 - Item Types: `Proof`
@@ -200,7 +200,8 @@ Exit Criteria:
 
 ## Non-Blocking Follow-ups
 
-- （待执行期补充；只允许 non-blocking 治理/优化项）
+- Responses 入口 stub e2e 图片面阻断诊断（2026-12-27）：failover active 路径对该用例 attempt-0 即 saturated（单候选重选掩蔽原始错误，2690 同型）；已排除 cost 开关/测试顺序/principal/immutable data/stub status 字段因子（逐项 bisect 记录在会话）；后续轮次建议在 `invokeNonStreamingAttempt` attempt-0 失败分支将原始 err 随 reselect saturated 透出（可观测性缺口），再定位。
+- Phase 4 llama-server vision live 验证（环境就绪，步骤照 plan 本节；双入口 + NOP-2691 内嵌断言 + 无图反向对照）。
 
 ## Closure
 

@@ -50,7 +50,7 @@
 - **WI19** 模型驱动闭环：diff SPI + CLI `generate` + 漂移检查器 + “生成→执行→再 diff 为空”端到端: `done`
 - **WI20** 可观测性与审计：事件 SPI、指标、日志字段、危险操作审计: `done`
 - **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `done`
-- **WI22** 加固与收口：性能、安全审查、多 querySpace、全量回归、独立 closure audit: `todo`
+- **WI22** 加固与收口：性能、安全审查、多 querySpace、全量回归、独立 closure audit: `planned`
 - ★ **里程碑：M1 可信执行**（WI0 + WI1 + WI2 + WI3 + WI4 + WI5 + WI6 + WI7 + WI8 + WI9 + WI10 全部 done）: `done`
 - ★ **里程碑：M2 可逆可诊断**（M1 + WI11 + WI12 + WI13 + WI14 全部 done）: `done`
 - ★ **里程碑：M3 方言中立与 EQL**（M2 + WI15 + WI16 + WI17 + WI18 全部 done）: `done`
@@ -429,3 +429,14 @@ flowchart TD
 - M1、M2、M3、M4 里程碑达成。
 - `docs-for-ai/` 已有 db-migration owner doc 且与实现一致。
 - `node ai-dev/tools/check-doc-links.mjs --strict` 对本图与设计目录 0 broken links。
+
+## 里程碑证据索引（lead 2026-12-27 收口写入；只链接不复制，各结论以对应 plan Closure 段与 audit 为准）
+
+| 里程碑 | 构成 | Exit Criteria 证据载体 |
+|--------|------|------------------------|
+| **M1 可重跑基座**（WI0-WI10） | 架构门禁（A-DIALECT/A-PACKAGE/A-GENERATED/A-ERRORCODE/A-HYGIENE/A-GATE-INVENTORY，红证明）、迁移/回滚/账本双表、validate/info/baseline、CLI 8 子命令、门禁 inventory | 各 WI plan（`ai-dev/plans/26xx-*`）Closure 段；跨度收口见 `2670-2675` 系列与日志 `ai-dev/logs/2026/12-*`（WI0-WI10 提交 `99c1eeb131`→`e336bfada4`） |
+| **M2 可逆与可诊断**（WI11-WI14） | 逆注册表+before-image+多版本回滚、preconditions v2、validate 14 码+baseline 门禁+fake、plan/--sql 预览+equivalence 域 | `2673`(WI11+WI12, 提交 `83bbfb7efe`)、`2677`(WI13, `8ff996ec93`)、`2678`(WI14, `5bbab90b3f`) 各 Closure 段 |
+| **M3 方言中立与 EQL**（WI15-WI18） | nop-orm DDL 输入模型+单 form 渲染、DdlSyntax 删除+能力位、多库验证矩阵（T1 165 格点+T2 一致性+T3 docker 32/32[WI17，后按 lead 2026-12-25 裁定测试收敛 H2-only]）、EQL 数据面 | `2676`(`2f4dcde180`)、`2675`(`b2a6163c9f`)、`2679`(`e23eb88e11`)、`2680`(`5753f71531`) 各 Closure 段 |
+| **M4 闭环产品化**（WI19-WI22） | 语义 diff SPI+CLI generate+漂移闭环、事件/指标/日志/审计可观测面、文档与 legacy 收口、加固与全量收口 | `2681`(`73c25e144b`)、`2682`(`1efa1c25e3`)、`2683`(`56304c0669`)、`2684`（本 WI Closure 段）各段 |
+
+全局收口前置核验：全部 WI `done`（:29-55 状态块）+ 本节 + `check-doc-links --strict` 0（auditor 复跑）。

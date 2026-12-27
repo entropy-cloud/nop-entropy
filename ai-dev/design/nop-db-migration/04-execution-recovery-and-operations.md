@@ -408,7 +408,7 @@ EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql
   - `nop.db.migration.change` timer，标签 `changeType`、`state`
   - `nop.db.migration.dirty` gauge
   - `nop.db.migration.unsafe-sql` counter
-- **日志字段**：`querySpace`、`version`、`changeId`、`changeType`、`state`、`durationMs`、`errorCode`。禁止记录数据值、before-image 内容、连接串或凭据。
+- **日志字段**：`querySpace`、`version`、`changeId`、`changeType`、`state`、`durationMs`、`errorCode`。禁止记录数据值、before-image 内容、连接串或凭据。**（lead 2026-12-27 澄清，WI22 审计）**：该禁令同样约束 **MigrationEvent 事件 payload**（字段集冻结，不得夹带数据值）与**账本 errorMessage 持久通道**——账本行永久落库，`errorMessage` 只能承载类型化错误摘要（errorCode + 脱敏摘要），不得写入原始异常文本（JDBC 异常消息可能内嵌 SQL 片段/绑定值）。
 - 审计事件（repair/fake/rollback/destructive/sql escape hatch）必须可在日志中唯一定位到版本与变更。**（lead 2026-12-27 口径澄清）**：sql escape hatch 的唯一定位由 `unsafe-sql` counter（聚合速率）+ 账本行（承载 version/changeId 的存储面审计）共同承载，不设独立事件类型——事件流重复账本的审计角色属冗余；此口径经 WI20 独立审计核可。
 
 ## 十、三路径共存

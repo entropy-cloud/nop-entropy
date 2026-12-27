@@ -83,9 +83,15 @@ converter 接口（`IBackendMessageConverter` 三方法契约足够）。
   事件合并为单 wire chunk，破坏事件的 `type`/`sequence_number`/`item_id` 一致性
   （chat.completions 场景该 merge 是必要的，Responses 场景事件是一等公民）。
   具体通道选型（绕过 merge 或 converter 侧枚举返回多元素）在 R2 plan 裁定。
-- **R3**：多模态 parts（input_image / input_audio 等）。现状
-  `ResponsesDialect.convertMessage` 对非文本 parts fail-loud
-  （`assertNoNonTextParts`，防静默丢弃 image/audio）；扩展留独立 plan。
+- **R3（已激活，plan 2691）**：图片（vision）parts 已支持——请求侧
+  `parseRequestBody` 独立解析白名单 `input_text`/`input_image`（`image_url` 字符串或
+  `{url, detail}` 对象，`data:` 前缀 → `imageOfData`，否则 `imageOfUrl`；未知型/
+  响应型 `output_text`/`summary_text` 出现在请求通道 fail-loud；assistant 历史带图
+  显式拒绝；`extractContentText` 保持 text-收集语义不动，被响应解析通道复用）。
+  输出侧 user 消息存储型 parts 编码：text → `input_text`、image → `input_image`
+  （`image_url` 字符串 + 可选 `detail`，保序）；audio 等 非 text/image parts 仍
+  fail-loud。chat 入口（OpenAiDialect 双向）已有能力不变；**input_audio / file 与
+  多模态输出（ChatStreamChunk image 通道）仍留演进项**。
 
 **拒绝**：R1 即承诺任意 backend 组合（未验证的转译承诺 = 静默语义丢失）；
 拒绝把 fail-loud 做成可配置开关（未承诺能力不提供 opt-in 幻觉）。
@@ -133,7 +139,9 @@ wire 的 usage 位于 `response.completed` 事件的 `response.usage` 嵌套且�
    `response.in_progress` / `response.failed` / `response.incomplete` 事件，
    亦缺 `sequence_number` / `item.id` 字段——近透传形态不完整（功能可用但事件集
    为子集）。补齐属 R2 转译范围，随转译裁定一并收敛。
-2. **parts 非文本**：fail-loud（`assertNoNonTextParts`），R3 范围（D3）。
+2. **parts 非文本**：fail-loud（`assertNoNonTextParts`）。R3（plan 2691）后：
+   user 图片 part 支持编解码；audio 等 仍 fail-loud（测试锚定
+   `TestDialectPartsFailLoud` 锚点已更新为 audio）。
 3. **SSE `event:` 行**（已核实，review 修正）：nop-gateway `GatewayHttpFilter.serializeStreamElement`
    对 Map 元素只发 `data: {json}\n\n`，**无 event: 再生机制**（event: 行仅在上游 String
    透传快径存留，converter 变换路径元素恒为 Map → 具名事件行丢失）。R1 裁定：**接受
@@ -174,7 +182,8 @@ unwrap seam 均为现状）。
 
 1. R2：backend=openai 转译 + buildStreamChunk 事件集补齐
    （in_progress/failed/incomplete、sequence_number/item.id）；
-2. R3：多模态 parts（input_image / input_audio / file）；
+2. R3 残余：input_audio / file parts 与多模态输出（ChatStreamChunk image 通道）；
+   responses 入口 stub e2e 图片面（诊断记录见 plan 2691 Non-Blocking Follow-ups）；
 3. backend=anthropic/gemini 等其余组合按需评估（未承诺）。
 
 ## 相关文档
