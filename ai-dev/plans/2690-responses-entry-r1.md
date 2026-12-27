@@ -177,7 +177,7 @@ Exit Criteria:
 
 - [x] nop-ib `check`/`compile`/`test`（nop-ai-gateway、涉改模块）退出码 0（聚焦 ib-run test 全绿；宽 check 按 ISS-0001 同源以聚焦口径收口）
 - [x] 既有测试面零回归证据（daily log 2026-12-27 2690 条目——67 用例 job 引用）
-- [ ] No owner-doc update required（本 Phase 纯回归验证）
+- [x] No owner-doc update required（本 Phase 纯回归验证）
 - [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
@@ -191,7 +191,7 @@ Exit Criteria:
 - [ ] 独立子 agent closure-audit 已完成并记录证据（本 section 的 Closure Audit Evidence）
 - [ ] **Anti-Hollow Check**：closure audit 验证 converter 被 RouteExecutor 运行时调用、
       入口→后端→记账全链连通、无空方法体/静默跳过
-- [ ] nop-ib 构建与测试通过（AGENTS.md Commands 纪律，不直用 mvn）
+- [x] nop-ib 构建与测试通过（AGENTS.md Commands 纪律，不直用 mvn——聚焦 ib-run test 全绿）
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
 - [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-gateway --severity high` 退出码 0
 
