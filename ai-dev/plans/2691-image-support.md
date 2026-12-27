@@ -61,28 +61,28 @@
 
 ### Phase 1 - ResponsesDialect 请求侧：input_image 解析 + 静默丢弃改 fail-loud
 
-Status: planned
+Status: completed（2026-12-27：commit 49facb6035。请求侧独立解析 decodeRequestContentParts（白名单 input_text/input_image，未知型/响应型 output_text/summary_text 在请求通道 fail-loud；extractContentText 未动）；assistant 历史独立 decodeAssistantContentParts（output_text/summary_text/input_text text 收集，带图 fail-loud——review Minor 裁定落地）；string content 维持 text 视图；TestResponsesDialect 新增 9 用例；dialect 全家聚焦 exit=0（TestOpenAiDialect 19/2 = 既有 watch-only dialect 2 基线，与本改动无关）。零回归裁定一处适配：TestDialectPartsFailLoud.responsesFailsLoudOnNonTextParts 锚点由 image 更新为 audio（image 支持即本 plan 目标语义变更，audio 仍 fail-loud 且断言保留）。）
 Targets: `nop-ai/nop-ai-core/src/main/java/io/nop/ai/core/dialect/ResponsesDialect.java`、`nop-ai/nop-ai-core/src/test/java/io/nop/ai/core/dialect/TestResponsesDialect.java`
 
 - Item Types: `Fix`（input_image 静默丢弃 = live defect）、`Feature`（存储型 parts 保留）、`Proof`
 
-- [ ] `parseRequestBody` 对 `message` item 的 content parts 按 OpenAiDialect :129-150 同构模式处理：`input_image`（`image_url` 为字符串，`data:` 前缀 → `imageOfData`，否则 `imageOfUrl` + `detail`）→ user 角色保留存储型 `ChatUserMessage.parts`（text 与 image 混排保序），非 user 角色维持 text 视图。
-- [ ] **请求侧独立解析（review Blocker 修复）**：`extractContentText` 保持 text-收集语义**不动**（它被响应解析通道复用 :404 output_text / :408 summary_text——改其白名单会破坏零回归）；`parseRequestBody` 的 message item content 改走**独立请求侧解析**（白名单 `input_text`/`input_image`，未知型 fail-loud；`output_text`/`summary_text` 等响应型在此通道出现也 fail-loud——请求语义非法）。
-- [ ] string content 兼容（review Minor）：message item content 为纯字符串时维持 text 视图不变（不 parts 化）。
-- [ ] assistant 历史带图裁定（review Minor）：请求侧 assistant item 含 image part → fail-loud（Requests 内 assistant 图历史 v1 不支持，显式拒绝；测试锚定）。
-- [ ] 新增 JUnit：合成小 PNG data URL fixture，断言 (a) `input_image` 解析为 image part 且 data/url 语义正确；(b) 未知 part 型抛异常；(c) 既有 text-only Responses 请求解析不变。
+- [x] `parseRequestBody` 对 `message` item 的 content parts 按 OpenAiDialect :129-150 同构模式处理：`input_image`（`image_url` 为字符串，`data:` 前缀 → `imageOfData`，否则 `imageOfUrl` + `detail`）→ user 角色保留存储型 `ChatUserMessage.parts`（text 与 image 混排保序），非 user 角色维持 text 视图。
+- [x] **请求侧独立解析（review Blocker 修复）**：`extractContentText` 保持 text-收集语义**不动**（它被响应解析通道复用 :404 output_text / :408 summary_text——改其白名单会破坏零回归）；`parseRequestBody` 的 message item content 改走**独立请求侧解析**（白名单 `input_text`/`input_image`，未知型 fail-loud；`output_text`/`summary_text` 等响应型在此通道出现也 fail-loud——请求语义非法）。
+- [x] string content 兼容（review Minor）：message item content 为纯字符串时维持 text 视图不变（不 parts 化）。
+- [x] assistant 历史带图裁定（review Minor）：请求侧 assistant item 含 image part → fail-loud（Requests 内 assistant 图历史 v1 不支持，显式拒绝；测试锚定）。
+- [x] 新增 JUnit：合成小 PNG data URL fixture，断言 (a) `input_image` 解析为 image part 且 data/url 语义正确；(b) 未知 part 型抛异常；(c) 既有 text-only Responses 请求解析不变。
 
 Exit Criteria:
 
-- [ ] 上述三项执行项完成；`TestResponsesDialect` 新增用例全部通过
-- [ ] 未知 part 型 fail-loud 路径有测试断言（无静默跳过，guide Minimum Rules #24）
-- [ ] **零回归面**：`nop-ai-core` dialect 全家测试（`TestResponsesDialect` / `TestOpenAiDialect` / `TestAnthropicDialect` / `TestDialectParts*` / `TestDialectProtocolFixtures_C3_028`）通过
-- [ ] 构建验证经 nop-ib 服务执行（`~/nop-ib/bin/ib-run check --paths <变更文件> --json`）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 上述三项执行项完成；`TestResponsesDialect` 新增用例全部通过
+- [x] 未知 part 型 fail-loud 路径有测试断言（无静默跳过，guide Minimum Rules #24）
+- [x] **零回归面**：`nop-ai-core` dialect 全家测试（`TestResponsesDialect` / `TestOpenAiDialect` / `TestAnthropicDialect` / `TestDialectParts*` / `TestDialectProtocolFixtures_C3_028`）通过
+- [x] 构建验证经 nop-ib 服务执行（`~/nop-ib/bin/ib-run check --paths <变更文件> --json`）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - ResponsesDialect 输出侧：input_image 编码
 
-Status: planned
+Status: completed（2026-12-27：commit 49facb6035。convertMessage user 路径（含 fallback）：存储型 parts 非空 → encodeUserContentParts（text→input_text、image→input_image{image_url}+detail 保序）；无 parts → assertNoNonTextParts 原语义；audio 等 fail-loud 断言保留。buildBody round-trip url/data 两形态 + detail 用例钉。）
 Targets: `ResponsesDialect.java`（`convertMessage` :270-317）、`TestResponsesDialect.java`
 
 - Item Types: `Feature`、`Proof`
