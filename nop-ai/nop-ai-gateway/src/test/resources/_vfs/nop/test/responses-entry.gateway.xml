@@ -21,7 +21,7 @@
     </interceptors>
 
     <routes>
-        <route id="responses-entry" backendMessageConverter="RESPONSES_ENTRY" unwrapResponse="true">
+        <route id="responses-entry" backendMessageConverter="RESPONSES_ENTRY" wrapResponse="true" unwrapResponse="true">
             <match path="/v1/responses" httpMethod="POST"/>
             <invoke url="${'http://wi3-backend-stub' + '/v1/responses'}"/>
             <streaming enabled="${svcCtx.request.data != null and svcCtx.request.data.stream == true}"

@@ -58,6 +58,13 @@ user 凭据/候选过滤 SPI 已落地（plan 2673 WI5）：`IUserModelCredentia
 - **配额执行**：虚拟 key 的 `quotaLimit` 在 auth 解析后、failover attempt 循环前的快路径判定（零 attempt 消费）。计量单位 = totalTokens；窗口 = 固定栅格窗（`nop.gateway.ai-auth.quota.window-ms`，缺省 3600000 = 1h，起点对齐 epoch，跨窗自然重置）；进程内计数器惰性初始化自聚合表，预检不逐请求读 DB。超限 → 429 + OpenAI error wire `type=insufficient_quota, code=insufficient_quota`（专用错误码 `nop.err.ai.gateway.quota-exceeded`）。`quotaLimit=null = 不限`（零回归）；无 userPrincipal（本地适配器/直通形态）预检直通。
 - **多实例近似性**（03-design §3.7）：配额计数为进程内近似值，不实现集中化共享存储；重启窗口内未落库增量会丢。JWT 形态无配额载体（quotaLimit 是虚拟 key 表字段），其限额不在本图。
 
+### /v1/responses 入口（OpenAI Responses API wire，plan 2690 R1）
+
+- deployment gateway.xml 声明 `<route id="..." backendMessageConverter="RESPONSES_ENTRY" wrapResponse="true" unwrapResponse="true">` + `<match path="/v1/responses" httpMethod="POST"/>` 即获得入口；`/v1/**` 拦截器链零改动继承（auth / 双闸 / 记账 / 错误 wire）。converter bean `nopBackendMessageConverter_RESPONSES_ENTRY`（`ResponsesEntryBackendMessageConverter`，frontendLlm=responses + delegate AI_DIALECT）；failover 接管形态需为拦截器注入 frontendLlm=responses 的 converter（部署配置面）。错误 mapper bean 照 `nopGatewayErrorResponseMapper_<routeId>` 约定注册。
+- R1 组合承诺：仅 backend apiStyle=responses 近透传（`store=false` 无状态）；backend≠responses 时 converter 显式 fail-loud `nop.err.ai.gateway.responses-backend-unsupported`（400 error wire），无静默转译（design 05 D3；R2 转译/R3 多模态为演进项）。
+- usage 记账：`UsageQuotaManager.extractUsageTotals` 双形态归一（chat 顶层 usage/prompt_tokens 优先；responses `response.usage` 嵌套 + `input_tokens/output_tokens` 兜底，total 缺失求和）——流式 `response.completed` 终帧与非流式共用收口；SSE 出口 data-only（无 `event:` 行再生，String 透传快径除外）。
+- 多用户凭据覆盖（resolver 装配形态）下 `/v1/responses` 候选覆盖语义与 `/v1/chat/completions` 一致；回归 `TestResponsesEntryGateway`。
+
 ### 成本维度（分时段计价 + 预算感知选路，plans 2682-2688）
 
 **权威来源（SSOT）**：架构决策、配置键完整表（D10）、指标名称完整表（D9）、slot 语义（D3）、双闸序（D4）——以 nop-ai-gateway 设计文档 04（cost-aware pricing and selection design；platform-dev design，位于设计文档目录，非 docs-for-ai 路由，惯例同上「多用户接入」节 03-design）为准，本节只写使用要点，不复制表。

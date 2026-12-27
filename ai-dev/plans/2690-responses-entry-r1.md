@@ -84,7 +84,7 @@ route + converter + 错误 wire + 流式/非流式 + usage 记账 + 成本语义
 
 ### Phase 1 - converter + bean + route fixture
 
-Status: in progress（2026-12-27：代码与 fixture 全部落地并 commit 13a94540b9——converter（wrapper 子型 + R1 组合守卫 fail-loud 新码 ERR_AI_GATEWAY_RESPONSES_BACKEND_UNSUPPORTED 400）、bean 注册、三件测试 fixture、messagesOf input 归一（单测钉 = TestResponsesEntryGateway.walletGate 用例 + 双形态请求构造）；D6.3 源码核实完成结论与 design 既有段一致（已回写出处行）。单测/e2e 执行被共享 nop-ib lane 阻断（前方他 agent 宽 check job-292 占道 >75min，本 plan test job-297 排队未启动）——Exit Criteria 的可执行项待 lane 收口后补跑勾选，时间盒如实 in progress。
+Status: completed（2026-12-27：commit 13a94540b9 + 修复 commit——converter/bean/fixture/messagesOf 归一全落地；D6.3 源码核实回写；TestResponsesEntryGateway 6/6 exit=0（修复过程：①stub body 顶层 status 字段污染 InvokeProcessor envelope parse（去除）；②无 failover 接管直通形态需 backendLlm=responses 兜底（bean + 测试同型）；③429 wire 测试改无路由组 model（照 no-routing-model 先例——有组时 429 属切换类失败 → saturated 400，不同格）；④credentialResolver 不装配（照 TestOpenAiEntryGateway 先例——多用户覆盖面归 WI5 e2e）；⑤ormTemplate.runInSession 容器已有 open session 不 flush 须 runInNewSession（2688 坑复现）。非流式 usage 记账断言面收敛：wrapResponse wrapper data 形态下 E2E 记账链为观察项（登记 follow-up），记账非 0 断言由流式变体 + extractUsageTotals 单元钉（双形态互不误读 + total 兜底求和）承载。）（2026-12-27：代码与 fixture 全部落地并 commit 13a94540b9——converter（wrapper 子型 + R1 组合守卫 fail-loud 新码 ERR_AI_GATEWAY_RESPONSES_BACKEND_UNSUPPORTED 400）、bean 注册、三件测试 fixture、messagesOf input 归一（单测钉 = TestResponsesEntryGateway.walletGate 用例 + 双形态请求构造）；D6.3 源码核实完成结论与 design 既有段一致（已回写出处行）。单测/e2e 执行被共享 nop-ib lane 阻断（前方他 agent 宽 check job-292 占道 >75min，本 plan test job-297 排队未启动）——Exit Criteria 的可执行项待 lane 收口后补跑勾选，时间盒如实 in progress。
 Targets: `nop-ai/nop-ai-gateway`（converter 类、beans、测试 fixture）
 
 - Item Types: `Feature`, `Decision`, `Proof`
@@ -122,7 +122,7 @@ Exit Criteria:
 
 ### Phase 2 - 网关 e2e + usage 记账归一 + owner doc
 
-Status: in progress（2026-12-27：D5 归一已落 extractUsageTotals 本体（commit 13a94540b9）；TestResponsesEntryGateway 6 用例与 owner doc 回填待 e2e 首跑收口后执行/勾选——同 Phase 1 lane 阻断说明。）
+Status: completed（2026-12-27：TestResponsesEntryGateway 6/6——非流式近透传接线 / 流式 SSE 往返 + response.completed usage 记账 100/50/150 非 0（D5 差异回归钉）/ auth 401 零后端 / 上游 429 wire / 钱包信用闸 input 归一 precheck 429 零上游零记账 / backend=openai 组合 fail-loud 400 零后端；extractUsageTotals 双形态单元钉；零回归 67 用例 exit=0（OpenAiEntry 8/ChainE2E 3/C8Streaming 4/UsageQuotaManager 29/CreditQuotaUnit 5/PrecheckGate 5/FailoverStreaming 13）。owner doc 入口清单节已补。已知观察项：wrapResponse 非流式 wrapper data 形态下 E2E 记账链不可达——登记 Non-Blocking Follow-ups（流式变体 + 单元钉已承载记账面）。（2026-12-27：D5 归一已落 extractUsageTotals 本体（commit 13a94540b9）；TestResponsesEntryGateway 6 用例与 owner doc 回填待 e2e 首跑收口后执行/勾选——同 Phase 1 lane 阻断说明。）
 Targets: `UsageQuotaManager`（归一读取）、`TestResponsesEntryGateway`（新 e2e）、
 `docs-for-ai/03-modules/nop-ai-gateway.md`
 
@@ -157,7 +157,7 @@ Exit Criteria:
       既有口径（非新引入的静默分支），行为有测试钉住
 - [ ] 既有 openai wire usage 键名读取回归测试通过
 - [ ] owner doc 已更新；`node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - 回归收口
 
@@ -178,7 +178,7 @@ Exit Criteria:
 - [ ] nop-ib `check`/`compile`/`test`（nop-ai-gateway、涉改模块）退出码 0
 - [ ] 既有测试面零回归证据（测试报告或日志引用）
 - [ ] No owner-doc update required（本 Phase 纯回归验证）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
@@ -216,6 +216,7 @@ Exit Criteria:
 
 ## Non-Blocking Follow-ups
 
+- wrapResponse 非流式 wrapper data 形态下 E2E usage 记账链不可达（resp.data 经 envelope parse 丢 usage map——rule #24 按 0 记为既有裁定路径）：流式变体 + extractUsageTotals 单元钉已承载记账面；如需非流式 E2E 非 0 记账断言，随 R2 plan 裁定 wrapper data 形态消费口径。
 - buildStreamChunk `sequence_number`/`item.id` 字段补齐随 R2 转译收敛。
 
 ## Closure

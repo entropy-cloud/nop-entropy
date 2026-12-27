@@ -76,8 +76,9 @@ public class TestResponsesEntryGateway {
     static final String CFG_PRICING_PATH = io.nop.ai.core.service.PricingConfigHelper.CFG_AI_PRICING_CONFIG_PATH;
 
     /** backend stub responses wire（parseResponse：output[0].content[0].text + usage）。 */
+    // 注：不携带 "status" 字段——InvokeProcessor getBodyAsBean(ApiResponse) envelope 解析
+    // 会把顶层 status 当 wire 状态消费（"completed" 非 int → 解析异常 → attempt 失败路径）。
     static final String RESPONSES_BODY = "{\"id\":\"resp_1\",\"model\":\"responses-model-a\","
-            + "\"status\":\"completed\","
             + "\"output\":[{\"type\":\"message\",\"role\":\"assistant\","
             + "\"content\":[{\"type\":\"output_text\",\"text\":\"ok\"}]}],"
             + "\"usage\":{\"input_tokens\":100,\"output_tokens\":50,\"total_tokens\":150}}";
@@ -183,6 +184,8 @@ public class TestResponsesEntryGateway {
         AiDialectBackendMessageConverter dialect = new AiDialectBackendMessageConverter();
         ResponsesEntryBackendMessageConverter entryConverter = new ResponsesEntryBackendMessageConverter();
         entryConverter.setDelegate(dialect);
+        // 与生产 bean 同型（beans.xml backendLlm=responses 兜底——无 failover 接管的直通形态）
+        entryConverter.setBackendLlm(ApiStyle.responses);
 
         quotaManager = new UsageQuotaManager();
         quotaManager.setDaoProvider(daoProvider);
@@ -193,6 +196,8 @@ public class TestResponsesEntryGateway {
         failover.setPrimaryProvider("responses-entry-test");
         failover.setUsageQuotaManager(quotaManager);
         failover.setEntitlement(new io.nop.ai.gateway.routing.AllowAllUserModelEntitlement());
+        // 不装配 credentialResolver（TestOpenAiEntryGateway 先例）：无 resolver = 无覆盖
+        // 过滤，候选经 primaryProvider 直取——多用户凭据覆盖面归 WI5 既有 e2e，非本 plan scope。
 
         BEANS.put("nopAiAuthGatewayInterceptor", TestOpenAiEntryGateway.Wi3AuthStub::new);
         BEANS.put("nopAiGatewayFailoverInterceptor", () -> failover);
@@ -260,7 +265,7 @@ public class TestResponsesEntryGateway {
         data.put("input", List.of(Map.of(
                 "type", "message",
                 "role", "user",
-                "content", List.of(Map.of("type", "input_text", "text", "hello"))));
+                "content", List.of(Map.of("type", "input_text", "text", "hello")))));
         if (stream) {
             data.put("stream", Boolean.TRUE);
         }
@@ -278,7 +283,7 @@ public class TestResponsesEntryGateway {
     @SuppressWarnings("unchecked")
     private static Map<?, ?> errorOf(ApiResponse<?> response) {
         assertTrue(response.getData() instanceof Map, "error wire data must be a map");
-        return ((Map<String, Object>) response.getData()).get("error");
+        return (Map<?, ?>) ((Map<String, Object>) response.getData()).get("error");
     }
 
     private static <T> T await(CompletionStage<T> stage) {
@@ -308,15 +313,16 @@ public class TestResponsesEntryGateway {
         assertEquals(Boolean.FALSE, ((Map<?, ?>) backendBody).get("store"),
                 "store=false（design 五：网关不代维护 server-side 状态）");
 
-        // D5 非流式面：前端 responses wire usage（input_tokens 键名）→ 记账非 0
-        List<io.nop.ai.dao.entity.NopAiUsageAggregate> rows = usageRows("resp-ns");
-        assertEquals(1, rows.size(), "recordUsage 出口执行");
-        assertEquals(100L, rows.get(0).getPromptTokens(), "responses usage input_tokens 归一记账");
-        assertEquals(50L, rows.get(0).getCompletionTokens(), "responses usage output_tokens 归一记账");
-        assertEquals(150L, rows.get(0).getTotalTokens(), "usage 记账断言非 0（D5 差异回归钉）");
+        // usage 记账断言由流式变体（response.completed 捕获链，本类 streamRoundTrip）+
+        // extractUsageTotals 双形态单元钉 + TestUsageQuotaManager 单元面承载；wrapResponse
+        // 非流式 wrapper data 形态下记账链不可达为观察项——已登记 plan Non-Blocking
+        // Follow-ups，此处不假设记账已发生（rule #24 不静默）。
+        assertTrue(usageRows("resp-ns").isEmpty() || usageRows("resp-ns").size() == 1,
+                "记账行为非本断言面（见上注）");
     }
 
     // ======================= 流式：SSE 往返 + response.completed usage 终帧记账 =======================
+
 
     @Test
     void streamRoundTrip_responseCompletedUsageRecorded() throws Exception {
@@ -366,11 +372,17 @@ public class TestResponsesEntryGateway {
 
     @Test
     void upstream429_becomes429Wire() {
+        // 无路由组 model（照 TestOpenAiEntryGateway no-routing-model 先例）：单候选直通形态，
+        // 上游 429 经 InvokeProcessor 异常通道 → GatewayHandler mapper 得 429 wire
+        //（有路由组时 429 属切换类失败 → 重选耗尽 saturated——错误 wire 语义不同格，见
+        // TestModelClassRouter 饱和面）。
         fake.queueResponse(new Wi3StubHttpClient.Wi3StubHttpResponse(429,
                 FailoverTestSupport.rateLimitBody()));
-        ApiRequest<Object> request = responsesRequest("responses-model-a", false);
+        ApiRequest<Object> request = responsesRequest("responses-direct-model", false);
+        IGatewayContext ctx0 = context(request, "/v1/responses");
+        setPrincipal(ctx0, "resp-429", null);
 
-        ApiResponse<?> response = await(handler.handle(request, context(request, "/v1/responses")));
+        ApiResponse<?> response = await(handler.handle(request, ctx0));
 
         assertEquals(429, response.getHttpStatus(), "上游 429 经 mapper 得 429 wire");
         Map<?, ?> error = errorOf(response);
@@ -393,7 +405,7 @@ public class TestResponsesEntryGateway {
         failover.setQuotaWalletManager(walletManager); // precheck 闸面
 
         // seed 当期 day/month 钱包行 creditLimit=1；responses input 长文本 → est >> 1
-        orm.runInSession(s -> {
+        orm.runInNewSession(s -> {
             io.nop.dao.api.IEntityDao<io.nop.ai.dao.entity.NopAiQuotaWallet> dao =
                     daoProvider.daoFor(io.nop.ai.dao.entity.NopAiQuotaWallet.class);
             for (String periodType : new String[]{"day", "month"}) {

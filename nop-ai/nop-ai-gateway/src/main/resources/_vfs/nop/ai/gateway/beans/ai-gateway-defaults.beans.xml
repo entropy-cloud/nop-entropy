@@ -411,6 +411,9 @@
         <property name="delegate">
             <ref bean="nopBackendMessageConverter_AI_DIALECT"/>
         </property>
+        <!-- per-request properties 缺失时的兜底（无 failover 接管的直通形态）：R1 仅承诺
+             responses backend，兜底 = responses 与 D3 fail-loud 守卫一致。 -->
+        <property name="backendLlm" value="responses"/>
         <ioc:condition>
             <on-class>io.nop.gateway.conversion.IBackendMessageConverter</on-class>
         </ioc:condition>
