@@ -14,6 +14,7 @@ import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.commons.cache.GlobalCacheRegistry;
 import io.nop.commons.collections.SafeOrderedComparator;
+import io.nop.commons.concurrent.ResourceRetirementQueue;
 import io.nop.commons.util.CollectionHelper;
 import io.nop.commons.util.FileHelper;
 import io.nop.commons.util.StringHelper;
@@ -203,6 +204,8 @@ public class CoreInitialization {
             GlobalCacheRegistry.instance().clearAllCache();
         } finally {
             ResourceTenantManager.instance().clearAllTenants();
+            // 类边界强制排空退役队列：不等待宽限排空——排空失效时旧代对象图会无界累积（app-erp-all OOM 根因，plan 2504 队列的 destroy 兜底）
+            ResourceRetirementQueue.global().drainAllNow();
             initializerRunning = false;
         }
     }
