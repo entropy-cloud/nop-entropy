@@ -10,6 +10,7 @@ import static io.nop.api.core.exceptions.ErrorCode.define;
  */
 public interface NopAiGatewayErrors {
     String ARG_CLASSIFICATION = "classification";
+    String ARG_API_STYLE = "apiStyle";
     String ARG_MSG = "msg";
     String ARG_PATH = "path";
     String ARG_USER_ID = "userId";
@@ -104,4 +105,15 @@ public interface NopAiGatewayErrors {
      */
     ErrorCode ERR_AI_GATEWAY_CREDIT_EXCEEDED = define(429, "nop.err.ai.gateway.credit-exceeded",
             "Insufficient credit for this user: wallet usage would exceed the credit limit");
+
+    /**
+     * plan 2690 /v1/responses R1（design 05 D3）：Responses 入口仅承诺 backend
+     * apiStyle=responses 近透传；backend 为其它 apiStyle 时 converter 显式 fail-loud
+     * （不做静默降级转译——转译正确性未承诺前，静默转译即静默丢语义）。经
+     * nopGatewayErrorResponseMapper_&lt;routeId&gt; 出口映射 400 error wire。
+     */
+    ErrorCode ERR_AI_GATEWAY_RESPONSES_BACKEND_UNSUPPORTED = define(400,
+            "nop.err.ai.gateway.responses-backend-unsupported",
+            "Responses entry requires backend apiStyle=responses (R1); got: {apiStyle}",
+            ARG_API_STYLE);
 }

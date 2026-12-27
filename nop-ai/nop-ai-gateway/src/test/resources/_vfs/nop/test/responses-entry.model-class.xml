@@ -1,0 +1,22 @@
+<modelClass x:schema="/nop/schema/ai/model-class.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <!-- plan 2690 /v1/responses 入口 e2e：backend=responses 候选（R1 近透传，provider
+         responses-entry-test apiStyle=responses）；openai-backend 组合 fail-loud 钉复用
+         test-accounts（apiStyle=openai）的 no-routing-model。 -->
+
+    <modelClasses>
+        <modelClass id="responses-entry-tier" members="responses-model-a">
+            <candidates>
+                <candidate provider="responses-entry-test" model="responses-model-a"/>
+            </candidates>
+        </modelClass>
+
+        <modelClass id="responses-openai-tier" members="responses-openai-model">
+            <candidates>
+                <!-- backend apiStyle=openai（组合 fail-loud 钉） -->
+                <candidate provider="test-accounts" model="no-routing-model"/>
+            </candidates>
+        </modelClass>
+    </modelClasses>
+
+</modelClass>

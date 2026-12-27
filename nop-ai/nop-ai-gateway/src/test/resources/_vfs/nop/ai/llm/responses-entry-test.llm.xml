@@ -1,0 +1,12 @@
+<llm x:schema="/nop/schema/ai/llm.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+     apiStyle="responses" supportToolCalls="true">
+
+    <!-- plan 2690：/v1/responses 入口 e2e fixture——backend apiStyle=responses（R1 近透传）。
+         照 nop-ai-core responses-test.llm.xml 同型（gateway 测试 VFS 独立副本）。 -->
+    <chatUrl>/v1/responses</chatUrl>
+
+    <response contentPath="output.0.content.0.text"
+              errorPath="error"
+    />
+
+</llm>

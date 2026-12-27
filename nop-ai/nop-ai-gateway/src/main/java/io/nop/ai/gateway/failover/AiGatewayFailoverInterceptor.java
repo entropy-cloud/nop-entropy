@@ -825,7 +825,17 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
     private static Object messagesOf(IGatewayContext svcCtx) {
         ApiRequest<?> request = svcCtx != null ? svcCtx.getRequest() : null;
         if (request != null && request.getData() instanceof Map) {
-            return ((Map<?, ?>) request.getData()).get("messages");
+            Map<?, ?> data = (Map<?, ?>) request.getData();
+            Object messages = data.get("messages");
+            if (messages != null) {
+                return messages;
+            }
+            // plan 2690 /v1/responses 入口（design 05 D5 review Blocker 配套）：responses
+            // 请求体是 input items（无 messages）——回退读取 input 序列化，使 precheck
+            // 估算与 cost-aware health estIn 对 responses 入口非 0（否则钱包信用闸预检
+            // 恒按 0 输入估算，超额请求可过预检事后透支）。chat 形态 messages 优先、
+            // responses 形态 input 兜底，互不误读（单测钉双形态）。
+            return data.get("input");
         }
         return null;
     }

@@ -285,22 +285,39 @@ public class UsageQuotaManager {
     /**
      * 从 wire 响应/流元素 data 抽取 usage 三元组（prompt/completion/total）。
      *
+     * <p><b>plan 2690 D5 归一（单一收口钉死落点 = 本体）</b>：三消费方（流式
+     * captureStreamUsage / 非流式 recordUsage / 审计 usage）共用本函数——双形态回退
+     * 读取互不误读：chat 形态（顶层 {@code usage} + {@code prompt_tokens}/
+     * {@code completion_tokens}/{@code total_tokens}）优先；responses 前端 wire 形态
+     * （{@code response.completed} 事件的 {@code response.usage} 嵌套 +
+     * {@code input_tokens}/{@code output_tokens}）兜底。两形态无同名字段冲突（design 05
+     * D5 已核实）；total_tokens 缺失时按 input+output 兜底求和。无 usage / 畸形 usage
+     * 沿用既有「返回 null → 调用方按 0 记 + 请求计数」口径（非新引入静默分支）。
+     *
      * @return long[3]；data 无 usage（非 Map / 无 usage 键 / usage 非 Map）→ null（调用方按 0 记账）
      */
     public static long[] extractUsageTotals(Object data) {
         if (!(data instanceof Map)) {
             return null;
         }
-        Object usageObj = ((Map<?, ?>) data).get("usage");
+        Map<?, ?> map = (Map<?, ?>) data;
+        Object usageObj = map.get("usage");
+        if (!(usageObj instanceof Map)) {
+            // responses 前端 wire：usage 位于 response.completed 的 response.usage 嵌套
+            Object responseObj = map.get("response");
+            usageObj = responseObj instanceof Map ? ((Map<?, ?>) responseObj).get("usage") : null;
+        }
         if (!(usageObj instanceof Map)) {
             return null;
         }
         Map<?, ?> usage = (Map<?, ?>) usageObj;
-        return new long[]{
-                longOf(usage.get("prompt_tokens")),
-                longOf(usage.get("completion_tokens")),
-                longOf(usage.get("total_tokens"))
-        };
+        long prompt = usage.get("prompt_tokens") != null
+                ? longOf(usage.get("prompt_tokens")) : longOf(usage.get("input_tokens"));
+        long completion = usage.get("completion_tokens") != null
+                ? longOf(usage.get("completion_tokens")) : longOf(usage.get("output_tokens"));
+        long total = usage.get("total_tokens") != null
+                ? longOf(usage.get("total_tokens")) : prompt + completion;
+        return new long[]{prompt, completion, total};
     }
 
     /**

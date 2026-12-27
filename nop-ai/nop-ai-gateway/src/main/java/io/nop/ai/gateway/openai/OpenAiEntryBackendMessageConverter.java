@@ -106,7 +106,7 @@ public class OpenAiEntryBackendMessageConverter implements IBackendMessageConver
      * 同构（properties apiStyle 优先 → provider 真实 config apiStyle → bean 属性；非法值
      * fail-loud）。
      */
-    private ApiStyle resolveBackendStyle(ApiRequest<?> request) {
+    protected ApiStyle resolveBackendStyle(ApiRequest<?> request) {
         String style = request != null ? request.getStringProperty(PROP_API_STYLE) : null;
         if (style == null || style.isEmpty()) {
             LlmModel config = resolveConfig(request);
@@ -127,7 +127,7 @@ public class OpenAiEntryBackendMessageConverter implements IBackendMessageConver
      * per-request 真实 config：与 {@code AiDialectBackendMessageConverter.resolveConfig} 同构
      * （provider 配置缺失 fail-loud，不静默吞）。
      */
-    private LlmModel resolveConfig(ApiRequest<?> request) {
+    protected LlmModel resolveConfig(ApiRequest<?> request) {
         String provider = request != null ? request.getStringProperty(PROP_PROVIDER) : null;
         if (provider == null || provider.isEmpty()) {
             return new LlmModel();

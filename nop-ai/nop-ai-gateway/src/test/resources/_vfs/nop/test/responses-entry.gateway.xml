@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<gateway xmlns:x="/nop/schema/xdsl.xdef" x:validated="true" x:schema="/nop/schema/gateway.xdef">
+
+    <!--
+        plan 2690 /v1/responses 入口测试 fixture（design 05 D1/D2）：照 wi3-openai.gateway.xml
+        形态——/v1/** 拦截器链零改动继承（auth → failover → error wire）；
+        responses-entry route 声明 backendMessageConverter="RESPONSES_ENTRY" +
+        条件 streaming（body.stream，与 openai-chat route 同一求值面）。
+        responses-entry-openai-backend route 为组合 fail-loud 钉（backend=openai → 400 wire）。
+    -->
+    <interceptors>
+        <interceptor id="wi3-ai-auth" bean="nopAiAuthGatewayInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+        <interceptor id="wi3-ai-failover" bean="nopAiGatewayFailoverInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+        <interceptor id="wi3-openai-error-wire" bean="nopAiOpenAiErrorWireInterceptor">
+            <match path="/v1/**"/>
+        </interceptor>
+    </interceptors>
+
+    <routes>
+        <route id="responses-entry" backendMessageConverter="RESPONSES_ENTRY" unwrapResponse="true">
+            <match path="/v1/responses" httpMethod="POST"/>
+            <invoke url="${'http://wi3-backend-stub' + '/v1/responses'}"/>
+            <streaming enabled="${svcCtx.request.data != null and svcCtx.request.data.stream == true}"
+                       contentType="text/event-stream" bufferEnabled="true" bufferSize="10" bufferTimeMs="1000"/>
+        </route>
+
+        <!-- 组合 fail-loud 钉：backend provider apiStyle=openai（test-accounts）→ 400 wire -->
+        <route id="responses-entry-openai-backend" backendMessageConverter="RESPONSES_ENTRY"
+               unwrapResponse="true">
+            <match path="/v1/responses-openai-backend" httpMethod="POST"/>
+            <invoke url="${'http://wi3-backend-stub' + '/v1/responses'}"/>
+        </route>
+    </routes>
+</gateway>

@@ -401,6 +401,21 @@
         </ioc:condition>
     </bean>
 
+    <!-- plan 2690 /v1/responses 入口（design 05 D2）：Responses wire 入口 converter，
+         frontendLlm=responses + delegate AI_DIALECT；R1 仅承诺 backend=responses 近透传，
+         非 responses 组合 converter 显式 fail-loud（design 05 D3，零静默转译）。MOUNT
+         CONTRACT 同上：route 显式声明 backendMessageConverter="RESPONSES_ENTRY" 方生效。 -->
+    <bean id="nopBackendMessageConverter_RESPONSES_ENTRY"
+          class="io.nop.ai.gateway.openai.ResponsesEntryBackendMessageConverter"
+          ioc:type="io.nop.gateway.conversion.IBackendMessageConverter">
+        <property name="delegate">
+            <ref bean="nopBackendMessageConverter_AI_DIALECT"/>
+        </property>
+        <ioc:condition>
+            <on-class>io.nop.gateway.conversion.IBackendMessageConverter</on-class>
+        </ioc:condition>
+    </bean>
+
     <!-- 流式终止性 OpenAI error chunk 出口拦截器：挂载顺序须在 auth/failover 之后
          （proceedOnError 逆序 → 最先看到异常）；语义二分见类 javadoc。 -->
     <bean id="nopAiOpenAiErrorWireInterceptor"
