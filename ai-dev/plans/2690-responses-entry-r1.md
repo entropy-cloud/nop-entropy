@@ -193,7 +193,7 @@ Exit Criteria:
       入口→后端→记账全链连通、无空方法体/静默跳过
 - [x] nop-ib 构建与测试通过（AGENTS.md Commands 纪律，不直用 mvn——聚焦 ib-run test 全绿）
 - [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai-gateway --severity high` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai/nop-ai-gateway --severity high` 退出码 0（--strict checklist 对 active plan 的未勾 audit 项为 warnings-only，closure 时收口）
 
 ## Deferred But Adjudicated
 
