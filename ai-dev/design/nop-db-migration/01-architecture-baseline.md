@@ -316,6 +316,7 @@ flowchart LR
 ```
 
 - `nop-db-migration` 不依赖 `nop-sys-dao`（锁实现经接口注入）、不依赖 `nop-cli-core`。
+- **逻辑 schema 投影边界（lead 2026-12-27，WI22 Deferred #1）**：投影为最小形态——`ProjectionPreflight` 的 `entitiesCreated ∪ existsTable` 窗口（同迁移/run 内先建后引用 + 目标库已应用表）。窗口外语义（临时 ORM 片段、删除列窗口）不投影；重启判据：(i) 引擎内出现窗口外投影真实消费路径 (ii) 库侧可回读重建窗口外语义的证据面 (iii) 显式产品诉求——全部满足才立 plan。评估见 analysis 2026-12-27 projection-rename-probe-evaluation。
 - **`nop-dbtool` 的实际边界**：引擎运行时（core / executor / ledger / lock）不依赖 `nop-dbtool-core`，diff 经 `ISchemaDiffProvider` / `ISchemaMetaProvider` SPI 由 CLI 层组合；但 `gen` 作者辅助包（迁移文件生成）与 diff SPI 默认实现（`DefaultSchemaDiffProvider`，经 `io.nop.dbtool.core.diff.*` 的 `OrmModelDiffer`/`IDiffValue` 结构化中间层）当前编译依赖 `nop-dbtool-core`（WI19 后实测边界，见 analysis 2026-12-27 评估报告）。该依赖的最终拆分归 CLI/工具层，核心引擎不因“模型驱动生成”反向依赖工具模块。
 - CLI 层已有 `nop-dbtool-core` 与 `nop-db-migration` 两侧依赖，是组合 `generate` 的正确位置。
 - **平台契约扩展是显式交付物，不是“现成复用”**：nop-orm 的最小 DDL 输入模型与缺失 xlib 标签、`dialect.xdef` 的迁移能力位、以及必要时的 nop-dao 元数据 SPI，都要在 roadmap 中单独立项并承担回归面。

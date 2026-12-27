@@ -195,8 +195,12 @@ class TestStrictWhereDataPlane extends AbstractMigrationTestCase {
         planContext.setSqlPreview(true);
         MigrationPlanResult plan = engine.plan(planContext);
         List<MigrationRiskFlag> flags = plan.getEntries().get(0).getChanges().get(0).getRiskFlags();
-        assertFalse(flags.contains(MigrationRiskFlag.EQL_NOT_EXECUTABLE),
-                "the strict predicate path is executable: no EQL_NOT_EXECUTABLE flag");
+        // the retired not-executable risk flag no longer exists: the surviving flags are the
+        // compiled enum, so asserting the exact set pins the strict predicate path's real
+        // markings (no retired "not executable" semantics can hide in the set).
+        assertEquals(List.of(MigrationRiskFlag.LEGACY_WHERE, MigrationRiskFlag.NON_REPLAYABLE,
+                MigrationRiskFlag.BEFORE_IMAGE_REQUIRED), flags,
+                "the strict predicate path carries exactly its derived risk flags");
 
         UpdateDataChange legacyChange = updateData("u-legacy", "id = 1", "name", "Carol");
         legacyChange.setTableName(BIZ_TABLE);

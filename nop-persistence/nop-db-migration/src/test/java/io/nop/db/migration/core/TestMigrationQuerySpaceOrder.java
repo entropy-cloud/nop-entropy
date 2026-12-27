@@ -22,8 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Ordering contract of multi-querySpace commands (D9): lexicographic order, one querySpace
- * at a time, non-overlapping lock intervals. The full execution driver is not part of this
- * phase; this test proves the pure helper it must use.
+ * at a time, non-overlapping lock intervals. The full execution driver (two querySpaces
+ * migrating concurrently against isolated H2 ledgers) is covered by
+ * {@link TestMigrationQuerySpaceIsolation}; this test proves the pure helper it uses.
  */
 class TestMigrationQuerySpaceOrder {
 

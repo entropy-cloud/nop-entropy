@@ -252,9 +252,11 @@ class TestEqlChangeDataPlane extends AbstractMigrationTestCase {
         assertFalse(plan.hasPreviewProblems(), plan.getPreviewProblems().toString());
 
         List<MigrationRiskFlag> flags = plan.getEntries().get(0).getChanges().get(0).getRiskFlags();
-        assertFalse(flags.contains(MigrationRiskFlag.EQL_NOT_EXECUTABLE),
-                "the retired flag is no longer produced for an eql change");
-        assertFalse(flags.isEmpty(), "the risk flags stay explicit, never empty");
+        // the retired not-executable risk flag no longer exists: asserting the exact surviving
+        // set proves the eql change carries no retired "not executable" semantics and that the
+        // risk flags stay explicit, never empty.
+        assertEquals(List.of(MigrationRiskFlag.NON_REPLAYABLE), flags,
+                "the eql change is planned executable: its risk flags are explicit and non-empty");
 
         MigrationPreviewStatement statement =
                 plan.getEntries().get(0).getChanges().get(0).getStatements().get(0);

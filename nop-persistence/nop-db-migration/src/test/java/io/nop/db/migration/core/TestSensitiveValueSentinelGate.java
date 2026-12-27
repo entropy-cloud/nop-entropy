@@ -107,11 +107,15 @@ class TestSensitiveValueSentinelGate extends AbstractMigrationTestCase {
         NopException error = captureThrow(events, () -> engine().migrate(context(migration)));
 
         assertNotNull(error);
-        // fixture probe: the ledger failure row carries the raw failure message with the
-        // sentinel; the logs must never carry it
+        // design 04 §九 (WI22 Fix): the ledger errorMessage is a persistent channel and
+        // carries only a typed summary (errorCode + exception type); the raw failure
+        // message with the sentinel must never reach it, and the logs never carry it
         String ledgerMessage = store().loadHistory("1.0.0").getErrorMessage();
-        assertTrue(String.valueOf(ledgerMessage).contains(EXC_SENTINEL),
-                "fixture check: the failure message must embed the sentinel, got: " + ledgerMessage);
+        assertNotNull(ledgerMessage);
+        assertFalse(String.valueOf(ledgerMessage).contains(EXC_SENTINEL),
+                "the ledger errorMessage must not carry raw exception text, got: " + ledgerMessage);
+        assertTrue(String.valueOf(ledgerMessage).contains(error.getErrorCode()),
+                "the ledger errorMessage must carry the typed errorCode, got: " + ledgerMessage);
 
         assertNoSentinelInLogs(events, EXC_SENTINEL);
         assertEquals(LedgerStates.FAILED, store().loadHistory("1.0.0").getState());

@@ -27,13 +27,6 @@ public enum MigrationRiskFlag {
     DESTRUCTIVE_INVERSE,
     /** The inverse needs a captured before-image. */
     BEFORE_IMAGE_REQUIRED,
-    /**
-     * Retired (WI18 Phase 6): EQL changes are executable through the ORM runtime, and the
-     * no-ORM case is a plan-time typed rejection
-     * ({@code ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE}), not a risk flag. The constant
-     * is kept only so existing references stay compilable; no production path adds it.
-     */
-    EQL_NOT_EXECUTABLE,
     /** No risk flag applies. */
     NONE
 }

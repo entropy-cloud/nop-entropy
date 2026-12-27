@@ -6201,10 +6201,16 @@ public class MigrationEngine implements IMigrationEngine {
     /**
      * Some exceptions (e.g. NPE) carry a null message. The history record uses
      * a non-null error message to distinguish failed records from successful
-     * ones, so fall back to the exception's toString() form.
+     * ones, so the summary always carries the typed errorCode plus the exception
+     * class name.
+     *
+     * <p>design 04 §九 (WI22 audit): the ledger {@code errorMessage} is a persistent
+     * channel — history rows are stored permanently. Raw exception text may embed SQL
+     * fragments or bound values, so it is never persisted: only a typed summary
+     * (errorCode + exception type) may reach the ledger, result records and logs.</p>
      */
     static String errorMessage(Throwable e) {
-        return StringHelper.isEmpty(e.getMessage()) ? e.toString() : e.getMessage();
+        return errorCode(e) + ":" + e.getClass().getSimpleName();
     }
 
     static String errorCode(Throwable e) {

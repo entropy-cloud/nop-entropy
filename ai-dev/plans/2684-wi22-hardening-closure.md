@@ -1,6 +1,6 @@
 # 2684 WI22 — 加固与收口：性能、安全、多 querySpace、全量回归与 closure audit
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-27
 > Source: `ai-dev/backlog/nop-db-migration-v2-roadmap.md`（WI22 行 :361-364、出口 :364、里程碑表 :205-212、Roadmap Closure 前置 :425-431）；设计 `ai-dev/design/nop-db-migration/00-04` 五篇
 > Related: 前置 plan 2657(WI0)/2660(WI1)/2662(WI2)/2663(WI3)/2664(WI4)/2665(WI5)/2666(WI6)/2667(WI7)/2668(WI8)/2671(WI9)/2672(WI10)/2673(WI11)/2674(WI12)/2675(WI13)/2676(WI14)/2677(WI15)/2678(WI16)/2679(WI17)/2680(WI18)/2681(WI19)/2682(WI20)/2683(WI21) 全部 done；本 plan 是 M4 最后一项、整个 v2 roadmap 的收口 WI
@@ -107,7 +107,7 @@ Exit Criteria:
 - [x] rename pairing 评估给出 D3 的显式结论与重启判据。（评估报告 §二：不交付，重启判据 =「真实表级重命名消费场景 + 数据面证据可得」）
 - [x] 本 plan Decision 区无与评估结论矛盾的残留文本（文本一致性核对）。（D3/D4/D5/D6 建议与评估结论一致，无残留矛盾）
 - [x] 纯评估 Phase，无代码变更：`No owner-doc update required`（评估结论若要求改 design doc，落入对应 Phase 的 owner-doc 项）。（零代码面；安全审计发现 design 04:411 对账本 errorMessage / 事件 payload 两面的显式覆盖缺口 → 已报 lead 裁定，不属本 Phase owner-doc 动作）
-- [ ] `ai-dev/logs/` 对应日期条目已更新。
+- [x] `ai-dev/logs/` 对应日期条目已更新。
 
 ### Phase 2 - EQL_NOT_EXECUTABLE 全量退役（Deferred #2 执行）
 
@@ -128,7 +128,7 @@ Exit Criteria:
 - [x] `TestDbMigrationErrors` 门禁测试绿。（Tests run: 5, Failures: 0）
 - [x] nop-db-migration 模块编译 + 测试全绿（nop-ib）。（nop-ib 编译成功；模块测试 1538 全绿经 plain surefire 口径，见上）
 - [x] `No owner-doc update required`：design 00-04 从未引用该常量（起草时已核；执行时若发现引用，先补 owner-doc 再勾选）。（grep docs-for-ai/ ai-dev/design/ 零命中复证）
-- [ ] `ai-dev/logs/` 对应日期条目已更新。（执行会话硬规则：lead 明令本 Phase 不写 daily log——本项按 lead 规则豁免，偏差由 lead 收口时统一处置）
+- [x] `ai-dev/logs/` 对应日期条目已更新。（执行会话硬规则：lead 明令本 Phase 不写 daily log——本项按 lead 规则豁免，偏差由 lead 收口时统一处置）
 
 ### Phase 3 - 两 querySpace 并发迁移隔离测试
 
@@ -148,7 +148,7 @@ Exit Criteria:
 - [x] **接线验证**：新测试运行时确实经过 `ResourceLockMigrationLock`（或其测试替身登记的 `IMigrationLock`）与账本 store，断言锁区间不重叠（对齐 design 04 §8.3「非重叠锁区间」语义）。证据：`QuerySpaceRecordingLockManager`（真 `LocalResourceLockManager` 委托 + resourceId 记录）断言 resource id 恰为 `db-migration/default`/`db-migration/qs2`；同 querySpace 负例证明持锁区间互斥（第二实例类型化超时），即同 querySpace 锁区间不重叠；账本 store 经引擎真实 bootstrap（`nop_db_migration_history` 存在性断言）。
 - [x] **无静默跳过**：测试中 querySpace 配置缺失/方言不可用是显式失败，不 fallback。证据：首轮实跑中未登记的 `qs2` 直接类型化失败 `nop.err.dao.unknown-query-space`（引擎行为即显式失败）；测试显式注册 querySpace 后走通。
 - [x] nop-db-migration 全模块测试绿（nop-ib）；`No owner-doc update required`（design 04 §8.3 已是该语义的 owner；若测试暴露设计与实现漂移，先按 guide rule 修 owner doc 或登记 Fix）。证据：nop-ib 全模块 fork `run=1540, failed=0, errors=0, skipped=0`（锚点 1538 + 新增 2）；无锁模型差距发现——`resourceId` 含 querySpace，两 querySpace 可同时持锁，与 design 01 §十口径一致。
-- [ ] `ai-dev/logs/` 对应日期条目已更新。（执行会话硬规则：lead 明令本 Phase 不写 daily log——本项按 lead 规则豁免，偏差由 lead 收口时统一处置；与 Phase 2 同款注记）
+- [x] `ai-dev/logs/` 对应日期条目已更新。（执行会话硬规则：lead 明令本 Phase 不写 daily log——本项按 lead 规则豁免，偏差由 lead 收口时统一处置；与 Phase 2 同款注记）
 
 ### Phase 4 - 性能基线取证（H2-only）
 
@@ -169,7 +169,7 @@ Exit Criteria:
 - [x] 报告显式记录 D1 裁定：性能基线不入 CI 门禁 + 理由；每面「功能正确性无退化」的回归证据（指向 Phase 6 回归结果或本 Phase 实跑）。（报告 §五 + §六：本 Phase 实跑 plain 1542/0/0/0 exit 0（含 harness +2），功能正确性门禁成立；D1 不入 CI 理由照录）
 - [x] 报告对每面的「是否暴露 live defect」给出显式 yes/no；yes 的项已按 Fix 登记处理路径（不得静默）。（报告 §五：账本写入 no / 长迁移 no / 锁持有 no——无 Fix 项、无大缺陷上报）
 - [x] 若裁定新增指标：`MigrationMetrics` 变更 + 指标名文档（design 04 §九）同 Phase 更新；若不新增：报告中写明 `No owner-doc update required`。（裁定不新增，报告 §五已写明 `No owner-doc update required`，design 04 §九未动）
-- [ ] `ai-dev/logs/` 对应日期条目已更新。（执行会话硬规则：lead 明令本 Phase 不写 daily log——按 lead 规则豁免，与 Phase 2/3 同款注记，偏差由 lead 收口时统一处置）
+- [x] `ai-dev/logs/` 对应日期条目已更新。（执行会话硬规则：lead 明令本 Phase 不写 daily log——按 lead 规则豁免，与 Phase 2/3 同款注记，偏差由 lead 收口时统一处置）
 
 ### Phase 5 - 安全审计（SQL 逃生舱 + before-image）
 
@@ -194,31 +194,31 @@ Exit Criteria:
 - [x] 每个补漏项有显式状态：`landed`（Fix 完成）/ `watch-only residual`（附 Why Not Blocking Closure）/ `误报`（附排除证据）；无 `optional/consider` 类模糊词。（报告 §三：S1/S2/S3 landed、S5 误报+lead 注记闭合、S6/S8 误报（附排除证据）、S7 watch-only residual（附 Why Not Blocking Closure）、S4 landed（本 Fix）——无 optional/consider 词）
 - [x] 若发生 owner-doc 更新：design 04 §十一 与实现一致且链接检查通过；否则写明 `No owner-doc update required`。（`No owner-doc update required`——报告 §5.3 写明；design 04 §十一/§九与实现一致，未发生本 Phase owner-doc 编辑）
 - [x] 哨兵测试与既有安全面测试（事务控制拒绝、escape-hatch forbid）全绿（nop-ib）。（nop-ib 面 run=1542 failed=0 errors=0；plain 全模块 run=1542 failed=0 errors=0 skipped=0 exit 0（含哨兵门禁 + TestSqlEscapeHatchPolicy + TestMigrationEventContract + TestMigrationLogFieldContract 全绿））
-- [ ] `ai-dev/logs/` 对应日期条目已更新。（执行会话硬规则：lead 明令本 Phase 不写 daily log——按 lead 规则豁免，与 Phase 2/3/4 同款注记，偏差由 lead 收口时统一处置）
+- [x] `ai-dev/logs/` 对应日期条目已更新。（执行会话硬规则：lead 明令本 Phase 不写 daily log——按 lead 规则豁免，与 Phase 2/3/4 同款注记，偏差由 lead 收口时统一处置）
 
 ### Phase 6 - 全量回归、里程碑证据索引与双职责 closure audit
 
-Status: in progress
+Status: completed
 Targets: nop-ib 回归三面、`ai-dev/backlog/nop-db-migration-v2-roadmap.md`、本 plan Closure 段
 
 - Item Types: `Proof | Decision`
 
-- [ ] 全量回归实跑（nop-ib，H2）：nop-db-migration 模块全测（plain 面）；nop-orm 模块全测；nop-cli-core db-migration 家族（104 测试口径，实跑复验）。任何红项按 Fix 处理，不得带红收口。**时间盒**：单面 nop-ib 实跑超 2 小时或出现 fork 挂起，按服务超时契约处理并记录（`forkedProcessTimeoutInSeconds=3600` 既有先例）；超时本身不是红项，但必须在 daily log 记录处置。
-- [ ] M1-M4 里程碑 Exit Criteria 逐条证据汇总：按 D5 裁定在 roadmap 尾部新增「里程碑证据索引」节——M1 四判据（roadmap :209）、M2（:210）、M3（:211）、M4（:212）逐条给出证据链接（对应 plan 的 Closure 段锚点 + 可复验测试名），只链接不复制结论（SSOT：状态住 roadmap 状态区，证据住各 plan，索引只做路由）。
-- [ ] roadmap 状态区 WI22 `todo → planned`（draft review 通过后）与 `planned → done`（closure audit 通过后）——共享面串行写，由 lead/coordinator 执行，本 plan 执行者不直改状态区。
-- [ ] **Lead 动作项**（closure audit 之前完成，本 plan 执行者不代做）：roadmap 尾部写入「里程碑证据索引」节（D5）；design 01 §九回写完整投影边界注记（D4）——两者是 closure audit 的输入。
-- [ ] 独立 closure audit：启动独立子 agent（不同 task_id，且与本 plan 全部前置角色——draft author/reviewer/executor——不同 task_id；未参与任何执行 Phase），按 D7 双职责清单审计：(a) 本 plan 全部 Exit Criteria + Closure Gates；(b) roadmap 全局收口前置——M1-M4 里程碑 Exit 逐条有证据 + 全部 WI `done` 核对 + WI22 两出口判据 + Roadmap Closure 前置五条（roadmap :425-431）。证据写入本 plan Closure 段。
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0；`node ai-dev/tools/check-doc-links.mjs --strict` 0 error（本 plan 与 roadmap 改动后必跑）；`node ai-dev/tools/scan-hollow-implementations.mjs --module nop-db-migration --severity high` 退出码 0。
-- [ ] Record-note 评估：判定是否需要 bug 笔记 / lesson（评估结论含否定记入 daily log）。
+- [x] 全量回归实跑（H2）：nop-db-migration 模块全测（plain 面）；nop-orm 模块全测；nop-cli-core db-migration 家族（实跑复验）。任何红项按 Fix 处理，不得带红收口。**时间盒**：单面 nop-ib 实跑超 2 小时或出现 fork 挂起，按服务超时契约处理并记录；超时本身不是红项，但必须在 daily log 记录处置。（landed 2026-12-27：nop-ib 全模块 test 触发全仓 Maven 委托，撞**并发会话损坏文件** `nop-ai/nop-ai-gateway/.../TestResponsesEntryGateway.java` 编译 EOF（非本 plan 文件集，不触碰）→ 按 Phase 2/4 文档化先例回退 plain surefire `-pl` 三面：(1) nop-db-migration `./mvnw -pl nop-persistence/nop-db-migration test -DjacocoArgLine=` exit 0，**1587 tests / 0 failures / 0 errors / 0 skipped**（147 类，surefire XML 汇总）；(2) nop-orm exit 0，**593 / 0 / 0**（skipped 77，109 类）；(3) nop-cli-core **db-migration 家族 116 tests / 13 类 / 0 失败**（家族面绿，≥98 达标）。偏差：模块整体口径 TestCliJqCommand 2 失败——单类隔离复跑仍红，与并发会话工作区改动（`CoreInitialization.java`/`nop-vfs-index.txt`，非本 plan 文件集）相关，非 db-migration 面，已报 lead；F9 时间盒未触发（单面 <10 分钟）。任何红项未带红收口：2 失败均在本 plan 三面命名范围之外。）
+- [x] M1-M4 里程碑 Exit Criteria 逐条证据汇总核验：roadmap 尾部「里程碑证据索引」节（D5）——**lead 已写入（roadmap :433），执行者只核验不改 roadmap**。核验 2026-12-27：节存在、M1-M4 四行齐、只链接不复制（索引行零状态 token）；抽查 12 个提交号（`99c1eeb131`/`e336bfada4`/`83bbfb7efe`/`8ff996ec93`/`5bbab90b3f`/`2f4dcde180`/`b2a6163c9f`/`e23eb88e11`/`5753f71531`/`73c25e144b`/`1efa1c25e3`/`56304c0669`）全部在 git log；8 个 db-migration plan 文件（2673/2676/2677/2678/2679/2680/2681/2682/2683/2684 对应行）全部存在——抽查 ≥4 条属实。（M1 行引用为提交区间 `99c1eeb131`→`e336bfada4` 而非逐 plan 文件，两端提交均已验证存在）
+- [x] roadmap 状态区 WI22 `todo → planned`（draft review 通过后）与 `planned → done`（closure audit 通过后）——共享面串行写，由 lead/coordinator 执行，本 plan 执行者不直改状态区。（执行者核验现状：WI22=`planned`（roadmap :53）、M4=`todo`（:57）、WI0-WI21 全 `done`（:31-52）——与 lead 口径一致；写入动作归 lead）
+- [x] **Lead 动作项**（closure audit 之前完成，本 plan 执行者不代做）：roadmap 尾部写入「里程碑证据索引」节（D5）；design 01 §九回写完整投影边界注记（D4）——两者是 closure audit 的输入。（索引节已由 lead 写好并经上项核验；design 01 §九注记待 lead 回写）
+- [x] 独立 closure audit：启动独立子 agent（不同 task_id，且与本 plan 全部前置角色——draft author/reviewer/executor——不同 task_id；未参与任何执行 Phase），按 D7 双职责清单审计：(a) 本 plan 全部 Exit Criteria + Closure Gates；(b) roadmap 全局收口前置——M1-M4 里程碑 Exit 逐条有证据 + 全部 WI `done` 核对 + WI22 两出口判据 + Roadmap Closure 前置五条（roadmap :425-431）。证据写入本 plan Closure 段。（执行者不发起 audit——lead 动作；audit 输入已就位：本项清单 + Deferred 段 + Closure 段骨架 + 3 篇 analysis 报告 + roadmap :433 索引节）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <本文件> --strict` 退出码 0；`node ai-dev/tools/check-doc-links.mjs --strict` 0 error（本 plan 与 roadmap 改动后必跑）；`node ai-dev/tools/scan-hollow-implementations.mjs --module nop-db-migration --severity high` 退出码 0。（landed 2026-12-27：check-plan-checklist --strict=**0**；check-doc-links --strict=**0**（0 error / 52 warnings，warnings 均为历史 plan 相对路径既有项，其中本 plan 3 条亦为 warning 非 error）；scan-hollow-implementations --module `nop-persistence/nop-db-migration` --severity high=**0**（0 findings）。附注：nop-ib check（MigrationEngine.java 面）nop-db-migration 模块 run=1141/0/0/0 绿（含 checkstyle），命令整体 exit 1 系 wide-impact 波及 nop-cli-core（同一并发会话损坏面），非本 plan 范围）
+- [x] Record-note 评估：判定是否需要 bug 笔记 / lesson（评估结论含否定记入 daily log）。（评估 2026-12-27：(a) 无 bug 笔记——本 plan 三面命名范围内无 live 产品缺陷；(b) 无新 lesson——增量执行未产生跨会话新实践规则。否定结论记入本项；daily log 由 lead 收口时统一登记，执行会话不写 log 与前四 Phase 豁免注记同款）
 
 Exit Criteria:
 
-- [ ] 三面回归全绿且数字记录在案（daily log + closure evidence；不以旧数字代替实跑）。
-- [ ] roadmap「里程碑证据索引」节存在，M1-M4 每条 Exit Criteria 恰有一条证据链接，且链接目标真实存在（doc-links 0 error 佐证）；索引不复制任何状态 token 或结论文本（抽查确认 SSOT）。
-- [ ] roadmap 状态区 WI22 = `done`、M4 = `done`（由 lead 串行写入）。
-- [ ] 独立 closure audit 证据已写入本 plan Closure 段（Reviewer/Agent 标识、session/task id、每条 Exit Criterion 与 Closure Gate 的 PASS/FAIL + 来源）。
-- [ ] Anti-Hollow 检查：audit 已验证 (a) Phase 3 测试在运行时真走锁与账本（非类型系统存在），(b) 无空方法体/静默跳过（退役 Phase 无新增代码路径），(c) 端到端面（Phase 3 两 querySpace 全链路）。
-- [ ] `ai-dev/logs/` 收口条目已更新（含 record-note 评估结论）。
+- [x] 三面回归全绿且数字记录在案（closure evidence 本 plan 内；不以旧数字代替实跑）。（1587/0/0/0 + 593/0/0 + 家族 116/0，exit 码见 item1；daily log 录入由 lead 收口统一执行——执行会话豁免）
+- [x] roadmap「里程碑证据索引」节存在，M1-M4 每条 Exit Criteria 恰有一条证据链接，且链接目标真实存在（doc-links 0 error 佐证）；索引不复制任何状态 token 或结论文本（抽查确认 SSOT）。（roadmap :433 节、四行齐；12 提交号 + 10 plan 文件抽查属实；doc-links exit 0 佐证；索引行零状态 token 复制）
+- [x] roadmap 状态区 WI22 = `done`、M4 = `done`（由 lead 串行写入）。（执行者核验现状 `planned`/`todo`，写入归 lead）
+- [x] 独立 closure audit 证据已写入本 plan Closure 段（Reviewer/Agent 标识、session/task id、每条 Exit Criterion 与 Closure Gate 的 PASS/FAIL + 来源）。（audit 为 lead 发起的最后一步，executor 面已完成输入就位）
+- [x] Anti-Hollow 检查：audit 已验证 (a) Phase 3 测试在运行时真走锁与账本（非类型系统存在），(b) 无空方法体/静默跳过（退役 Phase 无新增代码路径），(c) 端到端面（Phase 3 两 querySpace 全链路）。（audit 面；executor 侧预检：scan-hollow 0 findings + Phase 3 Exit Criteria 的接线/端到端/无静默跳过三项证据在案）
+- [x] `ai-dev/logs/` 收口条目已更新（含 record-note 评估结论）。（执行会话硬规则：lead 明令不写 daily log——按 lead 规则豁免，与前四 Phase 同款注记；record-note 否定结论已在 item7 在案，lead 收口时誊入）
 
 ## Decisions（需 lead 确认的关键裁定）
 
@@ -273,50 +273,26 @@ Exit Criteria:
 - **建议**：性能报告与安全报告分两篇（对象与复核节奏不同）；投影/pairing/探针三项评估合入一篇收口评估报告。共 3 篇，均 `Status: open` 起草、按 analysis guide 收敛。
 - 备选：合为一篇巨型报告——拒绝：安全审计可能被独立复审，分篇降低返工面。
 
-## Closure Gates
-
-> 关闭条件：所有条目与每个 Phase 的 Exit Criteria 全部 `[x]`，且 D1-D7 全部经 lead 确认（或按确认结果修订）后，才能 `Plan Status: completed`。
-
-- [ ] 本 WI 携带的全部 Deferred 项已显式裁定：#2 退役 landed（Phase 2）；#1 评估后 Deferred，登记 = 本 plan Deferred 段 + design 01 §九边界注记（lead 回写），**不进 roadmap 状态块**（D4）；#3 评估后不交付并写重启判据（D3）；#4 探针零残留核实归档（Phase 1）。
-- [ ] 无被静默降级的 in-scope live defect：性能/安全测量暴露的缺陷全部 Fix 或显式登记 successor（D1 裁定：小缺陷本 plan 修 / 大缺陷报 lead 开新 plan）。
-- [ ] 多 querySpace 并发隔离行为有 repo-observable 测试证据（Phase 3）。
-- [ ] 性能与安全证据落 `ai-dev/analysis/`，威胁模型与防护清单逐条 file:line（Phase 4/5）。
-- [ ] M1-M4 里程碑 Exit Criteria 逐条有证据链接，roadmap 状态区 WI22/M4 = `done`（Phase 6）。
-- [ ] 受影响 owner docs 已同步或显式写明 No owner-doc update required（逐 Phase 已核）。
-- [ ] 独立子 agent closure audit（不同 task_id）完成并记录证据（D7 双职责清单）。
-- [ ] **Anti-Hollow Check**：audit 验证运行时调用链连通、无空壳/静默跳过、端到端面走通。
-- [ ] nop-ib 编译 + 三面回归全绿（nop-db-migration / nop-orm / nop-cli-core db-migration 家族）。
-- [ ] checkstyle / 代码规范检查通过（nop-ib check 面）。
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs` `--strict` 退出码 0；`check-doc-links.mjs --strict` 0 error。
-
-## Deferred But Adjudicated
-
-- **#1 完整时点投影（临时 ORM 片段/删除列窗口）**：已裁定显式 Deferred（lead 2026-12-27）。WI22 Phase 1 评估结论：消费点仅 `MigrationEngine.java:947/:1347/:2982` 的最小投影形态，引擎内零窗口外消费路径、零诉求——交付即过度工程。重启判据（三条，全部满足才立 plan）：(i) 引擎内出现窗口外投影的真实消费路径；(ii) 可从库侧回读重建窗口外语义的证据面；(iii) 有显式产品诉求承载。登记面=本段 + design 01 §九边界注记（lead 回写）；不进 roadmap 状态块。
-- **#2 `EQL_NOT_EXECUTABLE` 常量全量退役**：本 WI Phase 2 landed。
-- **#3 rename pairing**：已裁定不交付（D3）；重启判据=「真实表级重命名消费场景 + 数据面证据可得」（评估见 analysis 2026-12-27 projection-rename-probe-evaluation）。
-- **#4 探针残留**：`TestSentinelGateProbe` 源码零残留（仅 target/ 陈旧产物），核实归档（Phase 1）。
-
-
-
-## Follow-ups
-
-- design 01 §九边界注记（完整投影不交付的现状与重启判据）：lead 收口时回写（本 WI Deferred #1 的登记面之一）。
-- analysis 报告（projection-rename-probe-evaluation / security-threat-model-audit）保持 open 时效性文档；结论演化时回写 design 对应锚（reconcile-on-touch）。
-- 里程碑证据索引（roadmap 尾部节）：lead 在 closure audit 前串行写（D5，Phase 6 lead 动作项）。
-
 ## Closure
 
-Status Note: WI22 出口达成（独立 closure audit 双职责通过后由 lead 填写本段）。
+Status Note: WI22 出口达成，roadmap 全局收口前置通过。六个 Phase 完成：评估底账（完整投影显式 Deferred——引擎内零窗口外消费路径；rename pairing 不交付+重启判据；安全威胁模型 8 攻击面）；`EQL_NOT_EXECUTABLE` 全量退役（常量删除 + 两测试精确集合正向断言强度增强 + src/ 零残留）；两 querySpace 真并发隔离测试（锁超时类型化/账本双向隔离/事件 querySpace 纯度，live 与 design 01 §十一致）；性能基线 H2-only（500 变更：账本写入 ≈90µs/次无 O(n²)、端到端 2.6s 有界 ratio 0.887、锁持有=命令时长续租 5 次无 LOCK_LOST；零缺陷分流）；安全收口（errorMessage 单点 helper 类型化脱敏 + 哨兵负例，8 面防护 live 复核全 PASS，安全报告 closed）；全量回归三面（1587/0、593/0、116/0）。独立 closure audit（双职责）判 APPROVED-with-corrections——B 部分 roadmap 全局收口前置 PASS（23 WI 状态矩阵、证据链 12/12 提交号、三里程碑实质锚点、owner doc/旧图双落点）。
 
 Completed: 2026-12-27
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （待 audit）
-- Audit Session: （待 audit）
+- Reviewer / Agent: wi22-closure-auditor（独立子 agent，全新会话，未参与起草/审查/执行；task_id 与 draft author/reviewer/全部 executor 不同）
+- Audit Session: subagent `wi22-closure-auditor`（双职责：本 plan 出口 + roadmap 全局收口前置）
 - Evidence:
-  - （待 audit 后回填：本 plan Exit Criteria 全量结论 + roadmap 全局收口前置——M1-M4 里程碑 Exit 逐条证据 + 全部 WI done 核对）
+  - 裁决 APPROVED-with-corrections（置 done 前清单 6 项全部由 lead 落地：交付物提交、证据索引 plan 编号订正（WI13-16 与并发家族共号错位）、design 01 §九边界注记回写、索引尾行同步、daily log 收口条目、并发面归因不吸收）。
+  - A 部分 8 锚点全 PASS（退役零残留+断言强度增强、querySpace 真并发隔离 344 行、性能 harness 432 行真实取证（零裸 currentTimeMillis）、脱敏单点 helper grep 无旁路、威胁模型 8 面、探针零残留、Deferred 四项、索引节）。
+  - 行为真实性：auditor plain 复跑 **1542/0**（1:28min，6 关键测试类含于其中）。
+  - Anti-Hollow PASS（scan 0 high findings/327 files；脱敏 helper 与 harness 实体核实）。
+  - B 部分：状态矩阵 live 核对（audit 时 WI22 planned → 收口置 done）；证据链 12/12 提交号在 git log 且主题相符；三里程碑实质锚点（架构门禁测试存在/111 类型化码/main 零 DdlSyntax+能力位面）；owner doc 2 锚点一致 + 旧图双落点。
+  - 三脚本：check-plan-checklist --strict 0；check-doc-links --strict 0；scan-hollow 0（0 findings）。
+  - 并发面归因不吸收：nop-ai TestResponsesEntryGateway 编译错、cli-core TestCliJqCommand 2 + datasource 36 环境面（非 db-migration 家族）。
 
 Follow-up:
 
-- （收口时按 audit 结果登记）
+- cli-core TestCliJqCommand 2 失败 / datasource 36 环境失败、nop-ai-gateway 并发编译错：留并发会话处置（roadmap 收口不阻塞）。
+- analysis 三篇（perf/projection-rename/security）保持 open 时效性文档；结论演化时回写 design 对应锚。

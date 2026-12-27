@@ -261,12 +261,19 @@ class TestMigrationEngine extends AbstractMigrationTestCase {
     }
 
     @Test
-    void testErrorMessageFallsBackToStringForNullMessage() {
-        // Exceptions like NPE carry a null message; the history record relies
-        // on a non-null error message
+    void testErrorMessageCarriesTypedSummaryOnly() {
+        // design 04 §九 (WI22): the ledger errorMessage is a persistent channel, so it
+        // carries a typed summary (errorCode + exception type) — never raw exception
+        // text, which may embed SQL fragments or bound values
         String message = MigrationEngine.errorMessage(new NullPointerException());
         assertNotNull(message);
-        assertEquals("java.lang.NullPointerException", message);
+        assertEquals("java.lang.NullPointerException:NullPointerException", message);
+        String nopMessage = MigrationEngine.errorMessage(
+                new NopException(DbMigrationErrors.ERR_DB_MIGRATION_INVALID_STATE_TRANSITION)
+                        .param(DbMigrationErrors.ARG_QUERY_SPACE, "default"));
+        assertTrue(nopMessage.startsWith(
+                DbMigrationErrors.ERR_DB_MIGRATION_INVALID_STATE_TRANSITION.getErrorCode()));
+        assertFalse(nopMessage.contains("default"), "the bound param value must not be embedded");
     }
 
     // ---- repeatable migration + checksum regression ----
