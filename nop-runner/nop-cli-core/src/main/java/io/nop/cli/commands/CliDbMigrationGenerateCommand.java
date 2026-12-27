@@ -8,6 +8,8 @@
 package io.nop.cli.commands;
 
 import io.nop.api.core.exceptions.NopException;
+import io.nop.dbtool.core.DataBaseMeta;
+import io.nop.dbtool.core.discovery.jdbc.JdbcMetaDiscovery;
 import io.nop.core.lang.json.JsonTool;
 import io.nop.commons.util.StringHelper;
 import io.nop.core.lang.xml.XNode;
@@ -21,11 +23,15 @@ import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DbMigrationModel;
 import io.nop.db.migration.core.MigrationJson;
 import io.nop.orm.model.OrmModel;
+import io.nop.orm.model.OrmEntityModel;
 import io.nop.xlang.xdsl.DslModelHelper;
 import io.nop.xlang.xdsl.DslModelParser;
 import picocli.CommandLine;
 
 import java.io.File;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.util.concurrent.Callable;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -42,14 +48,18 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SCHEMA_DIFF
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SCHEMA_DIFF_UNSUPPORTED_CHANGE;
 
 /**
- * {@code db-migration generate}: projects the difference between two ORM model files into
- * a semantic migration file {@code V<ts>__generate[.<description>].migration.xml}
- * (plan 2681 D6, design 04 §8.2).
+ * {@code db-migration generate}: projects the difference between the baseline and the
+ * target ORM models into a semantic migration file
+ * {@code V<ts>__generate[.<description>].migration.xml} (plan 2681 D6, design 04 §8.2;
+ * takeover mode added by plan 2686).
  *
- * <p>The command is a pure model-to-model operation: it never connects to a database and
- * never takes the migration lock. The CLI only assembles and maps options (F8): the diff
- * itself runs through {@link ISchemaDiffProvider} and its nop-db-migration default
- * implementation. The generated file is validated by parsing it back through the strict
+ * <p>The baseline comes from exactly one source: {@code --from-orm} (a model file) or
+ * {@code --from-db-url} (takeover: reverse-discovered from an existing H2 database via
+ * nop-dbtool {@link JdbcMetaDiscovery}; H2 URLs without credentials only, VIEW entities
+ * filtered out). Apart from that single discovery connection, the command never takes the
+ * migration lock. The CLI only assembles and maps options (F8): the diff itself runs
+ * through {@link ISchemaDiffProvider} and its nop-db-migration default implementation.
+ * The generated file is validated by parsing it back through the strict
  * {@code migration.xdef} chain before the command reports success; {@code --dry-run}
  * prints the preview and writes nothing. Exit codes: {@code 0} generated (or previewed),
  * {@code 1} failure (unusable input, table rename rejection, unsupported change even in
@@ -57,8 +67,8 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SCHEMA_DIFF
  * error. {@code 3} is not used: {@code generate} has no DIRTY semantics.</p>
  */
 @CommandLine.Command(name = "generate", mixinStandardHelpOptions = true,
-        description = "Generate a migration file from two ORM models (--from-orm/--to-orm); "
-                + "no database access, exit 0/1/2, 3 unused")
+        description = "Generate a migration file from two ORM models (--from-orm/--to-orm) "
+                + "or from an existing H2 database (--from-db-url); exit 0/1/2, 3 unused")
 public class CliDbMigrationGenerateCommand extends AbstractDbMigrationCommand implements Callable<Integer> {
 
     /** The xdef schema of the generated artifact. */
@@ -66,9 +76,18 @@ public class CliDbMigrationGenerateCommand extends AbstractDbMigrationCommand im
 
     private static final DateTimeFormatter VERSION_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
-    @CommandLine.Option(names = "--from-orm", required = true, paramLabel = "PATH",
-            description = "The baseline ORM model file")
+    /** picocli spec: lets the typed mutual-exclusion check surface as a usage error (D5). */
+    @CommandLine.Spec
+    protected CommandLine.Model.CommandSpec spec;
+
+    @CommandLine.Option(names = "--from-orm", paramLabel = "PATH",
+            description = "The baseline ORM model file (mutually exclusive with --from-db-url)")
     protected String fromOrm;
+
+    @CommandLine.Option(names = "--from-db-url", paramLabel = "JDBC_URL",
+            description = "Takeover mode: reverse-discover the baseline from this JDBC URL "
+                    + "(H2 URLs without credentials only; mutually exclusive with --from-orm)")
+    protected String fromDbUrl;
 
     @CommandLine.Option(names = "--to-orm", required = true, paramLabel = "PATH",
             description = "The target ORM model file")
@@ -114,13 +133,35 @@ public class CliDbMigrationGenerateCommand extends AbstractDbMigrationCommand im
 
     @Override
     public Integer call() {
+        checkSourceOptions();
         return run(this::generate);
+    }
+
+    /**
+     * D5: {@code --from-orm} and {@code --from-db-url} are mutually exclusive and one
+     * of them is required. Both violations are typed usage errors (exit 2) surfaced by
+     * picocli before any model work starts. The messages never echo the URL (WI20: no
+     * connection detail on the CLI surface).
+     */
+    private void checkSourceOptions() {
+        boolean hasOrm = fromOrm != null && !fromOrm.trim().isEmpty();
+        boolean hasDb = fromDbUrl != null && !fromDbUrl.trim().isEmpty();
+        if (hasOrm && hasDb) {
+            throw new CommandLine.ParameterException(spec.commandLine(),
+                    "--from-orm and --from-db-url are mutually exclusive: give exactly one "
+                            + "old-model source");
+        }
+        if (!hasOrm && !hasDb) {
+            throw new CommandLine.ParameterException(spec.commandLine(),
+                    "exactly one of --from-orm or --from-db-url is required");
+        }
     }
 
     int generate() {
         startJsonIfNeeded();
 
-        OrmModel oldModel = loadOrmModel(fromOrm, "--from-orm");
+        OrmModel oldModel = fromDbUrl != null && !fromDbUrl.trim().isEmpty()
+                ? discoverFromDb() : loadOrmModel(fromOrm, "--from-orm");
         OrmModel newModel = loadOrmModel(toOrm, "--to-orm");
 
         SchemaDiffOptions.UnsupportedPolicy policy = toUnsupportedPolicy();
@@ -148,6 +189,53 @@ public class CliDbMigrationGenerateCommand extends AbstractDbMigrationCommand im
         printResult(result, target, unsupportedPresent, version);
         // D6: the report half-product never silently passes as a full success
         return unsupportedPresent ? DbMigrationExitCodes.FAILURE : DbMigrationExitCodes.SUCCESS;
+    }
+
+    /**
+     * The takeover source (plan 2686 D1/D2): reverse-discover the baseline from the given
+     * H2 JDBC URL through the nop-dbtool {@link JdbcMetaDiscovery} (zero-change reuse).
+     * The discovery switches are the D2 initial set
+     * ({@code includeRelations(false) / includeIndexes(true) / includeUniqueKeys(false)});
+     * the schema probe is pinned to {@code discover(null, "PUBLIC", null)} so the
+     * INFORMATION_SCHEMA objects never leak in (Phase 1 measurement). Discovery collects
+     * TABLE <em>and</em> VIEW entries, so the CLI filters the {@code tableView} entities
+     * out here post-discovery (the dbtool side stays untouched, G4): an ORM model carries
+     * no view list and a view change is not auto-decidable (plan 2681 known deviation).
+     * An empty PUBLIC schema (no take-over-able table) fails typed.
+     */
+    private OrmModel discoverFromDb() {
+        String url = fromDbUrl.trim();
+        if (!url.startsWith("jdbc:h2:")) {
+            throw new NopException(ERR_DB_MIGRATION_SCHEMA_DIFF_INPUT_INVALID)
+                    .param(ARG_DETAIL, "--from-db-url supports only H2 URLs without credentials "
+                            + "(jdbc:h2:...); real-database takeover runs the same option against "
+                            + "the caller's own connection configuration");
+        }
+        try (Connection connection = DriverManager.getConnection(url)) {
+            DataBaseMeta dbMeta = JdbcMetaDiscovery.forConnection(connection)
+                    .includeRelations(false)
+                    .includeIndexes(true)
+                    .includeUniqueKeys(false)
+                    .discover(null, "PUBLIC", null);
+            OrmModel model = dbMeta.getOrmModel();
+            List<OrmEntityModel> tables = new ArrayList<>();
+            for (OrmEntityModel entity : model.getEntities()) {
+                if (!entity.isTableView()) {
+                    tables.add(entity);
+                }
+            }
+            if (tables.isEmpty()) {
+                throw new NopException(ERR_DB_MIGRATION_SCHEMA_DIFF_INPUT_INVALID)
+                        .param(ARG_DETAIL, "the discovered database has no tables in the PUBLIC "
+                                + "schema: there is no baseline to take over");
+            }
+            model.setEntities(tables);
+            return model;
+        } catch (SQLException e) {
+            throw new NopException(ERR_DB_MIGRATION_SCHEMA_DIFF_INPUT_INVALID)
+                    .param(ARG_DETAIL, "the takeover source could not be opened or read ("
+                            + e.getMessage() + ")");
+        }
     }
 
     private void startJsonIfNeeded() {

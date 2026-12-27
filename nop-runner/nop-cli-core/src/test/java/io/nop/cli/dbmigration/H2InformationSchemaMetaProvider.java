@@ -265,8 +265,14 @@ public class H2InformationSchemaMetaProvider implements ISchemaMetaProvider {
         if (dataType == null) {
             return MetaValue.notAvailable();
         }
+        String name = dataType.toUpperCase();
+        // H2 spells the varying character type out in full in DATA_TYPE; the
+        // db-migration drift-face provider carries the same normalization
+        if (name.contains("CHARACTER VARYING")) {
+            name = "VARCHAR";
+        }
         try {
-            return MetaValue.of(StdSqlType.valueOf(dataType.toUpperCase()));
+            return MetaValue.of(StdSqlType.valueOf(name));
         } catch (IllegalArgumentException e) {
             return MetaValue.notAvailable();
         }

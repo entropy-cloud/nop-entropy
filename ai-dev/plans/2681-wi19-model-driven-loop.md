@@ -270,7 +270,7 @@ Closure Audit Evidence:
 Follow-up:
 
 - 生产版 `ISchemaMetaProvider` 装配（触发条件=显式回滚/修复生产需求）：Deferred。
-- `generate --baseline-version`（基线快照模型产物，格式未定义）：Deferred，新 plan。
+- `generate --baseline-version`（基线快照模型产物，格式未定义）：Deferred → **2026-12-28 由 plan 2686 的 `--from-db`（`JdbcMetaDiscovery` 反向基线）提供更优解**——存量库接管不再需要快照文件格式，本条目以 2686 落地闭合。
 - 表级 rename pairing（需数据面证据）：Deferred，successor。
 - gen 包 dbtool 依赖搬移评估（迁至 nop-orm 或独立模块）：WI21。
 - CLI `generate --verify` 漂移检查面（首版不做，D7 (i)）：watch-only。

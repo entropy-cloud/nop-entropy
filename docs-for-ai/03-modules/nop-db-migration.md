@@ -30,6 +30,8 @@ nop-db-migration 是平台的数据库 schema 演进引擎：以版本化迁移�
 
 CLI 侧 9 个子命令（`nop-cli db-migration <sub>`）：`migrate` / `plan` / `validate` / `info` / `baseline` / `rollback` / `repair` / `upgrade-ledger` / `generate`。注册面锚点：`nop-runner/nop-cli-core/src/main/java/io/nop/cli/commands/CliDbMigrationCommand.java`（:25 subcommands 声明，前 8 个子命令各对应一个 `CliDbMigration*Command` 类）；`generate` 是给 gen 作者的迁移文件生成包装，锚点：`nop-runner/nop-cli-core/src/main/java/io/nop/cli/commands/CliGenMigrationCommand.java`（:10, :55；diff SPI 默认装配点在同目录 `CliDbMigrationGenerateCommand.java` :108-112）；命令工厂：同目录 `NopDbMigrationCommandFactory.java` :30。
 
+`generate` 语法（规范语法行的权威是 design 04 §8.2，本页不复制全文）：`nop-cli db-migration generate (--from-orm PATH | --from-db-url URL) --to-orm PATH [--out DIR] [--dry-run] [--on-unsupported fail|report] [--description DESC] [--json]`。实现锚点：`CliDbMigrationGenerateCommand.java`。
+
 ## 配置键
 
 - `nop.orm.schema-owner`（`init | auto-upgrade | migrate | none`，大小写不敏感）：schema 演进路径的唯一 owner 仲裁键。未设置时由已启用的路径开关推导；显式值与已启用开关不一致时启动失败。声明锚点：`nop-persistence/nop-orm/src/main/java/io/nop/orm/OrmConfigs.java` :60（`CFG_ORM_SCHEMA_OWNER`）。
@@ -62,6 +64,20 @@ CLI 侧 9 个子命令（`nop-cli db-migration <sub>`）：`migrate` / `plan` / 
 - 前置条件（precondition）族支持列/表/索引/外键/序列存在性、DBms、行数与自定义条件检查，可组合 And/Or/Not。
 - **解析档**：v2 缺省 strict 解析（枚举 `MigrationParseMode`，锚点：`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/MigrationParseMode.java` :10）；v1 时代迁移文件需显式声明 legacy 档才能解析。既有 v1 资产的处置见下文「从旧文档迁移」。legacy 档行为 fixture 目录（14 个活引用示例，供契约测试消费，非模板库）：`nop-persistence/nop-db-migration/src/test/resources/_vfs/nop/db-migration/migrations/`。
 - 生成迁移文件的辅助路径：CLI `generate` 子命令基于新旧 ORM 模型 diff 生成变更集（gen 作者辅助包；依赖边界说明见 design 00 架构基线的依赖声明节）。
+
+## 存量库接管（generate --from-db-url）
+
+`--from-db-url` 让 `generate` 直接以**存量库**为旧模型来源：内部经 nop-dbtool 既有 `JdbcMetaDiscovery` 反向发现为投影 ORM 模型，与 `--from-orm` 互斥（二者取一，同给类型化拒绝 usage exit 2）；`--to-orm` 照旧 required。规范语义（来源二选一、发现开关、哨兵）以 design 04 §8.2 为准；方面覆盖逐项清单的权威是 ai-dev 分析区 2026-12-27 的 2686 方面覆盖篇（按仓库惯例纯文本指引不建链，见 `../02-core-guides/chart-static-render.md` 同例），本节只写使用面结论。
+
+使用要点：
+
+ - 仅接受无凭据的 H2 URL（`jdbc:h2:...`）；发现固定 `discover(null, "PUBLIC", null)`——schemaPattern 为 null 会卷入系统表，PUBLIC 是唯一实测可用值；空库（PUBLIC 无表）类型化报错，无产物。真库接管由使用方以自己的连接配置按同参数执行（密码不入 argv，连接串不进日志/JSON 输出）。
+ - CLI 侧 post-discovery 过滤 VIEW（`tableView=true` 剔除）；uniqueKeys/外键不采集（`includeUniqueKeys=false`，衍生命名不可对齐会触发 unsupported churn）；索引采集。
+ - **衍生命名**：`basePackageName`（衍生命名规则）与 `commentAsDisplayName`（comment→显示名）只影响发现模型的可读性，diff 以 tableName 为 key 不受影响；反向基线是物理投影，逻辑命名需作者后续精修。
+ - **已知静默点**（接管前人工核对）：H2 `NUMERIC(18,2)` 发现为 DECIMAL——目标模型须写 DECIMAL 才能零差异；无主键表被静默把首列置为主键并重排 propId（触发 propIdSetChanged 诊断、迁移落 add/drop，往返正确性不受影响但语义已改）。
+ - 接管执行：generate 出接管迁移后用引擎 `migrate` 落库需显式 `--allow-existing`（存量表已存在时的接管语义）。
+
+实现锚点：`CliDbMigrationGenerateCommand.java` `discoverFromDb()`；接管往返验证锚点：`nop-runner/nop-cli-core/src/test/java/io/nop/cli/commands/TestCliDbMigrationFromDbTakeover.java`。
 
 ## 错误码
 
