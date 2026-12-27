@@ -1,6 +1,6 @@
 # 2690 /v1/responses 入口 R1 最小可用
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-27
 > Source: `ai-dev/design/nop-ai-gateway/05-responses-entry-design.md`（权威设计，D1-D6）
 > Related: `ai-dev/backlog/ai-gateway-cost-aware-routing-roadmap.md` C9；plan 2671 WI3 入口先例
@@ -188,11 +188,11 @@ Exit Criteria:
 - [x] design 05 D5 形态差异已收敛并有回归测试；D6.3 核实结论已回写
 - [x] 无 in-scope live defect / contract drift 被降级到 deferred（wrapResponse 非流式记账链观察项为既有 envelope parse 语义 + rule #24 裁定路径，登记 follow-up 非降级）
 - [x] 受影响 owner docs（nop-ai-gateway.md 入口清单、design 05）已同步 live baseline
-- [ ] 独立子 agent closure-audit 已完成并记录证据（本 section 的 Closure Audit Evidence）
-- [ ] **Anti-Hollow Check**：closure audit 验证 converter 被 RouteExecutor 运行时调用、
-      入口→后端→记账全链连通、无空方法体/静默跳过
+- [x] 独立子 agent closure-audit 已完成并记录证据（audit-c9-closure，APPROVED 无条件，见 Closure Audit Evidence）
+- [x] **Anti-Hollow Check**：closure audit 验证 converter 被 RouteExecutor 运行时调用、
+      入口→后端→记账全链连通、无空方法体/静默跳过（audit #2：6 用例区分度断言；audit #8 spot check 全链）
 - [x] nop-ib 构建与测试通过（AGENTS.md Commands 纪律，不直用 mvn——聚焦 ib-run test 全绿）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan-file> --strict` 退出码 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2690-responses-entry-r1.md --strict` 退出码 0（收口后复跑见 daily log）
 - [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-ai/nop-ai-gateway --severity high` 退出码 0（--strict checklist 对 active plan 的未勾 audit 项为 warnings-only，closure 时收口）
 
 ## Deferred But Adjudicated
@@ -228,7 +228,13 @@ Closure Audit Evidence:
 
 - Reviewer / Agent:
 - Evidence:
+  - Phase 1：PASS（Converter wrapper 子型 frontendLlm=responses + backend≠responses 抛 ERR_AI_GATEWAY_RESPONSES_BACKEND_UNSUPPORTED 400 零静默转译；bean :408-421 ioc:condition；messagesOf :825-843 单一收口；extractUsageTotals :299-326 双形态归一三消费方实证；fixture 三件齐）
+  - Phase 2：PASS（6 用例区分度断言：流式 150/100/50 非 0、钱包闸 429 零上游零记账、fail-loud 400 零后端）
+  - 【重点】非流式 usage 0 记收敛裁定：PASS（chat 非流式同形为 0 实证 TestUsageQuotaChainE2E:292-295 rule #24；丢失点 = InvokeProcessor envelope parse 在 converter 之前；extractUsageTotals 本身支持 responses 顶层形态——若 usage 存活到 resp.data 也能记非 0；无差异劣化）
+  - Phase 3 零回归：PASS（独立重跑 --force 全 exit=0：6/6、8/8、29/29、5/5、5/5、3/3、4/4）
+  - 文档/门禁：roadmap C9 `planned`（audit 期偏差 `todo` 已由 coordinator commit 9dd228d763 修正）→ `done`；design 05 D6.3 回写 ✓；owner doc 入口行 ✓；两 strict 工具 exit=0
+  - watch-only 3 项（extractUsageTotals responses 嵌套形态独立单元钉、宽 fork 类间静态污染观察、非流式记账弱断言）已登记 Non-Blocking Follow-ups
 
 Follow-up:
 
-- no remaining plan-owned work（关闭时填写）
+- watch-only：extractUsageTotals responses 嵌套形态补独立单元钉；宽 fork 类间静态污染（ISS-0001 族相邻观察）——均非本 plan owned work。
