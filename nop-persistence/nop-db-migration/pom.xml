@@ -18,7 +18,11 @@
          同时清空排除，避免 groups/excludedGroups 同 tag 互斥造成全部被排除的静默假绿。 -->
     <properties>
         <nop.test.docker.groups/>
-        <nop.test.docker.excluded-groups>db-migration-docker</nop.test.docker.excluded-groups>
+        <!-- WI23: perf-benchmark appended to the default exclusions so the
+             WI23 benchmark harness (TestPerfBenchmarkVsFlywayLiquibase, tag
+             perf-benchmark) stays out of the regular regression gate; it is
+             rerun explicitly with -Dnop.test.docker.excludedGroups=db-migration-docker. -->
+        <nop.test.docker.excluded-groups>db-migration-docker,perf-benchmark</nop.test.docker.excluded-groups>
     </properties>
 
     <dependencies>
@@ -132,6 +136,25 @@
             <groupId>commons-logging</groupId>
             <artifactId>commons-logging</artifactId>
             <version>1.3.5</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- WI23 perf benchmark (analysis harness only, test scope, no production use).
+             Versions pinned here because the platform dependencyManagement has no entry;
+             flyway 9.22.3 keeps H2 support inside flyway-core (10.x splits it out into
+             flyway-database-h2) and needs only Java 17. liquibase 4.27.0 is a current
+             stable 4.x. Both are comparison engines for the S1-S5 benchmark scenarios
+             documented in ai-dev/analysis/2026-12/2026-12-27-wi23-perf-benchmark-vs-flyway-liquibase.md -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+            <version>9.22.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.liquibase</groupId>
+            <artifactId>liquibase-core</artifactId>
+            <version>4.27.0</version>
             <scope>test</scope>
         </dependency>
 
