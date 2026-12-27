@@ -1,6 +1,6 @@
 # 2681 WI19 模型驱动闭环：diff SPI + CLI `generate` + 漂移检查器 + 端到端
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-25
 > Source: `ai-dev/backlog/nop-db-migration-v2-roadmap.md`（WI19 :343-350、依赖矩阵 :101、G-5 :70、G-7 :72、平台复用表 :366-382）；`ai-dev/design/nop-db-migration/01-architecture-baseline.md` §3（:33）与 §9（:296-322）；`02-migration-model.md` §2.1/§4（:23,:59-107）；`04-execution-recovery-and-operations.md` §6.3/:57、:185、§8.2（:339-349）
 > Related: WI15（`2673-*` 系列，若已编号）、WI13/WI14 CLI 家族、WI18 EQL 数据面；Protected 载体：本计划（条件式，针对 nop-dbtool 公共 API —— 本计划裁定**不改** nop-dbtool 公共 API，见 D1）

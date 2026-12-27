@@ -1,6 +1,6 @@
 # 2680 WI18 — EQL 数据面：`eql` 变更、EQL 谓词、视图体与 ORM 执行路径
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-25
 > Source: `ai-dev/backlog/nop-db-migration-v2-roadmap.md`（WI18 行 :335-339、依赖矩阵 :100、平台复用表 EQL 行 :377、Gate G-4 :69）；`ai-dev/design/nop-db-migration/02-migration-model.md` §4.2/§五；`03-dialect-and-ddl.md` §4.1/§4.2/§八；`04-execution-recovery-and-operations.md` §8.4
 > Related: `ai-dev/plans/2677-wi15-*`（DDL 输入模型）、`ai-dev/plans/2679-wi17-*`（金样 + docker 真库矩阵）、WI12/WI14 交付计划

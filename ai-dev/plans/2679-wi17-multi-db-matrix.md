@@ -1,6 +1,6 @@
 # 2679 WI17 多库验证：渲染金样 + 能力一致性 + docker 真库矩阵 + CI
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-25
 > Source: `ai-dev/backlog/nop-db-migration-v2-roadmap.md` WI17（:329-335）、Gate G-9（:74）、平台复用表（:366-382）；`ai-dev/design/nop-db-migration/03-dialect-and-ddl.md` §4.3、§7、§八；`ai-dev/design/nop-db-migration/00-vision.md`（多库目标 S2、收敛路径 §五.3）
 > Related: WI15 = plan 2677（done，xlib 全结构变更渲染）；WI16 = plan 2678（done，能力位显式取值）；WI18（EQL 数据面，本矩阵不含）；WI22（加固收口）
