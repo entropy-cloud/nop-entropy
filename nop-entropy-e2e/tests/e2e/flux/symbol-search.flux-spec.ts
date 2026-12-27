@@ -12,7 +12,7 @@ const INDEX_ID = 'nop-code-e2e';
 
 interface SymbolSearchResult {
   total: number;
-  items: { name: string; kind: string }[];
+  items: { name: string; kind: string; qualifiedName?: string }[];
 }
 
 async function ensureIndexPrepared(token: string): Promise<void> {
@@ -65,8 +65,20 @@ export default async function symbolSearchSpec(ft: FtLike) {
   if (!page1.ok || !page1.data) throw new Error('searchSymbols failed: ' + JSON.stringify(page1));
   if (page1.data.total <= 0) throw new Error('expected total > 0');
   if (page1.data.items.length <= 0) throw new Error('expected items > 0');
-  if (!page1.data.items[0].name.includes('CodeIndex')) {
-    throw new Error(`first symbol does not contain CodeIndex: ${page1.data.items[0].name}`);
+  // Search contract: substring filter over name/qualifiedName with NO relevance
+  // ranking (CodeQueryService.findSymbolsPage issues no ORDER BY), so row order is
+  // arbitrary and varies between index builds — asserting items[0] made this spec
+  // flaky (it passed 2026-12-27 21:19 only by index-order luck). Assert the filter
+  // itself instead: every returned symbol must contain the query in name or
+  // qualifiedName. This still fails loudly if the query is ignored or the filter
+  // breaks (a no-filter result page would be full of non-matching symbols).
+  const violating = page1.data.items.filter(
+    (i) => !i.name.includes('CodeIndex') && !(i.qualifiedName ?? '').includes('CodeIndex'),
+  );
+  if (violating.length > 0) {
+    throw new Error(
+      `search results violate query filter: ${violating.map((i) => `${i.name} (${i.qualifiedName ?? '?'})`).join(', ')}`,
+    );
   }
 
   // RPC: 分页查询第二页
