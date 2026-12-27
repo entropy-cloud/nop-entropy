@@ -55,7 +55,11 @@ usage 记账出口（`AiGatewayFailoverInterceptor` onStreamElement →
 该扩展点是平台既有机制，本次不改任何 nop-gateway 代码。
 
 converter 形态与 `OpenAiEntryBackendMessageConverter` wrapper 同构：
-- frontendLlm 固定 `responses`；delegate 注入 `nopBackendMessageConverter_AI_DIALECT`；
+- frontendLlm 固定 `responses`；delegate 注入
+  `nopBackendMessageConverter_AI_DIALECT_RESPONSES`（plan 2691 修复：delegate 的
+  frontendLlm 必须 = responses——若复用 openai frontend 的 AI_DIALECT，
+  `/v1/responses` 请求体按 messages 形态解析，input items 静默丢空，request 方向
+  转换失效；由 vision stub e2e 暴露后修复，plan 2691 Phase 3）；
 - backend 侧不做固定绑定——per-request 动态 dialect 通道（failover 拦截器按 route 的
   llm 配置 apiStyle 写入 properties）自然分派：backend=responses 时近透传，
   backend=openai/anthropic 等时经 dialect 双向转译（转译的正确性承诺见 D3 分阶段）；
@@ -157,7 +161,7 @@ flowchart LR
     C[客户端\nResponses wire] -->|POST /v1/responses| AUTH[auth 拦截器\n/v1/** match 既有]
     AUTH --> PRE[双闸预检\ntoken 闸 → 钱包闸\n04-design 既有]
     PRE --> FO[failover attempt 循环\nper-request apiStyle properties]
-    FO --> CVT[RESPONSES_ENTRY converter\ndelegate AI_DIALECT]
+    FO --> CVT[RESPONSES_ENTRY converter\ndelegate AI_DIALECT_RESPONSES]
     CVT -->|backend=responses R1| UP1[上游 Responses 后端]
     CVT -.->|backend=openai R2| UP2[上游 chat 后端]
     UP1 --> REC[recordUsage / captureStreamUsage\nD5 归一核实项]
@@ -171,7 +175,8 @@ unwrap seam 均为现状）。
 ## 五、边界与非目标
 
 - backend=openai 转译的正确性承诺（R2）；
-- 多模态 parts（R3，独立 plan）；
+- input_audio / file 等非 text/image parts（image 已由 R3 支持并验证，见
+  `ai-dev/testing/2026-12-27-image-live-test.md`）；
 - 字节级 Responses 透传（本入口是 dialect 等构转换，不承诺 wire 逐字节一致；
   事件子集差异见 D6.1）；
 - Responses 侧 server-side 状态（`store`/`previous_response_id`）：方言层固定
@@ -182,8 +187,11 @@ unwrap seam 均为现状）。
 
 1. R2：backend=openai 转译 + buildStreamChunk 事件集补齐
    （in_progress/failed/incomplete、sequence_number/item.id）；
-2. R3 残余：input_audio / file parts 与多模态输出（ChatStreamChunk image 通道）；
-   responses 入口 stub e2e 图片面（诊断记录见 plan 2691 Non-Blocking Follow-ups）；
+2. R3 残余：input_audio / file parts 与多模态输出（ChatStreamChunk image 通道）。
+   （图片 stub e2e + live 验证已随 plan 2691 Phase 3/4 关闭：responses 入口
+   vision stub e2e 绿 + llama-server vision 双入口 live 记录
+   `ai-dev/testing/2026-12-27-image-live-test.md`；原 request 方向 frontend dialect
+   装配缺陷已修复。）
 3. backend=anthropic/gemini 等其余组合按需评估（未承诺）。
 
 ## 相关文档

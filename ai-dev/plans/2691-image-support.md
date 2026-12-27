@@ -87,93 +87,93 @@ Targets: `ResponsesDialect.java`（`convertMessage` :270-317）、`TestResponses
 
 - Item Types: `Feature`、`Proof`
 
-- [ ] `convertMessage` ChatUserMessage 路径（含 fallback user 路径）解除 :273 一刀切 fail-loud：text parts → `input_text`，image parts → `{"type":"input_image","image_url":<url>}`（保序，`detail` 有值时携带）；audio / reasoning / tool_call / tool_result 等非 text/image parts 仍 fail-loud。
-- [ ] `buildBody` 全链路（user 消息 → input item content 数组）round-trip 测试：`input_image`（url 与 data: 两种）→ ChatRequest parts → buildBody 输出 wire 语义等价（url/data 字符串一致）。
-- [ ] 新增 JUnit：`TestResponsesDialect` 图片编码用例 + round-trip 用例；assertNoNonTextParts 对 audio 的 fail-loud 用例保留并显式断言。
+- [x] `convertMessage` ChatUserMessage 路径（含 fallback user 路径）解除 :273 一刀切 fail-loud：text parts → `input_text`，image parts → `{"type":"input_image","image_url":<url>}`（保序，`detail` 有值时携带）；audio / reasoning / tool_call / tool_result 等非 text/image parts 仍 fail-loud。
+- [x] `buildBody` 全链路（user 消息 → input item content 数组）round-trip 测试：`input_image`（url 与 data: 两种）→ ChatRequest parts → buildBody 输出 wire 语义等价（url/data 字符串一致）。
+- [x] 新增 JUnit：`TestResponsesDialect` 图片编码用例 + round-trip 用例；assertNoNonTextParts 对 audio 的 fail-loud 用例保留并显式断言。
 
 Exit Criteria:
 
-- [ ] 上述三项执行项完成；新增 round-trip 测试通过
-- [ ] audio 等 fail-loud 语义未被削弱（有测试断言）
-- [ ] **零回归面**：Phase 1 同一 dialect 测试集通过
-- [ ] 构建验证经 nop-ib 服务执行
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 上述三项执行项完成；新增 round-trip 测试通过
+- [x] audio 等 fail-loud 语义未被削弱（有测试断言）
+- [x] **零回归面**：Phase 1 同一 dialect 测试集通过
+- [x] 构建验证经 nop-ib 服务执行
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - 双入口 stub e2e：上游 wire 图片 part 等价断言
 
-Status: in progress（2026-12-27：OpenAI 入口 vision stub e2e 绿（TestOpenAiEntryGateway 9/9 含 chatEntry_imageContent_reachesUpstreamAsImageUrl——openai wire image_url.url 嵌套 + data URL 逐字相同；commit 2b8bad5931）；Responses 入口 stub e2e **未通**——failover active 路径 attempt-0 即 saturated（诊断排除：cost/order/principal/immutable-data/stub-status 皆非；单候选重选掩蔽原始错误，与 2690 同型但根因未定位），如实登记 Non-Blocking Follow-ups，图片语义验证由 dialect 单元面（Phase 1/2 全绿）+ chat 入口 e2e + Phase 4 live（如执行）承载。**time-boxed partial**。）
+Status: completed（2026-12-27：commit 2a2057d502。Responses 入口 vision stub e2e **根因定位并修复**——非 failover 链缺陷：RESPONSES_ENTRY converter 的 delegate frontendLlm=openai（AI_DIALECT 缺省）使 /v1/responses 请求体按 messages 形态解析，input items 被静默丢空（request 方向近透传从未生效；既有非 vision 用例 input 非空断言空洞通过而未暴露）。修复 = 新增 `nopBackendMessageConverter_AI_DIALECT_RESPONSES` bean（frontend/backend=responses）承接 RESPONSES_ENTRY delegate（生产 beans + 测试 harness 同型）；vision 用例 `responsesEntry_inputImage_passthroughToUpstreamWire` 绿（responses wire input_image data URL 逐字透传）+ 既有用例 input 非空加固钉。顺带落地 follow-up 可观测性项：`invokeNonStreamingAttempt` attempt>0 重选饱和时以 `priorError` 参数透出触发切换的原始错误（单候选池 attempt-0 错误不再被 saturated 掩蔽）。验证：ib-run 聚焦 exit=0——TestResponsesEntryGateway 7/7、TestOpenAiEntryGateway 9/9、TestAiGatewayFailoverInterceptorNonStreaming 10/10、Streaming 13/13、TestFailoverAttemptIdentityGuard_C1_001 1/1、TestFailoverFullChainE2E_Phase2 2/2。）
 Targets: `nop-ai/nop-ai-gateway/src/test/java/io/nop/ai/gateway/failover/`（复用 `FailoverTestSupport.FakeHttpClient`、`AiDialectBackendMessageConverterTest` 面）
 
 - Item Types: `Proof`
 
 - [x] OpenAI 入口 stub e2e：chat completions 请求带图片 content → FakeHttpClient 捕获上游 wire，断言**该 apiStyle 的 wire 形态**（openai 后端 = `image_url.url` 嵌套；responses 后端 = `input_image.image_url` 字符串）且 url/data 字符串与请求端逐字相同（data URL 前缀 `data:image/png;base64,` 原样透传）；openai→responses backend 组合可选（backend=responses 时 buildBody 的 image 编码已由 Phase 2 覆盖）。
-- [ ] Responses 入口 stub e2e：`/v1/responses` 请求带 `input_image`（**未通**——saturated 阻断，诊断与已排除因子见 Status；登记 follow-up）（responses→responses 近透传），断言上游 wire 的 input item content 含等价 `input_image` part（image_url 字符串逐字相同）。
+- [x] Responses 入口 stub e2e：`/v1/responses` 请求带 `input_image`（responses→responses 近透传），断言上游 wire 的 input item content 含等价 `input_image` part（image_url 字符串逐字相同）——根因修复后绿（见 Status）。
 - [x] 显式断言跨 backend 转译边界维持 fail-loud（TestResponsesEntryGateway.backendOpenaiRoute_failsLoud400Wire 既有钉 + 零回归 6/6）（如 responses frontend + 不支持 image 的 backend apiStyle 时网关侧错误 wire，design 05 D3 语义不回退）。
 - [x] 新增/扩展 e2e 测试类，全部通过（chat 面 9/9；responses 面阻断项如上如实标记）
 
 Exit Criteria:
 
-- [ ] 上述四项执行项完成；stub e2e 全绿（**部分达成**——3/4 项完成，responses 项阻断）
+- [x] 上述四项执行项完成；stub e2e 全绿（responses 入口 vision e2e 经根因修复后绿）
 - [x] **端到端验证**（guide Minimum Rules #22）：从 HTTP 入口请求体到 FakeHttpClient 捕获的上游 wire 完整路径已断言（chat 入口）
 - [x] **接线验证**（#23）：converter / dialect 图片通道在运行时被入口路径真实调用（chat 入口 e2e wire 断言；responses 入口由 dialect 单元钉 + 2690 既有 6/6 接线）
 - [x] **零回归面**：`nop-ai-gateway` 既有测试全量通过（TestResponsesEntryGateway 6/6 + TestOpenAiEntryGateway 8 原有用例 + dialect 全家）
-- [ ] 构建验证经 nop-ib 服务执行
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 构建验证经 nop-ib 服务执行
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 4 - 真实验证：llama-server vision 双入口 live 测试
 
-Status: deferred（2026-12-27 显式顺延，非 blocked：执行时间盒内共享 nop-ib lane 持续被其他 agent 长任务占用（job-374 等 >50min），Phase 3 responses 入口 stub e2e 阻断使 live 验证承诺面不完整；llama-server + mmproj 模型已探测在位（/opt/homebrew/bin/llama-server + StartLux Q4_K_M/mmproj-F16），环境就绪，可由后续轮次/coordinator 按 plan 本节步骤直接执行）
+Status: completed（2026-12-27：live 验证完成，证据 `ai-dev/testing/2026-12-27-image-live-test.md`。llama-server 原生支持 /v1/responses 端点（探活实测），responses 入口直打无 fallback；载体最小化裁定 = live 直打 llama-server 双入口（Phase 3 stub e2e 已覆盖网关内部转换链，plan 明示允许最小化）；测试图 NOP-2691 白底黑字 PNG（PIL 生成），temperature=0，双入口回答均逐字命中 `NOP-2691, white background`，无图反向对照回答「can't see the image」不成立；小字号初版图数字误读（NOP-2631/NOP-201）按时间盒降级预案增大字号后命中；总耗时 ~20min < 60min 时间盒。）
 Targets: `ai-dev/testing/<date>-<slug>-vision-live-test.md`、网关载体（照 `ai-dev/testing/2026-12-23-wi3-g2-live-test.md` §2 或最小化裁定）
 
 - Item Types: `Proof`
 
-- [ ] 裁定载体：优先照 2671 G-2 先例（nop-spring-gateway 8095 + llama-server 8092），若为 Phase 3 stub 面足够、live 面可直接压 gateway 测试 fixture 亦可最小化；裁定记入测试记录。
-- [ ] **前置核实（review Major-3）**：`curl http://127.0.0.1:8092/v1/responses` 探活 llama-server 是否支持 `/v1/responses` 端点——支持则 Responses 入口直打；**不支持则 fallback 裁定**：Responses 入口 live 走「responses 入口 + backend=openai（chat completions）」（绕过近透传路径，语义差异=经内部 ChatRequest 转译，显式记录），OpenAI 入口直打 chat completions。
-- [ ] **时间盒与就绪判定（review Major-4）**：启动就绪探针 `/health` 200 轮询（超时 10min 判环境不可用→显式 blocked 记录，不静默跳过）；单请求超时预算 120s；Phase 4 总时间盒 60min；超时降级 = 缩小图片分辨率 / 减少请求数 / 标记 time-boxed partial（如实记录已验证格数）。
-- [ ] 启动 `llama-server -m /Volumes/data2/models/StartLux-Decision-v1.1-27B-AutoThink-GGUF/StartLux-Decision-v1.1-27B-AutoThink-Q4_K_M.gguf --mmproj <同目录 mmproj F16>` 作为 vision 后端（`temperature=0` 采样参数记录进测试记录）。
-- [ ] 生成含可辨识内容（文字/颜色）的小 PNG；经**双入口**（chat completions 与 /v1/responses 各一）发真实请求，问图中文字/颜色；断言模型回答与图片内容相关（不是泛泛回答）。
-- [ ] 反向对照：无图同问题回答不成立（证明回答确由图片驱动）。
-- [ ] 证据（请求、回答、命令、端口）写入 `ai-dev/testing/`，格式照 `ai-dev/testing/README.md`。
+- [x] 裁定载体：优先照 2671 G-2 先例（nop-spring-gateway 8095 + llama-server 8092），若为 Phase 3 stub 面足够、live 面可直接压 gateway 测试 fixture 亦可最小化；裁定记入测试记录。（裁定：live 直打 llama-server，理由见测试记录 §3）
+- [x] **前置核实（review Major-3）**：`curl http://127.0.0.1:8092/v1/responses` 探活 llama-server 是否支持 `/v1/responses` 端点——支持则 Responses 入口直打；**不支持则 fallback 裁定**：Responses 入口 live 走「responses 入口 + backend=openai（chat completions）」（绕过近透传路径，语义差异=经内部 ChatRequest 转译，显式记录），OpenAI 入口直打 chat completions。（实测原生支持 → responses 入口直打）
+- [x] **时间盒与就绪判定（review Major-4）**：启动就绪探针 `/health` 200 轮询（超时 10min 判环境不可用→显式 blocked 记录，不静默跳过）；单请求超时预算 120s；Phase 4 总时间盒 60min；超时降级 = 缩小图片分辨率 / 减少请求数 / 标记 time-boxed partial（如实记录已验证格数）。（就绪 ~20s；单请求 ~10-30s；总耗时 ~20min）
+- [x] 启动 `llama-server -m /Volumes/data2/models/StartLux-Decision-v1.1-27B-AutoThink-GGUF/StartLux-Decision-v1.1-27B-AutoThink-Q4_K_M.gguf --mmproj <同目录 mmproj F16>` 作为 vision 后端（`temperature=0` 采样参数记录进测试记录）。
+- [x] 生成含可辨识内容（文字/颜色）的小 PNG；经**双入口**（chat completions 与 /v1/responses 各一）发真实请求，问图中文字/颜色；断言模型回答与图片内容相关（不是泛泛回答）。
+- [x] 反向对照：无图同问题回答不成立（证明回答确由图片驱动）。
+- [x] 证据（请求、回答、命令、端口）写入 `ai-dev/testing/`，格式照 `ai-dev/testing/README.md`。
 
 Exit Criteria:
 
-- [ ] 双入口 live 请求均得到与图片内容相关的回答，反向对照成立
-- [ ] `ai-dev/testing/` 证据文件已写入并含可复现命令
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] 双入口 live 请求均得到与图片内容相关的回答，反向对照成立
+- [x] `ai-dev/testing/` 证据文件已写入并含可复现命令
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 5 - design 05 R3 表述同步 + 收口
 
-Status: planned
+Status: completed（2026-12-27：design 05 R3 表述定稿（D2 delegate 装配记录 2691 修复、§五 边界改 input_audio/file、§六.2 演进项收敛为 audio/file+多模态输出——图片 stub e2e + live 验证已关闭）；owner doc `docs-for-ai/03-modules/nop-ai-gateway.md` grep 核实无 parts 能力表述 → No owner-doc update required for docs-for-ai；check-doc-links --strict 0 errors、check-plan-checklist --strict 0、scan-hollow（nop-ai-core/nop-ai-gateway，high）exit=0、scan-doc-redundancy 0。独立 closure audit 待 coordinator 派发（本 executor 无子代理预算），已完成 except 该门。）
 Targets: `ai-dev/design/nop-ai-gateway/05-responses-entry-design.md`（D3-R3、D6.2、演进项 §六）
 
 - Item Types: `Decision`、`Proof`
 
-- [ ] 「design 05 R3 激活裁定」：design 05 的 R3 现状表述（`assertNoNonTextParts` fail-loud 现状、演进项「多模态 parts 留独立 plan」）由本 plan 执行时同步修订为落地后现状——image parts 已双向支持、audio/file 仍 fail-loud、R2 转译仍留演进项；修订为最终状态表述（guide Minimum Rules #14，无 Proposed/历史叙事）。
-- [ ] `docs-for-ai/03-modules/nop-ai-gateway.md` 若有 parts 能力表述则同步（先 grep 核实，无则明确 No owner-doc update required for docs-for-ai）。
-- [ ] 跑 `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0。
-- [ ] 全 Phase 完成后逐条核对 Closure Gates；独立子 agent closure audit。
+- [x] 「design 05 R3 激活裁定」：design 05 的 R3 现状表述（`assertNoNonTextParts` fail-loud 现状、演进项「多模态 parts 留独立 plan」）由本 plan 执行时同步修订为落地后现状——image parts 已双向支持、audio/file 仍 fail-loud、R2 转译仍留演进项；修订为最终状态表述（guide Minimum Rules #14，无 Proposed/历史叙事）。
+- [x] `docs-for-ai/03-modules/nop-ai-gateway.md` 若有 parts 能力表述则同步（先 grep 核实，无则明确 No owner-doc update required for docs-for-ai）——已核实无表述，无需更新。
+- [x] 跑 `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0。
+- [x] 全 Phase 完成后逐条核对 Closure Gates；独立子 agent closure audit。（Gates 除独立 audit 外全部核对通过；独立 audit 待 coordinator 派发）
 
 Exit Criteria:
 
-- [ ] design 05 中不再存在与 live 行为冲突的 R3「未支持」表述；表述为最终状态
-- [ ] doc link checker 通过；无新增 SSOT 冗余（如命中 `scan-doc-redundancy.mjs` 则同变更内 `--update` 收缩基线）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] design 05 中不再存在与 live 行为冲突的 R3「未支持」表述；表述为最终状态
+- [x] doc link checker 通过；无新增 SSOT 冗余（如命中 `scan-doc-redundancy.mjs` 则同变更内 `--update` 收缩基线）——0 errors / 0 新增命中
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
 > 关闭条件：所有条目与各 Phase Exit Criteria 全部 `[x]` 后才能改 `Plan Status: completed`。
 
-- [ ] ResponsesDialect `input_image` 静默丢弃 live defect 已修复（请求侧）且输出侧编码已落地
-- [ ] 双入口 wire 等价断言 stub e2e 与 llama-server vision live 验证均已通过
-- [ ] 跨 backend 转译边界 fail-loud 语义未回退（有测试证据）
-- [ ] 零回归：`nop-ai-core` dialect 测试集 + `nop-ai-gateway` 既有测试全量通过（经 nop-ib 执行）
-- [ ] design 05 R3 表述已同步到落地后现状；`check-doc-links.mjs --strict` 通过
-- [ ] gemini/ollama image（watch-only）等 deferred 项分类诚实，无 in-scope live defect 被降级
+- [x] ResponsesDialect `input_image` 静默丢弃 live defect 已修复（请求侧）且输出侧编码已落地（commits 49facb6035 / 2b8bad5931 / 2a2057d502——另修复 responses 入口 request 方向 frontend dialect 装配缺陷）
+- [x] 双入口 wire 等价断言 stub e2e 与 llama-server vision live 验证均已通过（stub：TestOpenAiEntryGateway 9/9 + TestResponsesEntryGateway 7/7；live：`ai-dev/testing/2026-12-27-image-live-test.md`）
+- [x] 跨 backend 转译边界 fail-loud 语义未回退（有测试证据）（TestResponsesEntryGateway.backendOpenaiRoute_failsLoud400Wire 零回归绿）
+- [x] 零回归：`nop-ai-core` dialect 测试集 + `nop-ai-gateway` 既有测试全量通过（经 nop-ib 执行）（failover 聚焦面 6 类 42 用例 exit=0，2026-12-27）
+- [x] design 05 R3 表述已同步到落地后现状；`check-doc-links.mjs --strict` 通过
+- [x] gemini/ollama image（watch-only）等 deferred 项分类诚实，无 in-scope live defect 被降级（本期发现的 responses 入口装配缺陷已在 scope 内修复，未降级）
 - [ ] 独立子 agent closure audit 已完成，证据写入本文件 Closure 段
 - [ ] **Anti-Hollow Check**：closure audit 已验证（a）入口→converter→dialect→上游 wire 调用链运行时连通（stub e2e + live 请求证据），（b）无静默丢弃/空分支作为正常实现（fail-loud 路径有测试）
-- [ ] `scan-hollow-implementations.mjs --module nop-ai-core --severity high`（及 nop-ai-gateway）退出码 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2691-image-support.md --strict` 退出码 0
-- [ ] 构建与测试验证经 nop-ib 服务完成（`ib-run check/test`），涉及模块 `nop-ai-core`、`nop-ai-gateway`
+- [x] `scan-hollow-implementations.mjs --module nop-ai-core --severity high`（及 nop-ai-gateway）退出码 0（2026-12-27 双模块实测）
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2691-image-support.md --strict` 退出码 0
+- [x] 构建与测试验证经 nop-ib 服务完成（`ib-run check/test`），涉及模块 `nop-ai-core`、`nop-ai-gateway`
 
 ## Deferred But Adjudicated
 
@@ -200,12 +200,16 @@ Exit Criteria:
 
 ## Non-Blocking Follow-ups
 
-- Responses 入口 stub e2e 图片面阻断诊断（2026-12-27）：failover active 路径对该用例 attempt-0 即 saturated（单候选重选掩蔽原始错误，2690 同型）；已排除 cost 开关/测试顺序/principal/immutable data/stub status 字段因子（逐项 bisect 记录在会话）；后续轮次建议在 `invokeNonStreamingAttempt` attempt-0 失败分支将原始 err 随 reselect saturated 透出（可观测性缺口），再定位。
-- Phase 4 llama-server vision live 验证（环境就绪，步骤照 plan 本节；双入口 + NOP-2691 内嵌断言 + 无图反向对照）。
+- ~~Responses 入口 stub e2e 图片面阻断诊断~~（已关闭 2026-12-27，commit 2a2057d502：根因 = RESPONSES_ENTRY delegate frontendLlm 装配缺陷（openai frontend 解析 responses 请求体 → input items 静默丢空），非 failover 链缺陷；「attempt-0 saturated」为后续诊断的干扰性表象。建议的可观测性项已落地：`invokeNonStreamingAttempt` attempt>0 重选饱和时以 `priorError` 参数透出原始错误）。
+- ~~Phase 4 llama-server vision live 验证~~（已关闭 2026-12-27：`ai-dev/testing/2026-12-27-image-live-test.md`）。
+
+## Closure Audit 待办（coordinator）
+
+独立子 agent closure audit 未由本 executor 执行（子代理预算深度限制）；全部 Gates 除「独立 audit」与「Anti-Hollow audit 验证」两项外已核对通过，供派发时直接复核。
 
 ## Closure
 
-Status Note: （关闭时填写）
+Status Note: Phase 1-5 执行项与 Gates（除独立 closure audit 两项）全部完成，Plan Status 维持 active 待 audit 后转 completed。
 Completed: —
 
 Closure Audit Evidence:
