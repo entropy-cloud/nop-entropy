@@ -139,6 +139,8 @@ wire 的 usage 位于 `response.completed` 事件的 `response.usage` 嵌套且�
    透传快径存留，converter 变换路径元素恒为 Map → 具名事件行丢失）。R1 裁定：**接受
    data-only 输出**——OpenAI 官方 SDK 与主流客户端按 payload 内 `type` 字段分派事件，
    data-only 兼容；`event:` 行再生（平台出口扩展）列为演进项，不破坏 D1「零平台代码」
+   （plan 2690 Phase 1 源码核实：GatewayHttpFilter.serializeStreamElement —— Map 元素恒
+   `data: {json}\n\n`，`event:` 行仅在上游 String 透传快径存留，与本段结论一致）
 
 ## 四、组件与数据流
 

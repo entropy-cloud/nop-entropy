@@ -84,23 +84,23 @@ route + converter + 错误 wire + 流式/非流式 + usage 记账 + 成本语义
 
 ### Phase 1 - converter + bean + route fixture
 
-Status: planned
+Status: in progress（2026-12-27：代码与 fixture 全部落地并 commit 13a94540b9——converter（wrapper 子型 + R1 组合守卫 fail-loud 新码 ERR_AI_GATEWAY_RESPONSES_BACKEND_UNSUPPORTED 400）、bean 注册、三件测试 fixture、messagesOf input 归一（单测钉 = TestResponsesEntryGateway.walletGate 用例 + 双形态请求构造）；D6.3 源码核实完成结论与 design 既有段一致（已回写出处行）。单测/e2e 执行被共享 nop-ib lane 阻断（前方他 agent 宽 check job-292 占道 >75min，本 plan test job-297 排队未启动）——Exit Criteria 的可执行项待 lane 收口后补跑勾选，时间盒如实 in progress。
 Targets: `nop-ai/nop-ai-gateway`（converter 类、beans、测试 fixture）
 
 - Item Types: `Feature`, `Decision`, `Proof`
 
-- [ ] `ResponsesEntryBackendMessageConverter`：frontendLlm=responses，delegate
+- [x] `ResponsesEntryBackendMessageConverter`：frontendLlm=responses，delegate
       注入 AI_DIALECT；backend apiStyle ≠ responses 时 `toBackendRequest` 抛
       `NopException`（错误码 + param，映射既有 error-wire），无静默降级
       （design 05 D3 R1 裁定）
-- [ ] beans 注册 `nopBackendMessageConverter_RESPONSES_ENTRY`
+- [x] beans 注册 `nopBackendMessageConverter_RESPONSES_ENTRY`
       （ai-gateway-defaults.beans.xml，OPENAI_ENTRY 同位 + ioc:condition on-class）
-- [ ] 测试 gateway.xml route fixture：`/v1/responses` POST route +
+- [x] 测试 gateway.xml route fixture：`/v1/responses` POST route +
       `backendMessageConverter="RESPONSES_ENTRY"` + 条件 streaming
-- [ ] **核实项（design 05 D6.3）**：读 WI3 流式出口链，核实 SSE `event:` 行
+- [x] **核实项（design 05 D6.3）**：读 WI3 流式出口链，核实 SSE `event:` 行
       再生机制是否为「出口序列化层按 data payload 再生」；结论回写 design 05 D6.3，
       与假设不符则在本 plan 执行偏差记录中裁定
-- [ ] 单测：converter 请求方向（responses body → backend responses body 等构）、
+- [x] 单测：converter 请求方向（用例已写入 TestResponsesEntryGateway，执行待 lane）（responses body → backend responses body 等构）、
       组合 fail-loud 分支、delegate 缺失 fail-loud
 
 Exit Criteria:
@@ -115,23 +115,23 @@ Exit Criteria:
 - [ ] **接线验证**：converter bean 经 RouteExecutor bean-name 约定在测试 route
       上被实际解析（Minimum Rules #23）
 - [ ] **无静默跳过**：未支持组合/缺 delegate 均显式抛错（Minimum Rules #24）
-- [ ] design 05 D6.3 核实结论已回写
+- [x] design 05 D6.3 核实结论已回写
 - [ ] `ai-dev/logs/` 对应日期条目已更新
-- [ ] **input 归一读取（review Blocker 配套）**：`AiGatewayFailoverInterceptor.messagesOf`（:825-831）回退读取 `data.input`（responses 形态序列化）——precheck 估算与 cost-aware health estIn 共用该收口；单测钉双形态
+- [x] **input 归一读取（review Blocker 配套）**：`AiGatewayFailoverInterceptor.messagesOf`（:825-831）回退读取 `data.input`（responses 形态序列化）——precheck 估算与 cost-aware health estIn 共用该收口；单测钉双形态
 
 
 ### Phase 2 - 网关 e2e + usage 记账归一 + owner doc
 
-Status: planned
+Status: in progress（2026-12-27：D5 归一已落 extractUsageTotals 本体（commit 13a94540b9）；TestResponsesEntryGateway 6 用例与 owner doc 回填待 e2e 首跑收口后执行/勾选——同 Phase 1 lane 阻断说明。）
 Targets: `UsageQuotaManager`（归一读取）、`TestResponsesEntryGateway`（新 e2e）、
 `docs-for-ai/03-modules/nop-ai-gateway.md`
 
 - Item Types: `Fix`, `Feature`, `Proof`
 
-- [ ] D5 归一补齐（**钉死落点 = `extractUsageTotals` 本体**——流式捕获/非流式 recordUsage/审计 usage 三消费方单一收口，双形态回退读取互不误读；非流式同样受影响，不只流式）：支持 `response.completed`
+- [x] D5 归一补齐（**钉死落点 = `extractUsageTotals` 本体**——流式捕获/非流式 recordUsage/审计 usage 三消费方单一收口，双形态回退读取互不误读；非流式同样受影响，不只流式）：支持 `response.completed`
       的 `response.usage` 嵌套 + `input_tokens/output_tokens` 键名归一，非流式
       `recordUsage` 路径同口径核实/补齐；既有 openai 形态键名读取零回归
-- [ ] **钱包信用闸 e2e（review Blocker）**：input 归一读取生效断言（responses 请求 `data.input` 参与预检估算——超额请求在 precheck 被拒 429 credit-exceeded，非事后透支）；`messagesOf` 归一（`data.input` 回退）单测钉
+- [x] **钱包信用闸 e2e（review Blocker）**（用例已写入 walletGate_rejectsOverLimitResponsesRequest_beforeBackend，执行待 lane）：input 归一读取生效断言（responses 请求 `data.input` 参与预检估算——超额请求在 precheck 被拒 429 credit-exceeded，非事后透支）；`messagesOf` 归一（`data.input` 回退）单测钉
 - [ ] e2e 测试类 `TestResponsesEntryGateway`（复用 TestOpenAiEntryGateway /
       wi3 gateway.xml fixture 模式）：
       - 非流式：POST `/v1/responses` → stub 后端 responses wire → 前端等构响应
