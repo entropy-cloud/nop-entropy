@@ -12,6 +12,7 @@ import io.nop.ai.api.chat.messages.ChatToolCallMessage;
 import io.nop.ai.api.chat.messages.ChatToolDefinition;
 import io.nop.ai.api.chat.messages.ChatToolResponseMessage;
 import io.nop.ai.api.chat.messages.ChatUserMessage;
+import io.nop.ai.api.chat.messages.ContentPart;
 import io.nop.ai.api.chat.stream.ChatStreamChunk;
 import io.nop.ai.api.chat.stream.StreamItemPhase;
 import io.nop.ai.api.chat.stream.StreamItemType;
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -580,5 +582,154 @@ public class TestResponsesDialect extends JunitBaseTestCase {
         assertEquals(1, parts.size());
         assertEquals(expectedType, parts.get(0).get("type"));
         assertEquals(expectedText, parts.get(0).get("text"));
+    }
+
+
+    // ==================== plan 2691：图片（vision）支持 R3 激活 ====================
+
+    private static final String PNG_DATA_URL =
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQAB"
+                    + "h6FO1AAAAABJRU5ErkJggg==";
+
+    @Test
+    void parseRequestBody_inputImage_storedPartsOnUser() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        Map<String, Object> body = Map.of("input", List.of(Map.of(
+                "type", "message",
+                "role", "user",
+                "content", List.of(
+                        Map.of("type", "input_text", "text", "NOP-2691"),
+                        Map.of("type", "input_image", "image_url", PNG_DATA_URL)))));
+        ChatRequest request = dialect.parseRequestBody(body);
+
+        assertEquals(1, request.getMessages().size());
+        ChatUserMessage user = (ChatUserMessage) request.getMessages().get(0);
+        assertNotNull(user.getParts(), "image request must keep stored parts");
+        assertEquals(2, user.getParts().size());
+        assertEquals(ContentPart.TYPE_TEXT, user.getParts().get(0).getType());
+        assertEquals("NOP-2691", user.getParts().get(0).getText());
+        assertEquals(ContentPart.TYPE_IMAGE, user.getParts().get(1).getType());
+        assertEquals(PNG_DATA_URL, user.getParts().get(1).getData(), "data URL 逐字保留");
+        assertNull(user.getParts().get(1).getImageUrl());
+    }
+
+    @Test
+    void parseRequestBody_inputImageUrl_andDetail() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        Map<String, Object> body = Map.of("input", List.of(Map.of(
+                "type", "message",
+                "role", "user",
+                "content", List.of(Map.of(
+                        "type", "input_image",
+                        "image_url", "https://example.com/img.png",
+                        "detail", "high")))));
+        ChatRequest request = dialect.parseRequestBody(body);
+        ChatUserMessage user = (ChatUserMessage) request.getMessages().get(0);
+        assertEquals(ContentPart.TYPE_IMAGE, user.getParts().get(0).getType());
+        assertEquals("https://example.com/img.png", user.getParts().get(0).getImageUrl());
+        assertEquals("high", user.getParts().get(0).getDetail());
+    }
+
+    @Test
+    void parseRequestBody_unknownPartType_failsLoud() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        Map<String, Object> body = Map.of("input", List.of(Map.of(
+                "type", "message",
+                "role", "user",
+                "content", List.of(Map.of("type", "input_audio", "audio", "x")))));
+        assertThrows(RuntimeException.class, () -> dialect.parseRequestBody(body),
+                "未知 part 型必须 fail-loud（不静默丢弃——rule #24）");
+    }
+
+    @Test
+    void parseRequestBody_responseOnlyTypeInRequest_failsLoud() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        Map<String, Object> body = Map.of("input", List.of(Map.of(
+                "type", "message",
+                "role", "user",
+                "content", List.of(Map.of("type", "output_text", "text", "x")))));
+        assertThrows(RuntimeException.class, () -> dialect.parseRequestBody(body),
+                "响应型 output_text 出现在请求通道 = 请求语义非法，fail-loud");
+    }
+
+    @Test
+    void parseRequestBody_assistantWithImage_failsLoud() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        Map<String, Object> body = Map.of("input", List.of(Map.of(
+                "type", "message",
+                "role", "assistant",
+                "content", List.of(Map.of("type", "input_image", "image_url", PNG_DATA_URL)))));
+        assertThrows(RuntimeException.class, () -> dialect.parseRequestBody(body),
+                "assistant 历史带图 v1 显式拒绝");
+    }
+
+    @Test
+    void parseRequestBody_textOnlyRequest_unchanged() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        Map<String, Object> body = Map.of("input", List.of(Map.of(
+                "type", "message",
+                "role", "user",
+                "content", List.of(Map.of("type", "input_text", "text", "hello")))));
+        ChatRequest request = dialect.parseRequestBody(body);
+        ChatUserMessage user = (ChatUserMessage) request.getMessages().get(0);
+        assertNull(user.getParts(), "text-only 请求维持 text 视图（零回归）");
+        assertEquals("hello", user.getContent());
+    }
+
+    @Test
+    void buildBody_userImageParts_encodedAsInputImage() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        ChatUserMessage user = new ChatUserMessage();
+        user.setParts(List.of(
+                ContentPart.textOf("NOP-2691"),
+                ContentPart.imageOfData(PNG_DATA_URL)));
+        ChatRequest request = ChatRequest.userPrompt("x");
+        request.setMessages(List.of(user));
+        Map<String, Object> body = dialect.buildBody(request, new LlmModel(), null, "m", false);
+
+        List<Map<String, Object>> input = (List<Map<String, Object>>) body.get("input");
+        Map<String, Object> item = input.get(0);
+        List<Map<String, Object>> content = (List<Map<String, Object>>) item.get("content");
+        assertEquals(2, content.size());
+        assertEquals("input_text", content.get(0).get("type"));
+        assertEquals("input_image", content.get(1).get("type"));
+        assertEquals(PNG_DATA_URL, content.get(1).get("image_url"), "data URL 字符串一致");
+    }
+
+    @Test
+    void buildBody_imageUrlAndDetail_roundTrip() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        ChatUserMessage user = new ChatUserMessage();
+        user.setParts(List.of(ContentPart.imageOfUrl("https://example.com/img.png", "high")));
+        ChatRequest request = ChatRequest.userPrompt("x");
+        request.setMessages(List.of(user));
+        Map<String, Object> body = dialect.buildBody(request, new LlmModel(), null, "m", false);
+
+        List<Map<String, Object>> input = (List<Map<String, Object>>) body.get("input");
+        Map<String, Object> imagePart = ((List<Map<String, Object>>) input.get(0).get("content")).get(0);
+        assertEquals("input_image", imagePart.get("type"));
+        assertEquals("https://example.com/img.png", imagePart.get("image_url"));
+        assertEquals("high", imagePart.get("detail"));
+
+        // round-trip：wire → parseRequestBody → parts 语义等价
+        ChatRequest parsed = dialect.parseRequestBody(Map.of("input", List.of(Map.of(
+                "type", "message", "role", "user", "content", List.of(imagePart)))));
+        ChatUserMessage reparsed = (ChatUserMessage) parsed.getMessages().get(0);
+        assertEquals("https://example.com/img.png", reparsed.getParts().get(0).getImageUrl());
+        assertEquals("high", reparsed.getParts().get(0).getDetail());
+    }
+
+    @Test
+    void buildBody_audioPart_stillFailsLoud() {
+        ResponsesDialect dialect = new ResponsesDialect();
+        ChatUserMessage user = new ChatUserMessage();
+        ContentPart audio = new ContentPart();
+        audio.setType(ContentPart.TYPE_AUDIO);
+        audio.setData("audio-data");
+        user.setParts(List.of(ContentPart.textOf("x"), audio));
+        ChatRequest request = ChatRequest.userPrompt("x");
+        request.setMessages(List.of(user));
+        assertThrows(RuntimeException.class, () -> dialect.buildBody(request, new LlmModel(), null, "m", false),
+                "audio parts 仍 fail-loud（语义不削弱）");
     }
 }

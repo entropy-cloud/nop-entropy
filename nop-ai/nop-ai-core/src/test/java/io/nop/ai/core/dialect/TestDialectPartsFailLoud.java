@@ -62,12 +62,14 @@ public class TestDialectPartsFailLoud extends JunitBaseTestCase {
                 "does not support non-text content parts");
     }
 
+    // plan 2691 R3 激活：ResponsesDialect user 图片 part 已支持（编码面钉在
+    // TestResponsesDialect.buildBody_userImageParts_*）；audio 仍 fail-loud，本锚点更新为 audio。
     @Test
     public void responsesFailsLoudOnNonTextParts() {
         ResponsesDialect dialect = new ResponsesDialect();
         assertNopAiEnglishMessage(
-                () -> dialect.convertMessage(userMessageWithImagePart(), null, null),
-                "does not support non-text content parts");
+                () -> dialect.convertMessage(userMessageWithAudioPart(), null, null),
+                "cannot encode content part of type 'audio'");
     }
 
     // ==================== openai / anthropic：不支持的消息内 part 型 fail-loud ====================

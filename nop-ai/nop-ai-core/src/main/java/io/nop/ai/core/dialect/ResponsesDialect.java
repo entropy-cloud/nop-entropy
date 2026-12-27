@@ -12,6 +12,7 @@ import io.nop.ai.api.chat.messages.ChatToolCallMessage;
 import io.nop.ai.api.chat.messages.ChatToolDefinition;
 import io.nop.ai.api.chat.messages.ChatToolResponseMessage;
 import io.nop.ai.api.chat.messages.ChatUsage;
+import io.nop.ai.api.chat.messages.ContentPart;
 import io.nop.ai.api.chat.messages.ChatUserMessage;
 import io.nop.ai.api.chat.stream.ChatStreamChunk;
 import io.nop.ai.api.chat.stream.StreamItemPhase;
@@ -19,6 +20,7 @@ import io.nop.ai.api.chat.stream.StreamItemType;
 import io.nop.ai.core.model.LlmModel;
 import io.nop.ai.core.model.LlmModelModel;
 import io.nop.api.core.json.JSON;
+import io.nop.ai.api.exceptions.NopAiException;
 import io.nop.commons.util.StringHelper;
 import io.nop.http.api.client.HttpRequest;
 
@@ -80,11 +82,46 @@ public class ResponsesDialect extends AbstractLlmDialect implements ILlmDialect 
                 String itemType = (String) item.get("type");
                 if ("message".equals(itemType)) {
                     String role = (String) item.get("role");
-                    String text = extractContentText(item, "content");
-                    if ("assistant".equals(role)) {
-                        messages.add(new ChatAssistantMessage(text));
+                    Object contentObj = item.get("content");
+                    if (contentObj instanceof List) {
+                        // plan 2691 Phase 1（R3 激活，design 05 D3-R3）：请求侧独立解析——
+                        // 白名单 input_text / input_image；未知型（含响应型 output_text /
+                        // summary_text 出现在请求通道）fail-loud，不静默丢弃（rule #24；
+                        // 修复 input_image 静默丢弃 live defect）。extractContentText 保持
+                        // text-收集语义不动（被响应解析通道复用）。
+                        List<ContentPart> parts = "assistant".equals(role)
+                                ? decodeAssistantContentParts((List<?>) contentObj)
+                                : decodeRequestContentParts((List<?>) contentObj, role);
+                        boolean hasNonText = false;
+                        for (ContentPart part : parts) {
+                            if (!ContentPart.TYPE_TEXT.equals(part.getType())) {
+                                hasNonText = true;
+                                break;
+                            }
+                        }
+                        if ("assistant".equals(role)) {
+                            if (hasNonText) {
+                                throw new NopAiException("Responses dialect request cannot carry an image part "
+                                        + "in an assistant message (v1 supports image input on user messages only).");
+                            }
+                            messages.add(new ChatAssistantMessage(concatTextParts(parts)));
+                        } else {
+                            ChatUserMessage user = new ChatUserMessage();
+                            if (hasNonText) {
+                                user.setParts(parts);
+                            } else {
+                                user.setContent(concatTextParts(parts));
+                            }
+                            messages.add(user);
+                        }
                     } else {
-                        messages.add(new ChatUserMessage(text));
+                        // 纯字符串 content（或缺失）：维持 text 视图，不 parts 化（plan 2691 Minor）
+                        String text = extractContentText(item, "content");
+                        if ("assistant".equals(role)) {
+                            messages.add(new ChatAssistantMessage(text));
+                        } else {
+                            messages.add(new ChatUserMessage(text));
+                        }
                     }
                 } else if ("reasoning".equals(itemType)) {
                     messages.add(new ChatReasoningMessage(extractContentText(item, "summary")));
@@ -268,6 +305,13 @@ public class ResponsesDialect extends AbstractLlmDialect implements ILlmDialect 
     public Map<String, Object> convertMessage(ChatMessage message, LlmModelModel modelConfig,
                                                ChatOptions options) {
         if (message instanceof ChatUserMessage) {
+            List<ContentPart> parts = ((ChatUserMessage) message).getParts();
+            if (parts != null && !parts.isEmpty()) {
+                // plan 2691 Phase 2（R3 激活）：存储型 parts 编码——text → input_text、
+                // image → input_image（保序）；audio/reasoning/tool_call/tool_result 等
+                // 非 text/image parts 仍 fail-loud（Plan 2670 WI2 D3-3 语义不削弱）。
+                return buildMessageItem("user", encodeUserContentParts(parts));
+            }
             // Plan 2670 WI2 (D3-3): fail loud on non-text parts — the
             // input_text encoding would silently drop image/audio parts.
             assertNoNonTextParts(message, getName());
@@ -306,6 +350,45 @@ public class ResponsesDialect extends AbstractLlmDialect implements ILlmDialect 
         // fallback：未知消息类型视为用户输入
         assertNoNonTextParts(message, getName());
         return buildMessageItem("user", "input_text", message.getContent());
+    }
+
+    /**
+     * plan 2691 Phase 2：存储型 parts → Responses wire content 数组（保序）。
+     * text → {@code {"type":"input_text","text":...}}；image →
+     * {@code {"type":"input_image","image_url":<url-or-data>}}（{@code detail} 有值时携带）；
+     * 其余型 fail-loud（audio 等仍拒绝——plan Non-Goals）。
+     */
+    private List<Map<String, Object>> encodeUserContentParts(List<ContentPart> parts) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (ContentPart part : parts) {
+            if (ContentPart.TYPE_TEXT.equals(part.getType())) {
+                Map<String, Object> textPart = new LinkedHashMap<>();
+                textPart.put("type", "input_text");
+                textPart.put("text", part.getText() != null ? part.getText() : "");
+                result.add(textPart);
+            } else if (ContentPart.TYPE_IMAGE.equals(part.getType())) {
+                Map<String, Object> imagePart = new LinkedHashMap<>();
+                imagePart.put("type", "input_image");
+                imagePart.put("image_url", part.getImageUrl() != null ? part.getImageUrl() : part.getData());
+                if (part.getDetail() != null) {
+                    imagePart.put("detail", part.getDetail());
+                }
+                result.add(imagePart);
+            } else {
+                throw new NopAiException("Responses dialect cannot encode content part of type '"
+                        + part.getType() + "' inside a user message (only text/image parts are supported here).");
+            }
+        }
+        return result;
+    }
+
+    private Map<String, Object> buildMessageItem(String role,
+                                                 List<Map<String, Object>> contentParts) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("type", "message");
+        item.put("role", role);
+        item.put("content", contentParts);
+        return item;
     }
 
     private Map<String, Object> buildMessageItem(String role, String textType, String text) {
@@ -451,6 +534,100 @@ public class ResponsesDialect extends AbstractLlmDialect implements ILlmDialect 
             }
         }
         return sb.length() > 0 ? sb.toString() : null;
+    }
+
+    /** plan 2691 Phase 1：text parts 拼接（OpenAiDialect concatTextParts 同构；其余型忽略）。 */
+    private String concatTextParts(List<ContentPart> parts) {
+        if (parts == null || parts.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (ContentPart part : parts) {
+            if (ContentPart.TYPE_TEXT.equals(part.getType()) && part.getText() != null) {
+                if (sb.length() > 0) {
+                    sb.append("\n");
+                }
+                sb.append(part.getText());
+            }
+        }
+        return sb.length() > 0 ? sb.toString() : null;
+    }
+
+    /**
+     * plan 2691 Phase 1：请求侧 content parts 解析（白名单 input_text / input_image，
+     * OpenAiDialect decodeContentParts :719-755 同构语义）：
+     * <ul>
+     *   <li>{@code input_text} → {@link ContentPart#textOf}；</li>
+     *   <li>{@code input_image} → {@code image_url} 字符串（或 {@code {url, detail}} 对象）
+     *       按 {@code data:} 前缀走 {@link ContentPart#imageOfData} / {@link ContentPart#imageOfUrl}；</li>
+     *   <li>其余型（含响应型 output_text / summary_text / reasoning 等出现在请求通道）
+     *       fail-loud（{@link NopAiException}，不静默丢弃——rule #24）。</li>
+     * </ul>
+     * 请求侧独立于 {@link #extractContentText}（该函数保持 text-收集语义，被响应解析通道复用，
+     * 改其白名单会破坏零回归——plan 2691 review Blocker 裁定）。
+     */
+    /**
+     * plan 2691：assistant 历史 item 解析——历史 wire part 型为 {@code output_text}/
+     * {@code summary_text}（响应回放），text 收集；带图（input_image 等）显式拒绝
+     * （plan 2691：assistant 带图 fail-loud）。
+     */
+    private List<ContentPart> decodeAssistantContentParts(List<?> wireParts) {
+        List<ContentPart> result = new ArrayList<>();
+        for (Object item : wireParts) {
+            if (!(item instanceof Map)) {
+                throw new NopAiException("Responses dialect assistant content part is not an object: " + item);
+            }
+            Map<String, Object> wirePart = (Map<String, Object>) item;
+            String type = (String) wirePart.get("type");
+            if ("output_text".equals(type) || "summary_text".equals(type) || "input_text".equals(type)) {
+                result.add(ContentPart.textOf((String) wirePart.get("text")));
+            } else {
+                throw new NopAiException("Responses dialect cannot decode assistant content part of type '"
+                        + type + "' (assistant history supports text parts only in v1; image parts "
+                        + "in assistant history are explicitly rejected).");
+            }
+        }
+        return result;
+    }
+
+    private List<ContentPart> decodeRequestContentParts(List<?> wireParts, String role) {
+        List<ContentPart> result = new ArrayList<>();
+        for (Object item : wireParts) {
+            if (!(item instanceof Map)) {
+                throw new NopAiException("Responses dialect request content part is not an object: " + item);
+            }
+            Map<String, Object> wirePart = (Map<String, Object>) item;
+            String type = (String) wirePart.get("type");
+            if ("input_text".equals(type)) {
+                result.add(ContentPart.textOf((String) wirePart.get("text")));
+            } else if ("input_image".equals(type)) {
+                Object urlObj = wirePart.get("image_url");
+                String url;
+                String detail = (String) wirePart.get("detail");
+                if (urlObj instanceof Map) {
+                    Map<String, Object> imageUrl = (Map<String, Object>) urlObj;
+                    url = (String) imageUrl.get("url");
+                    if (detail == null) {
+                        detail = (String) imageUrl.get("detail");
+                    }
+                } else {
+                    url = urlObj != null ? urlObj.toString() : null;
+                }
+                if (url == null) {
+                    throw new NopAiException("Responses dialect input_image content part carries no image_url.");
+                }
+                if (url.startsWith("data:")) {
+                    result.add(ContentPart.imageOfData(url));
+                } else {
+                    result.add(ContentPart.imageOfUrl(url, detail));
+                }
+            } else {
+                throw new NopAiException("Responses dialect cannot decode request content part of type '"
+                        + type + "' in a " + role + " message (only input_text/input_image parts are supported; "
+                        + "response-only types such as output_text/summary_text are invalid in requests).");
+            }
+        }
+        return result;
     }
 
     @SuppressWarnings("unchecked")
