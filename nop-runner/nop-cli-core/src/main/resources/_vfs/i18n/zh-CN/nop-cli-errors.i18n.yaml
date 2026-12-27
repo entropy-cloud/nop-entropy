@@ -24,6 +24,8 @@ nop.err.ai.mandatory-output-is-empty: Output parameter {outputName} must not be 
 nop.err.ai.model-class.saturated: 'No candidate is currently available for model class:
   {modelClass}'
 nop.err.ai.no-var-in-scope: No corresponding variable {varName} exists in the context
+nop.err.ai.pricing-invalid-slot: 'Invalid pricing slot: {detail}'
+nop.err.ai.pricing-slot-overlap: 'Pricing slots overlap: {detail}'
 nop.err.ai.prompt-empty-expr: The prompt expression is empty
 nop.err.ai.prompt-expr-prefix-unknown: 'Unknown prompt expression prefix: {prefix}'
 nop.err.ai.prompt-template-null: prompt template is null

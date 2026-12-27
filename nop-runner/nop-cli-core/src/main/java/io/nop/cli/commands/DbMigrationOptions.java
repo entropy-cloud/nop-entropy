@@ -24,10 +24,8 @@ import java.util.List;
  * before the engine is resolved (D14), never a context field.</p>
  *
  * <p>The command tree is {@code db-migration {migrate|plan|validate|info|baseline|rollback|
- * repair|upgrade-ledger}}. The other subcommands of design 04 §8.2 ({@code generate}) are
- * owned by a later work item and are deliberately not registered: an unknown subcommand is
- * a picocli usage error (exit code 2), never a successful no-op. The {@code fake} variants are
- * options of {@code migrate} / {@code rollback}.</p>
+ * repair|upgrade-ledger|generate}}. The {@code fake} variants are options of
+ * {@code migrate} / {@code rollback}.</p>
  */
 public class DbMigrationOptions {
 

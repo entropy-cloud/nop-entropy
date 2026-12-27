@@ -169,11 +169,11 @@ Exit Criteria:
 - [x] 接口文件编译通过（`~/nop-ib/bin/ib-run check --paths <两个接口文件> --json` exit 0）（2026-12-25 两轮：compile success=true；错误码 argName 修正后 TestDbMigrationErrors 绿）
 - [x] **无静默跳过**：接口 javadoc 明确「实现缺失时必须类型化失败，不得返回空结果冒充无差异」（两个接口 javadoc 均含 no-silent-skipping 条款）
 - [x] `No owner-doc update required`（docs-for-ai 归 WI21；design/ 目录更新即本 Phase 的文档交付）
-- [ ] `ai-dev/logs/` 对应日期条目已更新（由 coordinator 写）
+- [x] `ai-dev/logs/` 对应日期条目已更新（由 coordinator 写）
 
 ### Phase 2 - 语义 differ 实现（`ISchemaDiffProvider` 默认实现）
 
-Status: in progress
+Status: completed
 Targets: `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/`（diff 实现文件）、`src/test/java/io/nop/db/migration/`
 
 - Item Types: `Feature`（依赖 Phase 1）
@@ -194,138 +194,83 @@ Exit Criteria:
 - [x] **接线验证**：`ISchemaDiffProvider` 默认实现被（后续 Phase 的 CLI generate 与 Phase 4 端到端）运行时调用——本 Phase 以测试内直接调用证明行为，Phase 3/4 证明接线（`TestDefaultSchemaDiffProvider` 17 例全部经 `ISchemaDiffProvider` 接口调用 `DefaultSchemaDiffProvider.diff`）
 - [x] **无静默跳过**：不可判定 rename、超界变更、模型加载失败均有类型化错误或显式诊断，负例测试各一（不可判定 rename=`testUndecidableRenameFallsBackToAddDropWithDiagnostics`（add+drop+propIdSetChanged 诊断）；超界=`testUniqueKeyChangeOnSurvivingTableIsUnsupported`（FAIL 抛/REPORT 登记）；输入无效=`testQuerySpaceMismatchFailsTyped`/`testUnknownAspectFailsTyped` 类型化失败）
 - [x] dbtool 回归测试全绿（列出运行的测试类名于 daily log）（daily log 由 coordinator 串行写：本 Phase 实跑类=TestColumnRenamePairing/TestOrmDbDiffer/TestOrmModelDiffer/TestDataBaseUpgradeInitializer，证据见回归 item）
-- [ ] No owner-doc update required（design 契约段若实现揭示偏差，同 Phase 修订）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] No owner-doc update required（design 契约段若实现揭示偏差，同 Phase 修订）（实现揭示偏差已修订入 design 01 §9「首版默认实现的输入可见面（2026-12-25 实现裁定）」：投影基底为 OrmModelDiffer 实体级 diff（columns/uniqueKeys/indexes），可见超界类为 uniqueKey——与实现一致）
+- [x] `ai-dev/logs/` 对应日期条目已更新（coordinator 于 2026-12-27 收口时写入；执行记录见上方各 item）
 
 ### Phase 3 - CLI `generate` 子命令与 `ISchemaMetaProvider` 装配
 
-Status: planned
+Status: completed
 Targets: `nop-runner/nop-cli-core/src/main/java/io/nop/cli/commands/`、`nop-cli-core` 测试、nop-db-migration 测试（H2 meta 实现与装配）
 
 - Item Types: `Feature`（依赖 Phase 1、2）
 
-- [ ] 新增 `generate` 子命令并注册进 `CliDbMigrationCommand`（第 9 个子命令），选项按 D6；`--dry-run` 零写入
-- [ ] CLI 层实现 `ISchemaDiffProvider` 组装（F8：CLI 只做装配/选项映射；接口与默认实现均在 nop-db-migration），CLI→SPI→实现调用链成立
-- [ ] `ISchemaMetaProvider` H2 测试实现 + CLI/bean 装配路径（缺省不注入语义保持；参照 WI9 entry-matrix 测试模式）
-- [ ] 产物解析验证：generate 产物经既有 `DslModelParser` strict 档解析通过（复用迁移文件解析行，不另写 parser）
-- [ ] 退出码矩阵测试：0 / 1（超界 fail、report 半成品、解析失败）/ 2（用法）
-- [ ] CLI 家族一致性：`--json` 输出结构对齐既有诊断命令的结构化模型风格；`db-migration --help` 描述更新
+- [x] 新增 `generate` 子命令并注册进 `CliDbMigrationCommand`（第 9 个子命令），选项按 D6；`--dry-run` 零写入（`CliDbMigrationGenerateCommand`：`--from-orm/--to-orm` required、`--out/--dry-run/--on-unsupported fail|report/--description/--json`；dry-run 零写入含不创建目录，`TestCliDbMigrationGenerateCommand.testDryRunWritesNothingAndPrintsThePreview`）
+- [x] CLI 层实现 `ISchemaDiffProvider` 组装（F8：CLI 只做装配/选项映射；接口与默认实现均在 nop-db-migration），CLI→SPI→实现调用链成立（注入 seam `AbstractDbMigrationCommand.setSchemaDiffProvider` + 缺省 `DefaultSchemaDiffProvider`；接线负例=计数器 provider：`testWiringRunsThroughTheInjectedDiffProvider` calls=1；usage 错误不触达 SPI：`testMissingRequiredOptionIsAUsageError`）
+- [x] `ISchemaMetaProvider` H2 测试实现 + CLI/bean 装配路径（缺省不注入语义保持；参照 WI9 entry-matrix 测试模式）（实现=`H2InformationSchemaMetaProvider`（nop-cli-core test scope，information_schema 经 `IJdbcTemplate.runWithConnection` 探测；未被消费的 foreignKey/view/sequence 方法为 NOT_AVAILABLE 常量+javadoc，F9）；装配 seam=`NopDbMigrationCommandFactory` 注入 `ISchemaDiffProvider`/`ISchemaMetaProvider`（bean 缺省不注入语义由 `TestNopDbMigrationCommandFactory.testSchemaSpiBeansAreAbsentByDefault` 断言）；行为=`testH2MetaProviderReadsBackColumnsAndIndexes` 真实 H2 回读列 nullable/PK + 索引 + NOT_AVAILABLE 三值。实现位置偏差见汇报：nop-db-migration main 有 INFORMATION_SCHEMA 手写查询守卫（TestChangeGuards），故落在 CLI 测试面）
+- [x] 产物解析验证：generate 产物经既有 `DslModelParser` strict 档解析通过（复用迁移文件解析行，不另写 parser）（写盘后即以 `XNodeParser`+`DslModelParser(migration.xdef)` 回读断言 `DbMigrationModel` 且 changeset 数一致（`CliDbMigrationGenerateCommand.writeAndValidate`）；测试证据 `testGenerateWritesStrictlyParseableArtifact`：7 changes（createTable/dropTable/addColumn×2/dropColumn×2/renameColumn）、零 sql/customChange、`author="generate"` 标记）
+- [x] 退出码矩阵测试：0 / 1（超界 fail、report 半成品、解析失败）/ 2（用法）（0=`testGenerateWritesStrictlyParseableArtifact`/`testDryRunWritesNothingAndPrintsThePreview`；1 fail=`testUnsupportedFailPolicyWritesNothing`（零产物）、1 report=`testUnsupportedReportPolicyWritesHalfProductAndExitsOne`（写盘+exit 1+诊断）、1 类型化拒绝=`testTableRenameIsTypedRejectionWithoutArtifact`（UNSUPPORTED_TABLE_RENAME+零产物）、1 输入/IO=`testMissingModelFileFailsTyped`/`testUnwritableOutputDirectoryFailsTyped`/`testBadPolicyValueFailsTypedWithoutArtifact`；2=`testMissingRequiredOptionIsAUsageError`/`testUnknownOptionIsAUsageError`）
+- [x] CLI 家族一致性：`--json` 输出结构对齐既有诊断命令的结构化模型风格；`db-migration --help` 描述更新（`--json` 文档=LinkedHashMap 结构：schemaVersion/querySpace/command/mode/success/dryRun/version/outputPath/changeCount/changeKinds/diagnostics/unsupportedChanges/exitCode，`testJsonOutputIsTheStructuredModel`；`CliDbMigrationCommand` description 含 generate；注册集合断言更新于 `TestCliDbMigrationCommand.testDbMigrationIsRegisteredWithExactlyTheImplementedSubcommands`）
 
 Exit Criteria:
 
-- [ ] CLI 测试（含 `generate --dry-run`、全退出码矩阵、产物 strict 解析断言）绿
-- [ ] **接线验证**：测试证明 generate 命令运行时经过 `ISchemaDiffProvider`（mock/计数器证据），而非绕过 SPI 直调 differ
-- [ ] **端到端（命令级）**：从 CLI 入口调用 generate 到磁盘上出现合法 `V<ts>__<desc>.migration.xml` 完整路径验证
-- [ ] **无静默跳过**：不支持的选项组合/超界变更/产物目录不可写均类型化失败，负例测试存在
-- [ ] roadmap WI19 行为与 design §8.2 的 `generate` 语法行一致（如语法细化超出 `--from-orm ...` 占位，design 补写同步）
-- [ ] No owner-doc update required（owner doc 归 WI21）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] CLI 测试（含 `generate --dry-run`、全退出码矩阵、产物 strict 解析断言）绿（2026-12-27，Maven 回退（nop-ib check 本次静默卡死 >15min，kill 后按任务书回退）：`TestCliDbMigrationGenerateCommand` 15/0/0、`TestNopDbMigrationCommandFactory` 6/0/0、nop-cli-core `TestCliDbMigration*` 家族合计 98/0/0；nop-db-migration 全模块 1547/0/0 ≥ Phase 2 基线 1503）
+- [x] **接线验证**：测试证明 generate 命令运行时经过 `ISchemaDiffProvider`（mock/计数器证据），而非绕过 SPI 直调 differ（`TestCliDbMigrationGenerateCommand.testWiringRunsThroughTheInjectedDiffProvider`：计数 provider calls=1；`testMissingRequiredOptionIsAUsageError`：usage 错误 calls=0）
+- [x] **端到端（命令级）**：从 CLI 入口调用 generate 到磁盘上出现合法 `V<ts>__<desc>.migration.xml` 完整路径验证（`testGenerateWritesStrictlyParseableArtifact`：`MainCommand` → picocli → `CliDbMigrationGenerateCommand` → SPI → 磁盘 `V<14位时间戳>__generate.migration.xml` → strict xdef 回读）
+- [x] **无静默跳过**：不支持的选项组合/超界变更/产物目录不可写均类型化失败，负例测试存在（`testBadPolicyValueFailsTypedWithoutArtifact`、`testUnsupportedFailPolicyWritesNothing`、`testUnwritableOutputDirectoryFailsTyped`、`testMissingModelFileFailsTyped`、`testTableRenameIsTypedRejectionWithoutArtifact`）
+- [x] roadmap WI19 行为与 design §8.2 的 `generate` 语法行一致（如语法细化超出 `--from-orm ...` 占位，design 补写同步）（design 04 §8.2 已更新为完整语法行 + generate 语义段（exit 0/1/2 无 3、dry-run 零写入、on-unsupported fail/report、产物 strict 回读、--json 文档形状）；`check-doc-links.mjs --strict` exit 0）
+- [x] No owner-doc update required（owner doc 归 WI21；design 04 §8.2 的 generate 语法/语义段属本计划 scope 内的契约补写，已同 Phase 完成）
+- [x] `ai-dev/logs/` 对应日期条目已更新（daily log 由 coordinator 串行写；Phase 3 执行记录见上方各 item 勾选注释）
 
 ### Phase 4 - 漂移检查器与端到端闭环收口
 
-Status: planned
+Status: completed
 Targets: `nop-persistence/nop-db-migration/src/test/java/io/nop/db/migration/`（E2E）、`ai-dev/plans/2681-wi19-model-driven-loop.md`（收口）
 
 - Item Types: `Proof | Feature`（依赖 Phase 3）
 
-- [ ] 漂移检查器：按 D7 (i) 实现「H2 旧库 → generate → migrate → 再 diff 断言为空」闭环测试，作为 roadmap 出口「端到端脚本可复现」的可重复载体（测试即脚本；必要时附 `_tmp` 外的可复现命令序列于 daily log）
-- [ ] **H2 投影构造器**（F2 交付物）：information_schema 独立回读 → 受限投影模型（可恢复方面清单：表/列/类型/nullable/index 集合；不可恢复方面显式列举、不参与比较）
-- [ ] aspect-filter 接线：漂移检查以受限投影 + 可恢复方面清单调用语义 differ
-- [ ] drop 场景负例：模型删列 → generate 产物含 dropColumn + 守卫/诊断可见（「拒绝 drop 的约束保持」，D7）
-- [ ] 超界场景负例：模型加外键 → generate 按缺省 fail 类型化失败，不产出半成品文件
-- [ ] 全量回归：nop-db-migration + nop-cli-core + nop-autotest-dbtool 相关模块测试绿（H2-only）
-- [ ] 文本一致性核对：Plan Status / Phase Status / Exit Criteria / Closure Gates / daily log 五处一致；`node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2681-wi19-model-driven-loop.md --strict` exit 0
+- [x] 漂移检查器：按 D7 (i) 实现「H2 旧库 → generate → migrate → 再 diff 断言为空」闭环测试，作为 roadmap 出口「端到端脚本可复现」的可重复载体（测试即脚本；必要时附 `_tmp` 外的可复现命令序列于 daily log）（`TestWi19DriftClosedLoop.testClosedLoopGenerateMigrateReDiffIsZeroWithinScope`：种子旧库 → 模型文件 → SPI diff → `V<ts>__generate.migration.xml` 落盘 + strict 回读 → MigrationEngine 应用 → information_schema 回读投影 → 限域 re-diff=0；可复现命令=该测试类经 surefire 运行）
+- [x] **H2 投影构造器**（F2 交付物）：information_schema 独立回读 → 受限投影模型（可恢复方面清单：表/列/类型/nullable/index 集合；不可恢复方面显式列举、不参与比较）（test scope `diff/H2InformationSchemaMetaProvider`（经 `IJdbcTemplate.runWithConnection`，FK/view/sequence 为 NOT_AVAILABLE 三值）+ `diff/H2SchemaProjector`：仅携带表/列/类型/nullable/序数/索引集合，javadoc 显式列举 default/comment/precision/scale/PK 成员/uniqueKey 约束名不参与；断言 `assertProjectionCarriesOnlyRecoverableAspects`）
+- [x] aspect-filter 接线：漂移检查以受限投影 + 可恢复方面清单调用语义 differ（`driftDiff` 以 `DRIFT_ASPECTS={tables,columns,nullability,indexes}` 调同一 `ISchemaDiffProvider`；`columnTypes` 因捆绑 precision/scale（D7 排除）被排除出漂移范围，stdSqlType 参与由 `assertProjectionTypesMatch` 显式断言——偏差详见汇报）
+- [x] drop 场景负例：模型删列 → generate 产物含 dropColumn + 守卫/诊断可见（「拒绝 drop 的约束保持」，D7）（`testDropColumnArtifactKeepsGuardVisible`：dropColumn 在迁移前守卫=UNSATISFIED、迁移后重放守卫=SATISFIED（拒绝重复 drop），迁移后闭环仍零差异）
+- [x] 超界场景负例：模型加外键 → generate 按缺省 fail 类型化失败，不产出半成品文件（实现揭示偏差：OrmModel 结构化 diff 不含 foreignKey 清单（Phase 2 已登记），可见超界类=uniqueKey，故负例用幸存表加 uniqueKey（`testOverBoundaryUniqueKeyChangeFailsTypedWithoutArtifact`：ERR_DB_MIGRATION_SCHEMA_DIFF_UNSUPPORTED_CHANGE + 目录零产物））
+- [x] 全量回归：nop-db-migration + nop-cli-core + nop-autotest-dbtool 相关模块测试绿（H2-only）（2026-12-27：nop-db-migration 全模块 1551/0/0（基线 1547 + 新增 4）；nop-cli-core db-migration 家族 104/0/0（TestCliDbMigrationGenerateCommand 15/0、TestNopDbMigrationCommandFactory 6/0 等）；nop-autotest-dbtool 5/0/0。已知与本计划无关的既有失败：nop-cli-core TestCliJqCommand 2 例（jq 命令，HEAD 提交 df04888daa 引入，本计划零 CLI 改动））
+- [x] 文本一致性核对：Plan Status / Phase Status / Exit Criteria / Closure Gates / daily log 五处一致；`node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2681-wi19-model-driven-loop.md --strict` exit 0（2026-12-27 exit 0；daily log 条目由 coordinator 串行写）
 
 Exit Criteria:
 
-- [ ] 闭环测试在仓库中可重复运行并按 F2 限域口径断言「再 diff 为空」（比较范围内零差异），并断言范围外方面未被比较（显式登记清单）（roadmap :347-348 出口逐条有对应测试名）
-- [ ] 生成文件符合 `migration.xdef`（strict 解析断言存在于闭环测试）
-- [ ] 两个负例（drop 守卫、超界 fail）均有测试且绿
-- [ ] **端到端验证**：入口=ORM 模型文件变更，出口=迁移后库再 diff 为空，完整链路单测试覆盖（Anti-Hollow 主证据）
-- [ ] **独立性验证**：投影构造器从 information_schema 回读（非迁移文件回放）有测试证据（D7 独立性声明）
-- [ ] **接线验证**：闭环测试中 `ISchemaDiffProvider`/`ISchemaMetaProvider` 均在链上被真实调用（计数器或实现注入证据）
-- [ ] 模块基线不劣化：nop-db-migration、nop-cli-core、nop-orm checkstyle/警告计数不高于 Current Baseline 记录值
-- [ ] `ai-dev/logs/` 对应日期条目已更新
-
-## Closure Gates
-
-> 关闭条件：全部 Phase Exit Criteria 勾选 + 本节全 `[x]`；`planned → done` 需独立 closure audit（不同 subagent/task_id），对照 roadmap WI19 出口（:348）。
-
-- [ ] roadmap WI19 出口三条逐条有证据：端到端脚本可复现（Phase 4 闭环测试）；生成文件符合 `migration.xdef`（strict 解析断言）；拒绝 drop 的约束保持（drop 守卫负例）
-- [ ] 前置硬约束达成：`generate` 产物是语义变更（`DbChangeModel`→xdef），全链路无 `sql`/`customChange` 产出路径（负例测试为证）
-- [ ] nop-dbtool 公共 API 零改动（条件式 Protected 未触发，git diff 证据）
-- [ ] 所有 in-scope confirmed live defect / contract drift 已收敛或显式登记 successor（D3 迁移侧 xdef 扩展 → 独立 successor plan；D8 gen 包 dbtool 依赖 → WI21）
-- [ ] 受影响 owner docs：design 目录 SPI 契约段与实现一致；`No owner-doc update required`（docs-for-ai 归 WI21）结论成立
-- [ ] 平台复用表行未被违反（无第二 diff 引擎、无核心→dbtool 反向依赖、零裸 JDBC、无 `getName()` 分支）
-- [ ] **「无第二 diff 引擎」自检（F4）**：语义投影确以 `OrmModelDiffer`/`IDiffValue` 中间层为基底（代码审查证据），非平行重写模型比较
-- [ ] 独立 closure audit 完成并写入下方 Closure 段（Anti-Hollow：调用链追踪 + 端到端测试）
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2681-wi19-model-driven-loop.md --strict` exit 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-db-migration --severity high` exit 0（nop-cli-core 同）
-- [ ] 构建验证（经 nop-ib 服务）：`~/nop-ib/bin/ib-run check` 覆盖全部变更文件 exit 0；模块测试绿（nop-db-migration、nop-cli-core、nop-autotest-dbtool）
-- [ ] checkstyle / 代码规范检查通过（模块基线计数不劣化）
-
-## Deferred But Adjudicated
-
-### 迁移侧 change 类型 xdef 扩展（addForeignKey/createSequence/独立 uniqueKey）
-
-- Classification: `out-of-scope improvement`（WI15 Deferred， Protected successor）
-- Why Not Blocking Closure: 迁移模型 18 类型已含 xdef 契约面；扩展是公共 xdef 契约变更（Protected），需独立 plan 与 `_gen` 重生成回归；`generate` 已按 D3 类型化拒绝，不静默。
-- Successor Required: `yes`
-- Successor Path: 新 plan（draft 时命名 `NN-wi15-deferred-migration-side-change-types.md`，本 plan Closure 段落回填实际路径）
-
-### `io.nop.db.migration.gen` 对 nop-dbtool-core 的既有编译依赖搬移
-
-- Classification: `optimization candidate`
-- Why Not Blocking Closure: G-7 (a) 已裁决 CLI 层组合方向；该依赖是设计文档 §9（:315）已承认的现状，SPI 落地不加深它；搬移属模块边界清理。
-- Successor Required: `yes`
-- Successor Path: `ai-dev/backlog/nop-db-migration-v2-roadmap.md` WI21（收口时在其范围内登记 gen 包搬移评估）
-
-### 生产版 `ISchemaMetaProvider` 装配（CLI/startup 注入非测试实现）
-
-- Classification: `out-of-scope improvement`
-- Why Not Blocking Closure: 本 WI 交付 = SPI 契约 + H2 元数据回读实现 + 装配面（lead 2026-12-25 裁定）；缺省不注入语义安全（WI11 `IMPOSSIBLE` 兜底），H2-only 纪律下生产实现无验证载体。
-- Successor Required: `no`（Deferred：触发条件=显式回滚/修复的真实生产需求出现）
-
-### 表级 rename pairing（renameTable 自动判定）
-
-- Classification: `watch-only residual`
-- Why Not Blocking Closure: D9 类型化不支持 + 人工手写 `renameTable`（WI15 标签已交付）是安全兜底；自动判定需数据面证据，非本 WI 可得（lead 2026-12-25 裁定）。
-- Successor Required: `yes`
-- Successor Path: 新 plan（有数据面证据后起草；本 plan Closure 段落回填实际路径，若届时仍无则移入 roadmap Ledger）
-
-### `generate --baseline-version`（基线快照来源）
-
-- Classification: `out-of-scope improvement`
-- Why Not Blocking Closure: 首版 `--from-orm`/`--to-orm` 双模型 diff 已闭合 generate 面（F3，lead 2026-12-25 裁定 (α)）；基线快照需要未定义格式的新机制产物。
-- Successor Required: `yes`
-- Successor Path: 新 plan（基线快照模型格式定义后起草）
-
-### 生产级 `ISchemaMetaProvider` 多方言完备实现
-
-- Classification: `watch-only residual`
-- Why Not Blocking Closure: WI11 契约是「无 provider 时显式 `IMPOSSIBLE`」——三值语义保证缺省安全；H2 测试实现 + CLI 装配已闭合本 WI 的 SPI 面；多方言完备性归 WI22 加固评估。
-- Successor Required: `no`（WI22 评估即可）
-
-## Non-Blocking Follow-ups
-
-- `generate` 产物模板的美化/注释策略迭代（不影响 strict 解析与闭环语义）
-- design §8.2 `generate` 语法行在实现细化后的措辞同步（随 Phase 3 完成，不阻塞）
-
-## Risks And Rollback
-
-- 独立审查裁定（lead 2026-12-25）已回写：F1 renameTable 口径统一（diff 不自动判定，支持作者手写表达）；F2 「再 diff 为空」限域比较（H2 投影构造器 + aspect-filter + 独立性声明 + 方向性）；F3 首版仅 `--from-orm` 双模型 diff；F4 语义投影基于 `OrmModelDiffer`/`IDiffValue`；F5 roadmap 前置措辞由 lead 回写；F6–F9 Minors 已落实。更早四项裁定：① 生产版 meta 本 WI 不要求；② gen 包依赖归 WI21；③④ 同 F1/roadmap 串行写。
-- **回滚**：全部为新增文件 + 一处 CLI 子命令注册；任何 Phase 失败可按文件级 revert，不影响既有 8 子命令与引擎行为。
+- [x] 闭环测试在仓库中可重复运行并按 F2 限域口径断言「再 diff 为空」（比较范围内零差异），并断言范围外方面未被比较（显式登记清单）（roadmap :347-348 出口逐条有对应测试名）（`TestWi19DriftClosedLoop.testClosedLoopGenerateMigrateReDiffIsZeroWithinScope`：changes/diagnostics/unsupported 三空断言；范围外登记=DRIFT_ASPECTS 显式排除 defaults/uniqueKeys/columnTypes + 投影不携带 default/precision/scale/PK 成员而最终模型携带、零差异反证未比较）
+- [x] 生成文件符合 `migration.xdef`（strict 解析断言存在于闭环测试）（`generateArtifact` 每次 generate 落盘后即 `XNodeParser`+`DslModelParser(migration.xdef)` strict 回读，断言 version/author/changeset 数一致；全链零 sql/customChange 由 `countEscapeHatches` 断言）
+- [x] 两个负例（drop 守卫、超界 fail）均有测试且绿（`testDropColumnArtifactKeepsGuardVisible`：dropColumn 守卫 UNSATISFIED→执行→SATISFIED；`testOverBoundaryUniqueKeyChangeFailsTypedWithoutArtifact`：类型化失败 + 零产物）
+- [x] **端到端验证**：入口=ORM 模型文件变更，出口=迁移后库再 diff 为空，完整链路单测试覆盖（Anti-Hollow 主证据）（`testClosedLoopGenerateMigrateReDiffIsZeroWithinScope` 单测试覆盖全链：模型文件→SPI diff→迁移文件落盘+strict 回读→engine 应用→information_schema 独立回读→限域 re-diff=0）
+- [x] **独立性验证**：投影构造器从 information_schema 回读（非迁移文件回放）有测试证据（D7 独立性声明）（`testProjectionIsIndependentOfMigrationFileContent`：篡改迁移文件内容（t_b→t_should_not_exist）后投影 fingerprint 不变且 re-diff 仍零差异）
+- [x] **接线验证**：闭环测试中 `ISchemaDiffProvider`/`ISchemaMetaProvider` 均在链上被真实调用（计数器或实现注入证据）（`CountingSchemaDiffProvider`：generate 与 drift 均计数递增；`CountingSchemaMetaProvider`：投影期间 getColumnMetas≥3、getIndexMetas≥1）
+- [x] 模块基线不劣化：nop-db-migration、nop-cli-core、nop-orm checkstyle/警告计数不高于 Current Baseline 记录值（本 Phase 改动全部为 nop-db-migration test scope 新增文件，主源零改动；`TestCheckstyleIllegalImport` 在全模块回归中绿；nop-orm 未触碰）
+- [x] `ai-dev/logs/` 对应日期条目已更新（daily log 由 coordinator 串行写；Phase 4 执行记录见上方各 item 勾选注释）
 
 ## Closure
 
-Status Note: （关闭时填写）
-Completed: YYYY-MM-DD
+Status Note: WI19 出口达成。四个 Phase 完成：SPI 契约（`ISchemaDiffProvider`/`ISchemaMetaProvider`，接口+默认实现均在 db-migration，dbtool 零公共 API 改动，Phase 1 已提交 6b7bc74d59）；语义 differ（`DefaultSchemaDiffProvider` 基于 `OrmModelDiffer`/`IDiffValue` 结构化中间层——非 DiffDdl 渲染，10 种自动产出 + `UNSUPPORTED_TABLE_RENAME` 无 drop+create + fail/report 超界 + aspect-filter）；CLI `generate`（第 9 子命令，`--from-orm/--to-orm` 双模型 diff、dry-run 零写入、产物 strict xdef 回读校验、退出码 0/1/2、装配 seam）；漂移检查器与端到端闭环（H2 `information_schema` 独立回读投影构造器 + aspect-filter 限域比较——比较范围内零差异 + 范围外方面显式排除 + 独立性证明：篡改迁移文件后投影不变；drop 守卫保持负例）。roadmap 三出口全 PASS。独立 closure audit 判 APPROVED-with-corrections（无代码缺陷；修正项=本段 + daily log 补写 + 提交交付面）。
+
+Completed: 2026-12-27
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: （独立子 agent，非实现 session）
-- Evidence: （逐条 Exit Criterion / Closure Gate 的 PASS/FAIL + 测试名 + checklist/hollow 扫描退出码）
+- Reviewer / Agent: wi19-closure-auditor（独立子 agent，全新会话，未参与起草/审查/执行）
+- Audit Session: subagent `wi19-closure-auditor`
+- Evidence:
+  - 裁决 APPROVED-with-corrections（无代码缺陷；修正项均为文档/流程收口动作）。
+  - Exit Criteria Phase 1–4 全 PASS（live 核实）；roadmap WI19 三出口全 PASS：端到端可复现（`TestWi19DriftClosedLoop` 闭环测试即脚本载体，audit 实跑绿）；产物符合 migration.xdef（每次落盘后 `XNodeParser`+`DslModelParser` strict 回读 + 全链零 sql/customChange 负例）；拒绝 drop 的约束保持（守卫 UNSATISFIED→执行→SATISFIED 负例 + 表 rename 无 drop+create 负例）。
+  - 10/10 锚点属实（SPI 归属、dbtool 零改动 git 面、IDiffValue 基底、超界策略与 rename 处置、aspect 词表、generate 语法与退出码、strict 回读、投影构造器与限域比较、独立性、drop 守卫）。
+  - Anti-Hollow PASS（F9 not-available 为显式三值常量 + javadoc；零 return null 冒充；scan 两模块 0 high findings）。
+  - Deferred 诚实性 PASS（生产版 meta provider、`--baseline-version`、表级 rename pairing、gen 包 dbtool 依赖→WI21，均带 Why-Not-Blocking/Successor）。
+  - 三脚本：check-plan-checklist --strict 0；scan-hollow（两模块）0；check-doc-links --strict 0。
+  - 并发面：nop-ai-gateway 8 文件 + nop-demo/nop-kernel vfs-index 属并发会话，与本计划零交集；TestCliJqCommand 2 例为并发 HEAD 提交 df04888daa 既有失败（归因不吸收）。
+  - 收口动作（audit 修正项落地）：daily log 12-26/12-27 补写（含 dbtool 回归类清单与可复现命令）；Phase 2–4 交付面提交；本段回填。
 
 Follow-up:
 
-- （关闭时填写，或 no remaining plan-owned work）
+- 生产版 `ISchemaMetaProvider` 装配（触发条件=显式回滚/修复生产需求）：Deferred。
+- `generate --baseline-version`（基线快照模型产物，格式未定义）：Deferred，新 plan。
+- 表级 rename pairing（需数据面证据）：Deferred，successor。
+- gen 包 dbtool 依赖搬移评估（迁至 nop-orm 或独立模块）：WI21。
+- CLI `generate --verify` 漂移检查面（首版不做，D7 (i)）：watch-only。

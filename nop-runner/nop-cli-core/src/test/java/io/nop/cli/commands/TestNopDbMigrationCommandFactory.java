@@ -10,6 +10,8 @@ package io.nop.cli.commands;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.resource.VirtualFileSystem;
 import io.nop.db.migration.api.IMigrationEngine;
+import io.nop.db.migration.api.ISchemaDiffProvider;
+import io.nop.db.migration.api.ISchemaMetaProvider;
 import io.nop.db.migration.core.MigrationContextFactory;
 import io.nop.orm.IOrmTemplate;
 import io.nop.api.core.ioc.IBeanContainer;
@@ -143,5 +145,84 @@ class TestNopDbMigrationCommandFactory {
         assertTrue(command != null);
         assertTrue(delegated.contains(CliGenMigrationCommand.class),
                 "the factory only assembles its own command family");
+    }
+
+    /**
+     * Plan 2681 Phase 3: the SPI assembly seam. The container-provided
+     * {@code ISchemaDiffProvider}/{@code ISchemaMetaProvider} reach the command; a
+     * container without them leaves the command with the "not injected" default
+     * (D5: the default assembly never invents a meta provider).
+     */
+    @Test
+    void testSchemaSpiBeansAreInjectedWhenPresent() throws Exception {
+        ISchemaDiffProvider diffProvider = (ISchemaDiffProvider) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{ISchemaDiffProvider.class},
+                (proxy, method, args) -> null);
+        ISchemaMetaProvider metaProvider = (ISchemaMetaProvider) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{ISchemaMetaProvider.class},
+                (proxy, method, args) -> null);
+        IBeanContainer container = (IBeanContainer) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{IBeanContainer.class},
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "containsBeanType":
+                            return args[0] == ISchemaDiffProvider.class
+                                    || args[0] == ISchemaMetaProvider.class;
+                        case "getBeanByType":
+                            if (args[0] == ISchemaDiffProvider.class) {
+                                return diffProvider;
+                            }
+                            if (args[0] == ISchemaMetaProvider.class) {
+                                return metaProvider;
+                            }
+                            if (args[0] == MigrationContextFactory.class) {
+                                return new MigrationContextFactory();
+                            }
+                            if (args[0] == IMigrationEngine.class) {
+                                return new io.nop.db.migration.core.MigrationEngine();
+                            }
+                            throw new UnsupportedOperationException(String.valueOf(args[0]));
+                        default:
+                            throw new UnsupportedOperationException(method.getName());
+                    }
+                });
+
+        NopDbMigrationCommandFactory factory = new NopDbMigrationCommandFactory(
+                CommandLine.defaultFactory(), container);
+        CliDbMigrationGenerateCommand command = factory.create(CliDbMigrationGenerateCommand.class);
+
+        assertSame(diffProvider, command.getSchemaDiffProvider());
+        assertSame(metaProvider, command.getSchemaMetaProvider());
+    }
+
+    @Test
+    void testSchemaSpiBeansAreAbsentByDefault() throws Exception {
+        IBeanContainer emptyContainer = (IBeanContainer) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{IBeanContainer.class},
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "containsBeanType":
+                            return false;
+                        case "getBeanByType":
+                            if (args[0] == MigrationContextFactory.class) {
+                                return new MigrationContextFactory();
+                            }
+                            if (args[0] == IMigrationEngine.class) {
+                                return new io.nop.db.migration.core.MigrationEngine();
+                            }
+                            throw new UnsupportedOperationException(String.valueOf(args[0]));
+                        default:
+                            throw new UnsupportedOperationException(method.getName());
+                    }
+                });
+
+        NopDbMigrationCommandFactory factory = new NopDbMigrationCommandFactory(
+                CommandLine.defaultFactory(), emptyContainer);
+        CliDbMigrationGenerateCommand command = factory.create(CliDbMigrationGenerateCommand.class);
+
+        assertTrue(command.getSchemaDiffProvider() == null,
+                "no diff provider bean means not injected (the command falls back to the default)");
+        assertTrue(command.getSchemaMetaProvider() == null,
+                "no meta provider bean means not injected (D5 default-not-injected semantics)");
     }
 }

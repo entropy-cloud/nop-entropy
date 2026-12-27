@@ -10,6 +10,8 @@ package io.nop.cli.commands;
 import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.db.migration.api.ISchemaDiffProvider;
+import io.nop.db.migration.api.ISchemaMetaProvider;
 import io.nop.core.lang.json.JsonTool;
 import io.nop.db.migration.api.IMigrationEngine;
 import io.nop.db.migration.core.MigrationJson;
@@ -50,6 +52,8 @@ public abstract class AbstractDbMigrationCommand {
     protected DbMigrationOptions options = new DbMigrationOptions();
 
     protected MigrationContextFactory contextFactory;
+    protected ISchemaDiffProvider schemaDiffProvider;
+    protected ISchemaMetaProvider schemaMetaProvider;
     protected IJdbcTemplate jdbcTemplate;
     protected IOrmTemplate ormTemplate;
     protected IMigrationEngine migrationEngine;
@@ -107,6 +111,33 @@ public abstract class AbstractDbMigrationCommand {
 
     public IMigrationEngine getMigrationEngine() {
         return migrationEngine;
+    }
+
+    /**
+     * The assembled schema diff provider (plan 2681 F8). Only the {@code generate}
+     * command consumes it; the field lives here so the surrounding assembly (the
+     * picocli {@code IFactory}) can inject it uniformly.
+     */
+    public void setSchemaDiffProvider(ISchemaDiffProvider schemaDiffProvider) {
+        this.schemaDiffProvider = schemaDiffProvider;
+    }
+
+    public ISchemaDiffProvider getSchemaDiffProvider() {
+        return schemaDiffProvider;
+    }
+
+    /**
+     * The assembled schema meta provider (plan 2681 D4/D5). No command consumes it in
+     * the first version (diagnostics/rollback/repair consumption arrives with its real
+     * production need); the injection seam exists so the assembly path is proven and
+     * the default stays "not injected" (three-value semantics keep that explicit).
+     */
+    public void setSchemaMetaProvider(ISchemaMetaProvider schemaMetaProvider) {
+        this.schemaMetaProvider = schemaMetaProvider;
+    }
+
+    public ISchemaMetaProvider getSchemaMetaProvider() {
+        return schemaMetaProvider;
     }
 
     public void setMigrationEngineSupplier(Supplier<IMigrationEngine> migrationEngineSupplier) {

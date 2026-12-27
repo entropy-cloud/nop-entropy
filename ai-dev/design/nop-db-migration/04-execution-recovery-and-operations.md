@@ -345,11 +345,13 @@ nop-cli db-migration repair   (--resume | --compensate | --mark-applied | --alig
 nop-cli db-migration baseline --version V [--confirm]
 nop-cli db-migration rollback (--to V | --count N | --last | --version V) [--dry-run] [--json] [--allow-destructive-rollback]
 nop-cli db-migration rollback --fake --version V [--confirm]
-nop-cli db-migration generate --from-orm ...
+nop-cli db-migration generate --from-orm PATH --to-orm PATH [--out DIR] [--dry-run] [--on-unsupported fail|report] [--description DESC] [--json]
 nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 ```
 
 `upgrade-ledger` 是升级未完成期间唯一允许写账本的命令：`migrate` / `rollback` / `repair` 在 marker 未到 `DONE` 时一律以 `LEDGER_UPGRADE_INCOMPLETE` 拒绝。
+
+`generate`（plan 2681 D6/F3/F6/F8）是纯模型间操作：不连库、不持锁、无 `3`（DIRTY）语义。CLI 只做装配与选项映射——diff 经 nop-db-migration 的 `ISchemaDiffProvider`（默认实现 `DefaultSchemaDiffProvider`）执行；`--baseline-version` 已 Deferred。输出 `V<ts>__generate[.<desc>].migration.xml`，头含 `author="generate"` 标记与 diff 摘要；产物写盘后经既有 strict `migration.xdef` 解析链回读验证，失败计 `1`。`--dry-run` 只打印预览，零文件写入（不创建输出目录）。`--on-unsupported`（缺省 `fail`）决定超界变更（foreignKey/sequence/独立 uniqueKey）：`fail` 类型化失败零产物；`report` 写出范围内变更的半成品并打印诊断，但退出码仍为 `1`（半成品永不静默）。表级 rename 始终类型化拒绝 `UNSUPPORTED_TABLE_RENAME`（不产出 drop+create）。`--json` 文档：`{schemaVersion, querySpace:null, command, mode, success, dryRun, version, outputPath, changeCount, changeKinds, diagnostics, unsupportedChanges, exitCode}`。
 
 `--version V` 是回滚的兼容别名（规范形态是 `--to` / `--count` / `--last`），语义见 §6.3：它选择恰好 `{V}`，并要求 V 是最新已应用版本或可续跑的回滚运行。`--fake` 必须带显式的 `--version V`，且只接受这一个选择器（`--confirm` 用于取消 `SUCCEEDED+fake` 行）；`migrate --fake` 同样要求显式 `--version V`（§7.6）。
 

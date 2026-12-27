@@ -10,6 +10,8 @@ package io.nop.cli.commands;
 import io.nop.api.core.ioc.IBeanContainer;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.db.migration.api.IMigrationEngine;
+import io.nop.db.migration.api.ISchemaDiffProvider;
+import io.nop.db.migration.api.ISchemaMetaProvider;
 import io.nop.db.migration.core.MigrationContextFactory;
 import io.nop.orm.IOrmTemplate;
 import picocli.CommandLine;
@@ -48,6 +50,12 @@ public class NopDbMigrationCommandFactory implements CommandLine.IFactory {
     protected void inject(AbstractDbMigrationCommand command) {
         command.setContextFactory(container.getBeanByType(MigrationContextFactory.class));
         command.setMigrationEngine(container.getBeanByType(IMigrationEngine.class));
+        if (container.containsBeanType(ISchemaDiffProvider.class)) {
+            command.setSchemaDiffProvider(container.getBeanByType(ISchemaDiffProvider.class));
+        }
+        if (container.containsBeanType(ISchemaMetaProvider.class)) {
+            command.setSchemaMetaProvider(container.getBeanByType(ISchemaMetaProvider.class));
+        }
         if (container.containsBeanType(IJdbcTemplate.class)) {
             command.setJdbcTemplate(container.getBeanByType(IJdbcTemplate.class));
         }

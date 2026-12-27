@@ -144,9 +144,9 @@ class TestCliDbMigrationCommand {
         CommandLine dbMigration = harness.commandLine.getSubcommands().get("db-migration");
         assertNotNull(dbMigration, "db-migration must be a nop-cli subcommand");
         assertEquals(Set.of("migrate", "plan", "validate", "info", "baseline", "rollback",
-                        "repair", "upgrade-ledger"),
+                        "repair", "upgrade-ledger", "generate"),
                 dbMigration.getSubcommands().keySet(),
-                "only the implemented commands are registered; generate belongs to a later work item");
+                "all implemented commands are registered (generate since plan 2681 Phase 3)");
     }
 
     @Test
@@ -154,9 +154,11 @@ class TestCliDbMigrationCommand {
         RecordingMigrationEngine engine = new RecordingMigrationEngine();
         CliHarness harness = harness(engine, recordingFactory());
 
+        // generate is registered since plan 2681 Phase 3; without its required
+        // --from-orm/--to-orm it is still a usage error, never a successful no-op
         int exitCode = harness.commandLine.execute("db-migration", "generate");
 
-        assertEquals(2, exitCode, "an unimplemented command is a usage error, never a successful no-op");
+        assertEquals(2, exitCode, "a usage error, never a successful no-op");
         assertTrue(engine.calls.isEmpty(), "nothing reached the engine");
     }
 
