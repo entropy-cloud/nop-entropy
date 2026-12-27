@@ -49,7 +49,7 @@
 - **WI18** EQL 数据面：`eql` 变更、EQL 谓词、视图体、ORM 执行路径（`eqlCheck` 由 WI12 交付，本 WI 共享同一 EQL seam）: `done`
 - **WI19** 模型驱动闭环：diff SPI + CLI `generate` + 漂移检查器 + “生成→执行→再 diff 为空”端到端: `done`
 - **WI20** 可观测性与审计：事件 SPI、指标、日志字段、危险操作审计: `done`
-- **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `todo`
+- **WI21** 文档与迁移：`docs-for-ai` owner doc、旧资产迁移指南、fixture 清理、旧路线图收口: `done`
 - **WI22** 加固与收口：性能、安全审查、多 querySpace、全量回归、独立 closure audit: `todo`
 - ★ **里程碑：M1 可信执行**（WI0 + WI1 + WI2 + WI3 + WI4 + WI5 + WI6 + WI7 + WI8 + WI9 + WI10 全部 done）: `done`
 - ★ **里程碑：M2 可逆可诊断**（M1 + WI11 + WI12 + WI13 + WI14 全部 done）: `done`

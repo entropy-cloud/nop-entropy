@@ -310,13 +310,13 @@ flowchart LR
     CLI -. 装配 .-> DIFFSPI
     CLI -. 装配 .-> METASPI
     CLI --> DBT[nop-dbtool-core]
-    DBM -. gen 作者辅助 .-> DBT
+    DBM -. DIFF 实现与 gen 作者辅助 .-> DBT
     DBM --> LOCKAPI[nop-commons lock API]
     SYS[nop-sys-dao] -. 注入 .-> LOCKAPI
 ```
 
 - `nop-db-migration` 不依赖 `nop-sys-dao`（锁实现经接口注入）、不依赖 `nop-cli-core`。
-- **`nop-dbtool` 的实际边界**：引擎运行时（core / executor / ledger / lock）不依赖 `nop-dbtool-core`，diff 经 `ISchemaDiffProvider` / `ISchemaMetaProvider` SPI 由 CLI 层组合；但 `gen` 作者辅助包（迁移文件生成）当前编译依赖 `nop-dbtool-core`（`io.nop.dbtool.core.diff.*`）。该依赖的最终拆分归 CLI/工具层，核心引擎不因“模型驱动生成”反向依赖工具模块。
+- **`nop-dbtool` 的实际边界**：引擎运行时（core / executor / ledger / lock）不依赖 `nop-dbtool-core`，diff 经 `ISchemaDiffProvider` / `ISchemaMetaProvider` SPI 由 CLI 层组合；但 `gen` 作者辅助包（迁移文件生成）与 diff SPI 默认实现（`DefaultSchemaDiffProvider`，经 `io.nop.dbtool.core.diff.*` 的 `OrmModelDiffer`/`IDiffValue` 结构化中间层）当前编译依赖 `nop-dbtool-core`（WI19 后实测边界，见 analysis 2026-12-27 评估报告）。该依赖的最终拆分归 CLI/工具层，核心引擎不因“模型驱动生成”反向依赖工具模块。
 - CLI 层已有 `nop-dbtool-core` 与 `nop-db-migration` 两侧依赖，是组合 `generate` 的正确位置。
 - **平台契约扩展是显式交付物，不是“现成复用”**：nop-orm 的最小 DDL 输入模型与缺失 xlib 标签、`dialect.xdef` 的迁移能力位、以及必要时的 nop-dao 元数据 SPI，都要在 roadmap 中单独立项并承担回归面。
 - 两个 SPI 的职责必须分开：`ISchemaDiffProvider` 输出**语义差异模型**（用于 `generate`），不是已渲染的 DDL 字符串；`ISchemaMetaProvider` 提供索引/视图/外键/列细节等元数据（用于诊断、显式回滚与 `repair --compensate`）。二者都不驱动自动失败补偿。语义 diff 的接口与默认实现都在 nop-db-migration（实现侧基于 nop-dbtool 的结构化模型级 diff 中间层投影语义变更，nop-dbtool 保持渲染器角色、公共 API 不变），CLI 只做装配与选项映射，不承载 diff 逻辑。

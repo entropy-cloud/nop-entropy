@@ -1,0 +1,86 @@
+# nop-db-migration — 数据库 Schema 迁移引擎
+
+## 模块定位
+
+nop-db-migration 是平台的数据库 schema 演进引擎：以版本化迁移文件（`migration.xdef` 模型）为输入，提供迁移执行、回滚、校验、账本管理与迁移文件生成能力。使用者有三个入口：
+
+- **引擎 facade**：`MigrationEngine`（Java API，嵌入应用运行时调用）；
+- **CLI**：`nop-cli` 的 `db-migration` 命令族（运维/离线操作）；
+- **启动集成**：`DbMigrationStartupInitializer`（应用启动时按配置自动执行迁移路径）。
+
+设计决策（架构基线、迁移模型、方言与 DDL、执行恢复与运维四篇规范性设计文档，位于 AI 开发记录区 design 目录的 nop-db-migration 子目录，编号 00-04）是各主题的权威 owner；本页只写使用面结论，不复制设计内容。
+
+## 命令面速查
+
+引擎 facade（Java API）公开 11 个方法（10 个命令面：migrate/validate/info/plan/baseline/repair/rollback 及其重载与 dry-run；`rollback` 有版本键与选择集两个重载），锚点：`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/core/MigrationEngine.java`（行号为 2026-12-27 实测）：
+
+| 方法 | 行 | 用途 |
+|------|----|------|
+| `migrate(MigrationContext)` | :666 | 执行迁移到最新版本 |
+| `migrateDryRun` | :708 | 干跑：只生成执行计划不落库 |
+| `validate` | :1180 | 校验迁移模型与库内状态一致性 |
+| `info` | :1204 | 查看当前版本与待执行迁移 |
+| `plan` | :1234 | 生成迁移执行计划 |
+| `upgradeLedger(LedgerUpgradeOptions, MigrationContext)` | :1746 | 账本升级（v1 单表历史 → v2 双表账本） |
+| `repair(MigrationRepairRequest, MigrationContext)` | :3697 | 修复账本/脏状态 |
+| `rollback(RollbackSelection, MigrationContext)` | :4888 | 按选择集回滚 |
+| `rollback(String version, MigrationContext)` | :154 | 按版本键回滚（重载） |
+| `baseline(String version, boolean confirm, MigrationContext)` | :137 | 显式基线接管（须确认） |
+| `planRollback` | :4905 | 生成回滚计划 |
+
+CLI 侧 9 个子命令（`nop-cli db-migration <sub>`）：`migrate` / `plan` / `validate` / `info` / `baseline` / `rollback` / `repair` / `upgrade-ledger` / `generate`。注册面锚点：`nop-runner/nop-cli-core/src/main/java/io/nop/cli/commands/CliDbMigrationCommand.java`（:25 subcommands 声明，前 8 个子命令各对应一个 `CliDbMigration*Command` 类）；`generate` 是给 gen 作者的迁移文件生成包装，锚点：`nop-runner/nop-cli-core/src/main/java/io/nop/cli/commands/CliGenMigrationCommand.java`（:10, :55；diff SPI 默认装配点在同目录 `CliDbMigrationGenerateCommand.java` :108-112）；命令工厂：同目录 `NopDbMigrationCommandFactory.java` :30。
+
+## 配置键
+
+- `nop.orm.schema-owner`（`init | auto-upgrade | migrate | none`，大小写不敏感）：schema 演进路径的唯一 owner 仲裁键。未设置时由已启用的路径开关推导；显式值与已启用开关不一致时启动失败。声明锚点：`nop-persistence/nop-orm/src/main/java/io/nop/orm/OrmConfigs.java` :60（`CFG_ORM_SCHEMA_OWNER`）。
+- `nop.db.migration.enabled`：迁移路径开关（默认 false）。语义 owner 是本模块；nop-orm 侧只读取该键做共存判定（见 OrmConfigs 同文件相邻声明）。
+- 引擎侧消费锚点：`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/initialize/DbMigrationStartupInitializer.java` :99, :158, :163。
+
+## 可观测面（事件 / 指标 / 日志）
+
+使用要点（命名与清单的权威是 design 04 的可观测节，本节不复制指标名表）：
+
+- **事件**：引擎在命令/迁移/change 三层发布类型化事件，事件类型枚举见 `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/api/MigrationEventType.java`（COMMAND_STARTED/FINISHED、MIGRATION_STARTED/SUCCEEDED/FAILED/DIRTY、CHANGE_STARTED/SUCCEEDED/FAILED/COMPENSATED、ROLLBACK/REPAIR/BASELINE/FAKE）；监听器接口为同目录 api 包的 `IMigrationEventListener`。默认无监听器时保持 SLF4J 日志面。每个事件携带 querySpace 身份（缺失降级为 `-`，见 MigrationEngine :321-324）。
+- **指标**：五个 Micrometer meter（1 counter + 2 timer + 1 gauge + 1 counter，前缀 `nop.db.migration.`），在引擎发布缝上随事件自动更新，不依赖注册监听器。名称与 tag 的唯一权威是 design 04 的指标清单；新增名称或 tag 属违规。实现锚点：`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/core/MigrationMetrics.java`。
+- **日志**：默认 SLF4J 输出命令执行与迁移状态转移；接监听器可消费结构化事件面。
+
+## 账本与回滚语义使用要点
+
+- 账本两张表：`nop_db_migration_history`（版本历史，唯一索引 + 时间索引）与 `nop_db_migration_ledger_upgrade`（账本升级记录）。ORM 模型锚点：`nop-persistence/nop-db-migration/src/main/resources/_vfs/nop/db-migration/orm/app.orm.xml` :44（唯一索引 :96、时间索引 :99）、:165。
+- 从 v1 单表历史升级用 `upgradeLedger`（引擎方法 :1746 / CLI `upgrade-ledger`），一次性动作，升级记录落第二张表。
+- 回滚按选择集执行：先用 `planRollback` 生成计划确认影响面，再 `rollback`。存在歧义版本目标时拒绝执行（负例钉在 `nop-persistence/nop-db-migration/src/test/java/` 下 `TestRollbackByVersion` :107-109）。
+- 迁移进入 DIRTY（脏）态不会静默续跑：需要人工确认后走 `repair` 修复路径；dirty 观测量由上述 gauge 持续反映。
+- 跨进程互斥：历史表 DDL 与版本落账走咨询锁互斥（实现锚点见 `04-reference/source-anchors.md` 的 ORM 迁移编排并发契约行中 `MigrationHistoryManager` 条目）。
+
+## 迁移文件编写要点
+
+- 迁移文件是 `migration.xdef` 模型（权威 xdef：`nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/db-migration/migration.xdef`；加载锚点：`MigrationFileScanner.java` :92）。文件命名遵循版本前缀约定（`V<version>__<desc>`），VERSIONED / REPEATABLE 类型由版本前缀推导。
+- 结构变更类型（xdef 声明的 change 模型族）：`CreateTableChange` / `DropTableChange` / `RenameTableChange` / `AddColumnChange` / `DropColumnChange` / `RenameColumnChange` / `AlterColumnChange` / `CreateIndexChange` / `DropIndexChange` / `CreateViewChange` / `DropViewChange` / `DbTypeFilterChange` 等；数据变更类型：`InsertDataChange` / `DeleteDataChange` / `SqlChange` / `CustomChange` / `EqlChange`。
+- **数据面优先用 EQL**：`EqlChange` 以平台方言无关的 EQL 表达数据变更，由引擎翻译为方言 SQL；`SqlChange` 是 escape hatch，每次执行都会计数并计入 `nop.db.migration.unsafe-sql` 指标，应少用并审计。
+- 前置条件（precondition）族支持列/表/索引/外键/序列存在性、DBms、行数与自定义条件检查，可组合 And/Or/Not。
+- **解析档**：v2 缺省 strict 解析（枚举 `MigrationParseMode`，锚点：`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/MigrationParseMode.java` :10）；v1 时代迁移文件需显式声明 legacy 档才能解析。既有 v1 资产的处置见下文「从旧文档迁移」。legacy 档行为 fixture 目录（14 个活引用示例，供契约测试消费，非模板库）：`nop-persistence/nop-db-migration/src/test/resources/_vfs/nop/db-migration/migrations/`。
+- 生成迁移文件的辅助路径：CLI `generate` 子命令基于新旧 ORM 模型 diff 生成变更集（gen 作者辅助包；依赖边界说明见 design 00 架构基线的依赖声明节）。
+
+## 错误码
+
+本模块错误码统一定义在 `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/DbMigrationErrors.java`（自 :90 起，`ERR_DB_MIGRATION*` 前缀，全仓 111 处使用，2026-12-27 实测）。示例锚点：`ERR_DB_MIGRATION_UNKNOWN_CHANGE_TYPE` :90、`ERR_DB_MIGRATION_PRECONDITION_FAILED` :95。错误处理两级策略与用法见 `../02-core-guides/error-handling.md`；错误码全表以源文件与 design 对应篇为准，本页不复制。
+
+## 从旧文档迁移
+
+历史遗留设计稿位于仓库 docs 目录的 db-migration 子目录（6 个文件），全部**非权威**，仅供追溯设计过程；当前能力与用法以本页为准，规范性设计以 AI 开发记录区 design 目录 nop-db-migration 子目录的五篇（00-04）为准。逐文件指针：
+
+| 旧文件 | 现在看哪里 |
+|--------|-----------|
+| `README.md` | 本页（使用面）+ design 00（架构基线）；其"当前状态"节已过时 |
+| `design.md` | design 00（架构基线）+ design 01（迁移模型） |
+| `design-summary.md` | design 00-04 各篇开头结论节 |
+| `quick-reference.md` | 本页「命令面速查」「迁移文件编写要点」两节 |
+| `xdef-corrections.md` | design 02（迁移模型）的 xdef 修订节；权威 xdef 见上文锚点 |
+| `xdef-usage-clarification.md` | design 02（迁移模型）+ 本页「迁移文件编写要点」 |
+
+v1 → v2 语义变化最小集（详细裁定见 design 与计划记录，此处仅列使用面差异）：
+
+1. strict 解析为缺省档；旧文件需显式启用 legacy 档（否则解析失败，按 location 显式标注）。
+2. 账本从单表历史升级为双表账本，存量库用 `upgradeLedger` 一次性升级。
+3. `executeMark` 概念已删除；`<custom>` 节点改为 `customChange` 变更类型。
+4. 14 个 v1 迁移 fixture 保留为 legacy 档契约测试资产（消费锚点：`nop-persistence/nop-db-migration/src/test/java/` 下 `TestMigrationV2Contract` :60, :142, :145-148）。

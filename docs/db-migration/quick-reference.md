@@ -1,3 +1,5 @@
+> **⚠️ 非权威历史文档**：本文件是 nop-db-migration v0 期的历史设计稿，内容已过时，不作为当前能力与用法的依据。权威使用文档见 `docs-for-ai/03-modules/nop-db-migration.md`；设计决策以 `ai-dev/design/nop-db-migration/`（00–04 五篇）为准。本目录仅作历史记录保留。
+
 # Nop 数据库迁移快速参考
 
 ## 文件命名规范

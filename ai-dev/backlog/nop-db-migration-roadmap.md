@@ -1,6 +1,6 @@
 # nop-db-migration 完善路线图（DB Migration Hardening & Productization）
 
-> **后继路线**：目标架构 v2 的当前路线见 [nop-db-migration-v2-roadmap.md](nop-db-migration-v2-roadmap.md)。本文件保留为 v1 完善路线的过程记录，不再作为当前排期来源。
+> **已接替（superseded 2026-12-27）**：目标架构 v2 的当前路线见 [nop-db-migration-v2-roadmap.md](nop-db-migration-v2-roadmap.md)。本文件保留为 v1 完善路线的过程记录，不再作为当前排期来源；其残留项已由 v2 路线 WI0–WI20 对齐吸收，历史状态以 git 历史为准。
 
 > **来源调研**：`ai-dev/analysis/2026-10/2026-10-12-flyway-liquibase-vs-nop-db-migration-source-analysis.md`（flyway 13.10.0 / liquibase ≈5.0.x 源码级三方对比 + 12 维度缺口矩阵）
 > **来源审计**：`ai-dev/archived/audits/2026-08/check/db-migration.md`（2026-08-19）+ **`ai-dev/archived/audits/2026-09/check2/db-migration.md`（2026-08-23，16 条）**
@@ -55,32 +55,7 @@
 
 ## Work Item Status
 
-> **全文件唯一的动态状态区。更新状态只改这里。**
-> 状态流转：draft review 通过 → `todo` 改 `planned`；独立 closure audit 通过 → `planned` 改 `done`（不得提前）。
-> 格式约束：header 必须是 `## Work Item Status`，状态必须是该行**最后一个反引号 token**（`roadmap-check.mjs` 的 `BULLET_RE`）。
-> 拆分命名沿用 eql roadmap 先例（WI5a/WI5b、WI12a/WI12b），`a`/`b` 是**独立工作项**，各有自己的状态。
-
-- **WI0** 六道决策门裁决 + **HEAD 基线复核**（v1 基线失真的根因就是没做这步）+ DDL 形状棘轮快照 + 可加载方言清单: `todo`
-- **WI1a** 装配收敛：16 executor / 5 checker 归一到 `default.beans.xml` 单路径 + 死代码 `MigrationExecutor` 收敛 + `DbTypeFilterExecutor` 内部表委托: `todo`
-- **WI1b** 错误码 i18n 聚合：把 `DbMigrationErrors` 注册进 `TestGenErrorCodesYaml` 的 holder 清单（zh-CN 生成 / en 手维护双轨）+ 键补齐: `todo`
-- **WI2** 接入点与并发互斥：**IoC bean + `ioc:condition`/`if-property` + `ioc:after`**（⛔ 非 `ICoreInitializer`）+ 复用 `IResourceLockManager` 互斥 + 与 dbtool auto-upgrade 共用锁（⚠️ 阻塞门 G-1/G-3/G-5）: `todo`
-- **WI3** 事务边界与失败证据：per-migration 事务 + `error_message` 持久化 + 历史表双定义收敛（⚠️ ORM 模型 plan-first，阻塞门 G-2）: `todo`
-- **WI4** checksum 余量：`repair` / `clearChecksums` 逃生舱 **API**（CLI 子命令由 WI8 暴露）+ 确定性序列化复核（比对/校验/`R__` 重跑已在 `fb3f860729` 落地，不再重复交付）（⚠️ 阻塞门 G-6）: `todo`
-- **WI5a** precondition 余量：3 个 checker 迁 `IJdbcTemplate.exists*` 消灭 `INFORMATION_SCHEMA` + **未知 precondition fail-loud**（live 仍是静默 `continue`）+ `customCondition` 补测试: `todo`
-- **WI5b** 过滤与未完成契约：`runOn` ALWAYS/ON_CHANGE 重跑语义 + `contexts`/`labels` 匹配统一 + **`executeMark` 处置（实现或删契约）** + `type=null` 响亮（不再静默 `return`）（⚠️ 阻塞门 G-6）: `todo`
-- **WI6** DDL 复用 `DdlSqlCreator` + `ddl_*.xlib`：**含变更模型→`IEntityModel`/`IColumnModel` 适配层**（非"直接换调用"）+ createView/renameTable 的 xlib tag 扩展: `todo`
-- **WI7** DDL 方言余量：`DEFAULT` 字面量化（4 处裸拼、校验缺口 0）+ 族硬编码 → `DialectModel.features` 能力位 + `dialect.xdef`↔`_gen` 漂移回流（⚠️ 改 xdef 需官方生成器重生成）: `todo`
-- **WI8** dry-run / SQL 预览 + `nop-cli` 命令**壳**（`migrate` / `validate` / `dry-run` + WI4 repair 暴露；`baseline`/`info` 由 WI9、`rollback` 由 WI10 挂本壳注册）: `todo`
-- **WI9** baseline / out-of-order / 缺失检测 + `baseline` / `info` 子命令（挂 WI8 壳；三种漂移：已 baseline 未迁移 / 库里有文件没有 / 文件版本更低）: `todo`
-- **WI10** rollback 语义：rollback 执行结果落历史表 + `rollback` 子命令（挂 WI8 壳） + `migration.xdef` 回滚注释与实现一致: `todo`
-- **WI11** 扫描与发现：VFS 递归 + 多格式后缀白名单 + Delta 覆盖迁移文件 + **`R__` 命名与版本语义落档**（⚠️ 阻塞门 G-6）: `todo`
-- **WI12a** 模型驱动变更生成器：`OrmDbDiffer` diff 结果 → `.migration.xml` 变更文件（`nop-dbtool` 侧，拒绝 drop 约束保持）: `todo`
-- **WI12b** WI12a 的 CLI 子命令 + 端到端接线（模型→生成→执行→再 diff 为空）（`nop-db-migration` / `nop-cli-core` 侧）: `todo`
-- **WI13a** 多库测试矩阵（主先例：`nop-dao` dialect testcontainers 矩阵）+ CI 门禁（⚠️ 阻塞门 G-4）: `todo`
-- **WI13b** 测试 fixture 清理（14 个零引用文件 + `<custom>` 契约漂移）+ owner doc 对账与 `docs/db-migration/*` 误导源更正: `todo`
-- **WI14** fake 迁移标记：`migrate --fake` / `rollback --fake`（只写/删历史记录、不执行 change SQL；显式 flag + 审计标记；与 checksum/baseline/validate 的交互契约）: `todo`
-- ★ **里程碑：M1 安全可用**（WI1a + WI1b + WI2 + WI3 + WI4 + WI5a + WI5b + WI6 + WI7 全部 done）: `todo`
-- ★ **里程碑：M2 可推广**（M1 + WI8 + WI9 + WI10 + WI11 + WI13a + WI13b 全部 done）: `todo`
+> 已由 `nop-db-migration-v2-roadmap.md` 接替（superseded 2026-12-27）；历史状态以 git 历史为准。
 
 ## Framework / platform reuse
 
@@ -287,7 +262,7 @@
 
 ## 依赖图（Mermaid）
 
-> 与「依赖与门控矩阵」**逐条对应**（任一改动需两处同步）。Gate 用菱形表示，是"阻塞"而非"产出"依赖。
+> 与「依赖与门控矩阵」**逐条对应**（任一改动需两处同步）。Gate 用菱形表示，是"阻塞"而非"产出"依赖。本图为过程记录，非当前路线。
 
 ```mermaid
 flowchart TD

@@ -1,3 +1,5 @@
+> **⚠️ 非权威历史文档**：本文件是 nop-db-migration v0 期的历史设计稿，内容已过时，不作为当前能力与用法的依据。权威使用文档见 `docs-for-ai/03-modules/nop-db-migration.md`；设计决策以 `ai-dev/design/nop-db-migration/`（00–04 五篇）为准。本目录仅作历史记录保留。
+
 # Nop 数据库迁移机制
 
 ## 概述
@@ -108,53 +110,4 @@ java -jar app.jar --db-migration migrate
 | XPL 脚本支持 | ❌ | ❌ | ⭐⭐⭐⭐⭐ |
 | ORM 集成 | ⭐⭐ | ⭐⭐ | ⭐⭐⭐⭐⭐ |
 
-## 当前状态
-
-### ✅ 已完成
-
-1. **元模型定义** (`migration.xdef`)
-   - 位置: `nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/db-migration/migration.xdef`
-   - 完整的迁移元模型定义
-   - 支持所有核心变更类型（createTable, alterColumn, sql, 等）
-   - 支持前置条件、回滚、数据库特定SQL等高级特性
-
-2. **项目结构** (`nop-db-migration`)
-   - 位置: `nop-persistence/nop-db-migration/`
-   - Maven 项目结构已创建
-   - 基础依赖配置完成
-
-3. **枚举类定义**
-   - `MigrationType`: VERSIONED, REPEATABLE
-   - `RunOnChange`: ALWAYS, ON_CHANGE, NEVER
-   - `PreconditionExpect`: EXISTS, NOT_EXISTS
-   - `ForeignKeyAction`: CASCADE, SET_NULL, NO_ACTION, RESTRICT
-
-4. **示例文件**
-   - 位置: `nop-kernel/nop-xdefs/src/test/resources/_vfs/nop/schema/db-migration/examples/`
-   - 包含 5 个示例迁移文件
-   - 涵盖常见使用场景
-
-5. **设计文档**
-   - 完整的设计文档和说明
-
-### 🚧 待完成
-
-1. **模型类生成**
-   - 需要运行 Maven 构建以从 xdef 生成 Java 模型类
-   - 命令: `./mvnw clean install -DskipTests`
-
-2. **核心实现**
-   - MigrationRunner: 迁移执行引擎
-   - ChangeExecutor: 变更执行器
-   - DatabaseDialect: 数据库方言
-   - ChecksumCalculator: 校验和计算
-
-3. **CLI 工具**
-   - 命令行工具支持
-   - 迁移状态查询
-   - 手动执行迁移
-
-4. **测试**
-   - 单元测试
-   - 集成测试
-   - 多数据库兼容性测试
+本目录为历史设计稿，非权威，本节不再维护当前状态。当前能力与状态见 `docs-for-ai/03-modules/nop-db-migration.md`；设计决策以 `ai-dev/design/nop-db-migration/`（00–04 五篇）为准；历史状态以 git 历史为准。

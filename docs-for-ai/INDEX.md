@@ -234,6 +234,7 @@
 | 理解 nop-file（文件上传下载与存储机制） | `03-modules/nop-file.md` |
 | 理解 nop-retry（分布式重试：幂等三元组 / 死信重放 / 回调开关） | `03-modules/nop-retry.md` |
 | 理解 nop-tcc（TCC 分布式事务） | `03-modules/nop-tcc.md` |
+| **使用/配置数据库 schema 迁移引擎（CLI 9 子命令 / 账本与回滚 / migration.xdef 编写 / `nop.orm.schema-owner` 配置 / 从旧文档迁移）** | **`03-modules/nop-db-migration.md`**（owner doc） |
 | 理解 nop-metadata（联邦式元数据 / BI 语义层 / 血缘 / 质量 / 对账） | `03-modules/nop-metadata.md`（含 I*Biz 接口契约 + 5 大功能场景 + 失败路径显式化原则） |
 | 理解 nop-code 模块（代码索引与分析） | `03-modules/nop-code.md` |
 | **运行 nop-code CLI（headless 索引/导出/图/符号/资源依赖）** | **`03-modules/nop-code.md`** |
