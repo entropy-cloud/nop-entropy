@@ -63,19 +63,19 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
         MigrationEngine engine = new MigrationEngine() {
             @Override
             protected IMigrationLock newCommandLock(MigrationContext context) {
-                // Comfortable lease on the real main-path carrier: the failure below is
-                // injected by an armed renewal, never by real-time lease expiry (which under
-                // load could land before the first change even starts).
-                return new ResourceLockMigrationLock(manager, 1000, 5000);
+                // The lease must exceed any setup pause so real-time expiry can never
+                // preempt the injected failure under load; the failure itself is armed from
+                // inside the first change (see armRenewalFailureAndAwaitLoss).
+                return new ResourceLockMigrationLock(manager, 1000, 1500);
             }
         };
         engine.registerExecutor("sql", (change, context, dialect) -> {
             DbChangeModel model = (DbChangeModel) change;
             if ("create-renew-probe-1".equals(model.getId())) {
                 firstRuns.incrementAndGet();
-                // D7 in-flight window: arm the renewal failure and run one renewal cycle
-                // synchronously on this thread while the change is still executing.
-                armRenewalFailureAndRenew(manager);
+                // D7 in-flight window: arm the renewal failure while this change is still
+                // executing and wait until the renewer thread has recorded the loss.
+                armRenewalFailureAndAwaitLoss(manager);
             } else {
                 secondRuns.incrementAndGet();
             }
@@ -160,7 +160,7 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
         engine.registerExecutor("sql", (change, context, dialect) -> {
             if (runs.incrementAndGet() == 1) {
                 // same deterministic in-flight loss injection as the test above
-                armRenewalFailureAndRenew(manager);
+                armRenewalFailureAndAwaitLoss(manager);
             }
             new SqlExecutor().execute(change, context, dialect);
         });
@@ -172,9 +172,10 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
         context.setLockManager(manager);
         context.setLockProvider(MigrationLockProvider.RESOURCE_LOCK);
         context.setLockWaitTimeoutMillis(1000L);
-        // Comfortable lease: the failure is injected by an armed renewal (see the test above),
-        // not by real-time lease expiry racing the change start under load.
-        context.setLockLeaseTimeMillis(5000L);
+        // The lease must exceed any setup pause so real-time expiry can never preempt the
+        // injected failure under load; the failure itself is armed from inside the first
+        // change (see armRenewalFailureAndAwaitLoss).
+        context.setLockLeaseTimeMillis(1500L);
 
         NopException error = assertThrows(NopException.class, () -> engine.migrate(context));
 
@@ -325,22 +326,30 @@ class TestMigrationLockRenewal extends AbstractMigrationTestCase {
     }
 
     /**
-     * Arms the renewal failure and runs one renewal cycle synchronously on the calling
-     * (command) thread, while a change is in flight. {@code renewAllWithOutcome} drives the
-     * same registry renewal the renewer thread uses; the armed manager fails the command
-     * handle's reset, so the handle's {@code lostCause} is set on this thread before the
-     * executor returns and the next {@code MigrationLockSession.checkBoundary()} observes it
-     * deterministically - no dependency on the renewer thread's scheduling. (The previous
-     * renewal-call-counter design failed the FIRST renewal attempt, which under load could
-     * land before the first change started and abort with zero changes run.)
+     * Arms the renewal failure from inside an in-flight change and waits until the renewer
+     * thread has recorded the loss on its own thread. The armed manager fails the next
+     * {@code tryResetLease}; the renewer thread - the only writer of the {@code lost} field
+     * that {@code checkHeld()} reads at the next boundary - records the {@code LostLease}
+     * within one renewal period, and {@code getLost()} makes that observable. Waiting on the
+     * observable signal (the timeout is a hang-guard, never a semantic deadline) removes every
+     * dependency on thread scheduling. Two earlier designs failed here: the renewal-call
+     * counter failed the first renewal attempt, which under load could land before the first
+     * change started and abort with zero changes run; a command-thread
+     * {@code renewAllWithOutcome} removes the lost handle from the registry, so the boundary
+     * probe never sees it.
      */
-    private static void armRenewalFailureAndRenew(FailingRenewLockManager manager) {
+    private static void armRenewalFailureAndAwaitLoss(FailingRenewLockManager manager) {
         manager.failRenewals.set(true);
-        MigrationLeaseRegistry registry = MigrationLockSession.currentRegistry();
-        assertNotNull(registry, "the executor must run inside the command lock session");
-        MigrationLeaseRegistry.RenewalOutcome outcome = registry.renewAllWithOutcome();
-        assertFalse(outcome.isAllHeld(), "the armed renewal failure must lose a lease");
-        assertNotNull(outcome.getLostHandle(), "the lost handle must be reported");
+        MigrationLeaseRenewer renewer = MigrationLockSession.currentRenewer();
+        assertNotNull(renewer, "the executor must run inside the command lock session");
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (renewer.getLost() == null) {
+            if (System.nanoTime() >= deadline) {
+                throw new IllegalStateException(
+                        "the renewal loss was not recorded by the renewer thread within the hang-guard");
+            }
+            sleep(5);
+        }
     }
 
     /**
