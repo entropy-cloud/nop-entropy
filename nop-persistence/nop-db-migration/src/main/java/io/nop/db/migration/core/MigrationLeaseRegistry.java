@@ -90,11 +90,11 @@ public final class MigrationLeaseRegistry {
             locked = monitor.tryLock(timeoutMillis, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            LOG.warn("nop.db-migration.lease-unregister-interrupted: lease={}", lease);
+            LOG.warn("nop.db.migration.lease-unregister-interrupted: lease={}", lease);
             return false;
         }
         if (!locked) {
-            LOG.warn("nop.db-migration.lease-unregister-timeout: the renewal still holds the lease monitor "
+            LOG.warn("nop.db.migration.lease-unregister-timeout: the renewal still holds the lease monitor "
                     + "after {}ms; the release continues and the lease is abandoned: {}", timeoutMillis, lease);
             return false;
         }

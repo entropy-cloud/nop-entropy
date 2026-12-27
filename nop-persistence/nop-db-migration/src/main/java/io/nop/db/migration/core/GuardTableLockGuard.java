@@ -147,7 +147,7 @@ public class GuardTableLockGuard implements IMigrationLockGuard {
             try {
                 handle.release();
             } catch (RuntimeException e) {
-                LOG.warn("nop.db-migration.lock-release-failed: lockName={}", lockName, e);
+                LOG.warn("nop.db.migration.lock-release-failed: lockName={}", lockName, e);
             }
             throw lockFailed(lockName, "acquire",
                     new IllegalStateException("the inner lock was acquired concurrently by this guard"));
@@ -450,11 +450,11 @@ public class GuardTableLockGuard implements IMigrationLockGuard {
                 if (ERR_DB_MIGRATION_LOCK_LOST.getErrorCode().equals(e.getErrorCode())) {
                     throw e;
                 }
-                LOG.warn("nop.db-migration.lock-release-failed: resourceId={}, holderId={}",
+                LOG.warn("nop.db.migration.lock-release-failed: resourceId={}, holderId={}",
                         getResourceId(), getHolderId(), e);
             } catch (RuntimeException e) {
                 // D5: a release failure never masks the command result; the lease expires
-                LOG.warn("nop.db-migration.lock-release-failed: resourceId={}, holderId={}",
+                LOG.warn("nop.db.migration.lock-release-failed: resourceId={}, holderId={}",
                         getResourceId(), getHolderId(), e);
             }
         }

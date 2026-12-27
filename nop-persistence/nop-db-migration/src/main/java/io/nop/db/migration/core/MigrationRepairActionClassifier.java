@@ -118,7 +118,7 @@ public final class MigrationRepairActionClassifier {
             // a read-only enrichment failure never changes the blocking conclusion and never
             // invents an option: the ledger-derived options stay as they are, and the repair
             // command re-checks every precondition of the action it runs
-            LOG.warn("nop.db-migration.repair-option-enrichment-failed: version={}, detail={}",
+            LOG.warn("nop.db.migration.repair-option-enrichment-failed: version={}, detail={}",
                     version, MigrationEngine.errorMessage(enrichmentFailure));
         }
         List<RepairOption.Kind> actions = new ArrayList<>();

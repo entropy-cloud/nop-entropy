@@ -541,7 +541,7 @@ class TestCompensationFramework extends AbstractMigrationTestCase {
 
         String audit = appender.list.stream()
                 .map(ILoggingEvent::getFormattedMessage)
-                .filter(message -> message.contains("nop.db-migration.repair:"))
+                .filter(message -> message.contains("nop.db.migration.repair:"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no repair audit line: " + appender.list));
         assertTrue(audit.contains("action=COMPENSATE"), audit);

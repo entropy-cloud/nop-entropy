@@ -146,13 +146,13 @@ public final class MigrationLeaseRenewer {
                     renewalCount.incrementAndGet();
                     if (!outcome.isAllHeld()) {
                         lost = LostLease.of(outcome);
-                        LOG.warn("nop.db-migration.lease-renewal-lost: handle={}, cause={}",
+                        LOG.warn("nop.db.migration.lease-renewal-lost: handle={}, cause={}",
                                 outcome.getLostHandle(), String.valueOf(outcome.getCause()));
                         return;
                     }
                 } catch (RuntimeException e) {
                     lost = LostLease.of(e);
-                    LOG.warn("nop.db-migration.lease-renewal-failed: {}", String.valueOf(e));
+                    LOG.warn("nop.db.migration.lease-renewal-failed: {}", String.valueOf(e));
                     return;
                 }
             }
@@ -207,7 +207,7 @@ public final class MigrationLeaseRenewer {
             Thread.currentThread().interrupt();
         }
         if (t.isAlive()) {
-            LOG.warn("nop.db-migration.lease-renewer-join-timeout: the renewal thread is still running after "
+            LOG.warn("nop.db.migration.lease-renewer-join-timeout: the renewal thread is still running after "
                     + "{}ms (stuck in a lock operation); the command continues and releases its leases",
                     joinTimeoutMillis);
             return false;

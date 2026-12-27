@@ -198,7 +198,7 @@ public final class ResourceLockMigrationLock implements IMigrationLock {
                 lock.unlock();
             } catch (Exception e) {
                 // D5: a release failure never masks the command result; the lease expires.
-                LOG.warn("nop.db-migration.lock-release-failed: resourceId={}, holderId={}",
+                LOG.warn("nop.db.migration.lock-release-failed: resourceId={}, holderId={}",
                         getResourceId(), getHolderId(), e);
             }
         }

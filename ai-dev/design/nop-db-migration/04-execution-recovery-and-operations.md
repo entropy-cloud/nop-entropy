@@ -409,7 +409,7 @@ EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql
   - `nop.db.migration.dirty` gauge
   - `nop.db.migration.unsafe-sql` counter
 - **日志字段**：`querySpace`、`version`、`changeId`、`changeType`、`state`、`durationMs`、`errorCode`。禁止记录数据值、before-image 内容、连接串或凭据。
-- 审计事件（repair/fake/rollback/destructive/sql escape hatch）必须可在日志中唯一定位到版本与变更。
+- 审计事件（repair/fake/rollback/destructive/sql escape hatch）必须可在日志中唯一定位到版本与变更。**（lead 2026-12-27 口径澄清）**：sql escape hatch 的唯一定位由 `unsafe-sql` counter（聚合速率）+ 账本行（承载 version/changeId 的存储面审计）共同承载，不设独立事件类型——事件流重复账本的审计角色属冗余；此口径经 WI20 独立审计核可。
 
 ## 十、三路径共存
 

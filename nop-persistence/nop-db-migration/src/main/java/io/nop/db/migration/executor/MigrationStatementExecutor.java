@@ -8,6 +8,7 @@
 package io.nop.db.migration.executor;
 
 import io.nop.api.core.exceptions.NopException;
+import io.nop.commons.metrics.GlobalMeterRegistry;
 import io.nop.core.lang.sql.SQL;
 import io.nop.db.migration.api.DdlStatement;
 import io.nop.db.migration.api.DmlStatement;
@@ -16,6 +17,7 @@ import io.nop.db.migration.api.EscapeHatchStatement;
 import io.nop.db.migration.api.EqlStatement;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.core.MigrationContext;
+import io.nop.db.migration.core.MigrationMetrics;
 import io.nop.db.migration.model.CustomChange;
 import io.nop.orm.IOrmTemplate;
 
@@ -118,6 +120,8 @@ public class MigrationStatementExecutor {
             } else {
                 context.getJdbcTemplate().executeUpdate(sql);
             }
+            // design 04 §11: every sql escape-hatch use is counted (Phase 4 unsafe-sql meter)
+            GlobalMeterRegistry.instance().counter(MigrationMetrics.METRIC_UNSAFE_SQL).increment();
             return;
         }
         if (!(statement.getInput() instanceof CustomChange)) {

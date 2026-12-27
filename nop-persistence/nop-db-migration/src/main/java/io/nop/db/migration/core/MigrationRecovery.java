@@ -9,6 +9,8 @@ package io.nop.db.migration.core;
 
 import io.nop.db.migration.entity.NopDbMigrationChange;
 import io.nop.db.migration.api.IBeforeImageProvider;
+import io.nop.db.migration.api.MigrationEvent;
+import io.nop.db.migration.api.MigrationEventType;
 import io.nop.db.migration.ledger.LedgerRunKind;
 import io.nop.db.migration.ledger.LedgerStates;
 import io.nop.db.migration.ledger.MigrationLedgerStore;
@@ -59,7 +61,7 @@ public final class MigrationRecovery implements IMigrationRecovery {
     public CompensabilityReport decide(CompensationRequest request) {
         CompensabilityReport report = CompensabilityEvaluator.evaluate(request, handlers,
                 (change, order) -> engine.evaluateGuard(change, context, request.getVersion(), order));
-        LOG.info("nop.db-migration.compensate-decision: version={}, applyAttempt={}, prefix={}, "
+        LOG.info("nop.db.migration.compensate-decision: version={}, applyAttempt={}, prefix={}, "
                         + "destructive={}, compensable={}, reasons={}",
                 request.getVersion(), request.getApplyAttempt(), report.hasSuccessPrefix(),
                 report.isDestructive(), report.isCompensable(), report.summary());
@@ -72,7 +74,7 @@ public final class MigrationRecovery implements IMigrationRecovery {
             throw new IllegalStateException("recover requires a compensable decision: " + report);
         }
         CompensationPlan plan = plan(request, report);
-        LOG.info("nop.db-migration.compensate-plan: version={}, applyAttempt={}, lastCompensationAttempt={}, "
+        LOG.info("nop.db.migration.compensate-plan: version={}, applyAttempt={}, lastCompensationAttempt={}, "
                         + "steps={}", request.getVersion(), request.getApplyAttempt(),
                 plan.getLastCompensationAttempt(), plan.getSteps());
 
@@ -198,10 +200,26 @@ public final class MigrationRecovery implements IMigrationRecovery {
         outcome.setSuccess(true);
         outcome.setDetail(outcome.getExecutedInverses() + " inverse operation(s) executed, "
                 + outcome.getSkippedInverses() + " skipped");
-        LOG.info("nop.db-migration.compensate-finished: version={}, applyAttempt={}, compensationAttempt={}, "
-                        + "terminalState={}, executed={}, skipped={}",
+        if (request.isRepair()) {
+            // the REPAIR audit event of --compensate (Appendix A #12): at the terminal
+            // result write of the repair call; the :201 log point itself publishes nothing
+            engine.publishEvent(MigrationEvent.builder(MigrationEventType.REPAIR)
+                    .querySpace(querySpaceOf(context)).version(request.getVersion())
+                    .toState(outcome.getTerminalState() == null ? "-"
+                            : outcome.getTerminalState())
+                    .durationMs(outcome.getExecutionTime())
+                    .build());
+        }
+        LOG.info("nop.db.migration.compensate-finished: version={}, applyAttempt={}, compensationAttempt={}, "
+                + "terminalState={}, executed={}, skipped={}",
                 request.getVersion(), request.getApplyAttempt(), outcome.getCompensationAttempt(),
                 outcome.getTerminalState(), outcome.getExecutedInverses(), outcome.getSkippedInverses());
+    }
+
+    /** The querySpace identity of the event; a missing querySpace degrades to "-" (never null). */
+    private static String querySpaceOf(MigrationContext context) {
+        String querySpace = context == null ? null : context.getQuerySpace();
+        return querySpace == null || querySpace.isEmpty() ? "-" : querySpace;
     }
 
 }

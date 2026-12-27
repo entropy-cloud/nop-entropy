@@ -133,7 +133,7 @@ class TestFailureDisposition extends AbstractMigrationTestCase {
 
         String audit = appender.list.stream()
                 .map(ILoggingEvent::getFormattedMessage)
-                .filter(message -> message.contains("nop.db-migration.auto-compensate:"))
+                .filter(message -> message.contains("nop.db.migration.auto-compensate:"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no auto-compensation audit line: " + appender.list));
         assertTrue(audit.contains("version=1.0.0"), audit);

@@ -134,7 +134,7 @@ final class FailureDisposition {
             if (failedChangeId != null) {
                 changeIds.add(String.valueOf(failedChangeId));
             }
-            LOG.warn("nop.db-migration.auto-compensate: version={}, attempt={}, prefix={}, result=FAILED, "
+            LOG.warn("nop.db.migration.auto-compensate: version={}, attempt={}, prefix={}, result=FAILED, "
                             + "changeIds={}, terminalState={}, reason={}, originalFailure={}",
                     version, applyAttempt, executedPrefix, changeIds, terminalState,
                     MigrationEngine.errorMessage(compensationFailure),
@@ -151,7 +151,7 @@ final class FailureDisposition {
         // SUCCEEDED)
         store.updateErrorSummary(version, applyAttempt, LedgerStates.FAILED,
                 MigrationEngine.errorCode(failure), MigrationEngine.errorMessage(failure));
-        LOG.info("nop.db-migration.auto-compensate: version={}, attempt={}, prefix={}, result=COMPENSATED, "
+        LOG.info("nop.db.migration.auto-compensate: version={}, attempt={}, prefix={}, result=COMPENSATED, "
                         + "changeIds={}, compensationAttempt={}, destructive={}, terminalState={}",
                 version, applyAttempt, executedPrefix, changeIds, compensationAttempt, destructive,
                 terminalState);
@@ -169,7 +169,7 @@ final class FailureDisposition {
             ((NopException) adapted).param(ARG_REASON, reason);
         }
         error = adapted;
-        LOG.warn("nop.db-migration.auto-compensate: version={}, attempt={}, prefix={}, result=NOT_COMPENSATED, "
+        LOG.warn("nop.db.migration.auto-compensate: version={}, attempt={}, prefix={}, result=NOT_COMPENSATED, "
                         + "changeIds={}, terminalState={}, reason={}",
                 version, applyAttempt, executedPrefix, changeIds, terminalState, reason);
     }

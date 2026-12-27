@@ -15,6 +15,8 @@ import io.nop.db.migration.api.GuardResult;
 import io.nop.db.migration.api.IExecutionOnlyProbe;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.IMigrationRenderer;
+import io.nop.db.migration.api.MigrationEvent;
+import io.nop.db.migration.api.MigrationEventType;
 import io.nop.db.migration.entity.NopDbMigrationChange;
 import io.nop.db.migration.ledger.LedgerRunKind;
 import io.nop.db.migration.ledger.LedgerStates;
@@ -104,6 +106,11 @@ public final class MigrationCompensator implements IMigrationCompensator {
                         // the inverse already ran in an earlier attempt: only the forward mark is missing
                         store.markCompensated(step.getForwardRow(),
                                 step.getExistingInverseRow().getAttempt());
+                        emit(MigrationEventType.CHANGE_COMPENSATED, version,
+                                step.getForwardRow().getChangeId(),
+                                step.getForwardRow().getChangeType(),
+                                step.getForwardRow().getState(), LedgerStates.COMPENSATED,
+                                null, null);
                     }
                     outcome.incrementSkippedInverses();
                     outcome.addChangeId(step.getInverseChangeId());
@@ -171,6 +178,9 @@ public final class MigrationCompensator implements IMigrationCompensator {
         store.finishChange(old, LedgerStates.FAILED, 0L, "crashed-inverse",
                 "the inverse operation was left RUNNING by a crashed compensation attempt; "
                         + "it is adjudicated by the re-entry");
+        // the crashed-inverse FAILED edge is a real state edge and publishes once (Appendix A #9)
+        emit(MigrationEventType.CHANGE_FAILED, version, old.getChangeId(), old.getChangeType(),
+                LedgerStates.RUNNING, LedgerStates.FAILED, 0L, "crashed-inverse");
 
         GuardOutcome guard;
         try {
@@ -182,9 +192,12 @@ public final class MigrationCompensator implements IMigrationCompensator {
         }
         if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
             store.markCompensated(step.getForwardRow(), old.getAttempt());
+            emit(MigrationEventType.CHANGE_COMPENSATED, version,
+                    step.getForwardRow().getChangeId(), step.getForwardRow().getChangeType(),
+                    step.getForwardRow().getState(), LedgerStates.COMPENSATED, null, null);
             outcome.incrementSkippedInverses();
             outcome.addChangeId(step.getInverseChangeId());
-            LOG.info("nop.db-migration.compensate-crashed-inverse-satisfied: version={}, applyAttempt={}, "
+            LOG.info("nop.db.migration.compensate-crashed-inverse-satisfied: version={}, applyAttempt={}, "
                             + "inverseAttempt={}, changeId={}", version, request.getApplyAttempt(),
                     old.getAttempt(), step.getInverseChangeId());
             return compensationAttempt;
@@ -215,6 +228,8 @@ public final class MigrationCompensator implements IMigrationCompensator {
                 LedgerRunKind.ROLLBACK, k, engine.prepareChanges(version,
                         java.util.Collections.singletonList(change)).get(0), LedgerStates.RUNNING);
         store.insertChange(inverseRow);
+        emit(MigrationEventType.CHANGE_STARTED, version, inverseRow.getChangeId(),
+                inverseRow.getChangeType(), "-", LedgerStates.RUNNING, null, null);
         long changeStart = CoreMetrics.currentTimeMillis();
         try {
             engine.executeChange(change, context, renderer, version, k);
@@ -225,6 +240,9 @@ public final class MigrationCompensator implements IMigrationCompensator {
             store.finishChange(inverseRow, LedgerStates.FAILED,
                     CoreMetrics.currentTimeMillis() - changeStart,
                     MigrationEngine.errorCode(failure), MigrationEngine.errorMessage(failure));
+            emit(MigrationEventType.CHANGE_FAILED, version, inverseRow.getChangeId(),
+                    inverseRow.getChangeType(), LedgerStates.RUNNING, LedgerStates.FAILED,
+                    CoreMetrics.currentTimeMillis() - changeStart, MigrationEngine.errorCode(failure));
             store.markCompensationFailed(step.getForwardRow());
             store.updateErrorSummary(version, applyAttempt,
                     request.isRepair() ? LedgerStates.DIRTY : LedgerStates.RUNNING,
@@ -242,10 +260,16 @@ public final class MigrationCompensator implements IMigrationCompensator {
         MigrationLockSession.checkBoundary();
         store.finishChange(inverseRow, LedgerStates.SUCCEEDED,
                 CoreMetrics.currentTimeMillis() - changeStart, null, null);
+        emit(MigrationEventType.CHANGE_SUCCEEDED, version, inverseRow.getChangeId(),
+                inverseRow.getChangeType(), LedgerStates.RUNNING, LedgerStates.SUCCEEDED,
+                CoreMetrics.currentTimeMillis() - changeStart, null);
         store.markCompensated(step.getForwardRow(), attempt);
+        emit(MigrationEventType.CHANGE_COMPENSATED, version, step.getForwardRow().getChangeId(),
+                step.getForwardRow().getChangeType(), step.getForwardRow().getState(),
+                LedgerStates.COMPENSATED, null, null);
         outcome.incrementExecutedInverses();
         outcome.addChangeId(step.getInverseChangeId());
-        LOG.info("nop.db-migration.compensate-inverse-succeeded: version={}, applyAttempt={}, "
+        LOG.info("nop.db.migration.compensate-inverse-succeeded: version={}, applyAttempt={}, "
                         + "compensationAttempt={}, forwardChangeId={}, inverseChangeId={}, position={}",
                 version, applyAttempt, attempt, step.getForwardRow().getChangeId(),
                 step.getInverseChangeId(), k);
@@ -255,6 +279,28 @@ public final class MigrationCompensator implements IMigrationCompensator {
     private int beginAttempt(CompensationRequest request) {
         return store.beginCompensation(request.getVersion(), request.getApplyAttempt(),
                 request.isRepair() ? LedgerStates.DIRTY : LedgerStates.RUNNING);
+    }
+
+    /**
+     * The single publish seam of the compensator: builds the change-level payload and hands it
+     * to the engine's publisher (synchronous, never throws - D1).
+     */
+    private void emit(MigrationEventType type, String version, String changeId, String changeType,
+                      String fromState, String toState, Long durationMs, String errorCode) {
+        engine.publishEvent(MigrationEvent.builder(type).querySpace(querySpaceOf(context))
+                .version(orDash(version)).changeId(orDash(changeId)).changeType(orDash(changeType))
+                .fromState(orDash(fromState)).toState(orDash(toState))
+                .durationMs(durationMs).errorCode(errorCode).build());
+    }
+
+    /** The querySpace identity of the event; a missing querySpace degrades to "-" (never null). */
+    private static String querySpaceOf(MigrationContext context) {
+        String querySpace = context == null ? null : context.getQuerySpace();
+        return querySpace == null || querySpace.isEmpty() ? "-" : querySpace;
+    }
+
+    private static String orDash(String value) {
+        return value == null || value.isEmpty() ? "-" : value;
     }
 
     private NopException notPossible(String version, CompensationStep step,

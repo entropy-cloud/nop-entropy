@@ -37,6 +37,11 @@ import io.nop.db.migration.api.Atomicity;
 import io.nop.db.migration.api.ChangeDeclarations;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.ReplayClass;
+import io.nop.db.migration.api.IMigrationEventListener;
+import io.nop.db.migration.api.MigrationEvent;
+import io.nop.db.migration.api.MigrationEventPublisher;
+import io.nop.db.migration.api.MigrationEventType;
+import io.nop.db.migration.api.MigrationListenerRegistry;
 import io.nop.db.migration.executor.IChangeExecutor;
 import io.nop.db.migration.executor.MigrationStatementExecutor;
 import io.nop.db.migration.model.ColumnExistsPrecondition;
@@ -262,6 +267,100 @@ public class MigrationEngine implements IMigrationEngine {
         registerDefaultPreconditionCheckers();
     }
 
+    // ------------------------------------------------------------------
+    // migration observability SPI (plan 2682 WI20 Phase 2, D1/D4/D5)
+    // ------------------------------------------------------------------
+
+    /** The registration face of the observability SPI: engine-level add/remove (D5/WI9). */
+    private final MigrationListenerRegistry eventListeners = new MigrationListenerRegistry();
+    private final MigrationEventPublisher eventPublisher = new MigrationEventPublisher(eventListeners);
+
+    /**
+     * The metrics face (Phase 4, D2): fed at the publish seam (before the listener dispatch)
+     * so the five design meters update regardless of registered listeners, without occupying
+     * the listener registry (the no-listener default SLF4J face of D1 stays intact).
+     */
+    private MigrationMetrics metrics = new MigrationMetrics();
+
+    /**
+     * Test seam: rebind the metrics face to an isolated meter registry (the production face
+     * registers into {@code GlobalMeterRegistry.instance()}).
+     */
+    void resetMetrics(io.micrometer.core.instrument.MeterRegistry registry) {
+        this.metrics = new MigrationMetrics(registry);
+    }
+
+    /** Registers a migration event listener at engine level (programmatic API, D5/WI9). */
+    public void addMigrationEventListener(IMigrationEventListener listener) {
+        eventListeners.addListener(listener);
+    }
+
+    /** Removes a previously registered migration event listener. */
+    public void removeMigrationEventListener(IMigrationEventListener listener) {
+        eventListeners.removeListener(listener);
+    }
+
+    /**
+     * The single publish seam for the core classes (MigrationRecovery / MigrationCompensator).
+     * Publishing is synchronous on the calling thread and never throws (D1): the publisher
+     * catches any listener Throwable and writes a degraded audit record.
+     */
+    void publishEvent(MigrationEvent event) {
+        // the metrics face observes every published event (Phase 4); a metrics failure is
+        // typed, recorded and never propagates - the same contract as a listener failure
+        try {
+            metrics.onMigrationEvent(event);
+        } catch (Throwable metricsFailure) {
+            LOG.warn("nop.db.migration.metrics-degraded: errorType={} "
+                            + "- the migration result is unaffected",
+                    metricsFailure.getClass().getName());
+        }
+        eventPublisher.publish(event);
+    }
+
+    /** The querySpace identity of every event; a missing querySpace degrades to "-" (never null). */
+    private static String querySpaceOf(MigrationContext context) {
+        String querySpace = context == null ? null : context.getQuerySpace();
+        return StringHelper.isEmpty(querySpace) ? "-" : querySpace;
+    }
+
+    /** The D3 absent-field rendering: an identifier-less field degrades to "-", never blocks. */
+    private static String orDash(String value) {
+        return StringHelper.isEmpty(value) ? "-" : value;
+    }
+
+    private void emitCommandEvent(String querySpace, MigrationEventType type, Long durationMs,
+                                  String errorCode) {
+        publishEvent(MigrationEvent.builder(type).querySpace(orDash(querySpace))
+                .durationMs(durationMs).errorCode(errorCode).build());
+    }
+
+    private void emitMigrationEvent(MigrationContext context, MigrationEventType type,
+                                    String version, String fromState, String toState,
+                                    Long durationMs, String errorCode) {
+        publishEvent(MigrationEvent.builder(type).querySpace(querySpaceOf(context))
+                .version(orDash(version)).fromState(orDash(fromState)).toState(orDash(toState))
+                .durationMs(durationMs).errorCode(errorCode)
+                .build());
+    }
+
+    private void emitChangeEvent(MigrationContext context, MigrationEventType type, String version,
+                                 String changeId, String changeType, String fromState, String toState,
+                                 Long durationMs, String errorCode) {
+        publishEvent(MigrationEvent.builder(type).querySpace(querySpaceOf(context))
+                .version(orDash(version)).changeId(orDash(changeId)).changeType(orDash(changeType))
+                .fromState(orDash(fromState)).toState(orDash(toState))
+                .durationMs(durationMs).errorCode(errorCode).build());
+    }
+
+    /** The audit events (ROLLBACK/REPAIR/BASELINE/FAKE): version + terminal state, per D4. */
+    private void emitAuditEvent(MigrationContext context, MigrationEventType type, String version,
+                                String toState, Long durationMs, String errorCode) {
+        publishEvent(MigrationEvent.builder(type).querySpace(querySpaceOf(context))
+                .version(orDash(version)).toState(orDash(toState)).durationMs(durationMs)
+                .errorCode(errorCode).build());
+    }
+
     /**
      * Registers the single handler table: all 18 change types as native
      * handlers (D1/F11). There is no transitional handler in the default
@@ -482,19 +581,38 @@ public class MigrationEngine implements IMigrationEngine {
      * transaction, while the command body between the scopes decides per unit whether it opens
      * a {@code REQUIRES_NEW} unit transaction or a suspended scope.</p>
      */
-    protected <T> T withCommandLock(MigrationContext context,
+    protected <T> T withCommandLock(String command, MigrationContext context,
                                     Function<MigrationTransactionCoordinator, T> task) {
         MigrationTransactionCoordinator coordinator = MigrationTransactionCoordinator.create(context);
         String querySpace = coordinator.getEffectiveQuerySpace();
-        return ReadWriteHint.runWithPrimary(() -> QuerySpaceEnv.runWithQuerySpace(querySpace, () -> {
-            // resolve the dialect inside the effective querySpace and before any lock SQL:
-            // a dialect mismatch must be a typed rejection with zero database effect (M9)
-            coordinator.getDialect();
-            IMigrationLock lock = newCommandLock(context);
-            LOG.info("nop.db.migration.command-lock: querySpace={}, provider={}, resource={}",
-                    querySpace, lock.getProvider().configName(), IMigrationLock.resourceId(querySpace));
-            return withCommandLockScopes(coordinator, lock, querySpace, () -> task.apply(coordinator));
-        }));
+        long commandStart = CoreMetrics.currentTimeMillis();
+        // COMMAND_STARTED (Appendix A #1): once per command invocation, before the lock
+        emitCommandEvent(querySpace, MigrationEventType.COMMAND_STARTED, null, null);
+        try {
+            T result = ReadWriteHint.runWithPrimary(() ->
+                    QuerySpaceEnv.runWithQuerySpace(querySpace, () -> {
+                        // resolve the dialect inside the effective querySpace and before any
+                        // lock SQL: a dialect mismatch must be a typed rejection with zero
+                        // database effect (M9)
+                        coordinator.getDialect();
+                        IMigrationLock lock = newCommandLock(context);
+                        LOG.info("nop.db.migration.command-lock: querySpace={}, provider={}, resource={}",
+                                querySpace, lock.getProvider().configName(),
+                                IMigrationLock.resourceId(querySpace));
+                        return withCommandLockScopes(coordinator, lock, querySpace,
+                                () -> task.apply(coordinator));
+                    }));
+            emitCommandEvent(querySpace, MigrationEventType.COMMAND_FINISHED,
+                    CoreMetrics.currentTimeMillis() - commandStart, null);
+            metrics.onCommandFinished(command, "SUCCEEDED", querySpace);
+            return result;
+        } catch (RuntimeException | Error failure) {
+            // the FINISHED event pairs with STARTED exactly once, also on a typed failure
+            emitCommandEvent(querySpace, MigrationEventType.COMMAND_FINISHED,
+                    CoreMetrics.currentTimeMillis() - commandStart, errorCode(failure));
+            metrics.onCommandFinished(command, "FAILED", querySpace);
+            throw failure;
+        }
     }
 
     /**
@@ -547,7 +665,7 @@ public class MigrationEngine implements IMigrationEngine {
     @Override
     public MigrationResult migrate(MigrationContext context) {
         requireDryRunContextConsistency(context);
-        return withCommandLock(context, coordinator -> {
+        return withCommandLock("migrate", context, coordinator -> {
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
             return doMigrate(context, coordinator, renderer);
         });
@@ -597,7 +715,7 @@ public class MigrationEngine implements IMigrationEngine {
             throw new NopException(ERR_DB_MIGRATION_FAKE_DRY_RUN_CONFLICT)
                     .param(ARG_DETAIL, "migrateDryRun rejects a fake context");
         }
-        return withCommandLock(context, coordinator -> {
+        return withCommandLock("dry-run", context, coordinator -> {
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
             return doMigrateDryRun(context, coordinator, renderer);
         });
@@ -1260,7 +1378,7 @@ public class MigrationEngine implements IMigrationEngine {
         if (context == null) {
             throw new IllegalArgumentException("the migration context must not be null");
         }
-        return withCommandLock(context,
+        return withCommandLock("baseline", context,
                 coordinator -> doBaseline(version, confirm, context, coordinator));
     }
 
@@ -1356,9 +1474,13 @@ public class MigrationEngine implements IMigrationEngine {
         MigrationLockSession.checkBoundary();
         store.markBaseline(version, 0, baselineMetadata(migration, context));
         result.addRecord(newBaselineRecord(version, migration));
-        LOG.info("nop.db-migration.baseline-written: version={}, previousBaseline={}, "
-                        + "installedBy={}, modelResolved={}",
-                version, currentBaseline, context.getInstalledBy(), migration != null);
+        // the BASELINE audit event (Appendix A #13): at the history row write, once per command
+        emitAuditEvent(context, MigrationEventType.BASELINE, version, LedgerStates.MARKED_RAN,
+                null, null);
+        LOG.info("nop.db.migration.baseline-written: querySpace={}, version={}, state={}, "
+                        + "previousBaseline={}, installedBy={}, modelResolved={}",
+                context.getQuerySpace(), version, LedgerStates.MARKED_RAN, currentBaseline,
+                context.getInstalledBy(), migration != null);
     }
 
     private static String stateOf(NopDbMigrationHistory row) {
@@ -1758,7 +1880,7 @@ public class MigrationEngine implements IMigrationEngine {
         result.setOutOfOrderPolicy(outOfOrderPolicy);
         result.setOutOfOrderVersions(outOfOrderVersions);
         if (!outOfOrderVersions.isEmpty()) {
-            LOG.info("nop.db-migration.out-of-order: querySpace={}, policy={}, versions={}, maxApplied={}",
+            LOG.info("nop.db.migration.out-of-order: querySpace={}, policy={}, versions={}, maxApplied={}",
                     context.getQuerySpace(), outOfOrderPolicy.getToken(), outOfOrderVersions,
                     snapshot.getMaxAppliedVersion());
         }
@@ -1774,14 +1896,14 @@ public class MigrationEngine implements IMigrationEngine {
                 MigrationDecisionReason reason = selection.getReason();
                 if (reason == MigrationDecisionReason.BASELINE_TAKEOVER) {
                     result.addBaselineSkippedVersion(migration.getVersion());
-                    LOG.info("nop.db-migration.baseline-skip: version={}, baseline={}",
+                    LOG.info("nop.db.migration.baseline-skip: version={}, baseline={}",
                             migration.getVersion(), snapshot.getEffectiveBaseline());
                     continue;
                 }
                 if (reason == MigrationDecisionReason.OUT_OF_ORDER_IGNORE) {
                     // D7: ignore skips with zero ledger writes; the result lists the version
                     result.addOutOfOrderSkippedVersion(migration.getVersion());
-                    LOG.info("nop.db-migration.out-of-order-skip: version={}, maxApplied={}",
+                    LOG.info("nop.db.migration.out-of-order-skip: version={}, maxApplied={}",
                             migration.getVersion(), snapshot.getMaxAppliedVersion());
                     continue;
                 }
@@ -1801,7 +1923,7 @@ public class MigrationEngine implements IMigrationEngine {
             if (selection.getReason() == MigrationDecisionReason.OUT_OF_ORDER_EXECUTE) {
                 // execute: run in file order; installedOn records the real order
                 result.addOutOfOrderExecutedVersion(migration.getVersion());
-                LOG.info("nop.db-migration.out-of-order-execute: version={}, maxApplied={}",
+                LOG.info("nop.db.migration.out-of-order-execute: version={}, maxApplied={}",
                         migration.getVersion(), snapshot.getMaxAppliedVersion());
             }
             migrateOne(migration, context, coordinator, historyManager, result, renderer, session,
@@ -1944,14 +2066,16 @@ public class MigrationEngine implements IMigrationEngine {
         MigrationLockSession.checkBoundary();
         int attempt = markFakeApplied(store, version, expectedAttempt,
                 fakeMetadata(migration, context));
+        // the FAKE audit event of migrate --fake (Appendix A #14): at the conditional update
+        emitAuditEvent(context, MigrationEventType.FAKE, version, LedgerStates.SUCCEEDED, 0L, null);
 
         MigrationRecord record = newRecord(migration, attempt, LedgerStates.SUCCEEDED, 0L, null);
         record.setFake(true);
         result.addRecord(record);
-        LOG.info("nop.db-migration.fake-applied: version={}, attempt={}, type={}, installedBy={}, "
-                        + "checksumVersion={}",
-                version, attempt, record.getType(), context.getInstalledBy(),
-                record.getChecksumVersion());
+        LOG.info("nop.db.migration.fake-applied: querySpace={}, version={}, state={}, durationMs={}, "
+                        + "attempt={}, type={}, installedBy={}, checksumVersion={}",
+                context.getQuerySpace(), version, LedgerStates.SUCCEEDED, 0L, attempt,
+                record.getType(), context.getInstalledBy(), record.getChecksumVersion());
     }
 
     /**
@@ -2045,7 +2169,7 @@ public class MigrationEngine implements IMigrationEngine {
                 context.getQuerySpace(), migrations);
         if (probe.hasExistingTables()) {
             if (context.isAllowExisting()) {
-                LOG.warn("nop.db-migration.existing-schema-allowed: querySpace={}, tables={}",
+                LOG.warn("nop.db.migration.existing-schema-allowed: querySpace={}, tables={}",
                         context.getQuerySpace(), probe.getExistingTables());
                 return probe;
             }
@@ -2058,7 +2182,7 @@ public class MigrationEngine implements IMigrationEngine {
                     + "references a table (raw SQL / view-only / empty changesets), so an empty "
                     + "schema can not be proven; the baseline path and the per-change guards "
                     + "remain the safety net";
-            LOG.warn("nop.db-migration.existing-schema-unprovable: querySpace={}, reason={}",
+            LOG.warn("nop.db.migration.existing-schema-unprovable: querySpace={}, reason={}",
                     context.getQuerySpace(), reason);
             result.addDiagnostic(new MigrationDiagnostic(MigrationDiagnostic.Severity.WARN,
                     null, null, null, reason));
@@ -2203,7 +2327,7 @@ public class MigrationEngine implements IMigrationEngine {
         while (true) {
             MigrationLockSession.checkBoundary();
             MigrationRecoveryDecision decision = classifyResidue(residue, migration, context, coordinator);
-            LOG.info("nop.db-migration.recovery-decision: version={}, attempt={}, state={}, rule={}, "
+            LOG.info("nop.db.migration.recovery-decision: version={}, attempt={}, state={}, rule={}, "
                             + "verdict={}, action={}", residue.getVersion(), residue.getAttempt(),
                     residue.getState(), decision.getRule(), decision.getVerdict(), decision.getAction());
             switch (decision.getAction()) {
@@ -2219,14 +2343,14 @@ public class MigrationEngine implements IMigrationEngine {
                             renderer, residue.getAttemptChanges().size(), result, session);
                     return RecoveryOutcome.CONTINUE;
                 case FINALIZE_APPLY_SUCCEEDED:
-                    finalizeApplySucceeded(residue, migration, store, result, elapsed(start));
+                    finalizeApplySucceeded(residue, migration, context, store, result, elapsed(start));
                     return RecoveryOutcome.CONTINUE;
                 case FINALIZE_ROLLBACK_ROLLED_BACK:
                     finalizeRollbackRolledBack(residue, migration, store, result, context, elapsed(start));
                     return RecoveryOutcome.END_COMMAND;
                 case MARK_APPLY_DIRTY:
                 case MARK_ROLLBACK_DIRTY:
-                    throw markDirty(residue, decision, recoveryGate, store, elapsed(start));
+                    throw markDirty(residue, decision, context, recoveryGate, store, elapsed(start));
                 case THROW_INCONSISTENT:
                     throw inconsistent(residue, decision, null);
                 case BLOCK:
@@ -2289,7 +2413,7 @@ public class MigrationEngine implements IMigrationEngine {
         NopDbMigrationChange row = residue.getRunningChanges().get(0);
         MigrationLockSession.checkBoundary();
         store.finishChange(row, LedgerStates.ALREADY_SATISFIED, 0L, null, null);
-        LOG.info("nop.db-migration.recovery-already-satisfied: version={}, attempt={}, changeId={}",
+        LOG.info("nop.db.migration.recovery-already-satisfied: version={}, attempt={}, changeId={}",
                 residue.getVersion(), residue.getAttempt(), row.getChangeId());
     }
 
@@ -2325,6 +2449,8 @@ public class MigrationEngine implements IMigrationEngine {
             MigrationLockSession.checkBoundary();
             store.finishApply(version, attempt, LedgerStates.DIRTY, elapsed(start),
                     errorCode(modelFailure), errorMessage(modelFailure));
+            emitMigrationEvent(context, MigrationEventType.MIGRATION_DIRTY, version,
+                    residue.getState(), LedgerStates.DIRTY, elapsed(start), errorCode(modelFailure));
             throw resumeUnitFailed(residue, null, modelFailure, recoveryGate);
         }
 
@@ -2341,6 +2467,9 @@ public class MigrationEngine implements IMigrationEngine {
             MigrationLockSession.checkBoundary();
             store.finishApply(version, attempt, LedgerStates.DIRTY, elapsed(start),
                     errorCode(preconditionFailure), errorMessage(preconditionFailure));
+            emitMigrationEvent(context, MigrationEventType.MIGRATION_DIRTY, version,
+                    residue.getState(), LedgerStates.DIRTY, elapsed(start),
+                    errorCode(preconditionFailure));
             if (preconditionFailure instanceof NopException
                     && ERR_DB_MIGRATION_PRECONDITION_MARK_RAN_NOT_APPLICABLE.getErrorCode()
                             .equals(((NopException) preconditionFailure).getErrorCode())) {
@@ -2360,6 +2489,9 @@ public class MigrationEngine implements IMigrationEngine {
             NopDbMigrationChange changeRow = newChangeRow(store, version, attempt, attempt,
                     LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
             store.insertChange(changeRow);
+            emitChangeEvent(context, MigrationEventType.CHANGE_STARTED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), "-", LedgerStates.RUNNING,
+                    null, null);
             long changeStart = CoreMetrics.currentTimeMillis();
             try {
                 GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
@@ -2387,24 +2519,36 @@ public class MigrationEngine implements IMigrationEngine {
                 }
                 store.finishChange(changeRow, LedgerStates.FAILED, changeTime,
                         errorCode(failure), errorMessage(failure));
+                emitChangeEvent(context, MigrationEventType.CHANGE_FAILED, version,
+                        changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                        LedgerStates.FAILED, changeTime, errorCode(failure));
                 insertSkipped(store, version, attempt, attempt, LedgerRunKind.APPLY, prepared, i + 1);
                 MigrationLockSession.checkBoundary();
                 store.finishApply(version, attempt, LedgerStates.DIRTY, elapsed(start),
                         errorCode(failure), errorMessage(failure));
+                emitMigrationEvent(context, MigrationEventType.MIGRATION_DIRTY, version,
+                        residue.getState(), LedgerStates.DIRTY, elapsed(start), errorCode(failure));
                 throw resumeUnitFailed(residue, pc, failure, recoveryGate);
             }
             coordinator.assertQuerySpaceIdentity();
             MigrationLockSession.checkBoundary();
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
+            emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                    LedgerStates.SUCCEEDED, CoreMetrics.currentTimeMillis() - changeStart, null);
         }
 
         MigrationLockSession.checkBoundary();
         long executionTime = elapsed(start);
         store.finishApply(version, attempt, LedgerStates.SUCCEEDED, executionTime, null, null);
+        emitMigrationEvent(context, MigrationEventType.MIGRATION_SUCCEEDED, version,
+                LedgerStates.RUNNING, LedgerStates.SUCCEEDED, executionTime, null);
         result.addRecord(newRecord(migration, attempt, LedgerStates.SUCCEEDED, executionTime, null));
-        LOG.info("nop.db-migration.recovery-resume-succeeded: version={}, attempt={}, from={}",
-                version, attempt, startIndex);
+        LOG.info("nop.db.migration.recovery-resume-succeeded: querySpace={}, version={}, state={}, "
+                        + "durationMs={}, attempt={}, from={}",
+                context.getQuerySpace(), version, LedgerStates.SUCCEEDED, executionTime,
+                attempt, startIndex);
     }
 
     /**
@@ -2412,13 +2556,17 @@ public class MigrationEngine implements IMigrationEngine {
      * conditionally moved {@code RUNNING -> SUCCEEDED} with the attempt as fencing predicate.
      */
     private void finalizeApplySucceeded(MigrationLedgerResidue residue, DbMigrationModel migration,
-                                        MigrationLedgerStore store, MigrationResult result,
-                                        long executionTime) {
+                                        MigrationContext context, MigrationLedgerStore store,
+                                        MigrationResult result, long executionTime) {
         int attempt = requireAttempt(residue.getHistory());
         MigrationLockSession.checkBoundary();
         store.finishApply(residue.getVersion(), attempt, LedgerStates.SUCCEEDED, executionTime, null, null);
-        LOG.info("nop.db-migration.recovery-finalized-succeeded: version={}, attempt={}",
-                residue.getVersion(), attempt);
+        emitMigrationEvent(context, MigrationEventType.MIGRATION_SUCCEEDED, residue.getVersion(),
+                LedgerStates.RUNNING, LedgerStates.SUCCEEDED, executionTime, null);
+        LOG.info("nop.db.migration.recovery-finalized-succeeded: querySpace={}, version={}, "
+                        + "state={}, durationMs={}, attempt={}",
+                context.getQuerySpace(), residue.getVersion(), LedgerStates.SUCCEEDED,
+                executionTime, attempt);
         if (migration != null) {
             result.addRecord(newRecord(migration, attempt, LedgerStates.SUCCEEDED, executionTime, null));
         }
@@ -2438,8 +2586,13 @@ public class MigrationEngine implements IMigrationEngine {
         MigrationLockSession.checkBoundary();
         store.finishRollback(residue.getVersion(), attempt, LedgerStates.ROLLED_BACK,
                 executionTime, null, null);
-        LOG.info("nop.db-migration.recovery-finalized-rolled-back: version={}, attempt={}, "
-                + "applyAttempt={}", residue.getVersion(), attempt, forwardAttempt);
+        // the ROLLBACK audit event (Appendix A #11): replaces MIGRATION_* on the rollback path
+        emitAuditEvent(context, MigrationEventType.ROLLBACK, residue.getVersion(),
+                LedgerStates.ROLLED_BACK, executionTime, null);
+        LOG.info("nop.db.migration.recovery-finalized-rolled-back: querySpace={}, version={}, "
+                        + "state={}, durationMs={}, attempt={}, applyAttempt={}",
+                context.getQuerySpace(), residue.getVersion(), LedgerStates.ROLLED_BACK,
+                executionTime, attempt, forwardAttempt);
         if (migration != null) {
             result.addRecord(rollbackRecord(migration, attempt, forwardAttempt,
                     LedgerStates.ROLLED_BACK, executionTime, null, context.getInstalledBy()));
@@ -2452,8 +2605,8 @@ public class MigrationEngine implements IMigrationEngine {
      * fencing predicate: zero rows is a loud concurrency conflict, never a retry.
      */
     private NopException markDirty(MigrationLedgerResidue residue, MigrationRecoveryDecision decision,
-                                   MigrationRecoveryGate recoveryGate, MigrationLedgerStore store,
-                                   long executionTime) {
+                                   MigrationContext context, MigrationRecoveryGate recoveryGate,
+                                   MigrationLedgerStore store, long executionTime) {
         Integer attempt = residue.getHistory().getAttempt();
         String detail = "the recovery decision " + decision.getRule() + "/" + decision.getVerdict()
                 + " blocks the command: " + decision.getDetail();
@@ -2472,8 +2625,14 @@ public class MigrationEngine implements IMigrationEngine {
             store.finishApply(residue.getVersion(), attempt, LedgerStates.DIRTY, executionTime,
                     ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), detail);
         }
-        LOG.warn("nop.db-migration.recovery-dirty: version={}, attempt={}, previousState={}, rule={}, "
-                        + "verdict={}, detail={}", residue.getVersion(), attempt, residue.getState(),
+        emitMigrationEvent(context, MigrationEventType.MIGRATION_DIRTY, residue.getVersion(),
+                residue.getState(), LedgerStates.DIRTY, executionTime,
+                ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode());
+        LOG.warn("nop.db.migration.recovery-dirty: querySpace={}, version={}, state={}, "
+                        + "durationMs={}, errorCode={}, attempt={}, previousState={}, rule={}, "
+                        + "verdict={}, detail={}", context.getQuerySpace(), residue.getVersion(),
+                LedgerStates.DIRTY, executionTime,
+                ERR_DB_MIGRATION_MIGRATION_DIRTY.getErrorCode(), attempt, residue.getState(),
                 decision.getRule(), decision.getVerdict(), decision.getDetail());
 
         RepairOptions options = recoveryGate.ledgerOptions(residue);
@@ -2727,7 +2886,7 @@ public class MigrationEngine implements IMigrationEngine {
                 } else if (decision.getReason() == MigrationDecisionReason.MARKED_RAN) {
                     // D4: a MARKED_RAN row is applied but was never executed. Its checksum is
                     // not execution evidence: a changed file must not block later migrations.
-                    LOG.info("nop.db-migration.marked-ran-checksum-skipped: version={}, checksumVersion={}",
+                    LOG.info("nop.db.migration.marked-ran-checksum-skipped: version={}, checksumVersion={}",
                             version, row.getChecksumVersion());
                 }
                 return null;
@@ -2801,7 +2960,7 @@ public class MigrationEngine implements IMigrationEngine {
      * override this method to assert it was emitted.
      */
     protected void warnLegacyChecksum(String version, String checksumVersion) {
-        LOG.warn("nop.db-migration.legacy-checksum: version={}, checksumVersion={}, "
+        LOG.warn("nop.db.migration.legacy-checksum: version={}, checksumVersion={}, "
                 + "stored checksum is not compared",
             version, checksumVersion);
     }
@@ -2853,6 +3012,9 @@ public class MigrationEngine implements IMigrationEngine {
             MigrationLockSession.checkBoundary();
             int attempt = store.beginApply(version, preparation.row.getState(),
                     preparation.expectedAttempt, preparation.repeatable, preparation.metadata);
+            // MIGRATION_STARTED (Appendix A #3): at the beginApply success point
+            emitMigrationEvent(context, MigrationEventType.MIGRATION_STARTED, version,
+                    preparation.row.getState(), LedgerStates.RUNNING, null, null);
             executeApply(migration, context, coordinator, store, result, attempt, preparation.prepared,
                     renderer, session);
             return null;
@@ -2880,6 +3042,9 @@ public class MigrationEngine implements IMigrationEngine {
                 attempt[0] = store.beginApply(version, preparation.row.getState(),
                         preparation.expectedAttempt, preparation.repeatable, preparation.metadata);
                 began[0] = true;
+                // MIGRATION_STARTED (Appendix A #3): at the beginApply success point
+                emitMigrationEvent(context, MigrationEventType.MIGRATION_STARTED, version,
+                        preparation.row.getState(), LedgerStates.RUNNING, null, null);
                 long unitStart = CoreMetrics.currentTimeMillis();
                 applyChangesInUnit(migration, context, coordinator, store, version, attempt[0],
                         preparation.prepared, renderer, session);
@@ -2890,6 +3055,9 @@ public class MigrationEngine implements IMigrationEngine {
                 return unitExecutionTime;
             });
             result.addRecord(newRecord(migration, attempt[0], LedgerStates.SUCCEEDED, executionTime, null));
+            // the terminal dispatch seam (Appendix A #4): post-commit SUCCEEDED edge, once
+            emitMigrationEvent(context, MigrationEventType.MIGRATION_SUCCEEDED, version,
+                    LedgerStates.RUNNING, LedgerStates.SUCCEEDED, executionTime, null);
         } catch (RuntimeException | Error failure) {
             if (MigrationLockSession.isLockLost(failure)) {
                 throw NopException.adapt(failure);
@@ -2922,6 +3090,9 @@ public class MigrationEngine implements IMigrationEngine {
             NopDbMigrationChange changeRow = newChangeRow(store, version, attempt, attempt,
                     LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
             store.insertChange(changeRow);
+            emitChangeEvent(context, MigrationEventType.CHANGE_STARTED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), "-", LedgerStates.RUNNING,
+                    null, null);
             long changeStart = CoreMetrics.currentTimeMillis();
             GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
             if (guard != null && guard.getResult() == GuardResult.SATISFIED) {
@@ -2941,6 +3112,9 @@ public class MigrationEngine implements IMigrationEngine {
             MigrationLockSession.checkBoundary();
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
+            emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                    LedgerStates.SUCCEEDED, CoreMetrics.currentTimeMillis() - changeStart, null);
         }
     }
 
@@ -3014,8 +3188,11 @@ public class MigrationEngine implements IMigrationEngine {
                 int attempt = store.beginApply(version, LedgerStates.PENDING,
                         preparation.expectedAttempt, preparation.repeatable, metadata);
                 failedAttempt[0] = attempt;
+                // MIGRATION_STARTED (Appendix A #3): the record unit's own RUNNING edge
+                emitMigrationEvent(context, MigrationEventType.MIGRATION_STARTED, version,
+                        LedgerStates.PENDING, LedgerStates.RUNNING, null, null);
                 if (failedChange != null) {
-                    recordFailedChange(store, version, attempt, failedChange, failure);
+                    recordFailedChange(context, store, version, attempt, failedChange, failure);
                 }
                 store.finishApply(version, attempt, LedgerStates.FAILED, executionTime,
                         errorCode(failure), errorMessage(failure));
@@ -3026,14 +3203,23 @@ public class MigrationEngine implements IMigrationEngine {
             throw NopException.adapt(failure);
         }
         result.addRecord(newRecord(migration, failedAttempt[0], LedgerStates.FAILED, executionTime, failure));
+        // the terminal dispatch seam (Appendix A #5): the transaction path's FAILED summary
+        emitMigrationEvent(context, MigrationEventType.MIGRATION_FAILED, version,
+                LedgerStates.RUNNING, LedgerStates.FAILED, executionTime, errorCode(failure));
     }
 
-    private void recordFailedChange(MigrationLedgerStore store, String version, int attempt,
-                                    FailedChange failedChange, Throwable failure) {
+    private void recordFailedChange(MigrationContext context, MigrationLedgerStore store,
+                                    String version, int attempt, FailedChange failedChange,
+                                    Throwable failure) {
         NopDbMigrationChange row = newChangeRow(store, version, attempt, attempt, LedgerRunKind.APPLY,
                 failedChange.changeOrder, failedChange.preparedChange, LedgerStates.RUNNING);
         store.insertChange(row);
+        emitChangeEvent(context, MigrationEventType.CHANGE_STARTED, version, row.getChangeId(),
+                row.getChangeType(), "-", LedgerStates.RUNNING, null, null);
         store.finishChange(row, LedgerStates.FAILED, 0L, errorCode(failure), errorMessage(failure));
+        emitChangeEvent(context, MigrationEventType.CHANGE_FAILED, version, row.getChangeId(),
+                row.getChangeType(), LedgerStates.RUNNING, LedgerStates.FAILED, 0L,
+                errorCode(failure));
     }
 
     /**
@@ -3119,6 +3305,9 @@ public class MigrationEngine implements IMigrationEngine {
             NopDbMigrationChange changeRow = newChangeRow(store, version, attempt, attempt,
                     LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
             store.insertChange(changeRow);
+            emitChangeEvent(context, MigrationEventType.CHANGE_STARTED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), "-", LedgerStates.RUNNING,
+                    null, null);
             long changeStart = CoreMetrics.currentTimeMillis();
             try {
                 GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
@@ -3141,6 +3330,10 @@ public class MigrationEngine implements IMigrationEngine {
                 }
                 store.finishChange(changeRow, LedgerStates.FAILED,
                         CoreMetrics.currentTimeMillis() - changeStart, errorCode(e), errorMessage(e));
+                emitChangeEvent(context, MigrationEventType.CHANGE_FAILED, version,
+                        changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                        LedgerStates.FAILED, CoreMetrics.currentTimeMillis() - changeStart,
+                        errorCode(e));
                 insertSkipped(store, version, attempt, attempt, LedgerRunKind.APPLY, prepared, i + 1);
                 failure = e;
                 break;
@@ -3151,6 +3344,9 @@ public class MigrationEngine implements IMigrationEngine {
             MigrationLockSession.checkBoundary();
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
+            emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                    LedgerStates.SUCCEEDED, CoreMetrics.currentTimeMillis() - changeStart, null);
             succeeded++;
         }
 
@@ -3166,6 +3362,13 @@ public class MigrationEngine implements IMigrationEngine {
             FailureDisposition disposition = new FailureDisposition(this, migration, context,
                     coordinator, store, renderer, attempt, succeeded, executionTime, failure,
                     session).run();
+            // the terminal dispatch seam (Appendix A #5/#6): FailureDisposition does not
+            // publish internally; the terminal edge is published here exactly once
+            emitMigrationEvent(context,
+                    LedgerStates.DIRTY.equals(disposition.getTerminalState())
+                            ? MigrationEventType.MIGRATION_DIRTY : MigrationEventType.MIGRATION_FAILED,
+                    version, LedgerStates.RUNNING, disposition.getTerminalState(), executionTime,
+                    errorCode(failure));
             result.addRecord(newRecord(migration, attempt, disposition.getTerminalState(),
                     executionTime, failure));
 
@@ -3186,6 +3389,8 @@ public class MigrationEngine implements IMigrationEngine {
         // D6: the commit point is a boundary too; a lost lease never writes SUCCEEDED
         MigrationLockSession.checkBoundary();
         store.finishApply(version, attempt, LedgerStates.SUCCEEDED, executionTime, null, null);
+        emitMigrationEvent(context, MigrationEventType.MIGRATION_SUCCEEDED, version,
+                LedgerStates.RUNNING, LedgerStates.SUCCEEDED, executionTime, null);
         result.addRecord(newRecord(migration, attempt, LedgerStates.SUCCEEDED, executionTime, null));
     }
 
@@ -3343,7 +3548,7 @@ public class MigrationEngine implements IMigrationEngine {
         MigrationLockSession.checkBoundary();
         store.markRan(version, preparation.expectedAttempt, preparation.metadata);
         result.addRecord(newRecord(migration, preparation.expectedAttempt, LedgerStates.MARKED_RAN, 0L, null));
-        LOG.info("nop.db-migration.precondition-mark-ran: version={}, preconditionId={}, "
+        LOG.info("nop.db.migration.precondition-mark-ran: version={}, preconditionId={}, "
                         + "preconditionType={}, attempt={}",
                 version, failure == null ? null : failure.getId(),
                 failure == null ? null : failure.getType(), preparation.expectedAttempt);
@@ -3415,9 +3620,9 @@ public class MigrationEngine implements IMigrationEngine {
         }
         switch (outcome.getResult()) {
             case SATISFIED:
-                LOG.info("nop.db-migration.guard-result: version={}, changeId={}, changeType={}, "
+                LOG.info("nop.db.migration.guard-result: querySpace={}, version={}, changeId={}, changeType={}, "
                                 + "guardResult={}, replayClass={}, evidence={}",
-                        version, change.getId(), change.getType(), outcome.getResult(),
+                        context.getQuerySpace(), version, change.getId(), change.getType(), outcome.getResult(),
                         handler.getDeclarations().getReplayClass(), outcome.getActual());
                 return outcome;
             case CONFLICT:
@@ -3431,10 +3636,10 @@ public class MigrationEngine implements IMigrationEngine {
                 // Forward first execution continues. This result is never replayable
                 // evidence: the recovery/resume decision table (WI7) must not treat it
                 // as "safe to continue".
-                LOG.warn("nop.db-migration.guard-result: version={}, changeId={}, changeType={}, "
+                LOG.warn("nop.db.migration.guard-result: querySpace={}, version={}, changeId={}, changeType={}, "
                                 + "guardResult={}, replayClass={}, reason={}; continuing the forward "
                                 + "execution (not replayable evidence)",
-                        version, change.getId(), change.getType(), outcome.getResult(),
+                        context.getQuerySpace(), version, change.getId(), change.getType(), outcome.getResult(),
                         handler.getDeclarations().getReplayClass(), outcome.getActual());
                 return outcome;
             case UNSATISFIED:
@@ -3491,7 +3696,7 @@ public class MigrationEngine implements IMigrationEngine {
     @Override
     public MigrationRepairResult repair(MigrationRepairRequest request, MigrationContext context) {
         RepairOption.Kind action = validateRepairRequest(request);
-        return withCommandLock(context, coordinator -> {
+        return withCommandLock("repair", context, coordinator -> {
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
             return doRepair(action, request, context, coordinator, renderer);
         });
@@ -3574,12 +3779,18 @@ public class MigrationEngine implements IMigrationEngine {
             result.setAction(action);
             result.setVersion(version);
             result.setExecutionTime(CoreMetrics.currentTimeMillis() - start);
+            if (action != RepairOption.Kind.COMPENSATE) {
+                // the REPAIR audit event of the four ledger sub-actions (Appendix A #12);
+                // --compensate publishes at MigrationRecovery.applyTerminalState instead
+                emitAuditEvent(context, MigrationEventType.REPAIR, version,
+                        result.getTerminalState(), result.getExecutionTime(), null);
+            }
 
             NopDbMigrationHistory after = coordinator.runSuspended(() -> store.loadHistory(version));
             String checksumAfter = after == null ? null : after.getChecksum();
             // D12: one structured audit line per repair call. No data values and no
             // before-image content are ever logged.
-            LOG.info("nop.db-migration.repair: action={}, version={}, attempt={}, compensationAttempt={}, "
+            LOG.info("nop.db.migration.repair: action={}, version={}, attempt={}, compensationAttempt={}, "
                             + "sourceState={}, terminalState={}, changeIds={}, destructive={}, fake={}, "
                             + "confirmed={}, checksumBefore={}, checksumAfter={}, installedBy={}, detail={}",
                     action, version, result.getAttempt(), result.getCompensationAttempt(),
@@ -3588,7 +3799,7 @@ public class MigrationEngine implements IMigrationEngine {
                     checksumBefore, checksumAfter, context.getInstalledBy(), result.getDetail());
             return result;
         } catch (RuntimeException failure) {
-            LOG.warn("nop.db-migration.repair-rejected: action={}, version={}, errorCode={}, detail={}",
+            LOG.warn("nop.db.migration.repair-rejected: action={}, version={}, errorCode={}, detail={}",
                     action, version, errorCode(failure), errorMessage(failure));
             throw failure;
         }
@@ -4249,7 +4460,7 @@ public class MigrationEngine implements IMigrationEngine {
                 throw inconsistent(residue, decision,
                         repairOptions(recoveryGate, residue, migration, context));
             }
-            LOG.info("nop.db-migration.repair-resume-decision: version={}, attempt={}, state={}, rule={}, "
+            LOG.info("nop.db.migration.repair-resume-decision: version={}, attempt={}, state={}, rule={}, "
                             + "verdict={}, action={}", version, attempt, history.getState(),
                     decision.getRule(), decision.getVerdict(), decision.getAction());
             switch (decision.getAction()) {
@@ -4265,7 +4476,7 @@ public class MigrationEngine implements IMigrationEngine {
                             renderer, residue.getAttemptChanges().size(), result, session);
                     return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
                 case FINALIZE_APPLY_SUCCEEDED:
-                    finalizeApplySucceeded(residue, migration, store, result, 0L);
+                    finalizeApplySucceeded(residue, migration, context, store, result, 0L);
                     return completedRepairResult(history, LedgerStates.SUCCEEDED, attempt, store);
                 case MARK_APPLY_DIRTY:
                     if (decision.getRule() == MigrationRecoveryDecision.Rule.R9) {
@@ -4350,16 +4561,25 @@ public class MigrationEngine implements IMigrationEngine {
             }
             store.finishChange(row, LedgerStates.FAILED,
                     CoreMetrics.currentTimeMillis() - changeStart, errorCode(failure), errorMessage(failure));
+            emitChangeEvent(context, MigrationEventType.CHANGE_FAILED, version, row.getChangeId(),
+                    row.getChangeType(), LedgerStates.RUNNING, LedgerStates.FAILED,
+                    CoreMetrics.currentTimeMillis() - changeStart, errorCode(failure));
             List<PreparedChange> prepared = prepareChanges(version, migration.getChangeset());
             insertSkipped(store, version, attempt, attempt, LedgerRunKind.APPLY, prepared, order + 1);
             store.finishApply(version, attempt, LedgerStates.DIRTY,
                     CoreMetrics.currentTimeMillis() - changeStart, errorCode(failure), errorMessage(failure));
+            emitMigrationEvent(context, MigrationEventType.MIGRATION_DIRTY, version,
+                    residue.getState(), LedgerStates.DIRTY,
+                    CoreMetrics.currentTimeMillis() - changeStart, errorCode(failure));
             throw resumeUnitFailed(residue, prepared.get(order), failure, recoveryGate);
         }
         coordinator.assertQuerySpaceIdentity();
         MigrationLockSession.checkBoundary();
         store.finishChange(row, LedgerStates.SUCCEEDED,
                 CoreMetrics.currentTimeMillis() - changeStart, null, null);
+        emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version, row.getChangeId(),
+                row.getChangeType(), LedgerStates.RUNNING, LedgerStates.SUCCEEDED,
+                CoreMetrics.currentTimeMillis() - changeStart, null);
         runResumeUnit(residue, migration, context, coordinator, recoveryGate, store,
                 renderer, order + 1, result, session);
     }
@@ -4432,6 +4652,9 @@ public class MigrationEngine implements IMigrationEngine {
         boolean repeatable = MigrationVersionComparator.isRepeatable(version);
         int newAttempt = store.beginRepairApply(version, history.getState(), oldAttempt,
                 repeatable, metadata);
+        // MIGRATION_STARTED (Appendix A #3): the repair resume's own RUNNING edge
+        emitMigrationEvent(context, MigrationEventType.MIGRATION_STARTED, version,
+                history.getState(), LedgerStates.RUNNING, null, null);
         long start = CoreMetrics.currentTimeMillis();
 
         for (int i = 0; i < prepared.size(); i++) {
@@ -4440,6 +4663,9 @@ public class MigrationEngine implements IMigrationEngine {
             NopDbMigrationChange changeRow = newChangeRow(store, version, newAttempt, newAttempt,
                     LedgerRunKind.APPLY, i, pc, LedgerStates.RUNNING);
             store.insertChange(changeRow);
+            emitChangeEvent(context, MigrationEventType.CHANGE_STARTED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), "-", LedgerStates.RUNNING,
+                    null, null);
             long changeStart = CoreMetrics.currentTimeMillis();
             try {
                 GuardOutcome guard = evaluateGuard(pc.getChange(), context, version, i);
@@ -4488,20 +4714,32 @@ public class MigrationEngine implements IMigrationEngine {
                 store.finishChange(changeRow, LedgerStates.FAILED,
                         CoreMetrics.currentTimeMillis() - changeStart, errorCode(failure),
                         errorMessage(failure));
+                emitChangeEvent(context, MigrationEventType.CHANGE_FAILED, version,
+                        changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                        LedgerStates.FAILED, CoreMetrics.currentTimeMillis() - changeStart,
+                        errorCode(failure));
                 insertSkipped(store, version, newAttempt, newAttempt, LedgerRunKind.APPLY, prepared, i + 1);
                 store.finishApply(version, newAttempt, LedgerStates.DIRTY,
                         CoreMetrics.currentTimeMillis() - start, errorCode(failure), errorMessage(failure));
+                emitMigrationEvent(context, MigrationEventType.MIGRATION_DIRTY, version,
+                        history.getState(), LedgerStates.DIRTY,
+                        CoreMetrics.currentTimeMillis() - start, errorCode(failure));
                 throw resumeUnitFailed(residue, pc, failure, recoveryGate);
             }
             coordinator.assertQuerySpaceIdentity();
             MigrationLockSession.checkBoundary();
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
+            emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                    LedgerStates.SUCCEEDED, CoreMetrics.currentTimeMillis() - changeStart, null);
         }
 
         MigrationLockSession.checkBoundary();
         long executionTime = CoreMetrics.currentTimeMillis() - start;
         store.finishApply(version, newAttempt, LedgerStates.SUCCEEDED, executionTime, null, null);
+        emitMigrationEvent(context, MigrationEventType.MIGRATION_SUCCEEDED, version,
+                history.getState(), LedgerStates.SUCCEEDED, executionTime, null);
 
         MigrationRepairResult result = new MigrationRepairResult();
         result.setSourceState(history.getState());
@@ -4711,7 +4949,7 @@ public class MigrationEngine implements IMigrationEngine {
      * operation and no change row.</p>
      */
     private MigrationResult rollbackFake(String version, MigrationContext context) {
-        return withCommandLock(context, coordinator -> coordinator.runSuspended(() ->
+        return withCommandLock("rollback-fake", context, coordinator -> coordinator.runSuspended(() ->
                 doRollbackFake(version, context)));
     }
 
@@ -4774,6 +5012,8 @@ public class MigrationEngine implements IMigrationEngine {
         } else {
             store.unmarkMarkedRan(version, attempt);
         }
+        // the FAKE audit event of rollback --fake (Appendix A #14): at the reverse marker write
+        emitAuditEvent(context, MigrationEventType.FAKE, version, LedgerStates.PENDING, 0L, null);
 
         MigrationResult result = new MigrationResult();
         MigrationRecord record = new MigrationRecord();
@@ -4789,14 +5029,14 @@ public class MigrationEngine implements IMigrationEngine {
         // PENDING is the intended terminal state of a cancelled marker, not a failure
         result.setSuccess(true);
 
-        LOG.info("nop.db-migration.fake-unmarked: version={}, previousState={}, attempt={}, "
+        LOG.info("nop.db.migration.fake-unmarked: version={}, previousState={}, attempt={}, "
                         + "source={}, confirmed={}, installedBy={}",
                 version, state, attempt, source, context.isFakeConfirmed(), context.getInstalledBy());
         return result;
     }
 
     private MigrationResult rollbackSelection(RollbackSelection selection, MigrationContext context) {
-        return withCommandLock(context, coordinator -> coordinator.runSuspended(() -> {
+        return withCommandLock("rollback", context, coordinator -> coordinator.runSuspended(() -> {
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
             return doRollbackSelected(selection, context, renderer);
         }));
@@ -4812,7 +5052,7 @@ public class MigrationEngine implements IMigrationEngine {
     public MigrationResult rollback(DbMigrationModel migration, MigrationContext context) {
         Objects.requireNonNull(migration, "migration must not be null");
         validateModelForCommand(migration);
-        return withCommandLock(context, coordinator -> coordinator.runSuspended(() -> {
+        return withCommandLock("rollback", context, coordinator -> coordinator.runSuspended(() -> {
             IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
             MigrationHistoryManager historyManager = newHistoryManager(context);
             historyManager.ensureHistoryTableExists(context.getDialect());
@@ -5487,6 +5727,9 @@ public class MigrationEngine implements IMigrationEngine {
                     store.markCompensated(forward,
                             succeededInverseAttempt(store, version, forwardAttempt,
                                     pc.getChangeId(), rollbackAttempt));
+                    emitChangeEvent(context, MigrationEventType.CHANGE_COMPENSATED, version,
+                            forward.getChangeId(), forward.getChangeType(), forward.getState(),
+                            LedgerStates.COMPENSATED, null, null);
                 }
                 continue;
             }
@@ -5497,6 +5740,9 @@ public class MigrationEngine implements IMigrationEngine {
             NopDbMigrationChange changeRow = newChangeRow(store, version, rollbackAttempt,
                     forwardAttempt, LedgerRunKind.ROLLBACK, position, pc, LedgerStates.RUNNING);
             store.insertChange(changeRow);
+            emitChangeEvent(context, MigrationEventType.CHANGE_STARTED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), "-", LedgerStates.RUNNING,
+                    null, null);
             long changeStart = CoreMetrics.currentTimeMillis();
             try {
                 executeChange(pc.getChange(), context, renderer, version, position);
@@ -5507,6 +5753,10 @@ public class MigrationEngine implements IMigrationEngine {
                 }
                 store.finishChange(changeRow, LedgerStates.FAILED,
                         CoreMetrics.currentTimeMillis() - changeStart, errorCode(e), errorMessage(e));
+                emitChangeEvent(context, MigrationEventType.CHANGE_FAILED, version,
+                        changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                        LedgerStates.FAILED, CoreMetrics.currentTimeMillis() - changeStart,
+                        errorCode(e));
                 if (forward != null) {
                     // a failed compensation never writes compensated_by_attempt
                     store.markCompensationFailed(forward);
@@ -5519,9 +5769,15 @@ public class MigrationEngine implements IMigrationEngine {
             MigrationLockSession.checkBoundary();
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
+            emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,
+                    changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                    LedgerStates.SUCCEEDED, CoreMetrics.currentTimeMillis() - changeStart, null);
             if (forward != null) {
                 // compensated_by_attempt lives on the forward row, which is never overwritten
                 store.markCompensated(forward, rollbackAttempt);
+                emitChangeEvent(context, MigrationEventType.CHANGE_COMPENSATED, version,
+                        forward.getChangeId(), forward.getChangeType(), forward.getState(),
+                        LedgerStates.COMPENSATED, null, null);
             }
         }
 
@@ -5534,6 +5790,10 @@ public class MigrationEngine implements IMigrationEngine {
                     positions, failedIndex + 1);
             store.finishRollback(version, rollbackAttempt, LedgerStates.DIRTY, executionTime,
                     errorCode(failure), errorMessage(failure));
+            // the ROLLBACK audit event (Appendix A #11): replaces MIGRATION_* on the rollback
+            // path (migration-level mutual exclusion)
+            emitAuditEvent(context, MigrationEventType.ROLLBACK, version, LedgerStates.DIRTY,
+                    executionTime, errorCode(failure));
             result.addRecord(rollbackRecord(target.getMigration(), rollbackAttempt, forwardAttempt,
                     LedgerStates.DIRTY, executionTime, failure, context.getInstalledBy()));
             return result;
@@ -5543,6 +5803,8 @@ public class MigrationEngine implements IMigrationEngine {
         MigrationLockSession.checkBoundary();
         store.finishRollback(version, rollbackAttempt, LedgerStates.ROLLED_BACK, executionTime,
                 null, null);
+        emitAuditEvent(context, MigrationEventType.ROLLBACK, version, LedgerStates.ROLLED_BACK,
+                executionTime, null);
         result.addRecord(rollbackRecord(target.getMigration(), rollbackAttempt, forwardAttempt,
                 LedgerStates.ROLLED_BACK, executionTime, null, context.getInstalledBy()));
         result.setSuccess(true);

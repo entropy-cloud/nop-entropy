@@ -221,7 +221,7 @@ public class MigrationFileScanner {
         MigrationModelValidator.validate(model);
         if (!legacyWarnings.isEmpty()) {
             model.setLegacyWarnings(legacyWarnings);
-            LOG.warn("nop.db-migration.legacy-elements: path={}, warnings={}", resource.getPath(), legacyWarnings);
+            LOG.warn("nop.db.migration.legacy-elements: path={}, warnings={}", resource.getPath(), legacyWarnings);
         }
         backfillChangeTypes(model);
         return model;
@@ -292,7 +292,7 @@ public class MigrationFileScanner {
                 rootAnd.appendChild(child);
             }
             preconditions.appendChild(rootAnd);
-            LOG.debug("nop.db-migration.preconditions.block-on-fail: path={}, onFail={}, children={}",
+            LOG.debug("nop.db.migration.preconditions.block-on-fail: path={}, onFail={}, children={}",
                 resource.getPath(), action, children.size());
         }
 

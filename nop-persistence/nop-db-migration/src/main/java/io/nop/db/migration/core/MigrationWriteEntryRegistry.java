@@ -11,6 +11,7 @@ import io.nop.commons.concurrent.lock.IResourceLockManager;
 import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.db.migration.api.IMigrationChangeHandler;
+import io.nop.db.migration.api.IMigrationEventListener;
 import io.nop.db.migration.executor.IChangeExecutor;
 import io.nop.db.migration.ledger.LedgerUpgradeOptions;
 import io.nop.db.migration.ledger.MigrationLedgerModel;
@@ -187,6 +188,14 @@ public final class MigrationWriteEntryRegistry {
                         + "single handler table (documented contract: never concurrent with a command)"));
         entries.add(nonCommand(MigrationEngine.class, "init", new Class<?>[]{},
                 "bean lifecycle (@PostConstruct): resolves the lock carrier once, writes no ledger and no DDL"));
+        entries.add(nonCommand(MigrationEngine.class, "addMigrationEventListener",
+                new Class<?>[]{IMigrationEventListener.class},
+                "observability SPI registration (plan 2682 WI20 D5): adds an in-memory listener, "
+                        + "writes no ledger row and no DDL"));
+        entries.add(nonCommand(MigrationEngine.class, "removeMigrationEventListener",
+                new Class<?>[]{IMigrationEventListener.class},
+                "observability SPI registration (plan 2682 WI20 D5): removes an in-memory listener, "
+                        + "writes no ledger row and no DDL"));
         entries.add(nonCommand(MigrationEngine.class, "planRollback",
                 new Class<?>[]{RollbackSelection.class, MigrationContext.class},
                 "read-only preview (rollback --dry-run, design 04 §8.5): it renders the inverse plan "

@@ -387,7 +387,7 @@ class TestFakeMarking extends AbstractMigrationTestCase {
         }
         return appender.list.stream()
                 .map(ILoggingEvent::getFormattedMessage)
-                .filter(message -> message.contains("nop.db-migration.fake-unmarked:"))
+                .filter(message -> message.contains("nop.db.migration.fake-unmarked:"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no fake unmark audit line: " + appender.list));
     }
