@@ -1,6 +1,6 @@
 # 2691 ai-gateway 图片（vision）支持 — ResponsesDialect R3 激活
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-27
 > Source: `ai-dev/design/nop-ai-gateway/05-responses-entry-design.md` R3 演进项（D3-R3 / D6.2 / 演进项 §六.2）激活（图片部分；R2 转译仍留演进项）
 > Related: `ai-dev/plans/2690-responses-entry-r1.md`（Responses 入口 R1 已落地）；`ai-dev/plans/2671-wi3-openai-entry.md` G-2（真实 llama-server 验证先例）
@@ -169,8 +169,8 @@ Exit Criteria:
 - [x] 零回归：`nop-ai-core` dialect 测试集 + `nop-ai-gateway` 既有测试全量通过（经 nop-ib 执行）（failover 聚焦面 6 类 42 用例 exit=0，2026-12-27）
 - [x] design 05 R3 表述已同步到落地后现状；`check-doc-links.mjs --strict` 通过
 - [x] gemini/ollama image（watch-only）等 deferred 项分类诚实，无 in-scope live defect 被降级（本期发现的 responses 入口装配缺陷已在 scope 内修复，未降级）
-- [ ] 独立子 agent closure audit 已完成，证据写入本文件 Closure 段
-- [ ] **Anti-Hollow Check**：closure audit 已验证（a）入口→converter→dialect→上游 wire 调用链运行时连通（stub e2e + live 请求证据），（b）无静默丢弃/空分支作为正常实现（fail-loud 路径有测试）
+- [x] 独立子 agent closure audit 已完成，证据写入本文件 Closure 段（audit-c10-closure，APPROVED，0 Blocker/0 Major）
+- [x] **Anti-Hollow Check**：closure audit 已验证（a）入口→converter→dialect→上游 wire 调用链运行时连通（stub e2e + live 请求证据），（b）无静默丢弃/空分支作为正常实现（fail-loud 路径有测试）（audit #1/#2/#5 逐条 file:line + 独立重跑 39/0、7/7、9/9）
 - [x] `scan-hollow-implementations.mjs --module nop-ai-core --severity high`（及 nop-ai-gateway）退出码 0（2026-12-27 双模块实测）
 - [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2691-image-support.md --strict` 退出码 0
 - [x] 构建与测试验证经 nop-ib 服务完成（`ib-run check/test`），涉及模块 `nop-ai-core`、`nop-ai-gateway`
@@ -205,17 +205,23 @@ Exit Criteria:
 
 ## Closure Audit 待办（coordinator）
 
-独立子 agent closure audit 未由本 executor 执行（子代理预算深度限制）；全部 Gates 除「独立 audit」与「Anti-Hollow audit 验证」两项外已核对通过，供派发时直接复核。
+独立子 agent closure audit 已由 coordinator 派发完成（audit-c10-closure，APPROVED，0 Blocker/0 Major）；全部 Gates 核对通过。
 
 ## Closure
 
-Status Note: Phase 1-5 执行项与 Gates（除独立 closure audit 两项）全部完成，Plan Status 维持 active 待 audit 后转 completed。
+Status Note: 图片 vision 支持全链落地——ResponsesDialect input_image 双侧修复（请求侧静默丢弃 Fix）+ 双入口 stub e2e + 真实 llama-server（mmproj）live 验证（NOP-2691 逐字命中、无图对照不成立）；实现 commits（49facb6035 / 2b8bad5931 / 2a2057d502 / bef81328ff）；独立 closure audit APPROVED。roadmap C10 → done。
 Completed: —
 
 Closure Audit Evidence:
 
 - Reviewer / Agent: （独立子 agent，待 closure audit）
-- Evidence: （待写入）
+- Evidence:
+  - Phase 1/2：PASS（decodeRequestContentParts 白名单 + 响应通道零回归 + assistant/string 语义 + 输出侧编码 + round-trip url/data——audit #1 逐条 file:line）
+  - Phase 3：PASS（delegate 装配 live defect 修复真实：beans AI_DIALECT_RESPONSES + RESPONSES_ENTRY ref 改指；vision 用例弱断言空洞已收紧为 input_image part 定位 + image_url 逐字相等；attempt>0 priorError 可观测性落地）——audit #2
+  - Phase 4 live：PASS（testing md 命令/探针/样本/降级校准完整可复现；载体最小化裁定在 plan 允许范围且如实登记网关进程级未执行）——audit #3
+  - Phase 5：design 05 R3 定稿与 live 一致——audit #4
+  - 独立重跑：nop-ib 实测 TestResponsesDialect 39/0、FailLoud 7/7、TestResponsesEntryGateway 7/7、TestOpenAiEntryGateway 9/9、IoC 2/0、nop-ai-core 全模块 exit=0（audit #5）
+  - watch-only：非 vision 用例 input 断言仍裸、live 复现脚本在 _tmp 本地（audit Minor 2 项留存）
 
 Follow-up:
 

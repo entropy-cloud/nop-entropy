@@ -39,7 +39,7 @@
 - **C8** 全链回归 + docs-for-ai 同步：cost 开/关两形态矩阵（无价格表 / 有价格表无钱包 / 全配三态 × 流式/非流式）、`check-doc-links --strict`、owner doc `nop-ai-gateway.md` 成本节 + INDEX/source-anchors 回填：`done`
 - ★ **Milestone: 分时段计价 + 预算感知选路落地**（C1-C8 全部 done）：`done`
 - **C9** `/v1/responses` OpenAI Responses API 外部入口 R1 最小可用（设计权威 `ai-dev/design/nop-ai-gateway/05-responses-entry-design.md`）：gateway.xml route 声明 `backendMessageConverter="RESPONSES_ENTRY"`（bean-name 约定扩展点，零平台代码）+ 拦截器链复用 `/v1/**`（auth/双闸/error-wire 零改动继承）+ backend=responses 近透传（非 responses fail-loud）+ 错误 wire 复用 OpenAiErrorWire/unwrap seam + 流式/非流式 + usage 记账归一（design 05 D5 形态差异核实项为验收断言）+ 成本语义继承 e2e；R2 转译/R3 多模态 parts 不进本 WI：`done`
-- **C10** 图片（vision）多模态输入支持：ResponsesDialect `input_image` 双向修复（请求侧静默丢弃 Fix + 输出侧编码）+ 双入口（chat completions / responses）图片透传 stub e2e + **真实 llama-server（mmproj vision）双入口 live 验证**（design 05 R3 激活，design 05 为权威）：`planned`
+- **C10** 图片（vision）多模态输入支持：ResponsesDialect `input_image` 双向修复（请求侧静默丢弃 Fix + 输出侧编码）+ 双入口（chat completions / responses）图片透传 stub e2e + **真实 llama-server（mmproj vision）双入口 live 验证**（design 05 R3 激活，design 05 为权威）：`done`
 
 ## 演进项（不进本图 Work Items，设计 §六 owner）
 
