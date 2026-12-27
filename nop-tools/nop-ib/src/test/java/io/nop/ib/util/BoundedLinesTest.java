@@ -24,8 +24,11 @@ class BoundedLinesTest {
 
     @Test
     void truncatingCutsLongLine() throws IOException {
-        BoundedLines lines = BoundedLines.truncating(new StringReader("abcdef\nnext\n"), 3);
-        assertEquals("abc", lines.readLine());
+        // Current contract (plan 2619, pinned also by TestBoundedLines): an overflow line is
+        // cut to the exact cap and carries TRUNCATED_MARKER; the next line survives intact.
+        // Cap 4 here so "abcdef" (6) overflows while "next" (4) sits exactly at the cap.
+        BoundedLines lines = BoundedLines.truncating(new StringReader("abcdef\nnext\n"), 4);
+        assertEquals("abcd" + BoundedLines.TRUNCATED_MARKER, lines.readLine());
         assertEquals("next", lines.readLine());
         assertNull(lines.readLine());
     }

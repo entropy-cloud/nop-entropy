@@ -15,6 +15,10 @@ import java.io.Reader;
  * <p>Two overflow policies: {@code truncating} keeps the first {@code maxChars}
  * and appends {@link #TRUNCATED_MARKER}; {@code strict} throws {@link IOException}
  * for protocol channels where a truncated line would be silently misinterpreted.
+ *
+ * <p>Line terminators follow {@link java.io.BufferedReader#readLine()}: {@code \n},
+ * {@code \r} and {@code \r\n} all terminate a line; terminator characters are never
+ * part of the returned line.
  */
 public final class BoundedLines {
 
@@ -37,7 +41,9 @@ public final class BoundedLines {
 
     private BoundedLines(Reader reader, int maxChars, boolean strictOverflow) {
         this.reader = reader;
-        this.maxChars = Math.max(64, maxChars);
+        // The cap is honored exactly (no silent floor): factories document "at most
+        // maxChars per line", and callers that need a minimum budget pass it explicitly.
+        this.maxChars = maxChars;
         this.strictOverflow = strictOverflow;
     }
 
@@ -56,6 +62,9 @@ public final class BoundedLines {
         StringBuilder sb = new StringBuilder(Math.min(256, maxChars));
         boolean truncated = false;
         boolean any = false;
+        // The previous chunk ended with '\r': a following '\n' belongs to the same
+        // terminator and must be skipped when the next chunk arrives.
+        boolean pendingCr = false;
         while (true) {
             if (pos >= len) {
                 if (eof) {
@@ -70,16 +79,24 @@ public final class BoundedLines {
                     len = 0;
                     continue;
                 }
+                if (pendingCr) {
+                    pendingCr = false;
+                    if (buf[pos] == '\n')
+                        pos++;
+                }
             }
             int start = pos;
-            int nl = -1;
+            int term = -1;
+            boolean termIsCr = false;
             for (int i = pos; i < len; i++) {
-                if (buf[i] == '\n') {
-                    nl = i;
+                char c = buf[i];
+                if (c == '\n' || c == '\r') {
+                    term = i;
+                    termIsCr = c == '\r';
                     break;
                 }
             }
-            int end = nl >= 0 ? nl : len;
+            int end = term >= 0 ? term : len;
             int n = end - start;
             if (n > 0) {
                 any = true;
@@ -95,15 +112,24 @@ public final class BoundedLines {
                     truncated = true;
                 }
             }
-            if (nl >= 0) {
-                pos = nl + 1;
+            if (term >= 0) {
+                if (!termIsCr) {
+                    pos = term + 1;
+                } else if (term == len - 1) {
+                    // '\r' closes the chunk: consume it now and decide about a following
+                    // '\n' on the next refill (pendingCr).
+                    pos = len;
+                    pendingCr = true;
+                } else if (buf[term + 1] == '\n') {
+                    pos = term + 2;
+                } else {
+                    pos = term + 1;
+                }
                 break;
             }
             pos = len;
         }
         String line = sb.toString();
-        if (line.endsWith("\r"))
-            line = line.substring(0, line.length() - 1);
         return truncated ? line + TRUNCATED_MARKER : line;
     }
 }
