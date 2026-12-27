@@ -471,4 +471,47 @@ public class TestOpenAiEntryGateway {
             return request;
         }
     }
+
+    // ======================= plan 2691：图片（vision）openai wire =======================
+
+    static final String VISION_DATA_URL =
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQAB"
+                    + "h6FO1AAAAABJRU5ErkJggg==";
+
+    @Test
+    void chatEntry_imageContent_reachesUpstreamAsImageUrl() {
+        // 本类未在 @BeforeEach 设 parse-ignore-unknown-prop（2690/chain 类有）：裸 openai
+        // body（choices 等未知包络字段）经 InvokeProcessor getBodyAsBean 需宽松 parse
+        AppConfig.getConfigProvider().assignConfigValue("nop.core.json.parse-ignore-unknown-prop", true);
+        fake.queueResponse(httpResponse(200, successBody()));
+        ApiRequest<Object> request = aiRequest("no-routing-model", "hello", false);
+        Map<String, Object> data = new LinkedHashMap<>((Map<String, Object>) request.getData());
+        data.put("messages", List.of(Map.of(
+                "role", "user",
+                "content", List.of(
+                        Map.of("type", "text", "text", "NOP-2691"),
+                        Map.of("type", "image_url", "image_url", Map.of("url", VISION_DATA_URL))))));
+        request.setData(data);
+
+        ApiResponse<?> response = await(handler.handle(request, context(request, "/v1/chat/completions")));
+        assertTrue(response.getHttpStatus() == 200 || response.getHttpStatus() == 0,
+                "chat 入口成功，got " + response.getHttpStatus() + " " + response.getData());
+
+        assertEquals(1, fake.requests.size());
+        Map<?, ?> backend = (Map<?, ?>) fake.requests.get(0).getBody();
+        List<?> messages = (List<?>) backend.get("messages");
+        Map<?, ?> userMessage = (Map<?, ?>) messages.get(messages.size() - 1);
+        List<?> content = (List<?>) userMessage.get("content");
+        assertNotNull(content, "openai wire content array preserved");
+        Map<?, ?> imagePart = null;
+        for (Object part : content) {
+            Map<?, ?> p = (Map<?, ?>) part;
+            if ("image_url".equals(p.get("type"))) {
+                imagePart = p;
+            }
+        }
+        assertNotNull(imagePart, "上游 openai wire 含 image_url part（apiStyle wire 形态）");
+        Map<?, ?> imageUrl = (Map<?, ?>) imagePart.get("image_url");
+        assertEquals(VISION_DATA_URL, imageUrl.get("url"), "data URL 与请求端逐字相同");
+    }
 }
