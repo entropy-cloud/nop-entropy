@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { acquireDaemonLock, computeDaemonInstanceKey, computeDaemonVersionHash, readDaemonState, releaseDaemonLock, removeDaemonState, } from './daemon-protocol.js';
 import { FluxTestError } from './errors.js';
 import { discoverBrowserExecutable } from './launcher.js';
+import { resolveWorktreeRoot } from './worktree-port.js';
 import { Agent } from 'undici';
 export const daemonDispatcherOptions = { headersTimeout: 0, bodyTimeout: 0 };
 export function createDaemonDispatcher() {
@@ -19,7 +20,7 @@ function resolveInstanceKey(options = {}) {
         return options.instanceKey;
     const executablePath = discoverBrowserExecutable(options.executablePath);
     const headless = options.headless !== false;
-    return computeDaemonInstanceKey(executablePath, headless, options.additionalArgs ?? []);
+    return computeDaemonInstanceKey(executablePath, headless, options.additionalArgs ?? [], options.worktreeRoot ?? resolveWorktreeRoot());
 }
 function isProcessAlive(pid) {
     try {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { FluxTestError } from './errors.js';
+import { extractSpecKernelPolicy } from './kernel-policy.js';
 let esbuildPromise;
 /**
  * Lazy esbuild loader. The runner may live inside a packaged tree (JAR
@@ -133,6 +134,7 @@ function resolveDriverEntry(driverEntry) {
 }
 async function buildSpecBundle(specPath, resolveDir, driverEntry) {
     const entry = await readFile(specPath, 'utf8');
+    const kernelTestPolicy = extractSpecKernelPolicy(entry);
     const resolvedDriver = resolveDriverEntry(driverEntry);
     const result = await buildWithMetafile({
         logLevel: 'silent',
@@ -152,7 +154,11 @@ async function buildSpecBundle(specPath, resolveDir, driverEntry) {
         globalName: '__flux_spec__',
         target: 'chrome120',
     });
-    return { code: extractBundleCode(result, specPath), metafile: result.metafile };
+    return {
+        code: extractBundleCode(result, specPath),
+        metafile: result.metafile,
+        ...(kernelTestPolicy ? { kernelTestPolicy } : {}),
+    };
 }
 /**
  * Bundle a flux spec file (default-exports `async (ft) => void`) into a
@@ -163,13 +169,19 @@ export async function bundleStandalone(entryPath, globalName) {
     return { code };
 }
 export async function bundleSpec(specPath, driverEntry) {
-    const { code } = await buildSpecBundle(specPath, specPath.replace(/[/\\][^/\\]+$/, ''), driverEntry);
-    return { code };
+    const built = await buildSpecBundle(specPath, specPath.replace(/[/\\][^/\\]+$/, ''), driverEntry);
+    return {
+        code: built.code,
+        ...(built.kernelTestPolicy ? { kernelTestPolicy: built.kernelTestPolicy } : {}),
+    };
 }
 /**
  * Full evaluate expression: expose handler, hand it the in-page `ft` global,
  * and enforce the default browser-error gate. A spec opts out per entry with
- * `export const ignoreConsoleErrors = (entry) => boolean`.
+ * `export const ignoreConsoleErrors = (entry) => boolean`. A spec opts INTO
+ * the kernel test mode per run with `export const kernelTestPolicy = {...}` —
+ * merged over the launcher global (spec export wins for its run) and armed
+ * before the handler runs so the mode covers every surface the spec mounts.
  */
 export function specEvaluateExpression(bundled) {
     return `(function () {
@@ -177,6 +189,18 @@ ${bundled.code}
 ;const __flux_spec_handler__ = __flux_spec__.default ?? __flux_spec__;
 window.__FLUX_SPEC_IGNORE_ERRORS__ =
   typeof __flux_spec__.ignoreConsoleErrors === 'function' ? __flux_spec__.ignoreConsoleErrors : null;
+const __flux_spec_kernel_policy__ =
+  __flux_spec__.kernelTestPolicy && typeof __flux_spec__.kernelTestPolicy === 'object'
+    ? __flux_spec__.kernelTestPolicy
+    : null;
+if (__flux_spec_kernel_policy__) {
+  window.__FLUX_TEST_KERNEL_POLICY__ = Object.assign(
+    {},
+    window.__FLUX_TEST_KERNEL_POLICY__,
+    __flux_spec_kernel_policy__,
+  );
+  if (typeof window.__fluxArmKernelTestMode === 'function') window.__fluxArmKernelTestMode();
+}
 return Promise.resolve(__flux_spec_handler__(window.__FLUX_FT__)).then((__flux_result__) => {
   const __errors__ = (window.__FLUX_TEST_ERRORS__ || []).slice();
   const __ignore__ = window.__FLUX_SPEC_IGNORE_ERRORS__;
@@ -207,15 +231,22 @@ export function createBundleCache() {
             const cached = specCache.get(cacheKey);
             if (cached && isCacheEntryValid(cached)) {
                 statsCounter.hits += 1;
-                return { code: cached.code };
+                return {
+                    code: cached.code,
+                    ...(cached.kernelTestPolicy ? { kernelTestPolicy: cached.kernelTestPolicy } : {}),
+                };
             }
             statsCounter.misses += 1;
-            const { code, metafile } = await buildSpecBundle(absSpec, path.dirname(absSpec), driverEntry);
+            const { code, metafile, kernelTestPolicy } = await buildSpecBundle(absSpec, path.dirname(absSpec), driverEntry);
             specCache.set(cacheKey, {
                 code,
+                ...(kernelTestPolicy ? { kernelTestPolicy } : {}),
                 fingerprints: fingerprintInputs(metafile?.inputs, [absSpec]),
             });
-            return { code };
+            return {
+                code,
+                ...(kernelTestPolicy ? { kernelTestPolicy } : {}),
+            };
         },
         async bundleStandalone(entryPath, globalName) {
             const absEntry = path.resolve(entryPath);

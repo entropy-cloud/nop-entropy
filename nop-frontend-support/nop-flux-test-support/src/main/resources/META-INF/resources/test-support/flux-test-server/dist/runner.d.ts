@@ -1,7 +1,8 @@
 import { type ScreenshotMode } from './artifacts.js';
-import { type FrameStrategy, type SnapshotDensity } from './dom-capture.js';
+import type { FrameStrategy, SnapshotDensity } from './dom-capture.js';
 import { TestGateway } from './gateway.js';
 import { type BrowserHandle, type LauncherOptions } from './launcher.js';
+import { type KernelTestPolicy } from './kernel-policy.js';
 import type { RunSummary, SpecResult } from './runner-types.js';
 export type { RunSummary, SpecResult, TestRecord } from './runner-types.js';
 import { type SharedBrowserRuntime, type SpecExecutionContext } from './spec-context.js';
@@ -69,6 +70,21 @@ export interface RunnerOptions {
     frameStrategy?: FrameStrategy;
     consoleBaseUrl?: string;
     overrides?: RunnerOverrides;
+    /**
+     * Kernel test mode launcher global (plan kernel-deterministic-test-mode):
+     * merged with the spec's `kernelTestPolicy` export (spec wins per axis) and
+     * injected through the init-script channel + immediate evaluate before the
+     * driver installs. Env fallback: FLUX_TEST_KERNEL_POLICY (JSON, partial).
+     */
+    kernelTestPolicy?: Partial<KernelTestPolicy>;
+    /**
+     * Inject `window.__FLUX_DEVTOOLS__ = true` before the first navigation
+     * (default on): fast ready-gate for apps shipping the kernel + diagnostics.
+     * Opt out with `--no-debugger-kernel`.
+     */
+    enableDebuggerKernel?: boolean;
+    /** Max ms installFt waits for `window.__NOP_DEBUGGER_API__` (default 15_000). */
+    waitForKernelMs?: number;
 }
 export declare function runSpecs(options: RunnerOptions): Promise<RunSummary>;
 //# sourceMappingURL=runner.d.ts.map

@@ -1,5 +1,8 @@
+import { type KernelTestPolicy } from './kernel-policy.js';
 export interface BundledSpec {
     code: string;
+    /** Spec-level kernel test mode policy (`export const kernelTestPolicy = {...}`); absent = mode off via spec. */
+    kernelTestPolicy?: Partial<KernelTestPolicy>;
 }
 /**
  * Default driver source entry: the upstream dev-repo layout
@@ -23,7 +26,10 @@ export declare function bundleSpec(specPath: string, driverEntry?: string): Prom
 /**
  * Full evaluate expression: expose handler, hand it the in-page `ft` global,
  * and enforce the default browser-error gate. A spec opts out per entry with
- * `export const ignoreConsoleErrors = (entry) => boolean`.
+ * `export const ignoreConsoleErrors = (entry) => boolean`. A spec opts INTO
+ * the kernel test mode per run with `export const kernelTestPolicy = {...}` —
+ * merged over the launcher global (spec export wins for its run) and armed
+ * before the handler runs so the mode covers every surface the spec mounts.
  */
 export declare function specEvaluateExpression(bundled: BundledSpec): string;
 export interface BundleCacheStats {

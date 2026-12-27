@@ -13,6 +13,10 @@ export interface CliArgs {
     reporter?: string;
     expectedFailures: string[];
     noDriver?: boolean;
+    /** Max ms the driver waits for the in-page kernel before giving up (default 15000). */
+    waitForKernelMs?: number;
+    /** Disable the runner's automatic `window.__FLUX_DEVTOOLS__ = true` init-script injection. */
+    noDebuggerKernel?: boolean;
     /** Explicit flux-test-driver source entry (TS or JS); overrides the upstream dev-repo layout. Env: FLUX_TEST_DRIVER_ENTRY. */
     driverEntry?: string;
     /** Prebuilt driver IIFE bundle to inject as-is (skips driver esbuild). Env: FLUX_TEST_DRIVER_BUNDLE. */
@@ -64,6 +68,8 @@ export declare function sharedRunOptions(args: CliArgs): {
     driverBundlePath: string | undefined;
     screenshot: ScreenshotMode;
     exportScreenshots?: boolean | undefined;
+    waitForKernelMs: number | undefined;
+    enableDebuggerKernel?: boolean | undefined;
     visual?: import("./visual-snapshot.js").VisualRunConfig | undefined;
     video: boolean | undefined;
     artifactsDir: string | undefined;

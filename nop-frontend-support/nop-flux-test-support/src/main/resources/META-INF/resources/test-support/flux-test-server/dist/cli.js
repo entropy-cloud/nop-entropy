@@ -12,6 +12,7 @@ import { queryDaemonStatus, runViaDaemon, stopDaemon } from './daemon-client.js'
 import { startDaemonServer } from './daemon-server.js';
 import { computeDaemonInstanceKey } from './daemon-protocol.js';
 import { discoverBrowserExecutable } from './launcher.js';
+import { deriveDevServerPort, resolveWorktreeRoot } from './worktree-port.js';
 import { createShareRunOutput } from './run-share.js';
 export { collectSpecFiles } from './spec-discovery.js';
 const SCREENSHOT_MODES = ['off', 'viewport', 'fullPage'];
@@ -48,7 +49,7 @@ function parseNonNegativeOption(raw, integerOnly) {
 export function parseArgs(argv) {
     const args = {
         specs: [],
-        baseUrl: 'http://127.0.0.1:4175',
+        baseUrl: '',
         timeoutMs: 30_000,
         expectedFailures: [],
         screenshot: 'viewport',
@@ -205,6 +206,16 @@ export function parseArgs(argv) {
         }
         else if (arg === '--no-driver')
             args.noDriver = true;
+        else if (arg === '--wait-for-kernel-ms') {
+            const raw = argv[++i];
+            const parsed = raw && !raw.startsWith('--') ? Number(raw) : NaN;
+            if (!Number.isFinite(parsed) || parsed < 0)
+                args.malformed = true;
+            else
+                args.waitForKernelMs = parsed;
+        }
+        else if (arg === '--no-debugger-kernel')
+            args.noDebuggerKernel = true;
         else if (arg === '--driver-entry') {
             const value = argv[++i];
             if (!value || value.startsWith('--')) {
@@ -281,6 +292,9 @@ export function parseArgs(argv) {
             }
         }
     }
+    if (!args.baseUrl) {
+        args.baseUrl = `http://127.0.0.1:${deriveDevServerPort(resolveWorktreeRoot())}`;
+    }
     return args;
 }
 /** Report/driver/artifact options shared by the direct-run and --open console paths. (Exported for tests.) */
@@ -322,6 +336,8 @@ export function sharedRunOptions(args) {
             })(),
         screenshot: args.screenshot,
         ...(process.env.FTS_EXPORT_SCREENSHOTS === '1' ? { exportScreenshots: true } : {}),
+        waitForKernelMs: args.waitForKernelMs,
+        ...(args.noDebuggerKernel ? { enableDebuggerKernel: false } : {}),
         ...(visual.mode !== 'none' ? { visual } : {}),
         video: args.video,
         artifactsDir: args.artifactsDir,
@@ -371,7 +387,7 @@ export async function runCli(argv) {
         }
     }
     if (args.daemonServe) {
-        const instanceKey = args.daemonInstanceKey ?? computeDaemonInstanceKey(discoverBrowserExecutable(), true, []);
+        const instanceKey = args.daemonInstanceKey ?? computeDaemonInstanceKey(discoverBrowserExecutable(), true, [], resolveWorktreeRoot());
         return await new Promise((resolve, reject) => {
             void startDaemonServer({
                 instanceKey,

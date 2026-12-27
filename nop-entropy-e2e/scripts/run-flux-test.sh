@@ -38,6 +38,17 @@ if [[ ! -f "$DRIVER_BUNDLE" ]]; then
 fi
 
 SPEC_ARGS=("$@")
+# Kernel-wait cap: the runner auto-injects __FLUX_DEVTOOLS__ so kernel pages
+# attach fast, but kernel-less pages (e.g. unauthenticated shell) would burn
+# the 15s platform default. Cap at 500ms unless overridden.
+KERNEL_WAIT="${FLUX_TEST_WAIT_KERNEL_MS:-500}"
+if [[ ${#SPEC_ARGS[@]} -eq 0 ]]; then
+  SPEC_ARGS=(--wait-for-kernel-ms "$KERNEL_WAIT")
+else
+  HAS_KERNEL_WAIT=0
+  for a in "${SPEC_ARGS[@]}"; do [[ "$a" == "--wait-for-kernel-ms" ]] && HAS_KERNEL_WAIT=1; done
+  [[ $HAS_KERNEL_WAIT -eq 0 ]] && SPEC_ARGS=(--wait-for-kernel-ms "$KERNEL_WAIT" "${SPEC_ARGS[@]}")
+fi
 if [[ ${#SPEC_ARGS[@]} -eq 0 ]]; then
   SPEC_ARGS=(--dir "$E2E_ROOT/tests/e2e/flux")
 else

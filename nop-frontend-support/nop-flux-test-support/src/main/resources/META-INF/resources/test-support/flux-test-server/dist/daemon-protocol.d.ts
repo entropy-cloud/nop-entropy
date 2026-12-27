@@ -19,6 +19,8 @@ export interface DaemonClientOptions {
     executablePath?: string;
     headless?: boolean;
     additionalArgs?: string[];
+    /** Absolute worktree root; resolves to the caller's worktree when omitted. */
+    worktreeRoot?: string;
     instanceKey?: string;
     versionHash?: string;
     idleTimeoutMs?: number;
@@ -31,7 +33,7 @@ export interface DaemonClientOptions {
 }
 export declare function getDaemonStatePath(instanceKey: string, baseTmpDir?: string): string;
 export declare function getDaemonLockPath(instanceKey: string, baseTmpDir?: string): string;
-export declare function computeDaemonInstanceKey(executablePath: string, headless: boolean, additionalArgs?: string[]): string;
+export declare function computeDaemonInstanceKey(executablePath: string, headless: boolean, additionalArgs?: string[], worktreeRoot?: string): string;
 export declare function computeDaemonVersionHash(): string;
 export declare function generateDaemonToken(): string;
 export declare function resolveDaemonIdleTimeoutMs(override?: number): number;

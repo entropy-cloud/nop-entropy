@@ -92,6 +92,15 @@ export default async function proofKernelAttach(ft: KernelFt) {
     });
 
     await stage('negative-gate', async () => {
+      // Runner-managed flag: the flux-test runner now auto-injects
+      // window.__FLUX_DEVTOOLS__ = true before the first navigation (opt out:
+      // --no-debugger-kernel). The negative gate only applies when the flag is
+      // absent (e.g. a --no-debugger-kernel run proving the gate still bites).
+      const injected = await ft.evaluate<boolean>('window.__FLUX_DEVTOOLS__ === true');
+      if (injected) {
+        steps.push('runner-injected-flag');
+        return;
+      }
       const before = await ft.evaluate<{ api: boolean }>(
         '(() => ({ api: !!window.__NOP_DEBUGGER_API__ }))()',
       );

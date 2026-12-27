@@ -28353,7 +28353,7 @@
         label,
         hash ? ` \xB7 hash ${hash.slice(0, 12)}` : ""
       ] }),
-      imageRef ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("img", { src: `/__flux_test__/api/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(imageRef)}`, alt: `${label} screenshot`, className: "max-w-[260px] border border-border" }) : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "flex h-[60px] w-[200px] items-center justify-center border border-dashed border-border text-[11px] opacity-50", children: "\u56FE\u50CF\u4EA7\u7269\u9884\u7559\uFF08M3 \u91C7\u96C6\u9762\uFF09" })
+      imageRef ? /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("img", { src: `/__flux_test__/api/runs/${encodeURIComponent(runId)}/artifacts/${encodeURIComponent(imageRef)}`, alt: `${label} screenshot`, className: "max-w-[260px] border border-border" }) : /* @__PURE__ */ (0, import_jsx_runtime16.jsx)("div", { className: "flex h-15 w-[200px] items-center justify-center border border-dashed border-border text-[11px] opacity-50", children: "\u56FE\u50CF\u4EA7\u7269\u9884\u7559\uFF08M3 \u91C7\u96C6\u9762\uFF09" })
     ] });
   }
 

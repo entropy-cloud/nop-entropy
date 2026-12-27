@@ -15,12 +15,13 @@ export function getDaemonStatePath(instanceKey, baseTmpDir = tmpdir()) {
 export function getDaemonLockPath(instanceKey, baseTmpDir = tmpdir()) {
     return path.join(getDaemonRoot(baseTmpDir), `${instanceKey}.lock`);
 }
-export function computeDaemonInstanceKey(executablePath, headless, additionalArgs = []) {
+export function computeDaemonInstanceKey(executablePath, headless, additionalArgs = [], worktreeRoot = '') {
     const sortedArgs = [...additionalArgs].sort();
     const payload = JSON.stringify({
         executablePath,
         headless,
         additionalArgs: sortedArgs,
+        worktreeRoot,
     });
     return createHash('sha256').update(payload).digest('hex');
 }

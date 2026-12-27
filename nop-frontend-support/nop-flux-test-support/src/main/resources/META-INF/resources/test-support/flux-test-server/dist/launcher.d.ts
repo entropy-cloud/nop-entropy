@@ -15,6 +15,12 @@ interface NewPageOptions {
     };
     /** Create a dedicated incognito BrowserContext per page (disposed on page.close()). */
     isolatedContext?: boolean;
+    /**
+     * Extra init scripts registered via `Page.addScriptToEvaluateOnNewDocument`
+     * BEFORE the first navigation, so page scripts (e.g. a host app's
+     * `__FLUX_DEVTOOLS__` kernel gate) see them from the very first document.
+     */
+    initScripts?: string[];
 }
 export interface PageHandle {
     targetId: string;
