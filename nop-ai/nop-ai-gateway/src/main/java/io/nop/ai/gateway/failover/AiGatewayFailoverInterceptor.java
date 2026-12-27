@@ -298,13 +298,14 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             return invocation.proceedInvoke(request, svcCtx);
         }
         request.setProperty(PROP_ACTIVE, true);
-        return invokeNonStreamingAttempt(invocation, request, svcCtx, router, 0, null);
+        return invokeNonStreamingAttempt(invocation, request, svcCtx, router, 0, null, null);
     }
 
     private CompletionStage<ApiResponse<?>> invokeNonStreamingAttempt(IGatewayInvocation invocation,
                                                                       ApiRequest<?> request, IGatewayContext svcCtx,
                                                                       ModelClassRouter router, int attempt,
-                                                                      ModelClassCandidate fixedCandidate) {
+                                                                      ModelClassCandidate fixedCandidate,
+                                                                      Throwable priorFailure) {
         ModelClassCandidate candidate;
         if (fixedCandidate != null) {
             candidate = fixedCandidate;
@@ -313,6 +314,14 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
                 candidate = selectCoveredCandidate(router, attempt == 0, svcCtx);
             } catch (NopException e) {
                 // 全池饱和 fail-loud（主动路径不记熔断、不耗预算——W6 D5b/D6）。
+                // plan 2691 可观测性：attempt>0 的重选饱和不得掩蔽触发切换的原始错误——
+                // priorError 参数随 saturated 异常透出（单候选池重选场景 attempt-0 错误
+                // 曾被「No candidate is currently available」完全吞没，诊断盲区）。
+                if (priorFailure != null
+                        && NopAiRoutingErrors.ERR_AI_MODEL_CLASS_SATURATED.getErrorCode()
+                                .equals(e.getErrorCode())) {
+                    e.param("priorError", priorFailure.toString());
+                }
                 return FutureHelper.reject(e);
             }
         }
@@ -326,7 +335,7 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             if (metrics != null) {
                 metrics.onConcurrencyRelease(candidate.getProvider(), candidate.getAccountKey());
             }
-            return invokeNonStreamingAttempt(invocation, request, svcCtx, router, attempt, null);
+            return invokeNonStreamingAttempt(invocation, request, svcCtx, router, attempt, null, priorFailure);
         }
         if (attempt > 0 && fixedCandidate == null && metrics != null) {
             // attempt > 0 且非 CACHE_STATE_LOST 原地重发（fixedCandidate 非 null）→ 已切换至新候选。
@@ -345,14 +354,14 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             }
             CompletableFuture<ApiResponse<?>> future = new CompletableFuture<>();
             decideNonStreamFailure(future, invocation, request, svcCtx, router, attempt, candidate, null, t,
-                    startNanos);
+                    startNanos, priorFailure);
             return future;
         }
         CompletableFuture<ApiResponse<?>> future = new CompletableFuture<>();
         stage.whenComplete((resp, err) -> {
             try {
                 whenCompleteBody(future, invocation, request, svcCtx, router, attempt, candidate, resp, err,
-                        startNanos);
+                        startNanos, priorFailure);
             } catch (Throwable t) {
                 // MA-05 护栏（裁定⑦(c)）：回调体内异常不得吞入无人消费的从属 stage——
                 // future 必达异常终态。
@@ -369,7 +378,8 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
     private void whenCompleteBody(CompletableFuture<ApiResponse<?>> future, IGatewayInvocation invocation,
                                   ApiRequest<?> request, IGatewayContext svcCtx, ModelClassRouter router,
                                   int attempt, ModelClassCandidate candidate,
-                                  ApiResponse<?> resp, Throwable err, long startNanos) {
+                                  ApiResponse<?> resp, Throwable err, long startNanos,
+                                  Throwable priorFailure) {
         // 全终止路径 release（M-2）：成功、失败切换、NON_TRANSIENT、async 异常。
         registry.release(candidate.getProvider(), candidate.getAccountKey());
         if (metrics != null) {
@@ -377,7 +387,7 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
         }
         if (err != null) {
             decideNonStreamFailure(future, invocation, request, svcCtx, router, attempt, candidate, null, err,
-                    startNanos);
+                    startNanos, priorFailure);
         } else if (resp != null && resp.isOk()) {
             // 成功路径：recordSuccess（D6；HALF_OPEN 探活成功 → CLOSED 恢复）。
             CircuitObservation.recordSuccess(metrics, breaker, candidate.getProvider(), candidate.getModel(),
@@ -392,7 +402,7 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             future.complete(resp);
         } else if (resp != null) {
             decideNonStreamFailure(future, invocation, request, svcCtx, router, attempt, candidate, resp, null,
-                    startNanos);
+                    startNanos, priorFailure);
         } else {
             future.completeExceptionally(new NopAiCoreException(NopAiCoreErrors.ERR_AI_AGENT_INVALID_ARG)
                     .param(NopAiCoreErrors.ARG_MSG,
@@ -408,7 +418,8 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
     private void decideNonStreamFailure(CompletableFuture<ApiResponse<?>> future, IGatewayInvocation invocation,
                                         ApiRequest<?> request, IGatewayContext svcCtx, ModelClassRouter router,
                                         int attempt, ModelClassCandidate candidate,
-                                        ApiResponse<?> response, Throwable error, long startNanos) {
+                                        ApiResponse<?> response, Throwable error, long startNanos,
+                                        Throwable priorFailure) {
         // C3-003 取消短路（裁定⑦(d)，interceptor 无 cancelToken——cause 链判定路径）：
         // 取消不记账、不耗预算、不重试 → completeExceptionally。
         if (error != null && hasCancellationInCauseChain(error)) {
@@ -426,7 +437,8 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
                 : classifyResponseStatus(response);
         if (cls == ErrorClassification.CACHE_STATE_LOST) {
             if (attempt + 1 <= retryBudget) {
-                invokeNonStreamingAttempt(invocation, request, svcCtx, router, attempt + 1, candidate)
+                invokeNonStreamingAttempt(invocation, request, svcCtx, router, attempt + 1, candidate,
+                        error != null ? error : priorFailure)
                         .whenComplete((r, e) -> completeRelay(future, r, e));
             } else {
                 completeNonStreamFailure(future, response, error);
@@ -443,7 +455,8 @@ public class AiGatewayFailoverInterceptor implements IGatewayInterceptor {
             completeNonStreamFailure(future, response, error);
             return;
         }
-        invokeNonStreamingAttempt(invocation, request, svcCtx, router, attempt + 1, null)
+        invokeNonStreamingAttempt(invocation, request, svcCtx, router, attempt + 1, null,
+                error != null ? error : priorFailure)
                 .whenComplete((r, e) -> completeRelay(future, r, e));
     }
 

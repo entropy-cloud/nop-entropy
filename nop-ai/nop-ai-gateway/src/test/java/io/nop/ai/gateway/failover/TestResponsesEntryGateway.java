@@ -182,6 +182,11 @@ public class TestResponsesEntryGateway {
         AiDialectBackendMessageConverter responsesFrontend = new AiDialectBackendMessageConverter();
         responsesFrontend.setFrontendLlm(ApiStyle.responses);
         AiDialectBackendMessageConverter dialect = new AiDialectBackendMessageConverter();
+        // plan 2691 修复（生产 beans 同型）：entry converter 的 delegate 必须
+        // frontendLlm=responses——AI_DIALECT 默认 openai frontend 会把 /v1/responses
+        // 请求体按 messages 形态解析（input items 静默丢空，request 近透传失效）。
+        dialect.setFrontendLlm(ApiStyle.responses);
+        dialect.setBackendLlm(ApiStyle.responses);
         ResponsesEntryBackendMessageConverter entryConverter = new ResponsesEntryBackendMessageConverter();
         entryConverter.setDelegate(dialect);
         // 与生产 bean 同型（beans.xml backendLlm=responses 兜底——无 failover 接管的直通形态）
@@ -453,5 +458,48 @@ public class TestResponsesEntryGateway {
         Map<?, ?> error = errorOf(response);
         assertNotNull(error, "结构化 error wire（非静默）");
         assertEquals(0, fake.requests.size(), "fail-loud 不得触达后端（转译未发生）");
+    }
+
+    // ======================= plan 2691：图片（vision）responses wire =======================
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void responsesEntry_inputImage_passthroughToUpstreamWire() {
+        fake.queueResponse(new Wi3StubHttpClient.Wi3StubHttpResponse(200, RESPONSES_BODY));
+        ApiRequest<Object> request = responsesRequest("responses-model-a", false);
+        Map<String, Object> data = new LinkedHashMap<>((Map<String, Object>) request.getData());
+        data.put("input", List.of(Map.of(
+                "type", "message",
+                "role", "user",
+                "content", List.of(
+                        Map.of("type", "input_text", "text", "NOP-2691"),
+                        Map.of("type", "input_image", "image_url",
+                                TestOpenAiEntryGateway.VISION_DATA_URL)))));
+        request.setData(data);
+        IGatewayContext ctx = context(request, "/v1/responses");
+        setPrincipal(ctx, "resp-vision", null);
+
+        ApiResponse<?> response = await(handler.handle(request, ctx));
+        assertTrue(response.isOk(), "expected ok, got status=" + response.getHttpStatus()
+                + " msg=" + response.getMsg() + " data=" + response.getData());
+
+        assertEquals(1, fake.requests.size());
+        Map<?, ?> backendBody = (Map<?, ?>) fake.requests.get(0).getBody();
+        List<?> input = (List<?>) backendBody.get("input");
+        assertTrue(input != null && !input.isEmpty(), "input items survive conversion; body="
+                + backendBody);
+        Map<?, ?> userItem = (Map<?, ?>) input.get(input.size() - 1);
+        List<?> content = (List<?>) userItem.get("content");
+        assertNotNull(content, "responses wire content array preserved");
+        Map<?, ?> imagePart = null;
+        for (Object part : content) {
+            Map<?, ?> p = (Map<?, ?>) part;
+            if ("input_image".equals(p.get("type"))) {
+                imagePart = p;
+            }
+        }
+        assertNotNull(imagePart, "上游 responses wire 含 input_image part");
+        assertEquals(TestOpenAiEntryGateway.VISION_DATA_URL, imagePart.get("image_url"),
+                "image_url 字符串与请求端逐字相同");
     }
 }

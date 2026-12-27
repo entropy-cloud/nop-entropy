@@ -402,14 +402,27 @@
     </bean>
 
     <!-- plan 2690 /v1/responses 入口（design 05 D2）：Responses wire 入口 converter，
-         frontendLlm=responses + delegate AI_DIALECT；R1 仅承诺 backend=responses 近透传，
-         非 responses 组合 converter 显式 fail-loud（design 05 D3，零静默转译）。MOUNT
-         CONTRACT 同上：route 显式声明 backendMessageConverter="RESPONSES_ENTRY" 方生效。 -->
+         delegate RESPONSES_DIALECT（frontendLlm=responses——plan 2691 修复：原 delegate
+         AI_DIALECT 的 frontendLlm=openai 使 /v1/responses 请求体按 messages 形态解析，
+         input items 被静默丢弃为空，request 方向近透传从未生效）；R1 仅承诺
+         backend=responses 近透传，非 responses 组合 converter 显式 fail-loud
+         （design 05 D3，零静默转译）。MOUNT CONTRACT 同上：route 显式声明
+         backendMessageConverter="RESPONSES_ENTRY" 方生效。 -->
+    <bean id="nopBackendMessageConverter_AI_DIALECT_RESPONSES"
+          class="io.nop.ai.gateway.AiDialectBackendMessageConverter"
+          ioc:type="io.nop.gateway.conversion.IBackendMessageConverter">
+        <property name="frontendLlm" value="responses"/>
+        <property name="backendLlm" value="responses"/>
+        <ioc:condition>
+            <on-class>io.nop.gateway.conversion.IBackendMessageConverter</on-class>
+        </ioc:condition>
+    </bean>
+
     <bean id="nopBackendMessageConverter_RESPONSES_ENTRY"
           class="io.nop.ai.gateway.openai.ResponsesEntryBackendMessageConverter"
           ioc:type="io.nop.gateway.conversion.IBackendMessageConverter">
         <property name="delegate">
-            <ref bean="nopBackendMessageConverter_AI_DIALECT"/>
+            <ref bean="nopBackendMessageConverter_AI_DIALECT_RESPONSES"/>
         </property>
         <!-- per-request properties 缺失时的兜底（无 failover 接管的直通形态）：R1 仅承诺
              responses backend，兜底 = responses 与 D3 fail-loud 守卫一致。 -->
