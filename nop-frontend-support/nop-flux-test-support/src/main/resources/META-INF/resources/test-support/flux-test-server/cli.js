@@ -8606,7 +8606,7 @@ import { readdirSync as readdirSync3, statSync as statSync3 } from "node:fs";
 import path14 from "node:path";
 function collectSpecFiles(args) {
   const specArg = args.spec;
-  if (specArg) {
+  if (specArg && specArg.length) {
     const list = Array.isArray(specArg) ? specArg : [specArg];
     const resolved = list.map((p) => path14.resolve(p));
     return [...new Set(resolved)].sort();
