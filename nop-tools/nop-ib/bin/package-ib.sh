@@ -100,14 +100,26 @@ fi
 if [ -f "$DIST/logback-service.xml" ]; then
     JAVA_EXTRA+=("-Dlogback.configurationFile=$DIST/logback-service.xml")
 fi
+# plan 2698 (correction C-8): the logback template resolves its rolling file
+# via the nop.ib.dist property — set it here so nop-ib.log lands in the dist
+# dir regardless of the start.sh caller's cwd.
+JAVA_EXTRA+=("-Dnop.ib.dist=$DIST")
+ERRLOG="$DIST/nop-ib.err.log"
+# plan 2698 (correction C-8, option b): raw System.err (watchdog kill lines +
+# thread dumps) needs a bounded home separate from the logback-owned
+# nop-ib.log: rotate err.log at startup once past 10MB.
+if [ -f "$ERRLOG" ] && [ "$(wc -c < "$ERRLOG" | tr -d ' ')" -gt 10485760 ]; then
+    rm -f "$ERRLOG.1"
+    mv "$ERRLOG" "$ERRLOG.1"
+fi
 if (( ${#JAVA_EXTRA[@]} > 0 )); then
     nohup java -Xmx4g "${JAVA_EXTRA[@]}" -cp "$DIST/nop-ib.jar" \
         io.nop.ib.NopIbMain serve --http --port "$PORT" \
-        >> "$LOG" 2>&1 &
+        >> /dev/null 2>> "$ERRLOG" &
 else
-    nohup java -Xmx4g -cp "$DIST/nop-ib.jar" \
+    nohup java -Xmx4g -Dnop.ib.dist="$DIST" -cp "$DIST/nop-ib.jar" \
         io.nop.ib.NopIbMain serve --http --port "$PORT" \
-        >> "$LOG" 2>&1 &
+        >> /dev/null 2>> "$ERRLOG" &
 fi
 PID=$!
 echo "$PID" > "$PIDFILE"
@@ -129,21 +141,11 @@ echo "nop-ib failed to become healthy — see $LOG" >&2
 exit 1
 STARTER
 
-# Service-only logging config (referenced by start.sh): INFO by default keeps
-# the javac DEBUG option dump (385MB of a 397MB historical log) out of the file;
-# NOP_IB_LOG_LEVEL=DEBUG restores it when diagnosing.
-cat > "$DEST/logback-service.xml" <<'LOGBACK'
-<configuration>
-  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
-    <encoder>
-      <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger -- %msg%n</pattern>
-    </encoder>
-  </appender>
-  <root level="${NOP_IB_LOG_LEVEL:-INFO}">
-    <appender-ref ref="STDOUT"/>
-  </root>
-</configuration>
-LOGBACK
+# Service-only logging config (plan 2698): shipped as a REAL template file
+# (bin/logback-service.xml in the module source tree), not an inline heredoc —
+# TestServiceLogbackConfig parses it directly. Copied next to the jar; start.sh
+# passes -Dlogback.configurationFile=$DIST/logback-service.xml.
+cp "$BIN_DIR/logback-service.xml" "$DEST/logback-service.xml"
 
 cat > "$DEST/bin/stop.sh" <<'STOPPER'
 #!/usr/bin/env bash
@@ -411,7 +413,9 @@ set "JAVAARGS=-Xmx4g"
 if defined NOP_IB_MAVEN set "JAVAARGS=!JAVAARGS! -Dnop.ib.maven=%NOP_IB_MAVEN%"
 if defined NOP_IB_MAVEN_TIMEOUT set "JAVAARGS=!JAVAARGS! -Dnop.ib.maven.timeout=%NOP_IB_MAVEN_TIMEOUT%"
 if defined NOP_IB_JOB_STALL_TIMEOUT_MS set "JAVAARGS=!JAVAARGS! -Dnop.ib.jobStallTimeoutMillis=%NOP_IB_JOB_STALL_TIMEOUT_MS%"
-if exist "%DIST%\logback-service.xml" set "JAVAARGS=!JAVAARGS! -Dlogback.configurationFile=%DIST%\logback-service.xml"
+if exist "%DIST%\logback-service.xml" set "JAVAARGS=!JAVAARGS! -Dlogback.configurationFile=%DIST%\logback-service.xml -Dnop.ib.dist=%DIST%"
+rem plan 2698 divergence note: Windows keeps >>nop-ib.log 2>&1 (no separate
+rem err.log, no shell rotation); logback rolling still bounds the main log.
 start "nop-ib" /min cmd /c "java !JAVAARGS! -cp "%DIST%\nop-ib.jar" io.nop.ib.NopIbMain serve --http --port !PORT! >>"%DIST%\nop-ib.log" 2>&1"
 for /l %%i in (1,1,60) do (
   timeout /t 1 /nobreak >nul

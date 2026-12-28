@@ -1385,6 +1385,14 @@ public final class TestCommand {
             run.warnings.add("worker pool aborted: see earlier pool warning; module verdict FAILED");
         run.partial = Boolean.TRUE.equals(summary.get("partial"));
         run.failFast = Boolean.TRUE.equals(summary.get("failFast"));
+        if (summary.get("quarantined") instanceof Map<?, ?> qm && !qm.isEmpty()) {
+            // plan 2698 (WI-IB1): skip-not-fail quarantine facts surface in JSON
+            for (Map.Entry<?, ?> en : qm.entrySet())
+                run.quarantined.put(String.valueOf(en.getKey()), en.getValue());
+            run.quarantinedCount = qm.size();
+            run.warnings.add("quarantined " + qm.size() + " test class(es) "
+                    + "(hard-watchdog-kill history; skipped, not failed)");
+        }
         if (summary.get("unrunClasses") instanceof Iterable<?> iter) {
             for (Object o : iter)
                 run.unrunClasses.add(String.valueOf(o));
@@ -1803,6 +1811,10 @@ public final class TestCommand {
         boolean indexRecovered;
         String output = "";
         long durationMs;
+        // plan 2698 (WI-IB1): quarantined classes skipped this run — surfaced in
+        // the response JSON as `quarantined` {class: evidence} + quarantinedCount
+        final Map<String, Object> quarantined = new LinkedHashMap<>();
+        int quarantinedCount;
 
         TestRun(String module, List<String> selectedClasses) {
             this.module = module;

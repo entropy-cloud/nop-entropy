@@ -43,6 +43,10 @@ public final class JUnitWorkerPool {
             new java.util.concurrent.atomic.AtomicBoolean(false);
     private final java.util.Set<Worker> created =
             java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());
+    /** plan 2698 (WI-IB1): per-class hard-kill quarantine state (.nop-ib/test-quarantine.json) */
+    private final QuarantineStore quarantine;
+    /** plan 2698 (WI-IB1): adaptive per-class watchdog budget (.nop-ib/test-fork-budget.json) */
+    private final ForkBudgetStore budgets;
 
     public JUnitWorkerPool(IbModel model, IbModule module,
                            ClasspathMaterializer.Materialized classpath,
@@ -57,6 +61,19 @@ public final class JUnitWorkerPool {
                            List<String> resetters, int workers, int maxClassesPerWorker,
                            long forkTimeoutMs,
                            java.util.function.Consumer<String> progress) {
+        this(model, module, classpath, resetters, workers, maxClassesPerWorker,
+                forkTimeoutMs, progress,
+                QuarantineStore.load(Path.of(model.getRepoRoot())),
+                ForkBudgetStore.load(Path.of(model.getRepoRoot())));
+    }
+
+    /** Test seam: explicit store instances (shared pre-seeded state). */
+    public JUnitWorkerPool(IbModel model, IbModule module,
+                           ClasspathMaterializer.Materialized classpath,
+                           List<String> resetters, int workers, int maxClassesPerWorker,
+                           long forkTimeoutMs,
+                           java.util.function.Consumer<String> progress,
+                           QuarantineStore quarantine, ForkBudgetStore budgets) {
         this.model = model;
         this.module = module;
         this.classpath = classpath;
@@ -65,6 +82,10 @@ public final class JUnitWorkerPool {
         this.maxClassesPerWorker = Math.max(1, maxClassesPerWorker);
         this.forkTimeoutMs = forkTimeoutMs > 0 ? forkTimeoutMs : 300_000;
         this.progress = progress != null ? progress : line -> { };
+        this.quarantine = quarantine != null ? quarantine
+                : QuarantineStore.load(Path.of(model.getRepoRoot()));
+        this.budgets = budgets != null ? budgets
+                : ForkBudgetStore.load(Path.of(model.getRepoRoot()));
     }
 
     /** Emit one structured progress event through the shared renderer. */
@@ -120,6 +141,24 @@ public final class JUnitWorkerPool {
     private static String firstLine(String s) {
         int n = s.indexOf('\n');
         return n >= 0 ? s.substring(0, n) : s;
+    }
+
+    /**
+     * Per-class watchdog budget: clamp(maxObserved × safetyFactor,
+     * pool/per-module floor, maxForkTimeout ceiling). No history → the flat
+     * {@code forkTimeoutMs} floor (byte-identical to today).
+     */
+    private long budgetMsFor(String cls) {
+        return budgets.budgetFor(module.getArtifactId(), cls, forkTimeoutMs,
+                io.nop.ib.runtime.IbTimeouts.maxForkTimeoutSeconds() * 1000L);
+    }
+
+    /**
+     * The +30s protocol-poll slack rides on the same per-class budget (not on
+     * the flat pool timeout) — pinned by unit test (plan 2698 §3.2).
+     */
+    static long protocolDeadlineMs(long budgetMs) {
+        return budgetMs + 30_000L;
     }
 
     public JUnitForkExecutor.ForkResult run(List<String> classes) {
@@ -197,6 +236,9 @@ public final class JUnitWorkerPool {
         java.util.concurrent.atomic.AtomicBoolean stopEarly =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
         List<String> unrunClasses = java.util.Collections.synchronizedList(new ArrayList<>());
+        // plan 2698: classes skipped because they are quarantined (skip-not-fail)
+        List<String> skippedQuarantined =
+                java.util.Collections.synchronizedList(new ArrayList<>());
 
         for (String cls : classes) {
             futures.add(pool.submit(() -> {
@@ -204,6 +246,33 @@ public final class JUnitWorkerPool {
                     return;
                 if (failFast && stopEarly.get()) {
                     unrunClasses.add(cls);
+                    return;
+                }
+                long t0 = System.currentTimeMillis();
+                if (quarantine.shouldSkip(cls)) {
+                    // plan 2698 (WI-IB1): quarantine is skip-not-fail — these
+                    // classes are green under plain Maven, so a false red is
+                    // worse than a recorded skip. One visible WARN line per run
+                    // (correction C-6).
+                    Map<String, Object> skipped = new LinkedHashMap<>();
+                    skipped.put("tests", 0);
+                    skipped.put("failures", 0);
+                    skipped.put("skipped", 1);
+                    skipped.put("timeMs", 0);
+                    skipped.put("quarantined", true);
+                    // explicit facts: a quarantined skip is neither missing
+                    // (exit-2 retry gate) nor tag-excluded
+                    skipped.put("missing", false);
+                    skipped.put("excluded", false);
+                    emit(java.util.Map.of("event", "class-start", "class", cls));
+                    emitOutcome(cls, skipped, false);
+                    synchronized (lock) {
+                        results.put(cls, skipped);
+                    }
+                    skippedQuarantined.add(cls);
+                    warnings.add("WARN: quarantined test class skipped (hard-watchdog-kill "
+                            + "history; reset by deleting " + QuarantineStore.STATE_FILE
+                            + " or NOP_IB_QUARANTINE=off): " + cls);
                     return;
                 }
                 // Surefire-like live progress: one RUN line before the class starts;
@@ -224,8 +293,17 @@ public final class JUnitWorkerPool {
                                 w.kill();
                             w = spawn();
                         }
-                        Map<String, Object> r = w.runClass(cls);
+                        Map<String, Object> r = w.runClass(cls, budgetMsFor(cls));
                         w.classesRun++;
+                        long wall = timeOf(r);
+                        if (wall > 0 && numOf(r.get("failures")) == 0
+                                && !Boolean.TRUE.equals(r.get("missing"))) {
+                            // plan 2698: success observations feed the adaptive
+                            // budget; a green completion resets the kill counter
+                            // (never an active quarantine — the store keeps it)
+                            budgets.recordSuccess(module.getArtifactId(), cls, wall);
+                            quarantine.recordSuccess(cls);
+                        }
                         boolean resetFailed = Boolean.TRUE.equals(r.get("resetFailed"));
                         if (resetFailed) {
                             // design 06 §六.2 (wave6 audit F1): a class that ran in a
@@ -236,7 +314,10 @@ public final class JUnitWorkerPool {
                             // failure (zero-fake-green, fail-safe direction).
                             JUnitForkExecutor.ForkResult fresh = differentialRerunExecutor()
                                     .execute(module, classpath, List.of(cls),
-                                            defaultForkTimeout(), "rerun");
+                                            // correction C-7: the authoritative fresh-fork
+                                            // rerun rides the SAME per-class budget
+                                            java.time.Duration.ofMillis(budgetMsFor(cls)),
+                                            "rerun");
                             if (fresh.exitCode() == -3) {
                                 Map<String, Object> fr = new LinkedHashMap<>(r);
                                 fr.put("failures", Math.max(1, numOf(fr.get("failures"))));
@@ -288,6 +369,15 @@ public final class JUnitWorkerPool {
                             boolean timeout = t instanceof WorkerTimeoutException;
                             if (timeout)
                                 anyTimeout.set(true);
+                            if (timeout) {
+                                // plan 2698: only the confirmed watchdog
+                                // (WorkerTimeoutException) path counts a kill;
+                                // the dump (kill #1 of a window) was captured
+                                // pre-kill in the watchdog task
+                                quarantine.recordKill(cls,
+                                        System.currentTimeMillis() - t0,
+                                        w != null ? w.pendingDump : null);
+                            }
                             warnings.add("class " + cls
                                     + (timeout ? " timed out (watchdog, not retried)"
                                     : retryable ? " failed twice (worker path)"
@@ -422,6 +512,11 @@ public final class JUnitWorkerPool {
 
         if (anyTimeout.get())
             summary.put("timedOut", true);
+        if (!skippedQuarantined.isEmpty()) {
+            // plan 2698: response JSON gains quarantined {class: evidence} + count
+            summary.put("quarantined", quarantine.snapshot(skippedQuarantined));
+            summary.put("quarantinedCount", skippedQuarantined.size());
+        }
         summary.put("tests", tests);
         summary.put("failures", failures);
         summary.put("skipped", skipped);
@@ -541,6 +636,8 @@ public final class JUnitWorkerPool {
         volatile boolean watchdogFired;
         /** the stdout-pump failure (bounded-line overflow, IO): classifies death */
         volatile Throwable pumpFailure;
+        /** thread dump captured by the watchdog BEFORE the kill (kill #1 of window only) */
+        volatile String pendingDump;
         int classesRun;
 
         String stderrTail() {
@@ -642,6 +739,10 @@ public final class JUnitWorkerPool {
         }
 
         Map<String, Object> runClass(String cls) throws Exception {
+            return runClass(cls, forkTimeoutMs);
+        }
+
+        Map<String, Object> runClass(String cls, long budgetMs) throws Exception {
             stdin.write("{\"cmd\":\"run\",\"class\":" + JsonOut.write(cls)
                     + ",\"nonce\":" + JsonOut.write(nonce) + "}");
             stdin.newLine();
@@ -651,28 +752,39 @@ public final class JUnitWorkerPool {
             watchdogFired = false;
             java.util.concurrent.ScheduledFuture<?> watchdog = WATCHDOG.schedule(() -> {
                         watchdogFired = true;
+                        // plan 2698 (correction C-3): full thread dump on kill #1 of
+                        // a window only; later kills log one line (class, kill #,
+                        // elapsed) — the dump still lands in the quarantine record
+                        int killNo = quarantine.killNumberIfKilled(cls);
                         System.err.println("nop-ib worker watchdog: killing hung class "
-                                + cls + " after " + forkTimeoutMs + "ms");
+                                + cls + " after " + budgetMs + "ms (kill #" + killNo
+                                + " of window)");
                         // 诊断先于击杀：死锁与无限循环在栈上可区分（BLOCKED 锁环 vs
                         // RUNNING 同帧），无 dump 的 300s 静默无法定位责任帧
-                        try {
-                            String dump = io.nop.ib.util.ThreadDumps.capture(
-                                    process.pid(), 15_000L);
-                            if (dump != null) {
-                                System.err.println("[nop-ib] thread dump of hung worker (pid "
-                                        + process.pid() + ", class " + cls + "):\n" + dump);
-                            } else {
-                                System.err.println("[nop-ib] thread dump unavailable for hung worker (pid "
-                                        + process.pid() + ", class " + cls + ")");
+                        if (killNo == 1) {
+                            try {
+                                String dump = io.nop.ib.util.ThreadDumps.capture(
+                                        process.pid(), 15_000L);
+                                if (dump != null) {
+                                    pendingDump = dump;
+                                    System.err.println("[nop-ib] thread dump of hung worker (pid "
+                                            + process.pid() + ", class " + cls + "):\n" + dump);
+                                } else {
+                                    System.err.println("[nop-ib] thread dump unavailable for hung worker (pid "
+                                            + process.pid() + ", class " + cls + ")");
+                                }
+                            } catch (Throwable tdError) {
+                                System.err.println("[nop-ib] thread dump capture failed: " + tdError);
                             }
-                        } catch (Throwable tdError) {
-                            System.err.println("[nop-ib] thread dump capture failed: " + tdError);
+                        } else {
+                            System.err.println("[nop-ib] skipping thread dump for hung worker "
+                                    + "(kill #" + killNo + " of window, class " + cls + ")");
                         }
                         kill();
-                    }, forkTimeoutMs, TimeUnit.MILLISECONDS);
+                    }, budgetMs, TimeUnit.MILLISECONDS);
             try {
                 long deadlineNanos = System.nanoTime()
-                        + TimeUnit.MILLISECONDS.toNanos(forkTimeoutMs + 30_000L);
+                        + TimeUnit.MILLISECONDS.toNanos(protocolDeadlineMs(budgetMs));
                 String line = null;
                 while (line == null) {
                     long leftNanos = deadlineNanos - System.nanoTime();
@@ -711,9 +823,13 @@ public final class JUnitWorkerPool {
          * deterministic and must not be retried; plain EOF/IO is transient.
          */
         private WorkerAbortException deathReason(String cls) {
+            return deathReason(cls, forkTimeoutMs);
+        }
+
+        private WorkerAbortException deathReason(String cls, long budgetMs) {
             if (watchdogFired)
                 return new WorkerTimeoutException("worker watchdog timeout after "
-                        + forkTimeoutMs + "ms on " + cls);
+                        + budgetMs + "ms on " + cls);
             Throwable pf = pumpFailure;
             if (pf instanceof io.nop.ib.util.BoundedLines.LineTooLongException)
                 return new WorkerAbortException("worker stdout line exceeded cap on "
@@ -910,10 +1026,6 @@ public final class JUnitWorkerPool {
     }
 
     private volatile JUnitForkExecutor rerunExecutor;
-
-    private static java.time.Duration defaultForkTimeout() {
-        return io.nop.ib.runtime.IbTimeouts.forkTimeout();
-    }
 
     /** worker must say hello within this window or spawn fails (crash at boot) */
     private static final long WORKER_HELLO_TIMEOUT_MS =

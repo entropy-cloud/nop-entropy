@@ -134,6 +134,11 @@ final class TestReporter {
         }
         if (run.exitCode == Commands.EXIT_MAVEN_TIMEOUT)
             m.put("lockTimeout", true);
+        // plan 2698 (WI-IB1): quarantine facts in the response JSON
+        if (!run.quarantined.isEmpty()) {
+            m.put("quarantined", run.quarantined);
+            m.put("quarantinedCount", run.quarantinedCount);
+        }
         String failedText = countsUnknown ? "unknown" : String.valueOf(failed);
         String human = json ? JsonOut.write(m)
                 : String.format("[nop-ib] %s (%s) tests: run=%d failed=%s errors=%d skipped=%d%s%s%s",

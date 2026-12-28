@@ -322,3 +322,10 @@ Exit Criteria：
 - 修改既有 Maven 插件、codegen 或 AOP 生成链（扩张只在 Wave 5 以"路由/回退裁定"形式出现）；
 - **JUnit4/vintage 测试执行**（owner 裁定 2026-11-14：只承接 JUnit5/JUnit6 项目）：单元索引只把带 JUnit Platform 测试标记的类纳入派发面，JUnit4-only 项目不承接——JUnit4 项目的测试反馈回路继续走 `mvnw`。
   - **修订注记（2026-11-16）**：该裁定约束的是**项目级承接面**（JUnit4-only 项目不实测不优化），不约束 JUnit5 项目的 classpath 装配——外部实测证明 JUnit5 项目常带 JUnit4 测试类（zeebe/spring-batch），fork 引擎组装 vintage（缺陷 27a）与 surefire `<excludes>`（缺陷 30，IntegrationTests 归 failsafe）属于"忠实复刻 mvn `test` phase 执行面"的范畴，与本非目标不冲突。
+
+## Plan 2698 record-only backlog rows（2026-12-28, WI-IB1 审计遗留）
+
+| # | 项 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| R1 | `WARN nop.javac.diagnostic-source-unavailable:file=null` ×68 | record-only | javac 诊断回调收到 null file；根因未查。仅当 null-guard + message 一行修复显然廉价时才承接 |
+| R2 | `nop.ib.products-stale uncoveredSources` freshness gap | record-only | products 过期检测对新增 source 不敏感，直到下次 `model refresh` 才覆盖 |
