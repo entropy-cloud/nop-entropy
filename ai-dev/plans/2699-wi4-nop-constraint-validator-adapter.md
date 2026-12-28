@@ -1,6 +1,6 @@
 # 2699 WI4 nop-constraint Nop IValidator 适配
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-28
 > Source: `ai-dev/backlog/nop-constraint-roadmap.md`（WI4 + M1 Exit Criteria adapter 面）、`ai-dev/design/nop-constraint/01-architecture-baseline.md`（§十）、`ai-dev/design/nop-constraint/04-runtime-and-integration.md`（§二/§三）
 > Related: `ai-dev/plans/2698-wi3-nop-constraint-engine.md`（依赖，须先完成）
@@ -72,29 +72,39 @@ Exit Criteria:
 
 > 本计划关闭前所有条目必须 `[x]`。
 
-- [ ] Phase 1 Exit Criteria 全部 `[x]` 且 Phase Status `completed`
-- [ ] **接线验证**：adapter 是 engine 的真实消费者（集成测试 compile→engine→adapter→collector 全链路断言）
-- [ ] **无静默跳过**：无空方法体；async 不 mock 掩盖（真异步事实测试）
-- [ ] **Anti-Hollow Check**：audit 验证 collector 真实收到 ErrorBean 且内容正确
-- [ ] `scan-hollow-implementations --module nop-kernel/nop-constraint --severity high` exit 0
-- [ ] M1 Exit Criteria（roadmap 139 行）adapter 面逐条对应测试通过；M1 整体在 WI5 完成后宣告
-- [ ] roadmap WI4 状态更新（勾选需独立 closure audit）
-- [ ] `ai-dev/logs/` 收口条目已写入
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2699-wi4-nop-constraint-validator-adapter.md --strict` 退出码 0
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
-- [ ] 交付 commit（不与其它计划产物混入）
+- [x] Phase 1 Exit Criteria 全部 `[x]` 且 Phase Status `completed`
+- [x] **接线验证**：compile→engine→adapter→collector 集成测试断言 errorCode/severity/resolved/description/dataPath（audit 复核测试方法）
+- [x] **无静默跳过**：真异步事实测试（CompletableFuture + sleep 50ms，engine 未 mock）
+- [x] **Anti-Hollow Check**：audit 逐条核读 mapper/adapter 与测试断言；collector 真实收到内容正确的 ErrorBean
+- [x] `scan-hollow-implementations --module nop-kernel/nop-constraint --severity high` exit 0（0 findings）
+- [x] M1 Exit Criteria adapter 面逐条对应测试通过（产出 ErrorBean 并保留 source/dataPath 等）；M1 整体在 WI5 完成后宣告
+- [x] roadmap WI4 状态更新（独立 closure audit PASS，见 Closure）
+- [x] `ai-dev/logs/` 收口条目已写入（2026-12-28 顶部条目）
+- [x] 独立子 agent closure audit 完成并记录证据
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2699-wi4-nop-constraint-validator-adapter.md --strict` 退出码 0
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [x] 交付 commit（8288e390fb，8 文件无外来产物，audit 核对 git show --stat）
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: WI4 全部交付物落地并经独立 closure audit PASS（auditor 自跑 fresh forced surefire exit 0，226/0/0；设计 04 §3.2/§3.3 逐行核对通过；commit 8288e390fb 卫生核对无外来文件）。
+Completed: 2026-12-28
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子 agent `closure-auditor-4`（fresh session，未参与起草/执行）
 - Evidence:
+  - 设计保真 9 项逐条 file:line 核对（显式 getErrorDescription、模板 fallback、setResolved 递归先于 addError、loc 映射、details 递归、effectiveDiagnostics 排除、100/50/10、FAIL_CLOSED 合成 vs INDETERMINATE）
+  - i18n 三语义测试（code!=messageKey、fallback、重译防护）与 collector 异常传播、真异步事实测试均实证
+  - 审计者独立 fresh run：exit 0，Tests run 226/0/0（log _tmp/nop-ib/test-20261228-232402.log）
+  - Deferred 分类：zh-CN i18n = plan Non-Blocking Follow-up；无 in-scope live defect 被降级
+  - Watch（非阻塞）：FAIL_CLOSED 场景双 bean（engine fact.unknown + adapter 合成）机器可区分，建议 WI11 conformance 时裁定是否抑制其一；nop-ib -pl 需 artifactId 而非路径（可入 incremental-build.md 备忘）
+Follow-up:
 
+- zh-CN i18n 文案（watch-only residual）
+- FAIL_CLOSED 双 bean 抑制裁定：归 WI11 conformance 面考虑
 ## Non-Blocking Follow-ups
 
-- zh-CN i18n 文案若 en-US 基线先行，可作 watch-only residual（不阻塞契约）。
+- zh-CN i18n 文案（watch-only residual，不阻塞契约）。
+- FAIL_CLOSED 双 bean 抑制裁定：归 WI11 conformance 面考虑。
+- nop-ib `-pl` 参数需用 artifactId（增量构建备忘，可选）。
