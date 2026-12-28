@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Constraint definitions xdef (skeleton, roadmap WI0).
+  Root <definitions>: named fragment collection, modeled after record-mappings.xdef <definitions>.
+-->
+<definitions x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+             xmlns:xdef="/nop/schema/xdef.xdef"
+             xdef:name="ConstraintDefinitionsDsl" xdef:bean-package="io.nop.constraint.model.dsl">
+
+    <constraintSets xdef:body-type="list">
+        <constraintSet xdef:ref="constraint-set.xdef"/>
+    </constraintSets>
+</definitions>

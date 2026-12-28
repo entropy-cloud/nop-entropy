@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Constraint select xdef (skeleton, roadmap WI0).
+  Root <select>: element binder over a collection domain.
+  <filter> reuses filter-bean via the query/filter.xdef relative reference
+  (xdef:ref resolves against this file's directory).
+-->
+<select x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+        xmlns:xdef="/nop/schema/xdef.xdef"
+        xdef:name="ConstraintSelectDsl" xdef:bean-package="io.nop.constraint.model.dsl"
+        var="!var-name" domain="!s-expr">
+
+    <filter xdef:ref="../query/filter.xdef"/>
+    <expr xdef:ref="constraint-expr.xdef"/>
+</select>

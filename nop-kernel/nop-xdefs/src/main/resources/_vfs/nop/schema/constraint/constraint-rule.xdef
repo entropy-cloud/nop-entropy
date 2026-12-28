@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Constraint rule xdef (skeleton, roadmap WI0).
+  Root <constraint>: single <when> guard child (xpl-fn; no when= attribute) and <check>
+  with exactly one <expr>/<filter> child (attribute forms rejected; cardinality enforced
+  by the compiler in WI2). Combinators (allOf/anyOf/exactlyOne/not/cases/let/ref/focus/
+  forEach/collectionCheck) are completed in WI2.
+-->
+<constraint x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+            xmlns:xdef="/nop/schema/xdef.xdef"
+            xdef:name="ConstraintRuleDsl" xdef:bean-package="io.nop.constraint.model.dsl"
+            id="!string" code="string" message="string" severity="string">
+
+    <when>xpl-fn:(source,target,ctx)=>boolean</when>
+
+    <check id="string" code="string" message="string" severity="string">
+        <expr xdef:ref="constraint-expr.xdef"/>
+        <filter xdef:ref="../query/filter.xdef"/>
+    </check>
+</constraint>

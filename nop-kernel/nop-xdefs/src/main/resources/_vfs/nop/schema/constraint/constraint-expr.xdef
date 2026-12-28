@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Constraint expression authoring xdef (skeleton, roadmap WI0).
+  Root <expr>: child-node form only (xpl-fn domain); no expr= attribute form.
+  The compiler (WI2) lowers recognizable forms to canonical BoolExpr/ValueExpr and
+  keeps the rest as runtime-only OpaqueExpr.
+-->
+<expr x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+      xmlns:xdef="/nop/schema/xdef.xdef"
+      xdef:name="ConstraintExprDsl" xdef:bean-package="io.nop.constraint.model.dsl">xpl-fn:(source,target,ctx)=>any</expr>

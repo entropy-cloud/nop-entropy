@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Constraint model entry xdef (skeleton, roadmap WI0).
+  Design: ai-dev/design/nop-constraint/03-dsl-and-xdef.md section 2.
+  Root element <constraintModel> binds to io.nop.constraint.model.dsl.ConstraintDslModel.
+  Child structures are completed in roadmap WI2; this skeleton fixes the file set,
+  root element, xdef:name bindings and the sub-xdef reference graph.
+-->
+<constraintModel x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+                 xmlns:xdef="/nop/schema/xdef.xdef"
+                 xdef:name="ConstraintDslModel" xdef:bean-package="io.nop.constraint.model.dsl"
+                 targetType="!string" schema="string" phase="string">
+
+    <!--
+      Authoring rules (design section 6):
+      - <when>/<expr> children use the xpl-fn domain; attribute shorthands (when= / expr=) are rejected.
+      - <filter> reuses the existing filter-bean xdef; no new filter DSL is introduced.
+    -->
+    <params xdef:body-type="list">
+        <param xdef:ref="constraint-param.xdef"/>
+    </params>
+
+    <facts xdef:body-type="list">
+        <fact xdef:ref="constraint-fact.xdef"/>
+    </facts>
+
+    <derivedProperties xdef:body-type="list">
+        <derivedProperty xdef:ref="constraint-derived.xdef"/>
+    </derivedProperties>
+
+    <fragments xdef:body-type="list">
+        <constraintSet xdef:ref="constraint-set.xdef"/>
+    </fragments>
+
+    <rules xdef:body-type="list">
+        <constraint xdef:ref="constraint-rule.xdef"/>
+    </rules>
+</constraintModel>

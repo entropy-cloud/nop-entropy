@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Constraint set xdef (skeleton, roadmap WI0).
+  Root <constraintSet>: named, reusable fragment with declared subject type.
+  Ref/ForEach assignability is checked by the compiler (WI2).
+-->
+<constraintSet x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+               xmlns:xdef="/nop/schema/xdef.xdef"
+               xdef:name="ConstraintSetDsl" xdef:bean-package="io.nop.constraint.model.dsl"
+               id="!string" subjectType="generic-type">
+
+    <params xdef:body-type="list">
+        <param xdef:ref="constraint-param.xdef"/>
+    </params>
+
+    <rules xdef:body-type="list">
+        <constraint xdef:ref="constraint-rule.xdef"/>
+    </rules>
+</constraintSet>

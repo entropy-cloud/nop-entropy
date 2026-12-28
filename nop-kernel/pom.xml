@@ -457,5 +457,6 @@
         <module>nop-markdown</module>
         <module>nop-kernel-cli</module>
         <module>nop-record-mapping</module>
+        <module>nop-constraint</module>
     </modules>
 </project>

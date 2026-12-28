@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Constraint derived property declaration xdef (skeleton, roadmap WI0).
+  Root <derivedProperty>: pure, deterministic, typed value definition.
+  Value is expressed with the authoring sub-nodes <expr>/<select>/<aggregate>;
+  opaque=true forces UNPROVABLE in proof (WI6).
+-->
+<derivedProperty x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+                 xmlns:xdef="/nop/schema/xdef.xdef"
+                 xdef:name="ConstraintDerivedPropertyDsl" xdef:bean-package="io.nop.constraint.model.dsl"
+                 name="!string" sourceType="generic-type" resultType="!generic-type"
+                 dependencies="csv" opaque="!boolean=false">
+
+    <expr xdef:ref="constraint-expr.xdef"/>
+    <select xdef:ref="constraint-select.xdef"/>
+    <aggregate xdef:ref="constraint-aggregate.xdef"/>
+</derivedProperty>
