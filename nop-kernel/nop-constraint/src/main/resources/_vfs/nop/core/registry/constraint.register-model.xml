@@ -1,0 +1,13 @@
+<model x:schema="/nop/schema/register-model.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       name="constraint">
+
+    <!--
+      Registers the constraint model entry xdef with the XDSL registry.
+      Discovery: RegisterModelDiscovery scans /nop/core/registry/*.register-model.xml
+      over module _vfs classpath resources at CoreInitialization time.
+    -->
+    <loaders>
+        <xdsl-loader fileType="constraint.xml" schemaPath="/nop/schema/constraint/constraint-model.xdef"/>
+    </loaders>
+
+</model>

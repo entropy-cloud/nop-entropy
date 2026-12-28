@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Minimal legal constraint model sample for the WI0 xdef parse test.
+  Skeleton scope: entry attributes only; child sections arrive with WI2.
+-->
+<constraintModel targetType="app.Order" schema="/app/order.xmeta" phase="submit"/>
