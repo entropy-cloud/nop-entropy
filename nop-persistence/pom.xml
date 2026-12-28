@@ -24,6 +24,7 @@
         <module>nop-dbtool</module>
         <module>nop-nosql</module>
         <module>nop-orm</module>
+        <module>nop-orm-constraint</module>
         <module>nop-orm-data</module>
         <module>nop-orm-drivers</module>
         <module>nop-orm-eql</module>

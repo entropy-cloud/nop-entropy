@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<meta x:schema="/nop/schema/xmeta.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <entityName>test.Wi5ConstraintTarget</entityName>
+
+    <displayProp>name</displayProp>
+
+    <props>
+        <prop name="name" mandatory="true" propId="1">
+            <schema type="String"/>
+        </prop>
+        <prop name="amount" propId="2">
+            <schema type="Double"/>
+        </prop>
+        <prop name="items" propId="3">
+            <schema type="List&lt;String&gt;">
+                <item type="String"/>
+            </schema>
+        </prop>
+        <!-- mapToProp alias: logical name resolves to the name property path -->
+        <prop name="userName" propId="4" mapToProp="name">
+            <schema type="String"/>
+        </prop>
+        <!-- computed property without arguments: resolvable by the v1 resolver -->
+        <prop name="displayName" propId="5">
+            <schema type="String"/>
+            <getter>return entity.name + '-computed'</getter>
+        </prop>
+        <!-- argument-accepting computed property: explicitly rejected by the v1 resolver -->
+        <prop name="withArgs" propId="6">
+            <schema type="String"/>
+            <arg name="flag" mandatory="true"/>
+            <getter>return 'x'</getter>
+        </prop>
+        <!-- union: discriminated by the type attribute, two oneOf branches -->
+        <prop name="unionValue" propId="7">
+            <schema subTypeProp="type">
+                <oneOf>
+                    <schema typeValue="str" type="String"/>
+                    <schema typeValue="num" type="Double"/>
+                </oneOf>
+            </schema>
+        </prop>
+    </props>
+</meta>
