@@ -56,4 +56,33 @@ public final class ConstraintModels {
         return ConstraintSet.of(id, subjectType, params == null ? Map.of() : params,
                 rules == null ? List.of() : rules);
     }
+
+    /**
+     * Runtime bridge used by {@code io.nop.constraint.core.engine} to emit typed diagnostics. The
+     * canonical {@link ConstraintDiagnostic} factory stays package-private (visibility contract),
+     * so the engine assembles diagnostics through this explicit seam instead of a public raw
+     * constructor.
+     */
+    public static ConstraintDiagnostic diagnosticOf(String code, String messageKey,
+                                                    Map<String, Object> params,
+                                                    ConstraintSeverity severity, DataPath dataPath,
+                                                    SourceRef source, String constraintId,
+                                                    String obligationId,
+                                                    List<ConstraintDiagnostic> causes,
+                                                    Disposition disposition) {
+        return ConstraintDiagnostic.of(code, messageKey,
+                params == null ? Map.of() : params, severity, dataPath == null ? DataPath.NONE : dataPath,
+                source, constraintId, obligationId, causes == null ? List.of() : causes,
+                disposition == null ? Disposition.EVALUATED : disposition);
+    }
+
+    /**
+     * Runtime bridge used by {@code io.nop.constraint.core.engine} to build the public
+     * {@link ConstraintResult} from the internal four-valued {@link RuleResult} and the collected
+     * diagnostics.
+     */
+    public static ConstraintResult resultOf(RuleResult ruleResult, List<ConstraintDiagnostic> diagnostics,
+                                            String summary) {
+        return ConstraintResult.of(ruleResult, diagnostics == null ? List.of() : diagnostics, summary);
+    }
 }
