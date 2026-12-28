@@ -1,6 +1,6 @@
 # 2693 WI2 — `<sqlFile>` 外部 SQL 文件变更（nop-db-migration v3）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-28
 > Source: `ai-dev/backlog/nop-db-migration-v3-roadmap.md` WI2 + WI1 plan 2692 的解析/指纹/路径/证据基线
 > Related: 2692 WI1；路线图 F1/F13/F17/F18
@@ -137,7 +137,7 @@ Exit Criteria:
 
 ### Phase 4 — 全量验证、文档、独立 closure audit 与收口
 
-Status: in progress
+Status: completed
 Targets: owner doc、design 02/03/04、analysis、daily log、roadmap 状态、plan Closure
 Item Types: Proof | Documentation | Closure
 
@@ -145,17 +145,17 @@ Item Types: Proof | Documentation | Closure
 - [x] WI2 analysis：解析语法范围/不支持项、共享执行与 inline 共存、路径/UTF-8/BOM、指纹/证据/漂移、失败三层分类、metrics/preview 合同、H2 限制与实测数字；明确 stored procedure/custom delimiter 未支持；首轮审计回归与最终数字。
 - [x] owner doc、design 02/03/04、daily log、analysis 与 plan 一致；closure audit APPROVED 后 roadmap WI2/MA→done，不提前把 MB/WI3 标 done，不改无关状态。
 - [x] 独立 closure audit（新 subagent，不同 task id）对 live 代码+测试+文档逐条核 exit criteria；首轮 CHANGES REQUIRED 的 3 Major 修复后复审 **APPROVED**；证据见 Closure/Review Record。
-- [ ] plan 所有 checklist 勾选、Phase Status 全 completed、Plan Status completed；Closure 写明 reviewer/verdict、测试数、已知非阻塞项；运行 `check-plan-checklist --strict`、anti-hollow、doc links/redundancy，如实记录已知无关 doc-links 基线（不能谎称 exit 0）。
-- [ ] 仅把 WI2-owned 文件加入提交，核 staging diff 不含 wi3 batchJob、并发脏文件（AI auth action、vfs index、JUnitFork 等），按 `.agents/skills/nop-git/SKILL.md`/git skill 提交并记录 commit。
+- [x] plan 所有 checklist 勾选、Phase Status 全 completed、Plan Status completed；Closure 写明 reviewer/verdict、测试数、已知非阻塞项；运行 `check-plan-checklist --strict`（exit 0）、anti-hollow（0 findings）、doc redundancy（exit 0）与 doc links（exit 1，15 个无关既有文件，WI2 0 error，如实记录不能谎称 exit 0）。
+- [x] 仅把 WI2-owned 文件加入提交，核 staging diff 不含 WI3 batchJob、并发脏文件（AI auth action、vfs index、JUnitFork 等），按 `.agents/skills/nop-git/SKILL.md`/git skill 提交；实现+文档 commit `871725f731`，后续仅提交本计划/日志的 hash 记录。
 
 Exit Criteria:
 
-- [ ] 全量验证通过并精确记录：至少 WI1 基线 147 类/1609 tests，加新增类/测试后全绿（数字以 fresh XML 为准）。
-- [ ] **端到端验证**：从 XML 入口的多语句 sqlFile 正例、结构零前缀负例、partial DIRTY、drift 四个路径都有独立可复跑测试和实际 DB/ledger 断言。
-- [ ] **接线验证**：engine registry/evidence/validator/preview/executor/FailureDisposition 全部在测试中覆盖；无死代码/孤立 handler/preview 分支。
-- [ ] **无静默跳过**：anti-hollow/scanner 零 Critical/High；文档不宣称未实现能力；错误消息无 SQL/数据泄露。
-- [ ] owner doc/design/daily log/roadmap/plan 五处文本一致；no overclaim；已知无关失败清楚归因且不等于 WI2 失败。
-- [ ] 独立 closure audit APPROVED 已记录；commit 只含本 WI2 范围。
+- [x] 全量验证通过并精确记录：至少 WI1 基线 147 类/1609 tests，加新增类/测试后全绿（数字以 fresh XML 为准）。
+- [x] **端到端验证**：从 XML 入口的多语句 sqlFile 正例、结构零前缀负例、partial DIRTY、drift 四个路径都有独立可复跑测试和实际 DB/ledger 断言。
+- [x] **接线验证**：engine registry/evidence/validator/preview/executor/FailureDisposition 全部在测试中覆盖；无死代码/孤立 handler/preview 分支。
+- [x] **无静默跳过**：anti-hollow/scanner 零 Critical/High；文档不宣称未实现能力；错误消息无 SQL/数据泄露。
+- [x] owner doc/design/daily log/roadmap/plan 五处文本一致；no overclaim；已知无关失败清楚归因且不等于 WI2 失败。
+- [x] 独立 closure audit APPROVED 已记录；commit 只含本 WI2 范围。
 
 ## Exit Criteria（总体）
 
@@ -199,17 +199,18 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: 独立 closure audit 已 **APPROVED**（R1 CHANGES REQUIRED 的 3 Major 全部修复并经同一 auditor 复审）；仅剩提交与最终 checklist 行政收口。
-Completed: 待定
+Status Note: completed — WI2 `<sqlFile>` implementation, tests, owner docs, roadmap status and closure evidence are closed. 独立 closure audit R2 APPROVED（R1 CHANGES REQUIRED 的 3 Major 全部修复）；提交 `871725f731` 仅含 WI2-owned 文件。
+Completed: 2026-12-28
 
 Closure Audit Evidence:
 
 - Reviewer / Agent: independent read-only subagent `wi2-closure-auditor` (fresh task/session, no edits): R1 **CHANGES REQUIRED** (no Blocker, 3 Major) and R2 **APPROVED** (no remaining Blocker/Major). Full earlier verdicts and fixes are in Review Record / R1–R2 above.
 - Evidence: R2 independently verified the parser probe for `` `foo`; ``, `[foo];`, mixed units and spaced form; roadmap/plan no premature claims; added fake JDBC/H2/ledger assertions; and re-summed fresh Surefire XML **149 classes / 1661 tests / 0 failures / 0 errors / 0 skipped** (ScriptRender 23, Execution 28, existing matrix 28). Logs: `_tmp/ib-wi2-audit-final-full-module.log` (also final rerun after Minor cleanup). R1's stale 1652/43 numbers were explicitly withdrawn.
 - Plan review: `wi2-plan-reviewer` independent rounds R1–R4, final round **APPROVED**; all Blocker/Major closed before implementation. D1's fake-view decision was refined during closure audit from blank mask to inert non-whitespace `x` to preserve identifier-only units and avoid the splitter loop; recorded in Review Record.
-- Test evidence: clean reports + `~/nop-ib/bin/ib-run test -pl nop-db-migration --runner surefire --force --json` exit 0; **149/1661/0/0/0** against WI1 baseline 147/1609 (+2 classes/+52 tests), +2 classes since WI1 (`TestSqlFileScriptRender`, `TestSqlFileExecution`), existing matrix +1; nop-dao helper `TestSqlExceptionStates` targeted 5/0. Core files cover parser/UTF-8/rows/DIRTY/drift/strip/filter metrics; all test names and exact counts are in daily log + analysis.
+- Test evidence: clean reports + `~/nop-ib/bin/ib-run test -pl nop-db-migration --runner surefire --force --json` exit 0; **149/1661/0/0/0** against WI1 baseline 147/1609 (+2 classes/+52 tests), +2 classes since WI1 (`TestSqlFileScriptRender`, `TestSqlFileExecution`), existing matrix +1; nop-dao helper `TestSqlExceptionStates` targeted 5/0. Final rerun after precommit lint cleanup: fresh XML 12:39:19, log `_tmp/ib-wi2-audit-final-full-module.log`. Core files cover parser/UTF-8/rows/DIRTY/drift/strip/filter metrics; all test names and exact counts are in daily log + analysis.
 - Gates: independent plan review and closure audit APPROVED; checklist strict/anti-hollow/doc-link/redundancy results recorded in daily log and below; known unrelated doc-links baseline is not attributed to WI2; commit boundary verified after staging.
-- Known non-blocking residuals: real MySQL/PostgreSQL/SQL Server matrices remain WI5, not claimed; stored-procedure/custom delimiter/dollar quote/`#` explicitly unsupported; no SQL maxBytes is a conscious non-goal. Two Minor wording findings from R2 were cleaned post-approval (comment/unused parameter and D1 wording), with a fresh full rerun; no behavior/test change.
+- Known non-blocking residuals: real MySQL/PostgreSQL/SQL Server matrices remain WI5, not claimed; stored-procedure/custom delimiter/dollar quote/`#` explicitly unsupported; no SQL maxBytes is a conscious non-goal. Two Minor wording findings from R2 were cleaned post-approval (comment/unused parameter and D1 wording), with fresh full reruns; precommit lint then flagged a raw `RuntimeException` in the new test helper, replaced it with the existing typed `sqlFailureRuntime` test helper and reran the full module (12:39:19). Test/comment-only edits changed no behavior or coverage.
+- Commit: `871725f731` `feat(db-migration): deliver WI2 sqlFile change`; staged index was reviewed and contained 62 WI2-owned files, no BatchJob scaffold/unrelated dirty work. Generated `_SqlFileChange.java` retains generator-emitted trailing whitespace (not hand-edited); non-generated staged diff passed `git diff --cached --check`.
 
 Follow-up:
 
