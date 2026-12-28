@@ -984,6 +984,11 @@ public final class ServiceCore {
         m.put("version", IbRuntimeConstants.VERSION);
         m.put("cores", cores);
         m.put("workerBudget", budget.permits);
+        // plan 2699 D3/D4: effective defaults visible without reading code.
+        // workerBudgetDefault = max(2, ceil(cores/2)); compression floor 1
+        // (per-job <= permits, never raises); forkMaxHeap is HEAP-only.
+        m.put("workerBudgetDefault", Math.max(2, (cores + 1) / 2));
+        m.put("forkMaxHeap", System.getProperty("nop.ib.forkMaxHeap", "1g"));
         m.put("activeJobs", budget.activeJobs());
         m.put("pendingTotal", queue.pendingTotal());
         // wave 11 item 3 observability

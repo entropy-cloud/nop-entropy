@@ -36,8 +36,9 @@ class TestWave7ExperimentKnobs {
             else
                 System.setProperty("nop.ib.moduleSlots", String.valueOf(saved));
         }
-        // default (no override) must be at least the old floor 4
-        assertEquals(Math.max(4, TestCommand.WORKER_BUDGET / 4), TestCommand.moduleSlots());
+        // default (no override) must be at least the old floor 4 (plan 2699:
+        // budget default is now the computed D1 formula, not a static constant)
+        assertEquals(Math.max(4, TestCommand.workerBudgetDefault() / 4), TestCommand.moduleSlots());
     }
 
     /** E5 pin: batch merge is fail-closed — one red batch makes the rerun red. */

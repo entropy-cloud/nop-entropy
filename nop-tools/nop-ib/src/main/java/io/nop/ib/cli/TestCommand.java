@@ -52,20 +52,38 @@ re-runs after a Maven fallback compile (design 01 §13.3: a fallback
  */
 public final class TestCommand {
     /**
-     * Total worker budget across concurrently running modules. The reference
-     * baseline is {@code mvn test -T 1C} with surefire {@code forkCount=4}:
-     * ~cores concurrent modules x 4 forks each — module-serial 1-worker sweeps
-     * (the old cores-1 total) left ~4x parallelism on the table and lost the
-     * full-repo wall clock. Tests are far from pure-CPU (H2 init, resource
-     * loading, parser warmup), so matching mvn's oversubscription profile is
-     * the empirically safe setting; override with nop.ib.workerBudget.
+     * plan 2699 D1: the total worker budget defaults to half the machine,
+     * {@code max(2, ceil(cores/2))} — plan 2698 proved the old 4x-cores budget
+     * (64 forks on 16 cores) dilutes each class's execution window ~4x and
+     * fires false 300s watchdog kills (6,537 kills on Maven-green tests).
+     * Half the machine is deliberately reserved for the user's other
+     * programs. An explicit {@code nop.ib.workerBudget} still wins; raising it
+     * above cores/2 is operator responsibility (2698's watchdog + quarantine
+     * remain the safety net). Cores come from an injectable supplier (test
+     * seam) consulted by {@link #workerBudgetDefault()}, {@link #moduleSlots()}
+     * and the lazy {@code moduleTestPool} sizing (appr-1a) — never a live read
+     * frozen at class-load.
      */
-    static final int WORKER_BUDGET = Math.max(4, Integer.getInteger("nop.ib.workerBudget",
-            4 * Runtime.getRuntime().availableProcessors()));
+    static volatile java.util.function.IntSupplier coresSupplier;
+
+    /** Test seam: inject a core-count supplier (null restores the live read). */
+    static void setCoresSupplier(java.util.function.IntSupplier supplier) {
+        coresSupplier = supplier;
+    }
+
+    static int cores() {
+        java.util.function.IntSupplier s = coresSupplier;
+        return s != null ? s.getAsInt() : Runtime.getRuntime().availableProcessors();
+    }
+
+    /** plan 2699 D1 default: max(2, ceil(cores/2)), sysprop override wins. */
+    static int workerBudgetDefault() {
+        return Math.max(2, Integer.getInteger("nop.ib.workerBudget", (cores() + 1) / 2));
+    }
 
     /**
      * Wave 10 service seam (design 07 §2.3): the service layer compresses the
-     * effective per-job worker budget to {@code max(2, permits / activeJobs)}
+     * effective per-job worker budget to {@code max(1, permits / activeJobs)}
      * while other projects are running. plan 2583: the override travels as a
      * per-job PARAMETER (NopIbMain.run overload → TestCommand.test → runTest) —
      * the old global static field was overwritten/cleared by concurrent service
@@ -73,7 +91,7 @@ public final class TestCommand {
      * behavior is byte-for-byte unchanged.
      */
     static int workerBudget(int budgetOverride) {
-        return budgetOverride > 0 ? Math.max(1, budgetOverride) : WORKER_BUDGET;
+        return budgetOverride > 0 ? Math.max(1, budgetOverride) : workerBudgetDefault();
     }
 
     /**
@@ -104,25 +122,40 @@ public final class TestCommand {
      * gives each module budget/slots (the G-B behavior that beat mvn 9.6s vs
      * 11.9s). Greedy grab-everything starved sibling modules (22s slice).
      */
-    static final int MODULE_SLOTS = moduleSlots();
-
     /** wave7 E4 experiment knob: independent module-slot override (serial = 1). */
     static int moduleSlots() {
         return Math.max(1, Integer.getInteger("nop.ib.moduleSlots",
-                Math.max(4, WORKER_BUDGET / 4)));
+                Math.max(4, workerBudgetDefault() / 4)));
     }
 
     /** Keeps live per-class progress lines from interleaving across module threads. */
     private static final Object PROGRESS_LOG_LOCK = new Object();
 
-    private static final java.util.concurrent.ExecutorService moduleTestPool =
-            java.util.concurrent.Executors.newFixedThreadPool(
-                    MODULE_SLOTS,
-                    r -> {
-                        Thread t = new Thread(r, "nop-ib-module-test");
-                        t.setDaemon(true);
-                        return t;
-                    });
+    /**
+     * plan 2699 (appr-1a): lazily initialized AFTER the cores seam so the pool
+     * width always reflects the injected supplier, not a class-load snapshot.
+     */
+    private static volatile java.util.concurrent.ExecutorService moduleTestPool;
+
+    private static java.util.concurrent.ExecutorService moduleTestPool() {
+        java.util.concurrent.ExecutorService pool = moduleTestPool;
+        if (pool == null) {
+            synchronized (TestCommand.class) {
+                pool = moduleTestPool;
+                if (pool == null) {
+                    pool = java.util.concurrent.Executors.newFixedThreadPool(
+                            moduleSlots(),
+                            r -> {
+                                Thread t = new Thread(r, "nop-ib-module-test");
+                                t.setDaemon(true);
+                                return t;
+                            });
+                    moduleTestPool = pool;
+                }
+            }
+        }
+        return pool;
+    }
 
     private static final Pattern SUREFIRE_SUMMARY =
             Pattern.compile("Tests run: (\\d+), Failures: (\\d+), Errors: (\\d+), Skipped: (\\d+)");
@@ -385,13 +418,13 @@ public final class TestCommand {
                 }
                 moduleIds.add(id);
             }
-            // fair worker shares (see MODULE_SLOTS): full sweep -> ~4/module like
+            // fair worker shares (see moduleSlots()): full sweep -> ~4/module like
             // surefire forkCount; small slice -> budget/slots per module
             // plan 2588: sweep progress is reported as modules complete
             int plTotal = moduleIds.size();
             java.util.concurrent.atomic.AtomicInteger plDone = new java.util.concurrent.atomic.AtomicInteger();
             java.util.concurrent.Semaphore workerPermits = new java.util.concurrent.Semaphore(workerBudget(budgetOverride), true);
-            int fairShare = Math.max(1, workerBudget(budgetOverride) / Math.min(Math.max(moduleIds.size(), 1), MODULE_SLOTS));
+            int fairShare = Math.max(1, workerBudget(budgetOverride) / Math.min(Math.max(moduleIds.size(), 1), moduleSlots()));
             Map<String, TestRun> runByModule = new java.util.concurrent.ConcurrentHashMap<>();
             Map<String, Integer> classCounts = new LinkedHashMap<>();
             Set<String> modelSkipped = new LinkedHashSet<>();
@@ -439,7 +472,7 @@ public final class TestCommand {
                 IbModule module = model.module(moduleId);
                 int classCount = classCounts.get(moduleId);
                 int want = Math.min(classCount, fairShare);
-                futures.add(moduleTestPool.submit(() -> {
+                futures.add(moduleTestPool().submit(() -> {
                     if (cancelled.get() || Thread.currentThread().isInterrupted())
                         return;
                     if (failFast && stopEarly.get()) {
@@ -848,7 +881,7 @@ public final class TestCommand {
         java.util.concurrent.Semaphore permits =
                 new java.util.concurrent.Semaphore(effectiveBudget, true);
         int fairShare = Math.max(1, effectiveBudget
-                / Math.min(Math.max(pending.size(), 1), MODULE_SLOTS));
+                / Math.min(Math.max(pending.size(), 1), moduleSlots()));
         java.util.concurrent.atomic.AtomicBoolean cancelled =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
         java.util.concurrent.atomic.AtomicBoolean stopEarly =
@@ -857,7 +890,7 @@ public final class TestCommand {
         List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
         for (PlanTask task : dispatchOrder) {
             int want = task.maven ? 0 : Math.max(1, Math.min(task.classCount, fairShare));
-            futures.add(moduleTestPool.submit(() -> {
+            futures.add(moduleTestPool().submit(() -> {
                 if (cancelled.get() || Thread.currentThread().isInterrupted())
                     return;
                 if (failFast && stopEarly.get()) {

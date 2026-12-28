@@ -161,6 +161,33 @@ public final class JUnitWorkerPool {
         return budgetMs + 30_000L;
     }
 
+    /**
+     * plan 2699 D4 (appr-1c/d): heap guard over the POST-TOKENIZATION cmd —
+     * any token already starting with {@code -Xmx} (literal argLine or a
+     * resolved ${...} token) wins; otherwise append the conservative default
+     * from {@code nop.ib.forkMaxHeap} (1g). Heap-only: caps the fork's Java
+     * heap, not RSS.
+     */
+    public static java.util.List<String> appendMaxHeapIfAbsent(java.util.List<String> cmd) {
+        boolean hasXmx = false;
+        for (String token : cmd) {
+            if (token.startsWith("-Xmx")) {
+                hasXmx = true;
+                break;
+            }
+        }
+        if (hasXmx)
+            return new java.util.ArrayList<>(cmd);
+        java.util.List<String> out = new java.util.ArrayList<>(cmd);
+        out.add("-Xmx" + System.getProperty("nop.ib.forkMaxHeap", "1g"));
+        return out;
+    }
+
+    /** plan 2699 D5/T5e: watchdog message carries the ACTUAL adaptive budget. */
+    static String watchdogTimeoutMessage(long budgetMs, String cls) {
+        return "worker watchdog timeout after " + budgetMs + "ms on " + cls;
+    }
+
     public JUnitForkExecutor.ForkResult run(List<String> classes) {
         return run(classes, false);
     }
@@ -793,11 +820,11 @@ public final class JUnitWorkerPool {
                     long leftMs = Math.max(1L, TimeUnit.NANOSECONDS.toMillis(leftNanos));
                     line = protocol.poll(Math.min(500L, leftMs), TimeUnit.MILLISECONDS);
                     if (line == null && dead)
-                        throw deathReason(cls);
+                        throw deathReason(cls, budgetMs);
                 }
                 if (line == null) {
                     dead = true;
-                    throw deathReason(cls);
+                    throw deathReason(cls, budgetMs);
                 }
                 Map<String, Object> parsed = JsonIn.asMapOrEmpty(JsonIn.silentParse(line));
                 Object respClass = parsed.get("class");
@@ -822,14 +849,9 @@ public final class JUnitWorkerPool {
          * Classifies worker death: watchdog timeout and protocol overflow are
          * deterministic and must not be retried; plain EOF/IO is transient.
          */
-        private WorkerAbortException deathReason(String cls) {
-            return deathReason(cls, forkTimeoutMs);
-        }
-
         private WorkerAbortException deathReason(String cls, long budgetMs) {
             if (watchdogFired)
-                return new WorkerTimeoutException("worker watchdog timeout after "
-                        + budgetMs + "ms on " + cls);
+                return new WorkerTimeoutException(watchdogTimeoutMessage(budgetMs, cls));
             Throwable pf = pumpFailure;
             if (pf instanceof io.nop.ib.util.BoundedLines.LineTooLongException)
                 return new WorkerAbortException("worker stdout line exceeded cap on "
@@ -977,6 +999,13 @@ public final class JUnitWorkerPool {
             }
         }
         cmd.add("-Dnop.autotest.force-save-output=" + Boolean.getBoolean("nop.ib.force-save"));
+        // plan 2699 D4 (appr-1c): post-tokenization heap guard — scan the BUILT
+        // cmd (argLine tokens already @{dropped}/${resolved}) for any -Xmx and
+        // append the conservative default only when the module declared none.
+        // in-place: cmd is captured by a lambda below (must stay effectively final)
+        java.util.List<String> guarded = appendMaxHeapIfAbsent(cmd);
+        cmd.clear();
+        cmd.addAll(guarded);
         // JFR diagnostics: -Dnop.ib.jfr=<dir> enables per-fork recordings with
         // allocation + execution sampling (settings=profile).
         String jfrDir = System.getProperty("nop.ib.jfr");
