@@ -13,22 +13,24 @@ import java.util.List;
  * xdef-bound authoring DTO for the constraint model entry file
  * {@code /nop/schema/constraint/constraint-model.xdef} (root element {@code <constraintModel>}).
  *
- * <p>This is the authoring surface cached by the XDSL registry — not the canonical plan.
- * See {@code ai-dev/design/nop-constraint/01-architecture-baseline.md} section 2.
- * Skeleton scope (roadmap WI0): top-level attributes plus named sub-node containers that
- * round-trip through {@link #toNode()}; field-level DSL completion is roadmap WI2.</p>
+ * <p>This is the authoring surface cached by the XDSL registry — not the canonical plan. The model
+ * entry declares the target type/schema/phase plus named sub-node containers for params, facts,
+ * derived properties, reusable fragments ({@code <constraintSet>}) and top-level rules. At most one
+ * top-level rule is accepted by the compiler (the canonical plan has a single root rule).
+ * See {@code ai-dev/design/nop-constraint/01-architecture-baseline.md} section 2 and
+ * {@code ai-dev/design/nop-constraint/03-dsl-and-xdef.md} section 2.</p>
  */
-public class ConstraintDslModel extends AbstractComponentModel {
+public class ConstraintDslModel extends AbstractComponentModel implements ConstraintDslNode {
 
     private String targetType;
     private String schema;
     private String phase;
 
-    private List<XNode> params = new ArrayList<>();
-    private List<XNode> facts = new ArrayList<>();
-    private List<XNode> derivedProperties = new ArrayList<>();
-    private List<XNode> fragments = new ArrayList<>();
-    private List<XNode> rules = new ArrayList<>();
+    private List<ConstraintParamDsl> params = new ArrayList<>();
+    private List<ConstraintFactDsl> facts = new ArrayList<>();
+    private List<ConstraintDerivedPropertyDsl> derivedProperties = new ArrayList<>();
+    private List<ConstraintSetDsl> fragments = new ArrayList<>();
+    private List<ConstraintRuleDsl> rules = new ArrayList<>();
 
     public String getTargetType() {
         return targetType;
@@ -57,49 +59,71 @@ public class ConstraintDslModel extends AbstractComponentModel {
         this.phase = phase;
     }
 
-    public List<XNode> getParams() {
+    public List<ConstraintParamDsl> getParams() {
         return params;
     }
 
-    public void setParams(List<XNode> params) {
+    public void setParams(List<ConstraintParamDsl> params) {
         checkAllowChange();
-        this.params = params == null ? new ArrayList<>() : params;
+        this.params = params == null ? new ArrayList<>() : new ArrayList<>(params);
     }
 
-    public List<XNode> getFacts() {
+    public List<ConstraintFactDsl> getFacts() {
         return facts;
     }
 
-    public void setFacts(List<XNode> facts) {
+    public void setFacts(List<ConstraintFactDsl> facts) {
         checkAllowChange();
-        this.facts = facts == null ? new ArrayList<>() : facts;
+        this.facts = facts == null ? new ArrayList<>() : new ArrayList<>(facts);
     }
 
-    public List<XNode> getDerivedProperties() {
+    public List<ConstraintDerivedPropertyDsl> getDerivedProperties() {
         return derivedProperties;
     }
 
-    public void setDerivedProperties(List<XNode> derivedProperties) {
+    public void setDerivedProperties(List<ConstraintDerivedPropertyDsl> derivedProperties) {
         checkAllowChange();
-        this.derivedProperties = derivedProperties == null ? new ArrayList<>() : derivedProperties;
+        this.derivedProperties = derivedProperties == null ? new ArrayList<>()
+                : new ArrayList<>(derivedProperties);
     }
 
-    public List<XNode> getFragments() {
+    public List<ConstraintSetDsl> getFragments() {
         return fragments;
     }
 
-    public void setFragments(List<XNode> fragments) {
+    public void setFragments(List<ConstraintSetDsl> fragments) {
         checkAllowChange();
-        this.fragments = fragments == null ? new ArrayList<>() : fragments;
+        this.fragments = fragments == null ? new ArrayList<>() : new ArrayList<>(fragments);
     }
 
-    public List<XNode> getRules() {
+    public List<ConstraintRuleDsl> getRules() {
         return rules;
     }
 
-    public void setRules(List<XNode> rules) {
+    public void setRules(List<ConstraintRuleDsl> rules) {
         checkAllowChange();
-        this.rules = rules == null ? new ArrayList<>() : rules;
+        this.rules = rules == null ? new ArrayList<>() : new ArrayList<>(rules);
+    }
+
+    @Override
+    public void freeze(boolean cascade) {
+        super.freeze(cascade);
+        if (cascade) {
+            freezeChildren(params);
+            freezeChildren(facts);
+            freezeChildren(derivedProperties);
+            freezeChildren(fragments);
+            freezeChildren(rules);
+        }
+    }
+
+    private void freezeChildren(List<? extends AbstractComponentModel> children) {
+        if (children == null)
+            return;
+        for (AbstractComponentModel child : children) {
+            if (child != null)
+                child.freeze(true);
+        }
     }
 
     public XNode toNode() {
@@ -111,21 +135,21 @@ public class ConstraintDslModel extends AbstractComponentModel {
         if (phase != null)
             node.setAttr("phase", phase);
 
-        appendChildNodes(node, "params", params);
-        appendChildNodes(node, "facts", facts);
-        appendChildNodes(node, "derivedProperties", derivedProperties);
-        appendChildNodes(node, "fragments", fragments);
-        appendChildNodes(node, "rules", rules);
+        appendChildren(node, "params", params);
+        appendChildren(node, "facts", facts);
+        appendChildren(node, "derivedProperties", derivedProperties);
+        appendChildren(node, "fragments", fragments);
+        appendChildren(node, "rules", rules);
         return node;
     }
 
-    private void appendChildNodes(XNode parent, String wrapper, List<XNode> children) {
+    private void appendChildren(XNode parent, String wrapper, List<? extends ConstraintDslNode> children) {
         if (children == null || children.isEmpty())
             return;
         XNode wrapperNode = parent.makeChild(wrapper);
-        for (XNode child : children) {
+        for (ConstraintDslNode child : children) {
             if (child != null)
-                wrapperNode.appendChild(child.cloneInstance());
+                wrapperNode.appendChild(child.toNode());
         }
     }
 
@@ -135,28 +159,47 @@ public class ConstraintDslModel extends AbstractComponentModel {
         copy.setTargetType(targetType);
         copy.setSchema(schema);
         copy.setPhase(phase);
-        copy.setParams(cloneNodes(params));
-        copy.setFacts(cloneNodes(facts));
-        copy.setDerivedProperties(cloneNodes(derivedProperties));
-        copy.setFragments(cloneNodes(fragments));
-        copy.setRules(cloneNodes(rules));
+        copy.setParams(cloneList(params));
+        copy.setFacts(cloneList(facts));
+        copy.setDerivedProperties(cloneList(derivedProperties));
+        copy.setFragments(cloneList(fragments));
+        copy.setRules(cloneList(rules));
         return copy;
     }
 
-    private List<XNode> cloneNodes(List<XNode> nodes) {
-        if (nodes == null)
+    private <T extends AbstractComponentModel> List<T> cloneList(List<T> list) {
+        if (list == null)
             return null;
-        List<XNode> copy = new ArrayList<>(nodes.size());
-        for (XNode node : nodes) {
-            copy.add(node == null ? null : node.cloneInstance());
+        List<T> copy = new ArrayList<>(list.size());
+        for (T item : list) {
+            copy.add(cloneItem(item));
         }
         return copy;
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T extends AbstractComponentModel> T cloneItem(T item) {
+        if (item == null)
+            return null;
+        if (item instanceof ConstraintParamDsl)
+            return (T) ((ConstraintParamDsl) item).cloneInstance();
+        if (item instanceof ConstraintFactDsl)
+            return (T) ((ConstraintFactDsl) item).cloneInstance();
+        if (item instanceof ConstraintDerivedPropertyDsl)
+            return (T) ((ConstraintDerivedPropertyDsl) item).cloneInstance();
+        if (item instanceof ConstraintSetDsl)
+            return (T) ((ConstraintSetDsl) item).cloneInstance();
+        if (item instanceof ConstraintRuleDsl)
+            return (T) ((ConstraintRuleDsl) item).cloneInstance();
+        throw new IllegalStateException("Unsupported constraint DSL child type: " + item.getClass().getName());
     }
 
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder("ConstraintDslModel[targetType=");
-        sb.append(targetType).append(", schema=").append(schema).append(", phase=").append(phase).append(']');
+        sb.append(targetType).append(", schema=").append(schema).append(", phase=").append(phase)
+                .append(", fragments=").append(fragments.size()).append(", rules=").append(rules.size())
+                .append(']');
         return sb.toString();
     }
 }

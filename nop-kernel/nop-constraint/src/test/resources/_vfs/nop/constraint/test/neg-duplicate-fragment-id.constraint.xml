@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Negative: two fragments share the same id (document-level uniqueness). -->
+<constraintModel targetType="app.Order">
+    <fragments>
+        <constraintSet id="OrderItem" subjectType="app.OrderItem">
+            <rules>
+                <constraint id="a">
+                    <check>
+                        <expr><![CDATA[sku != null]]></expr>
+                    </check>
+                </constraint>
+            </rules>
+        </constraintSet>
+        <constraintSet id="OrderItem" subjectType="app.OrderItem">
+            <rules>
+                <constraint id="b">
+                    <check>
+                        <expr><![CDATA[sku != null]]></expr>
+                    </check>
+                </constraint>
+            </rules>
+        </constraintSet>
+    </fragments>
+</constraintModel>

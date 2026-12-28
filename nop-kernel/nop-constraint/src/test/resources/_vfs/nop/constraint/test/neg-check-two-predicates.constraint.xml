@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Negative: <check> accepts exactly one <expr> or <filter> predicate child. -->
+<constraintModel targetType="app.Order">
+    <rules>
+        <constraint id="orderValid">
+            <check>
+                <expr><![CDATA[items != null]]></expr>
+                <filter>
+                    <eq name="status" value="ACTIVE"/>
+                </filter>
+            </check>
+        </constraint>
+    </rules>
+</constraintModel>

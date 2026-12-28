@@ -35,7 +35,7 @@ public final class ConstraintModel {
                     List<ConstraintSet> constraintSets, ConstraintRule rootRule, SourceRef source) {
         this.targetType = Guard.notNull(targetType, "targetType");
         this.schema = schema;
-        this.params = Map.copyOf(Guard.notNull(params, "params"));
+        this.params = ConstraintSet.copyMap(params);
         this.factDeclarations = List.copyOf(Guard.notNull(factDeclarations, "factDeclarations"));
         this.derivedProperties = List.copyOf(Guard.notNull(derivedProperties, "derivedProperties"));
         this.constraintSets = List.copyOf(Guard.notNull(constraintSets, "constraintSets"));

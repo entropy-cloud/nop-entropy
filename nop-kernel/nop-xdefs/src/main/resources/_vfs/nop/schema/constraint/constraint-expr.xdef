@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
-  Constraint expression authoring xdef (skeleton, roadmap WI0).
-  Root <expr>: child-node form only (xpl-fn domain); no expr= attribute form.
-  The compiler (WI2) lowers recognizable forms to canonical BoolExpr/ValueExpr and
-  keeps the rest as runtime-only OpaqueExpr.
+  Constraint expression authoring xdef (full structure, roadmap WI2).
+  Root <expr>: child-node form only; no expr= attribute shorthand exists on the authoring surface.
+  The body captures the expression source text verbatim; the compiler (WI2) lowers the
+  recognizable subset (literals / comparisons / boolean and-or-not / dot navigation) to canonical
+  BoolExpr/ValueExpr and keeps the rest as runtime-only OpaqueExpr. Runtime xpl compilation of the
+  captured source is roadmap WI3; declaring the body as plain string keeps the source available to
+  the compiler (an xpl-fn domain declaration would compile the text away at parse time).
 -->
 <expr x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
       xmlns:xdef="/nop/schema/xdef.xdef"
-      xdef:name="ConstraintExprDsl" xdef:bean-package="io.nop.constraint.model.dsl">xpl-fn:(source,target,ctx)=>any</expr>
+      xdef:name="ConstraintExprDsl" xdef:bean-package="io.nop.constraint.model.dsl"
+      resultType="string">string</expr>

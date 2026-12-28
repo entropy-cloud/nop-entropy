@@ -1,6 +1,94 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
-  Minimal legal constraint model sample for the WI0 xdef parse test.
-  Skeleton scope: entry attributes only; child sections arrive with WI2.
+  Concept-shape constraint model sample (design 03 section 3, adapted to the actual syntax).
+  Parsed by TestConstraintModelParse and compiled by the WI2 compiler tests.
 -->
-<constraintModel targetType="app.Order" schema="/app/order.xmeta" phase="submit"/>
+<constraintModel targetType="app.Order" schema="/app/order.xmeta" phase="submit">
+    <params>
+        <param name="maxItems" type="int" required="true"/>
+    </params>
+    <facts>
+        <fact name="customerTier" argTypes="string" resultType="string" async="true"/>
+    </facts>
+    <derivedProperties>
+        <derivedProperty name="itemTotal" sourceType="app.Order" resultType="decimal"
+                         dependencies="activeItemTotal">
+            <aggregate aggFunc="sum" name="total" sourceField="amount">
+                <filter>
+                    <eq name="status" value="ACTIVE"/>
+                </filter>
+            </aggregate>
+        </derivedProperty>
+        <derivedProperty name="activeItemTotal" sourceType="app.Order" resultType="decimal">
+            <expr><![CDATA[amount]]></expr>
+        </derivedProperty>
+    </derivedProperties>
+
+    <fragments>
+        <constraintSet id="OrderItem" subjectType="app.OrderItem">
+            <params>
+                <param name="minQty" type="int" required="true"/>
+            </params>
+            <rules>
+                <constraint id="skuRequired"
+                            code="app.order.item.sku.required"
+                            message="app.order.item.sku.required">
+                    <when><![CDATA[sku != null]]></when>
+                    <check>
+                        <expr><![CDATA[sku != '']]></expr>
+                    </check>
+                </constraint>
+            </rules>
+        </constraintSet>
+        <constraintSet id="ShippingAddress" subjectType="app.Address">
+            <rules>
+                <constraint id="addressRequired"
+                            code="app.order.address.required"
+                            message="app.order.address.required">
+                    <check>
+                        <filter>
+                            <eq name="status" value="ACTIVE"/>
+                        </filter>
+                    </check>
+                </constraint>
+            </rules>
+        </constraintSet>
+    </fragments>
+
+    <rules>
+    <constraint id="orderValid"
+                code="app.order.invalid"
+                message="app.order.invalid">
+        <when><![CDATA[maxItems > 0]]></when>
+        <allOf>
+            <check id="itemsPresent" code="app.order.items.present" message="app.order.items.present">
+                <expr><![CDATA[items != null]]></expr>
+            </check>
+            <collectionCheck kind="size" collection="items" min="1"/>
+            <collectionCheck kind="unique" collection="items" key="sku">
+                <filter>
+                    <eq name="status" value="ACTIVE"/>
+                </filter>
+            </collectionCheck>
+            <forEach collection="items" var="item">
+                <filter>
+                    <eq name="status" value="ACTIVE"/>
+                </filter>
+                <ref set="OrderItem">
+                    <args>
+                        <arg name="minQty">1</arg>
+                    </args>
+                </ref>
+            </forEach>
+            <focus target="shippingAddress">
+                <when><![CDATA[shippingAddress != null]]></when>
+                <ref set="ShippingAddress"/>
+            </focus>
+            <check id="itemCount" code="app.order.item.count" message="app.order.item.count">
+                <when><![CDATA[maxItems > 0]]></when>
+                <expr><![CDATA[items.size() <= maxItems]]></expr>
+            </check>
+        </allOf>
+    </constraint>
+    </rules>
+</constraintModel>

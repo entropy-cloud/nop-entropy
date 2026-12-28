@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Parity sample: compiled both from this XML resource and from the mirrored programmatic draft
+  in TestConstraintModelParity; both paths must produce field-equal canonical ConstraintModel.
+-->
+<constraintModel targetType="app.Order" schema="/app/order.xmeta">
+    <params>
+        <param name="maxItems" type="int" required="true"/>
+    </params>
+    <facts>
+        <fact name="customerTier" argTypes="string" resultType="string"/>
+    </facts>
+    <derivedProperties>
+        <derivedProperty name="itemTotal" sourceType="app.Order" resultType="decimal" dependencies="dep1">
+            <aggregate aggFunc="sum" name="total" sourceField="amount">
+                <filter>
+                    <eq name="status" value="ACTIVE"/>
+                </filter>
+            </aggregate>
+        </derivedProperty>
+        <derivedProperty name="dep1" sourceType="app.Order" resultType="decimal">
+            <expr><![CDATA[amount]]></expr>
+        </derivedProperty>
+    </derivedProperties>
+    <fragments>
+        <constraintSet id="OrderItem" subjectType="app.OrderItem">
+            <params>
+                <param name="minQty" type="int" required="true"/>
+            </params>
+            <rules>
+                <constraint id="skuRequired">
+                    <when><![CDATA[sku != null]]></when>
+                    <check>
+                        <expr><![CDATA[sku != '']]></expr>
+                    </check>
+                </constraint>
+            </rules>
+        </constraintSet>
+    </fragments>
+    <rules>
+        <constraint id="orderValid">
+            <when><![CDATA[maxItems > 0]]></when>
+            <allOf>
+                <check>
+                    <expr><![CDATA[items != null]]></expr>
+                </check>
+                <collectionCheck kind="size" collection="items" min="1"/>
+                <forEach collection="items" var="item">
+                    <ref set="OrderItem">
+                        <args>
+                            <arg name="minQty">1</arg>
+                        </args>
+                    </ref>
+                </forEach>
+                <focus target="shippingAddress">
+                    <ref set="OrderItem">
+                        <args>
+                            <arg name="minQty">1</arg>
+                        </args>
+                    </ref>
+                </focus>
+            </allOf>
+        </constraint>
+    </rules>
+</constraintModel>

@@ -1,6 +1,6 @@
 # nop-constraint Roadmap — 通用对象树约束模型
 
-> Last updated: 2026-12-28（WI0/WI1 closure audit PASS，plan 2695/2696）
+> Last updated: 2026-12-28（WI0–WI2 closure audit PASS（plan 2695/2696/2697），M0 达成）
 > 位置：`ai-dev/backlog/`
 > 设计基线（规范文档，当前结论的唯一来源）：`ai-dev/design/nop-constraint/README.md`
 > 相关契约：`docs-for-ai/02-core-guides/xdef-and-xdsl.md`、`docs-for-ai/02-core-guides/model-first-development.md`
@@ -103,7 +103,7 @@
 
 - [x] WI0 `nop-constraint` 模块骨架：Maven 子模块、包结构（model/core/xdef/nop/projection）、依赖方向守卫、`constraint.register-model.xml`、`constraint-*` xdef 文件骨架（含 `constraint-expr.xdef`/`constraint-select.xdef`/`constraint-aggregate.xdef`，过滤复用 `query/filter.xdef`）；`ConstraintDslModel` 继承 `AbstractComponentModel` 并有 `toNode()`；`nop-orm-constraint` 的模块边界在 WI5 建立。（Deliverable: 可编译骨架 + 依赖守卫 + xdef 解析测试；deps: 无；Item Type: Scaffold）
 - [x] WI1 Core model + builder：`ConstraintModelDraft`/`ConstraintModel`/`ConstraintSet`/`ConstraintRule`/`BoolExpr`/`ValueExpr`/`ConstraintSubject`/`ConstraintQuantifier`/`RuleResult`/`EvalOutcome`/`Applicability`/`Disposition`/`ConstraintDiagnostic`/`ConstraintResult`/`ConstraintFactDecl`/`ConstraintDerivedProperty`；`Focus`、`FactCall`、`Select`、`Derived`、`OpaqueExpr`；`ConstraintModelBuilder` 只产出 draft；不可变/freeze；程序化模型测试。（Deliverable: core 类型 + draft builder + 单测；deps: WI0；Item Type: Core）
-- [ ] WI2 Authoring DTO + compiler：`ConstraintDslModel`/`ConstraintSetDsl`/`ConstraintRuleDsl`/`ConstraintExprDsl`/`ConstraintSelectDsl`/`ConstraintAggregateDsl`/`ConstraintFactDsl`/`ConstraintDerivedPropertyDsl`；`constraint-expr.xdef`/`constraint-select.xdef`/`constraint-aggregate.xdef`/`constraint-fact.xdef`/`constraint-derived.xdef`；`<when>` 子节点（`xpl-fn`）、`<check><expr>`/`<check><filter>` 子节点、`filter-bean` `<filter>`、`QueryBean.aggregates` 字段形状的解析与 lower；只接受子节点形式，不提供 `when`/`expr` 属性；`ConstraintModelCompiler` 完成默认值、类型绑定、ref 解析、subject type 检查、表达式类型化、`Focus`/`Select`/`FactCall`/derived 检查；`compile(ConstraintDslModel)` 与 `compile(ConstraintModelDraft)` 使用同一验证 pass；`ConstraintModelManager` 缓存；结构化 `ConstraintCompileError`；xdef 负例与 builder/XML parity。（Deliverable: XML/draft → plan 编译链 + 负例/parity 测试；deps: WI0、WI1；Item Type: Contract）
+- [x] WI2 Authoring DTO + compiler：`ConstraintDslModel`/`ConstraintSetDsl`/`ConstraintRuleDsl`/`ConstraintExprDsl`/`ConstraintSelectDsl`/`ConstraintAggregateDsl`/`ConstraintFactDsl`/`ConstraintDerivedPropertyDsl`；`constraint-expr.xdef`/`constraint-select.xdef`/`constraint-aggregate.xdef`/`constraint-fact.xdef`/`constraint-derived.xdef`；`<when>` 子节点（`xpl-fn`）、`<check><expr>`/`<check><filter>` 子节点、`filter-bean` `<filter>`、`QueryBean.aggregates` 字段形状的解析与 lower；只接受子节点形式，不提供 `when`/`expr` 属性；`ConstraintModelCompiler` 完成默认值、类型绑定、ref 解析、subject type 检查、表达式类型化、`Focus`/`Select`/`FactCall`/derived 检查；`compile(ConstraintDslModel)` 与 `compile(ConstraintModelDraft)` 使用同一验证 pass；`ConstraintModelManager` 缓存；结构化 `ConstraintCompileError`；xdef 负例与 builder/XML parity。（Deliverable: XML/draft → plan 编译链 + 负例/parity 测试；deps: WI0、WI1；Item Type: Contract）
 
 ### M1 — 运行时垂直切片
 

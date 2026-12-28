@@ -9,13 +9,14 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Skeleton-level tests for the ConstraintDslModel authoring DTO (roadmap WI0).
- * Field-level DSL behavior is roadmap WI2.
+ * Field-level tests for the typed ConstraintDslModel authoring DTO (roadmap WI2):
+ * toNode round-trip, freeze and clone behavior.
  */
 public class TestConstraintDslModel {
 
@@ -35,10 +36,12 @@ public class TestConstraintDslModel {
     }
 
     @Test
-    public void testToNodeWrapsChildNodes() {
+    public void testToNodeWrapsTypedChildren() {
         ConstraintDslModel model = new ConstraintDslModel();
-        XNode param = XNode.make("param");
-        param.setAttr("name", "maxItems");
+        ConstraintParamDsl param = new ConstraintParamDsl();
+        param.setName("maxItems");
+        param.setType("int");
+        param.setRequired(true);
         model.setParams(List.of(param));
 
         XNode node = model.toNode();
@@ -47,43 +50,111 @@ public class TestConstraintDslModel {
         assertEquals("maxItems", paramsWrapper.getChildren().get(0).attrText("name"));
 
         // No empty wrapper nodes are emitted for absent sections.
-        assertTrue(node.childByTag("facts") == null);
+        assertFalse(node.hasChild("facts"));
     }
 
     @Test
-    public void testRoundTripPreservesContent() {
+    public void testRuleToNodeRoundTrip() {
+        ConstraintRuleDsl rule = new ConstraintRuleDsl();
+        rule.setType(ConstraintRuleDsl.TYPE_CONSTRAINT);
+        rule.setId("orderValid");
+        rule.setCode("app.order.invalid");
+        ConstraintExprDsl guard = new ConstraintExprDsl();
+        guard.setBody("maxItems > 0");
+        rule.setWhen(guard);
+
+        ConstraintRuleDsl check = new ConstraintRuleDsl();
+        check.setType(ConstraintRuleDsl.TYPE_CHECK);
+        check.setId("itemsPresent");
+        ConstraintExprDsl predicate = new ConstraintExprDsl();
+        predicate.setBody("items != null");
+        check.setExpr(predicate);
+        rule.setAllOf(List.of(check));
+
+        XNode node = rule.toNode();
+        assertEquals("constraint", node.getTagName());
+        assertEquals("orderValid", node.attrText("id"));
+        XNode allOfWrapper = node.childByTag("allOf");
+        assertNotNull(allOfWrapper);
+        XNode checkNode = allOfWrapper.childByTag("check");
+        assertNotNull(checkNode);
+        assertEquals("items != null", checkNode.childByTag("expr").contentText());
+        assertEquals("maxItems > 0", node.childByTag("when").contentText());
+
+        ConstraintRuleDsl reparsed = new ConstraintRuleDsl();
+        reparsed.setType(node.getTagName());
+        reparsed.setId(node.attrText("id"));
+        reparsed.setCode(node.attrText("code"));
+        ConstraintExprDsl reparsedGuard = new ConstraintExprDsl();
+        reparsedGuard.setBody(node.childByTag("when").contentText());
+        reparsed.setWhen(reparsedGuard);
+
+        XNode reparsedNode = reparsed.toNode();
+        assertEquals(node.getTagName(), reparsedNode.getTagName());
+        assertEquals(node.attrText("id"), reparsedNode.attrText("id"));
+        assertEquals(node.childByTag("when").contentText(), reparsedNode.childByTag("when").contentText());
+    }
+
+    @Test
+    public void testSetToNodeRoundTrip() {
+        ConstraintSetDsl set = new ConstraintSetDsl();
+        set.setId("OrderItem");
+        set.setSubjectType("app.OrderItem");
+        ConstraintParamDsl param = new ConstraintParamDsl();
+        param.setName("minQty");
+        param.setType("int");
+        set.setParams(List.of(param));
+        ConstraintRuleDsl rule = new ConstraintRuleDsl();
+        rule.setType(ConstraintRuleDsl.TYPE_CONSTRAINT);
+        rule.setId("skuRequired");
+        set.setRules(List.of(rule));
+
+        XNode node = set.toNode();
+        assertEquals("constraintSet", node.getTagName());
+        assertEquals("app.OrderItem", node.attrText("subjectType"));
+        assertEquals("minQty", node.childByTag("params").childByTag("param").attrText("name"));
+        assertEquals("skuRequired", node.childByTag("rules").childByTag("constraint").attrText("id"));
+
+        ConstraintSetDsl copy = set.cloneInstance();
+        copy.getRules().get(0).setId("renamed");
+        assertEquals("skuRequired", set.getRules().get(0).getId());
+    }
+
+    @Test
+    public void testCloneInstanceIsDeep() {
         ConstraintDslModel model = new ConstraintDslModel();
         model.setTargetType("app.Order");
-        XNode rule = XNode.make("constraint");
-        rule.setAttr("id", "orderValid");
+        ConstraintRuleDsl rule = new ConstraintRuleDsl();
+        rule.setType(ConstraintRuleDsl.TYPE_CONSTRAINT);
+        rule.setId("orderValid");
         model.setRules(List.of(rule));
 
-        XNode node = model.toNode();
-        ConstraintDslModel parsed = new ConstraintDslModel();
-        parsed.setTargetType(node.attrText("targetType"));
-        parsed.setRules(List.of(node.childByTag("rules").getChildren().get(0)));
-
-        XNode reparsed = parsed.toNode();
-        assertEquals(node.childByTag("rules").getChildren().get(0).attrText("id"),
-                reparsed.childByTag("rules").getChildren().get(0).attrText("id"));
-        assertEquals("app.Order", reparsed.attrText("targetType"));
-    }
-
-    @Test
-    public void testCloneInstanceIsIndependent() {
-        ConstraintDslModel model = new ConstraintDslModel();
-        model.setTargetType("app.Order");
         ConstraintDslModel copy = model.cloneInstance();
         assertEquals("app.Order", copy.getTargetType());
+        copy.getRules().get(0).setId("renamed");
+        assertEquals("orderValid", model.getRules().get(0).getId());
 
         copy.setTargetType("app.Customer");
         assertEquals("app.Order", model.getTargetType());
     }
 
     @Test
-    public void testFreezeRejectsMutation() {
+    public void testFreezeRejectsMutationAndCascades() {
         ConstraintDslModel model = new ConstraintDslModel();
+        ConstraintRuleDsl rule = new ConstraintRuleDsl();
+        rule.setType(ConstraintRuleDsl.TYPE_CONSTRAINT);
+        rule.setId("orderValid");
+        model.setRules(List.of(rule));
         model.freeze(true);
+
         assertThrows(Exception.class, () -> model.setTargetType("app.Order"));
+        assertThrows(Exception.class, () -> rule.setId("renamed"));
+    }
+
+    @Test
+    public void testKnownRuleTypes() {
+        List<String> types = ConstraintRuleDsl.knownTypes();
+        assertEquals(14, types.size());
+        assertTrue(types.contains(ConstraintRuleDsl.TYPE_COLLECTION_CHECK));
     }
 }

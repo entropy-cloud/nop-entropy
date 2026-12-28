@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Negative: constraintSet fragment without the mandatory subjectType attribute. -->
+<constraintModel targetType="app.Order">
+    <fragments>
+        <constraintSet id="OrderItem">
+            <rules>
+                <constraint id="skuRequired">
+                    <check>
+                        <expr><![CDATA[sku != null]]></expr>
+                    </check>
+                </constraint>
+            </rules>
+        </constraintSet>
+    </fragments>
+</constraintModel>

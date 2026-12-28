@@ -5,6 +5,8 @@ package io.nop.constraint.model;
 
 import io.nop.api.core.util.Guard;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,13 +27,22 @@ public final class ConstraintSet {
     ConstraintSet(String id, TypeRef subjectType, Map<String, Object> params, List<ConstraintRule> rules) {
         this.id = Guard.notNull(id, "id");
         this.subjectType = Guard.notNull(subjectType, "subjectType");
-        this.params = Map.copyOf(Guard.notNull(params, "params"));
+        this.params = copyMap(params);
         this.rules = List.copyOf(Guard.notNull(rules, "rules"));
     }
 
     static ConstraintSet of(String id, TypeRef subjectType, Map<String, Object> params,
                             List<ConstraintRule> rules) {
         return new ConstraintSet(id, subjectType, params, rules);
+    }
+
+    /**
+     * Null-tolerant immutable map copy: set/model param defaults may be null (an absent default),
+     * which {@link Map#copyOf} rejects but the canonical plan must still represent.
+     */
+    static Map<String, Object> copyMap(Map<String, Object> params) {
+        Map<String, Object> copy = new LinkedHashMap<>(Guard.notNull(params, "params"));
+        return Collections.unmodifiableMap(copy);
     }
 
     public String id() {

@@ -4,9 +4,12 @@
 package io.nop.constraint.xdef;
 
 import io.nop.constraint.model.dsl.ConstraintDslModel;
+import io.nop.constraint.model.dsl.ConstraintRuleDsl;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.resource.component.ResourceComponentManager;
 import io.nop.core.unittest.BaseTestCase;
+
+import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -45,6 +48,110 @@ public class TestConstraintModelParse extends BaseTestCase {
         assertEquals("app.Order", constraintModel.getTargetType());
         assertEquals("/app/order.xmeta", constraintModel.getSchema());
         assertEquals("submit", constraintModel.getPhase());
+    }
+
+    @Test
+    public void testParseConceptSampleTypedChildren() {
+        ConstraintDslModel model = (ConstraintDslModel) ResourceComponentManager.instance()
+                .loadComponentModel("/nop/constraint/test/demo.constraint.xml");
+
+        assertEquals(1, model.getParams().size());
+        assertEquals("maxItems", model.getParams().get(0).getName());
+        assertEquals(Boolean.TRUE, model.getParams().get(0).isRequired());
+
+        assertEquals(1, model.getFacts().size());
+        assertEquals("customerTier", model.getFacts().get(0).getName());
+        assertEquals(List.of("string"), model.getFacts().get(0).getArgTypes());
+        assertEquals("string", model.getFacts().get(0).getResultType());
+        assertTrue(model.getFacts().get(0).isAsync());
+
+        assertEquals(2, model.getDerivedProperties().size());
+        assertEquals("itemTotal", model.getDerivedProperties().get(0).getName());
+        assertEquals("decimal", model.getDerivedProperties().get(0).getResultType());
+        assertEquals(List.of("activeItemTotal"), model.getDerivedProperties().get(0).getDependencies());
+        assertEquals("sum", model.getDerivedProperties().get(0).getAggregate().getAggFunc());
+        assertNotNull(model.getDerivedProperties().get(1).getExpr());
+        assertEquals("amount", model.getDerivedProperties().get(1).getExpr().getBody());
+
+        assertEquals(2, model.getFragments().size());
+        assertEquals("OrderItem", model.getFragments().get(0).getId());
+        assertEquals("app.OrderItem", model.getFragments().get(0).getSubjectType());
+        assertEquals("minQty", model.getFragments().get(0).getParams().get(0).getName());
+
+        assertEquals(1, model.getRules().size());
+        ConstraintRuleDsl root = model.getRules().get(0);
+        assertEquals(ConstraintRuleDsl.TYPE_CONSTRAINT, root.getType());
+        assertEquals("orderValid", root.getId());
+        assertEquals("app.order.invalid", root.getCode());
+        assertEquals("maxItems > 0", root.getWhen().getBody());
+        List<ConstraintRuleDsl> body = root.getAllOf();
+        assertEquals(6, body.size());
+        assertEquals(ConstraintRuleDsl.TYPE_CHECK, body.get(0).getType());
+        assertEquals(ConstraintRuleDsl.TYPE_COLLECTION_CHECK, body.get(1).getType());
+        assertEquals(ConstraintRuleDsl.TYPE_FOR_EACH, body.get(3).getType());
+        assertEquals("items", body.get(3).getCollection());
+        assertEquals("item", body.get(3).getVar());
+        assertEquals(1, body.get(3).getRef().getArgs().size());
+        assertEquals("minQty", body.get(3).getRef().getArgs().get(0).getName());
+        assertEquals("1", body.get(3).getRef().getArgs().get(0).getBody());
+        assertEquals("OrderItem", body.get(3).getRef().getSet());
+        assertEquals(ConstraintRuleDsl.TYPE_FOCUS, body.get(4).getType());
+        assertEquals("shippingAddress", body.get(4).getTarget());
+        assertEquals("ShippingAddress", body.get(4).getRef().getSet());
+        assertEquals(ConstraintRuleDsl.TYPE_COLLECTION_CHECK, body.get(2).getType());
+        assertEquals("unique", body.get(2).getKind());
+        assertEquals("sku", body.get(2).getKey());
+        assertNotNull(body.get(2).getFilter());
+        assertEquals(ConstraintRuleDsl.TYPE_CHECK, body.get(5).getType());
+        assertEquals("maxItems > 0", body.get(5).getWhen().getBody());
+        assertEquals("items.size() <= maxItems", body.get(5).getExpr().getBody());
+    }
+
+    @Test
+    public void testMissingMandatoryAttrIsRejected() {
+        assertThrows(Exception.class, () -> ResourceComponentManager.instance()
+                .loadComponentModel("/nop/constraint/test/neg-missing-mandatory.constraint.xml"));
+    }
+
+    @Test
+    public void testDuplicateFragmentIdIsRejected() {
+        assertThrows(Exception.class, () -> ResourceComponentManager.instance()
+                .loadComponentModel("/nop/constraint/test/neg-duplicate-fragment-id.constraint.xml"));
+    }
+
+    @Test
+    public void testWhenAttrShorthandIsRejected() {
+        assertThrows(Exception.class, () -> ResourceComponentManager.instance()
+                .loadComponentModel("/nop/constraint/test/neg-when-attr.constraint.xml"));
+    }
+
+    @Test
+    public void testExprAttrShorthandIsRejected() {
+        assertThrows(Exception.class, () -> ResourceComponentManager.instance()
+                .loadComponentModel("/nop/constraint/test/neg-expr-attr.constraint.xml"));
+    }
+
+    @Test
+    public void testTwoWhenChildrenIsRejected() {
+        assertThrows(Exception.class, () -> ResourceComponentManager.instance()
+                .loadComponentModel("/nop/constraint/test/neg-two-when.constraint.xml"));
+    }
+
+    /**
+     * The xdef layer cannot structurally express "exactly one of expr/filter" for two different
+     * tags, so a check with both predicate children parses (xlang last-wins is not relied on: both
+     * fields stay populated on the DTO) and is rejected by the compiler with
+     * CONSTRAINT_CHECK_PREDICATE_COUNT (see TestConstraintModelCompilerNegative).
+     */
+    @Test
+    public void testCheckWithTwoPredicatesParsesForCompilerRejection() throws Exception {
+        Object model = ResourceComponentManager.instance()
+                .loadComponentModel("/nop/constraint/test/neg-check-two-predicates.constraint.xml");
+        assertTrue(model instanceof ConstraintDslModel);
+        ConstraintRuleDsl rule = ((ConstraintDslModel) model).getRules().get(0);
+        assertNotNull(rule.getCheck());
+        assertNotNull(rule.getCheck().getExpr());
+        assertNotNull(rule.getCheck().getFilter());
     }
 
     @Test

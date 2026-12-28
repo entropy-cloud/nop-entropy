@@ -1,20 +1,142 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
-  Constraint rule xdef (skeleton, roadmap WI0).
-  Root <constraint>: single <when> guard child (xpl-fn; no when= attribute) and <check>
-  with exactly one <expr>/<filter> child (attribute forms rejected; cardinality enforced
-  by the compiler in WI2). Combinators (allOf/anyOf/exactlyOne/not/cases/let/ref/focus/
-  forEach/collectionCheck) are completed in WI2.
+  Constraint rule xdef (full structure, roadmap WI2).
+  Root <constraint>: single <when> guard child (attribute shorthand when= is not declared and is
+  therefore rejected), <check> with exactly one <expr>/<filter> predicate child (attribute shorthand
+  expr= rejected; cardinality enforced structurally and defensively by the compiler in WI2).
+
+  Rule combinators (allOf/anyOf/exactlyOne/not/cases/let/ref/focus/forEach/collectionCheck) are
+  expressed with a recursive xdef:define ("RuleNode") referenced through xdef:ref, following the
+  filter.xdef pattern; the parsed tag name is recorded in the bean property "type"
+  (xdef:bean-tag-prop), so the single ConstraintRuleDsl bean discriminates the combinator.
+  Attr sets are declared once on the define and inherited by every combinator tag; per-combinator
+  attribute legality (kind/params, set/name/target/collection/var) is compiler work (WI2).
+  <arg> binds to RefArgsDsl: one named ref argument with an expression source body.
 -->
 <constraint x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
             xmlns:xdef="/nop/schema/xdef.xdef"
             xdef:name="ConstraintRuleDsl" xdef:bean-package="io.nop.constraint.model.dsl"
-            id="!string" code="string" message="string" severity="string">
+            xdef:ref="RuleNode">
 
-    <when>xpl-fn:(source,target,ctx)=>boolean</when>
+    <xdef:define xdef:name="RuleNode" xdef:bean-class="io.nop.constraint.model.dsl.ConstraintRuleDsl"
+                 xdef:bean-tag-prop="type"
+                 id="string" code="string" message="string" severity="string"
+                 set="string" name="string" target="string" collection="string"
+                 var="string" index="string" kind="string" key="string" value="string" op="string"
+                 min="int" max="int" ignoreNull="boolean=false" keyMissing="string"
+                 equivalence="string" comparator="string" direction="string" nullPolicy="string">
 
-    <check id="string" code="string" message="string" severity="string">
+        <!-- Rule-level guard: the expression source text (no when= attribute shorthand). -->
+        <when xdef:ref="constraint-expr.xdef"/>
+
+        <!-- Value/predicate expression (check predicate, let value). -->
+        <expr xdef:ref="constraint-expr.xdef"/>
+
+        <!-- filter-bean passthrough (forEach/collectionCheck/check filter). -->
+        <filter xdef:ref="../query/filter.xdef"/>
+
+        <!-- Named ref arguments: <ref set="..."><args><arg name="a">expr source</arg></args></ref> -->
+        <args xdef:body-type="list">
+            <arg xdef:bean-class="io.nop.constraint.model.dsl.RefArgsDsl" name="!var-name">string</arg>
+        </args>
+
+        <!-- Atomic assertion: exactly one <expr> or <filter> predicate child. -->
+        <check xdef:ref="CheckNode"/>
+
+        <!-- Conjunction / disjunction / exclusive disjunction of rules. -->
+        <allOf xdef:body-type="list">
+            <when xdef:ref="constraint-expr.xdef"/>
+            <check xdef:ref="CheckNode"/>
+            <allOf xdef:ref="RuleNode"/>
+            <anyOf xdef:ref="RuleNode"/>
+            <exactlyOne xdef:ref="RuleNode"/>
+            <not xdef:ref="RuleNode"/>
+            <cases xdef:ref="RuleNode"/>
+            <case xdef:ref="RuleNode"/>
+            <else xdef:ref="RuleNode"/>
+            <let xdef:ref="RuleNode"/>
+            <ref xdef:ref="RuleNode"/>
+            <focus xdef:ref="RuleNode"/>
+            <forEach xdef:ref="RuleNode"/>
+            <collectionCheck xdef:ref="RuleNode"/>
+        </allOf>
+
+        <anyOf xdef:body-type="list">
+            <when xdef:ref="constraint-expr.xdef"/>
+            <check xdef:ref="CheckNode"/>
+            <allOf xdef:ref="RuleNode"/>
+            <anyOf xdef:ref="RuleNode"/>
+            <exactlyOne xdef:ref="RuleNode"/>
+            <not xdef:ref="RuleNode"/>
+            <cases xdef:ref="RuleNode"/>
+            <case xdef:ref="RuleNode"/>
+            <else xdef:ref="RuleNode"/>
+            <let xdef:ref="RuleNode"/>
+            <ref xdef:ref="RuleNode"/>
+            <focus xdef:ref="RuleNode"/>
+            <forEach xdef:ref="RuleNode"/>
+            <collectionCheck xdef:ref="RuleNode"/>
+        </anyOf>
+
+        <exactlyOne xdef:body-type="list">
+            <when xdef:ref="constraint-expr.xdef"/>
+            <check xdef:ref="CheckNode"/>
+            <allOf xdef:ref="RuleNode"/>
+            <anyOf xdef:ref="RuleNode"/>
+            <exactlyOne xdef:ref="RuleNode"/>
+            <not xdef:ref="RuleNode"/>
+            <cases xdef:ref="RuleNode"/>
+            <case xdef:ref="RuleNode"/>
+            <else xdef:ref="RuleNode"/>
+            <let xdef:ref="RuleNode"/>
+            <ref xdef:ref="RuleNode"/>
+            <focus xdef:ref="RuleNode"/>
+            <forEach xdef:ref="RuleNode"/>
+            <collectionCheck xdef:ref="RuleNode"/>
+        </exactlyOne>
+
+        <!-- Negation: only pure predicates; purity is a compiler check (WI2). -->
+        <not xdef:ref="RuleNode"/>
+
+        <!-- Guarded branches: <case> entries (guard = <when>, body = single child rule)
+             plus an optional <else> fallback. Branch cardinality is a compiler check (WI2). -->
+        <cases xdef:body-type="list">
+            <case xdef:ref="RuleNode"/>
+            <else xdef:ref="RuleNode"/>
+        </cases>
+
+        <case xdef:ref="RuleNode"/>
+        <else xdef:ref="RuleNode"/>
+
+        <!-- Lexical value binding for the body scope: <let name="t"><expr>..</expr><check>..</check></let> -->
+        <let xdef:ref="RuleNode"/>
+
+        <!-- Reference to a named constraint set; args must match the set params (compiler, WI2). -->
+        <ref xdef:ref="RuleNode"/>
+
+        <!-- Single-object focus move: target is a dot-navigation path relative to $this. -->
+        <focus xdef:ref="RuleNode"/>
+
+        <!-- Element-level diagnostic lifting over a collection. -->
+        <forEach xdef:ref="RuleNode"/>
+
+        <!-- Collection-level check (size/unique/sorted/distinct); params validated by compiler. -->
+        <collectionCheck xdef:ref="RuleNode"/>
+    </xdef:define>
+
+    <!-- The atomic check node: single <when> guard, single predicate (<expr> or <filter>). -->
+    <xdef:define xdef:name="CheckNode" xdef:bean-class="io.nop.constraint.model.dsl.ConstraintRuleDsl"
+                 xdef:bean-tag-prop="type"
+                 id="string" code="string" message="string" severity="string"
+                 set="string" name="string" target="string" collection="string"
+                 var="string" index="string" kind="string" key="string" value="string" op="string"
+                 min="int" max="int" ignoreNull="boolean=false" keyMissing="string"
+                 equivalence="string" comparator="string" direction="string" nullPolicy="string">
+        <when xdef:ref="constraint-expr.xdef"/>
         <expr xdef:ref="constraint-expr.xdef"/>
         <filter xdef:ref="../query/filter.xdef"/>
-    </check>
+        <args xdef:body-type="list">
+            <arg xdef:bean-class="io.nop.constraint.model.dsl.RefArgsDsl" name="!var-name">string</arg>
+        </args>
+    </xdef:define>
 </constraint>

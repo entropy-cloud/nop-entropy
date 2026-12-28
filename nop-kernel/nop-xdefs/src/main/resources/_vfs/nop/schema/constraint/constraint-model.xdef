@@ -1,19 +1,24 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
-  Constraint model entry xdef (skeleton, roadmap WI0).
+  Constraint model entry xdef (full structure, roadmap WI2).
   Design: ai-dev/design/nop-constraint/03-dsl-and-xdef.md section 2.
   Root element <constraintModel> binds to io.nop.constraint.model.dsl.ConstraintDslModel.
-  Child structures are completed in roadmap WI2; this skeleton fixes the file set,
-  root element, xdef:name bindings and the sub-xdef reference graph.
+  Document-level fragment id uniqueness is enforced by xdef:check-unique; the semantic validation
+  surface (ref resolution, typing, purity) is ConstraintModelCompiler work (WI2).
 -->
 <constraintModel x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
                  xmlns:xdef="/nop/schema/xdef.xdef"
                  xdef:name="ConstraintDslModel" xdef:bean-package="io.nop.constraint.model.dsl"
                  targetType="!string" schema="string" phase="string">
 
+    <!-- Fragment ids must be unique across the whole document. -->
+    <xdef:check-unique id="uniqueConstraintSetId" select="//fragments/constraintSet" prop="id"
+                       scope="document"/>
+
     <!--
       Authoring rules (design section 6):
-      - <when>/<expr> children use the xpl-fn domain; attribute shorthands (when= / expr=) are rejected.
+      - <when>/<expr> children carry the expression source text; attribute shorthands
+        (when= / expr=) are not declared here and are therefore rejected at parse time.
       - <filter> reuses the existing filter-bean xdef; no new filter DSL is introduced.
     -->
     <params xdef:body-type="list">

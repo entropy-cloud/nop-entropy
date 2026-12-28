@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Negative: at most one <when> guard child per rule. -->
+<constraintModel targetType="app.Order">
+    <rules>
+        <constraint id="orderValid">
+            <when><![CDATA[maxItems > 0]]></when>
+            <when><![CDATA[items != null]]></when>
+            <check>
+                <expr><![CDATA[items != null]]></expr>
+            </check>
+        </constraint>
+    </rules>
+</constraintModel>

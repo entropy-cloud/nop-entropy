@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
-  Constraint aggregate xdef (skeleton, roadmap WI0).
+  Constraint aggregate xdef (full structure, roadmap WI2).
   Root <aggregate>: reuses the QueryBean.aggregates / QueryAggregateFieldBean field shape
-  (aggFunc/name/sourceField/formula/filter). It never executes QueryBean or SQL;
-  aggFunc whitelist (count/sum/min/max) is enforced by the compiler in WI2.
+  (aggFunc/name/sourceField/formula/filter). It never executes QueryBean or SQL.
+  The aggFunc whitelist (count/sum/min/max) and rejection of QueryBean execution fields are
+  compiler checks (WI2), per design 03 section 4.3.
 -->
 <aggregate x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
            xmlns:xdef="/nop/schema/xdef.xdef"
            xdef:name="ConstraintAggregateDsl" xdef:bean-package="io.nop.constraint.model.dsl"
-           aggFunc="!string" name="!string" sourceField="string" formula="s-expr">
+           aggFunc="!string" name="!string" sourceField="string" formula="string">
 
     <filter xdef:ref="../query/filter.xdef"/>
 </aggregate>

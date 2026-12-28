@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
-  Constraint fact declaration xdef (skeleton, roadmap WI0).
+  Constraint fact declaration xdef (full structure, roadmap WI2).
   Root <fact>: declares a FactCall resolved via IFactResolver at runtime (WI3).
   argTypes is a comma separated type list; async facts return UNKNOWN on timeout (WI3).
+  FactCall/arg matching against this declaration is enforced by the compiler (WI2).
 -->
 <fact x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
       xmlns:xdef="/nop/schema/xdef.xdef"
       xdef:name="ConstraintFactDsl" xdef:bean-package="io.nop.constraint.model.dsl"
-      name="!string" argTypes="csv" resultType="!generic-type" async="!boolean=false"/>
+      name="!var-name" argTypes="csv-list" resultType="!string" async="!boolean=false"/>

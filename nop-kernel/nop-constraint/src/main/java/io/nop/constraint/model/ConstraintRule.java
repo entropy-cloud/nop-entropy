@@ -413,7 +413,7 @@ public sealed interface ConstraintRule permits ConstraintRule.Check, ConstraintR
 
         Ref(String setId, Map<String, ValueExpr> args) {
             this.setId = Guard.notNull(setId, "setId");
-            this.args = Map.copyOf(Guard.notNull(args, "args"));
+        this.args = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(Guard.notNull(args, "args")));
         }
 
         static Ref of(String setId, Map<String, ValueExpr> args) {
