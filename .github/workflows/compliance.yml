@@ -38,7 +38,7 @@ jobs:
       - name: Doc redundancy baseline check (exit 0 required)
         run: node ai-dev/tools/scan-doc-redundancy.mjs --baseline ai-dev/tools/doc-redundancy-baseline.json --strict
       - name: Mermaid diagrams in docs parse (0 errors required)
-        uses: jasonworden/mermaid-lint-action@7a0f981f42a8575e90ed64c8175056f4ac0ca090 # v1.6.0
+        uses: jasonworden/mermaid-lint-action@b211fd780d35f652d4f36e9667fbe835b11ca3a3 # v1.6.1
         with:
           files: 'docs/**/*.md docs-en/**/*.md'
 
