@@ -1,0 +1,14 @@
+# Constraint runtime error code English translations (plan 2699 WI4).
+# Mechanism: I18nMessageManager resolves ErrorBean descriptions by message key from
+# /i18n/{locale}/*.i18n.yaml; the key is the authoritative description source for the
+# ConstraintIValidatorAdapter mapping, and doubles as the template fallback when absent.
+# {param} placeholders come from the diagnostic params (dataPath, constraintId, obligationId,
+# sourcePath, line, attr plus any authored params).
+nop.err.constraint.unknown: "Constraint evaluation is indeterminate; fail-closed violation at {dataPath}."
+nop.err.constraint.type: "Value at {dataPath} does not match the required type."
+nop.err.constraint.ref: "Reference constraint violated at {dataPath}."
+nop.err.constraint.required: "Required value at {dataPath} is missing."
+nop.err.constraint.unique: "Duplicate key detected in the collection at {dataPath}."
+nop.err.constraint.size: "Collection size at {dataPath} is outside the allowed range."
+nop.err.constraint.sorted: "Collection at {dataPath} is not sorted as required."
+nop.err.constraint.case: "Value at {dataPath} does not match the required case policy."
