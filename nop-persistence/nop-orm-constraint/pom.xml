@@ -27,12 +27,11 @@
             <artifactId>nop-orm</artifactId>
         </dependency>
 
-        <!-- nop-constraint is not yet listed in nop-bom/nop-kernel dependencyManagement
-             (WI5 is its first external consumer); pin the reactor version explicitly -->
+        <!-- version managed by nop-bom (nop-constraint added to dependencyManagement
+             alongside the WI5 module) -->
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-constraint</artifactId>
-            <version>${nop-entropy.version}</version>
         </dependency>
 
         <dependency>

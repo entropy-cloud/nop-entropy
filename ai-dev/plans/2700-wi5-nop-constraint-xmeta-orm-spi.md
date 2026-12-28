@@ -1,6 +1,6 @@
 # 2700 WI5 nop-constraint XMeta/ORM SPI 适配
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-28
 > Source: `ai-dev/backlog/nop-constraint-roadmap.md`（WI5 + M1 Exit Criteria）、`ai-dev/design/nop-constraint/01-architecture-baseline.md`（§六/§七/§八）、`ai-dev/design/nop-constraint/02-model-semantics.md`（§二.1）、`ai-dev/design/nop-constraint/04-runtime-and-integration.md`（§四）
 > Related: `ai-dev/plans/2698-wi3-nop-constraint-engine.md`（completed，SPI 接口已落地）、`ai-dev/plans/2699-wi4-nop-constraint-validator-adapter.md`（completed）
@@ -88,29 +88,39 @@ Exit Criteria:
 
 > 本计划关闭前所有条目必须 `[x]`。
 
-- [ ] Phase 1/2 Exit Criteria 全部 `[x]` 且 Phase Status `completed`
-- [ ] **接线验证**：XMeta/ORM resolver 被 engine 真实消费（经 context.schemaResolver 的集成测试，非仅类存在）
-- [ ] **无静默跳过**：不支持的 XMeta/ORM 形状显式报错或明确映射，不留空方法体
-- [ ] **Anti-Hollow Check**：audit 验证 alias/计算属性经真实 XMeta/ORM 模型解析（红绿矩阵）
-- [ ] `scan-hollow-implementations --module nop-orm-constraint --severity high` exit 0（nop-constraint 侧不回归）
-- [ ] M1 Exit Criteria（roadmap 139-140 行）逐条达成并在 roadmap 宣告 M1
-- [ ] roadmap WI5 状态更新（勾选需独立 closure audit）
-- [ ] `ai-dev/logs/` 收口条目已写入
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2700-wi5-nop-constraint-xmeta-orm-spi.md --strict` 退出码 0
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
-- [ ] 交付 commit（不与其它计划产物混入）
+- [x] Phase 1/2 Exit Criteria 全部 `[x]` 且 Phase Status `completed`
+- [x] **接线验证**：XMeta/ORM resolver 被 engine 真实消费（经 context.schemaResolver 的集成测试，非仅类存在）
+- [x] **无静默跳过**：不支持的 XMeta/ORM 形状显式报错或明确映射，不留空方法体
+- [x] **Anti-Hollow Check**：audit 验证 alias/计算属性经真实 XMeta/ORM 模型解析（红绿矩阵）
+- [x] `scan-hollow-implementations --module nop-orm-constraint --severity high` exit 0（nop-constraint 侧不回归）
+- [x] M1 Exit Criteria（roadmap 139-140 行）逐条达成并在 roadmap 宣告 M1
+- [x] roadmap WI5 状态更新（勾选需独立 closure audit）
+- [x] `ai-dev/logs/` 收口条目已写入
+- [x] 独立子 agent closure audit 完成并记录证据
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2700-wi5-nop-constraint-xmeta-orm-spi.md --strict` 退出码 0
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [x] 交付 commit（不与其它计划产物混入）
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: WI5 全部交付物落地并经独立 closure audit PASS（auditor 自跑 fresh forced 双 run：nop-constraint 246/0/0、nop-orm-constraint 24/0/0；映射规则/纯度/接线/守卫逐项实证）。M1 Exit Criteria 全部达成并在 roadmap 宣告。
+Completed: 2026-12-29
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子 agent `closure-auditor-5`（fresh session，未参与起草/执行）
 - Evidence:
+  - 映射规则钉死项全部实证：SchemaKind 1:1（SET 断言仅经运行时值分类）；mandatory→optional+nullable javadoc+双极性测试；union subTypeProp+typeValue fixture；arg-getter 显式拒绝；两模块 DYNAMIC fallback 断言
+  - SPI 纯度：适配器只读、无私有约定破坏、nop-constraint main 无 orm import、nop-orm pom 无 constraint 引用（+守卫测试）
+  - 接线验证：TestXMetaEngineIntegration/TestOrmConstraintEngineIntegration 经 context.schemaResolver 真实走 engine；derived 声明优先/resolver 兜底双侧实证
+  - 审计者独立 fresh run：246/0/0 与 24/0/0（job-my7dlqa8-54/-53）；commit 640305046a 卫生核对 20 文件无外来
+  - Coordinator 补充收口：nop-constraint 已正式纳入 nop-bom dependencyManagement（此前审计者误判已存在——git show HEAD 证实无该条目）；nop-orm-constraint pom 移除冗余 version pin 改由 BOM 管理，scoped test 重跑 exit 0（job-my7dlqa8-57）；full-reactor check 中 nop-dao 3 个失败（dialect 快照/trace 字段）为其它工作线既有红，与本改动面无关
+  - Watch（非阻塞）：XMetaConstraintSchema.keyType 恒为 DYNAMIC（XMeta 仅记录 mapKeyAttr），已在代码 javadoc 记录
+Follow-up:
 
+- BOM 管理下 pin 已移除；无 remaining plan-owned work
 ## Non-Blocking Follow-ups
 
 - union/复杂类型在具体业务 XMeta 上的覆盖面：watch-only residual（以测试覆盖的形状为契约边界）。
+- keyType 恒 DYNAMIC（XMeta 无 map key 类型声明）：watch-only，代码 javadoc 已记录。
+

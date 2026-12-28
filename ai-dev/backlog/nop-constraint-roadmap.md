@@ -1,6 +1,6 @@
 # nop-constraint Roadmap — 通用对象树约束模型
 
-> Last updated: 2026-12-28（WI0–WI3 closure audit PASS（plan 2695/2696/2697/2698）。Watch：WI2 authoring 的 check id/code/message 尚未进 canonical Check 类型（engine 统一 nop.constraint.check），需在 WI11 conformance 前以小型 Fix WI 收口）
+> Last updated: 2026-12-29（WI0–WI5 closure audit PASS，M0+M1 达成。Watch：WI2 authoring 的 check id/code/message 尚未进 canonical Check 类型（engine 统一 nop.constraint.check），需在 WI11 conformance 前以小型 Fix WI 收口）
 > 位置：`ai-dev/backlog/`
 > 设计基线（规范文档，当前结论的唯一来源）：`ai-dev/design/nop-constraint/README.md`
 > 相关契约：`docs-for-ai/02-core-guides/xdef-and-xdsl.md`、`docs-for-ai/02-core-guides/model-first-development.md`
@@ -109,7 +109,7 @@
 
 - [x] WI3 `ConstraintEngine` v1：`Check`/`AllOf`/`AnyOf`/`ExactlyOne`/`Not`/`When`/`Cases`/`Let`/`Ref`/`Focus`/`ForEach`/`CollectionCheck`；presence/null/empty；`Size`/`Unique`/`Sorted`/`Distinct`；`Seq`/`Set`/`Map` 路径；`RuleResult` 四值组合表与公开轴投影；`isValid()` 对 `NOT_APPLICABLE` 为 true、对 `UNKNOWN` 为 false；`FactCall`/`IFactResolver` 的 `UNKNOWN` 语义；`Select`/aggregate；derived property；`expr`/`filter-bean`/`QueryBean.aggregates` 形状的运行时求值；确定性顺序与去重；limits/timeout/maxDepth。（Deliverable: engine + 单测；deps: WI1；Item Type: Feature）
 - [x] WI4 Nop adapter：`ConstraintIValidatorAdapter<T> implements IValidator<T>`；构造时绑定 `ConstraintValidationContext`；`ErrorBean` 映射（`errorCode`/`description`/`params`/`severity`/`sourceLocation`/`details`）；`ConstraintSeverity` 映射；`ConstraintErrors` + i18n；`DefaultValidationErrorCollector`/`THROW_ERROR`/`ListValidationErrorCollector` 行为测试；async 只在真正异步时 override。（Deliverable: adapter + ErrorBean/i18n/severity 测试；deps: WI3；Item Type: Integration）
-- [ ] WI5 XMeta/ORM SPI（接口 `IConstraintSchema`/`IPropertyResolver` 定义归 WI3，本 WI 交付 XMeta/ORM 适配）：`XMetaConstraintSchema implements IConstraintSchema`；`IPropertyResolver` 的 XMeta/ORM 适配；`nop-persistence` 下的 `nop-orm-constraint` 模块与 `OrmConstraintSchema`/`OrmPropertyResolver`；alias/计算属性/optional/null/union tag；`ConstraintModel.derivedProperties` 的 resolver 契约；core 不依赖 `nop-orm`；`targetType`/`schema` 引用解析。（Deliverable: SPI + XMeta/ORM adapter + 测试；deps: WI1、WI3；Item Type: Integration）
+- [x] WI5 XMeta/ORM SPI（接口 `IConstraintSchema`/`IPropertyResolver` 定义归 WI3，本 WI 交付 XMeta/ORM 适配）：`XMetaConstraintSchema implements IConstraintSchema`；`IPropertyResolver` 的 XMeta/ORM 适配；`nop-persistence` 下的 `nop-orm-constraint` 模块与 `OrmConstraintSchema`/`OrmPropertyResolver`；alias/计算属性/optional/null/union tag；`ConstraintModel.derivedProperties` 的 resolver 契约；core 不依赖 `nop-orm`；`targetType`/`schema` 引用解析。（Deliverable: SPI + XMeta/ORM adapter + 测试；deps: WI1、WI3；Item Type: Integration）
 
 ### M2 — Proof 与可追溯性
 
@@ -128,7 +128,7 @@
 - [ ] WI12 文档收口：`docs-for-ai` owner doc（实现后）、`ai-dev/design/README.md` 索引、`source-anchors`、当日 `ai-dev/logs/`；设计/roadmap 链接检查。（Deliverable: 文档变更 + 检查结果；deps: WI4、WI5、WI7、WI9、WI11；Item Type: Docs）
 
 - ★ **Milestone M0：契约与骨架就绪**（WI0–WI2 完成）
-- ★ **Milestone M1：运行时垂直切片可用**（WI3–WI5 完成）
+- ★ **Milestone M1：运行时垂直切片可用**（WI3–WI5 完成）——**已达成（2026-12-29，plan 2698/2699/2700 closure audit PASS）**
 - ★ **Milestone M2：Proof 与可追溯性可信**（WI6–WI8 完成）
 - ★ **Milestone M3：Projection 与兼容面就绪**（WI9–WI10 完成）
 - ★ **Milestone M4：Conformance 与文档收口**（WI11–WI12 完成）
