@@ -41,6 +41,7 @@ import io.nop.db.migration.model.InsertDataChange;
 import io.nop.db.migration.model.RenameColumnChange;
 import io.nop.db.migration.model.RenameTableChange;
 import io.nop.db.migration.model.SqlChange;
+import io.nop.db.migration.model.SqlFileChange;
 import io.nop.db.migration.model.UpdateColumnModel;
 import io.nop.db.migration.model.UpdateDataChange;
 import io.nop.db.migration.render.MigrationRenderer;
@@ -504,7 +505,7 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
     @Test
     void testEveryTypeRendersDeterministicallyOnEveryLoadableDialect() {
         Map<String, DbChangeModel> changes = representativeChanges();
-        assertEquals(20, changes.size(), "the matrix must cover all twenty change types");
+        assertEquals(21, changes.size(), "the matrix must cover all twenty-one change types");
         assertEquals(new TreeSet<>(ChangeTypes.ALL), new TreeSet<>(changes.keySet()));
 
         Set<String> loadable = new TreeSet<>();
@@ -746,6 +747,11 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         loadColumn.setType(io.nop.db.migration.LoadDataColumnType.NUMERIC);
         load.setColumns(List.of(loadColumn));
         changes.put(ChangeTypes.LOAD_DATA, load);
+        SqlFileChange sqlFile = new SqlFileChange();
+        sqlFile.setId("rep-sql-file");
+        sqlFile.setType(ChangeTypes.SQL_FILE);
+        sqlFile.setPath("nop/db-migration/v3/representative.sql");
+        changes.put(ChangeTypes.SQL_FILE, sqlFile);
         return changes;
     }
 

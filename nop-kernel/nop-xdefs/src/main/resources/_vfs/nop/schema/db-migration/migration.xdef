@@ -753,6 +753,21 @@
                     type="enum:io.nop.db.migration.LoadDataColumnType"/>
         </loadData>
 
+        <!--
+        外部 SQL 文件变更（v3 WI2）。path 的资源空间/路径防护/指纹规则与 loadData 相同。
+        splitStatements / stripComments 沿 SqlChange 语义，缺省 true/false；
+        dbTypeFilter 是逗号分隔的方言名集合（空=全部方言，非空时只有匹配方言才执行）。
+        账本以文件指纹 exactly-once；漂移为类型化失败。
+        -->
+        <sqlFile xdef:name="SqlFileChange"
+                      xdef:bean-extends-type="io.nop.db.migration.model.DbChangeModel"
+                       id="!string"
+                   path="!string"
+             splitStatements="!boolean=true"
+             stripComments="!boolean=false"
+                dbTypeFilter="csv-set"
+        relativeToMigrationFile="!boolean=false"/>
+
         <!-- v1 别名：custom 等价于 customChange，只允许 legacy 兼容档 -->
         <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
 
@@ -844,6 +859,7 @@
             <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
             <script xdef:ref="ScriptChange"/>
             <loadData xdef:ref="LoadDataChange"/>
+            <sqlFile xdef:ref="SqlFileChange"/>
             <dbTypeFilter xdef:ref="DbTypeFilterChange"/>
             <eql xdef:ref="EqlChange"/>
         </changes>

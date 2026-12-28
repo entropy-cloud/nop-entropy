@@ -111,6 +111,8 @@ on failure:
 - 写序固定为 history `RUNNING` → 每变更意图 → 执行 → 结果 → history 终态；失败摘要（change `FAILED`/`SKIPPED`、history `FAILED`/`DIRTY`）也在同一个挂起作用域内写。失败处置按 §6.1：成功前缀可补偿且策略允许时先补偿，否则 `DIRTY`。
 - 每次写入都是带期望状态的条件更新；0 行即并发冲突，响亮失败。
 - **loadData chunk 的事务边界**：其余变更的每条语句仍按 `SUPPORTS` 自动提交，但 `<loadData>` 的每个 `batchSize` chunk 由执行器经 `jdbcTemplate.txn().runInTransaction(querySpace, REQUIRED, ...)` 包住 `executeBatch`，语义由外层单元是否存在决定。在 `supportDdlTransaction=true` 的迁移单元里外层事务已打开，chunk 加入它：任何 chunk、后续变更或证据写入失败都回滚整个单元（数据与账本成功行一起消失），随后由既有 rollback→FAILED 摘要路径承载，是干净 FAILED 而非 DIRTY；此模式不得把 chunk 行数提前计作已提交，也不能把外层提交结果当作已证明。在不支持 DDL 事务的方言上，迁移单元是挂起作用域、没有外层事务，`REQUIRED` 就是每个 chunk 自己的独立事务：成功提交后此前 chunk 保留并计入已提交/已插入；该 chunk 语句失败只回滚当前 chunk，已提交前缀存在时按 PARTIAL/DIRTY 报告实际已提交行数并交 repair；独立 chunk 的语句已执行但提交抛异常（提交结果未知）也按部分效果/DIRTY，即使此前没有 chunk 提交。整个文件从不被假定为跨方言原子，chunk 事务只有在无外层事务时才是独立提交边界。loadData 成功终态度量是提交事实：DDL 事务单元中的 CHANGE_SUCCEEDED 延迟到外层提交成功后发布，执行期间的行只记作未提交 pending，单元失败/回滚时丢弃且不发布成功事件；独立 chunk 路径只在自身提交成功后计入 insertedRows，部分失败只报已提交前缀。loadData 的删除补偿不是逐 chunk 独立提交：执行器在单一 `REQUIRED` 事务内运行完整 `scanVerified` DELETE 流，只有校验到 EOF 成功后才允许提交；render 后改源文件（即使达到一个或多个完整 batch）或删除流失败时全部回滚、零删除并返回类型化 mismatch，事务提交本身失败按提交结果未知处理。
+- **SQL 脚本的逐单元提交与长子句边界**：内联 `sql`（缺省 `splitStatements=true`）和 `sqlFile`（缺省按 `splitStatements=true` 拆分）共用同一结构切分结果，按单元顺序逐次调用 `IJdbcTemplate.executeUpdate`（`migration-sql`）。`sqlFile` 每个成功单元推进已执行计数；外层无事务时成功单元已自动提交，有外层事务时则等整个单元提交，因此执行期失败不能一律归为干净 FAILED。只要失败不在已证明的“单命令被数据库拒绝”范围，或已有任何成功单元，变更记 `FAILED`、迁移记 `DIRTY`（不自动补偿前序成功变更），并保留此前已提交数据；内联脚本也适用同一规则。**唯一可判为干净 FAILED 的执行期失败**是：方言确为 H2、脚本为 `splitStatements=true`、失败单元本身是可直接交给 H2 的单条命令，且从抛出的 `Throwable` 出发沿 cause 与 `getNextException` 可达的每个 `SQLException` 都有非空五字符 SQLState，其前两位都属于 `21`/`22`/`23`/`42`；此外不允许存在无 SQLException 的解释。`splitStatements=false` 的不透明整脚本、非 H2 方言（包括 SQL Server/mssql）、已成功执行后抛出的未知确认异常，一律为 DIRTY，不能拿单命令的 H2 证据为它们担保。分类只读异常类与状态类，不保存 SQL 文本、驱动消息、绑定值或数据值。外层打开事务（如支持 DDL 事务的方言）时全部单元加入该事务；失败回滚整单元，保留原异常走既有干净 FAILED 事务分支，不进入 DIRTY 的前缀分类。
+- **`sqlFile` 与前序变更的失败归属**：独立提交路径上，`sqlFile` 的 partial/unknown 结果和既有 `loadData` 的 partial/unknown 结果先于成功前缀补偿判定；即使策略允许破坏性补偿、前序 change 全部可逆，也必须停止在 `DIRTY`，不执行自动补偿。干净的程序化校验/结构/指纹/策略失败在首条执行前发生时没有数据效果，仍按既有无成功效果路径处理。终态错误只带版本、change id、原因与语句计数/异常类这类脱敏摘要，不带脚本或驱动原文。
 - **终态为 `DIRTY` 时命令必须停止**：`failOnError` 只决定已记 `FAILED` 的迁移之后是否继续下一条，`DIRTY` 不受 `failOnError` 或 `fail-fast` 影响。
 - **账本写失败立即中止**：不再执行后续变更。变更已执行但结果行写失败时，history 与 change 保持 `RUNNING`（可检测的待修状态），既不记成功也不重试。
 - 崩溃或进程被杀：留下 `RUNNING` 行，可检测且**不自动重放**。恢复决策表执行前，下一次命令对 `RUNNING` 以类型化冲突拒绝；完整的 `DIRTY` 判定与修复选项见 §五。
@@ -178,6 +180,7 @@ on failure(entry, error):
 - `failOnError=false`：只有在失败迁移已进入 `FAILED`/`COMPENSATED` 时才能继续下一条；`DIRTY` 永远停止。
 - `fail-fast` 与 `failOnError` 只影响 `FAILED` 之后是否继续：终态为 `DIRTY` 时命令必须停止，二者都不能越过它。
 - 失败迁移的后续变更不再执行。
+- `sqlFile` 或 `loadData` 的部分/未知执行结果先走 DIRTY 分支，优先于 `allSucceededPrefixCompensable` 检查；不会因为前序 change 可逆且策略允许就自动补偿。已成功执行的前缀保留并进入修复判断，失败 change 为 `FAILED`，history 为 `DIRTY`。
 - 提交结果不确定不是失败也不是成功：必须按重读的 history 状态分支（见 §4.1 第 5 点），不得直接写终态。
 - `COMPENSATED` 不是 history 状态：成功前缀补偿完成时账本映射为 history `FAILED`（带失败摘要）+ 成功前缀 change 行 `COMPENSATED` + `compensated_by_attempt` 指向补偿 attempt，`ALREADY_SATISFIED` 行保持原状；命令结果摘要记录补偿。失败迁移绝不记为 `SUCCEEDED`。补偿失败或不可补偿时 history 为 `DIRTY`。
 
@@ -385,7 +388,9 @@ nop-cli db-migration upgrade-ledger [--dry-run] [--cleanup]
 
 ### 8.4 语句边界
 
-EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql` 允许多条 DDL/DML；两者都不允许 `COMMIT` / `ROLLBACK` / 事务或连接状态控制语句。违反者在计划阶段被类型化拒绝，不进入执行队列。
+EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql` 与 `sqlFile` 允许按单元执行多条 DDL/DML；两者都不允许 `COMMIT` / `ROLLBACK` / 事务或连接状态控制语句。违反者在计划阶段被类型化拒绝，不进入执行队列。`sqlFile` 额外先做严格 UTF-8（一个可选前导 BOM）、结构闭合、路径/资源存在、SHA-256 原始字节指纹与方言过滤校验；任何执行期失败都不能逃过同一单元级边界，过滤后的零单元结果也不能成为绕过结构性错误的成功。
+
+`sqlFile` 的预览与执行共用 handler 一次性读出的结果：`--sql` 对每个有效单元输出一个 `SQL_FILE` 语句，携带原 SQL、资源路径、起始行和 `change:resource:line` 来源定位；预览的 JSON 语句对象键序固定为 `kind, sql, unsafe, resourcePath, line, sourceLocation`。被过滤的变更输出零语句而不是空语句；预览文本可以显示资源来源注释，但不把原始脚本再解析一遍。精确的单元文本、起始行和数量由同一份解析结果派生，执行器不再重新切分；证据中的单元数使用该结果。
 
 事务/连接状态控制的判定是 token-aware 的，不是子串匹配：先跳过空白、注释、字符串字面量与引号标识符，只看语句的首个有效 token，并只对需要第二/第三 token 的形式继续读。拒绝形式：`COMMIT`、`ROLLBACK`（含 `ROLLBACK TO SAVEPOINT`）、`SAVEPOINT`、`RELEASE`、`BEGIN`、`END`、`ABORT`；`START TRANSACTION`；`SET AUTOCOMMIT` / `SET TRANSACTION` / `SET SESSION CHARACTERISTICS`；`LOCK TABLE[S]` / `UNLOCK TABLE[S]`。普通 `SET <db parameter>`、`CREATE TABLE ...`、`SELECT ...` 不拒绝；`INSERT ... VALUES ('COMMIT')`、`-- COMMIT` 注释、`CREATE TABLE "commit" (...)`、`CASE ... END`、`CREATE TABLE end (...)`、`SELECT end FROM t` 均不误拒。作用面是 `sql` 逃生舱 payload（`source=SQL`），多语句 payload 按执行侧同一拆分逐条校验。错误为 `ERR_DB_MIGRATION_TRANSACTION_CONTROL_STATEMENT`，参数为 `version`、`changeId`、`statementIndex`、`keyword`（只带违规关键字，不带 SQL 文本）。校验位于预览与执行共用的渲染 seam，因此 `plan --sql` 与真实 `migrate` 对同一 payload 给出同一错误，且执行侧在第一条语句执行前失败。
 
@@ -411,7 +416,7 @@ EQL 与 SQL 在渲染后必须经过语句校验：`eql` 恰好一条 DML；`sql
   - `nop.db.migration.change` timer，标签 `changeType`、`state`
   - `nop.db.migration.dirty` gauge
   - `nop.db.migration.unsafe-sql` counter
-- **终态度量（可选数值槽，仅终态 CHANGE_* 事件）**：`MigrationEvent` 在既有 14 种事件类型上增加 `sourceBytes`、`dataRows`、`processedRows`、`insertedRows` 四个可空非负数值字段；不适用为 `null`（不造 0），不新增事件类型。loadData 成功时 `sourceBytes`/`dataRows` 取执行校验的源指纹（原始字节数/数据行数），`processedRows` 为已尝试转换行数，`insertedRows` 只计已提交 chunk 的行数；成功终态四值一致（`dataRows=processedRows=insertedRows`），部分失败时 `insertedRows` 只报已提交前缀，不把回滚或未提交 chunk 计入。DDL 事务单元中带度量的 CHANGE_SUCCEEDED 延迟到外层提交成功后发布：执行期未提交行只记入内部 pending，单元失败/回滚丢弃成功事件；独立 chunk 路径和部分失败仍只报各自已提交事实。补偿/删除不填 insertedRows，其他变更类型及非 loadData 路径保持 null。字段集冻结：不得加入自由 map、SQL 文本、数据行值或 chunk 进度。chunk 进度只由 batch 后端状态/日志承载，不进入事件（F17 裁定）。
+- **终态度量（可选数值槽，仅终态 CHANGE_* 事件）**：`MigrationEvent` 在既有 14 种事件类型上增加 `sourceBytes`、`dataRows`、`processedRows`、`insertedRows` 四个可空非负数值字段；不适用为 `null`（不造 0），不新增事件类型。loadData 成功时 `sourceBytes`/`dataRows` 取执行校验的源指纹（原始字节数/数据行数），`processedRows` 为已尝试转换行数，`insertedRows` 只计已提交 chunk 的行数；成功终态四值一致（`dataRows=processedRows=insertedRows`），部分失败时 `insertedRows` 只报已提交前缀，不把回滚或未提交 chunk 计入。DDL 事务单元中带度量的 CHANGE_SUCCEEDED 延迟到外层提交成功后发布：执行期未提交行只记入内部 pending，单元失败/回滚丢弃成功事件；独立 chunk 路径和部分失败仍只报各自已提交事实。补偿/删除不填 insertedRows，其他变更类型及非 loadData 路径保持 null。字段集冻结：不得加入自由 map、SQL 文本、数据行值或 chunk 进度。chunk 进度只由 batch 后端状态/日志承载，不进入事件（F17 裁定）。`sqlFile` 只在 `CHANGE_SUCCEEDED`/`CHANGE_FAILED` 的 `sourceBytes` 报告该次源文件原始字节数，`dataRows`/`processedRows`/`insertedRows` 保持 null；它没有行装载语义。`sql` 内联脚本也不填这些行槽。`sqlFile` 每个成功执行单元令 `nop.db.migration.unsafe-sql` counter 加一，失败单元不加；完整成功且有 N 个单元时为 N。内联 `sql` 的 all-success 路径仍按一个 change 计一次，失败路径不增加，保留旧计数契约。读取、策略/配置、路径、结构、指纹、方言过滤等终态失败同样按适用规则报告已读取的 `sourceBytes`（未读到文件/策略先于读取时为 null），不伪装为零字节。
 - **日志字段**：`querySpace`、`version`、`changeId`、`changeType`、`state`、`durationMs`、`errorCode`。禁止记录数据值、before-image 内容、连接串或凭据。**（lead 2026-12-27 澄清，WI22 审计）**：该禁令同样约束 **MigrationEvent 事件 payload**（字段集冻结，不得夹带数据值）与**账本 errorMessage 持久通道**——账本行永久落库，`errorMessage` 只能承载类型化错误摘要（errorCode + 脱敏摘要），不得写入原始异常文本（JDBC 异常消息可能内嵌 SQL 片段/绑定值）。
 - 审计事件（repair/fake/rollback/destructive/sql escape hatch）必须可在日志中唯一定位到版本与变更。**（lead 2026-12-27 口径澄清）**：sql escape hatch 的唯一定位由 `unsafe-sql` counter（聚合速率）+ 账本行（承载 version/changeId 的存储面审计）共同承载，不设独立事件类型——事件流重复账本的审计角色属冗余；此口径经 WI20 独立审计核可。
 

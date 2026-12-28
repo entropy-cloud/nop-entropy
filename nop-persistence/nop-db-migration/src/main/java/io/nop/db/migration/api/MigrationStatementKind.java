@@ -17,5 +17,6 @@ public enum MigrationStatementKind {
     EQL,
     DML,
     ESCAPE_HATCH,
-    LOAD_DATA
+    LOAD_DATA,
+    SQL_FILE
 }

@@ -51,6 +51,7 @@ import io.nop.db.migration.model.LoadDataChange;
 import io.nop.db.migration.model.InsertDataChange;
 import io.nop.db.migration.model.RenameTableChange;
 import io.nop.db.migration.model.SqlChange;
+import io.nop.db.migration.model.SqlFileChange;
 import io.nop.db.migration.model.UpdateDataChange;
 import io.nop.db.migration.model.RollbackDefinition;
 import io.nop.xlang.xdsl.DslModelParser;
@@ -144,6 +145,7 @@ public class MigrationFileScanner {
         map.put(DbTypeFilterChange.class, ChangeTypes.DB_TYPE_FILTER);
         map.put(EqlChange.class, EqlChange.CHANGE_TYPE);
         map.put(LoadDataChange.class, ChangeTypes.LOAD_DATA);
+        map.put(SqlFileChange.class, ChangeTypes.SQL_FILE);
         CHANGE_TYPE_BY_CLASS = Collections.unmodifiableMap(map);
     }
 

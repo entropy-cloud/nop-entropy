@@ -1,0 +1,2 @@
+INSERT INTO sf_tx VALUES (1);
+INSERT INTO sf_tx VALUES (1);

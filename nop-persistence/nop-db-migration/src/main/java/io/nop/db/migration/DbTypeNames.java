@@ -7,6 +7,8 @@
  */
 package io.nop.db.migration;
 
+import io.nop.dao.dialect.IDialect;
+
 /**
  * Normalizes a database type name to the nop-dao dialect name.
  *
@@ -27,5 +29,19 @@ public final class DbTypeNames {
             return "mssql";
         }
         return name;
+    }
+
+    /** The normalized current dialect name used for selector and filter evidence. */
+    public static String currentDbType(IDialect dialect) {
+        return dialect == null ? null : normalizeDbType(dialect.getName());
+    }
+
+    /**
+     * The single safety whitelist for judging a zero-prefix JDBC failure: H2
+     * requires a semicolon between top-level commands and the splitter consumes
+     * that separator, so a split H2 unit cannot hide an already committed command.
+     */
+    public static boolean isH2Dialect(IDialect dialect) {
+        return "h2".equals(currentDbType(dialect));
     }
 }

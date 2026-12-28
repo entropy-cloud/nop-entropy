@@ -13,10 +13,16 @@ import io.nop.db.migration.api.DmlStatement;
 import io.nop.db.migration.api.EqlStatement;
 import io.nop.db.migration.api.EscapeHatchSource;
 import io.nop.db.migration.api.EscapeHatchStatement;
+import io.nop.db.migration.api.LoadDataStatement;
+import io.nop.db.migration.api.MigrationFileFingerprint;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.MigrationStatementKind;
+import io.nop.db.migration.api.SqlFileStatement;
+import io.nop.db.migration.api.SqlScript;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.CreateTableChange;
+import io.nop.db.migration.model.LoadDataChange;
+import io.nop.db.migration.model.SqlFileChange;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -42,11 +48,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TestMigrationStatementContract {
 
     private static final List<Class<? extends MigrationStatement>> STATEMENT_CLASSES = List.of(
-            DdlStatement.class, EqlStatement.class, DmlStatement.class, EscapeHatchStatement.class);
+            DdlStatement.class, EqlStatement.class, DmlStatement.class, EscapeHatchStatement.class,
+            LoadDataStatement.class, SqlFileStatement.class);
 
     private static final Set<Class<?>> ALLOWED_FIELD_TYPES = Set.of(
             String.class, int.class, boolean.class, List.class, DbChangeModel.class,
-            DdlKind.class, EscapeHatchSource.class);
+            DdlKind.class, EscapeHatchSource.class, LoadDataChange.class, SqlFileChange.class,
+            MigrationFileFingerprint.class, SqlScript.class);
 
     @Test
     void testStatementsArePureDataWithoutExecutorsCallbacksOrConnections() {
@@ -71,12 +79,12 @@ class TestMigrationStatementContract {
     }
 
     @Test
-    void testExactlyFiveStatementKinds() {
+    void testExactlySixStatementKinds() {
         assertEquals(Set.of(MigrationStatementKind.DDL, MigrationStatementKind.EQL,
                         MigrationStatementKind.DML, MigrationStatementKind.ESCAPE_HATCH,
-                        MigrationStatementKind.LOAD_DATA),
+                        MigrationStatementKind.LOAD_DATA, MigrationStatementKind.SQL_FILE),
                 Set.of(MigrationStatementKind.values()));
-        assertEquals(5, MigrationStatementKind.values().length);
+        assertEquals(6, MigrationStatementKind.values().length);
     }
 
     @Test

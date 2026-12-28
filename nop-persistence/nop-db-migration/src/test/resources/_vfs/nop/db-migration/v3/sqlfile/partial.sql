@@ -1,0 +1,3 @@
+CREATE TABLE sf_part (id INT PRIMARY KEY);
+INSERT INTO sf_part VALUES (1);
+INSERT INTO sf_part VALUES (1);

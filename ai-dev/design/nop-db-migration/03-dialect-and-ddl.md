@@ -27,6 +27,7 @@
   - 字面量：`getStringLiteral`、`getBooleanValueLiteral`、`getDateLiteral`、`getTimeLiteral`、`getDateTimeLiteral`、`getTimestampLiteral`、`getValueLiteral`
   - 结构：`getDropTableSql`、序列方法、`getSelectFromDualSql`
   - 能力：`isSupport*` 方法、`getDialectModel().getFeatures()`
+- 方言族名：仅诊断、过滤与允许的 H2 失败分类使用稳定名称归一（`DbTypeNames.currentDbType` / `isH2Dialect`）；不得改成各调用点的字符串分支。`sqlFile.dbTypeFilter` 按同一归一名称做大小写不敏感匹配，`sqlserver` 别名归一为 `mssql`；空白元素是配置错误，空或缺省过滤集合表示不限方言。
 - 禁止使用的 `IDialect` 面：`jdbcGet*` / `jdbcSet*`（接收 `ResultSet` / `PreparedStatement`，属于 nop-dao 内部实现细节）。
 - `dialect.xml` 通过 `x:extends` 组合；迁移引擎只读组合后的模型，不读单个 XML。
 
@@ -69,12 +70,14 @@ flowchart LR
 
 ### 4.1 语句表示
 
-`IMigrationRenderer` 输出有序的 `MigrationStatement`，恰好四种：
+`IMigrationRenderer` 输出有序的 `MigrationStatement`，恰好六种：
 
 - `DdlStatement`：身份（变更 id、迁移版本、changeset 序号、DDL 种类）+ 中性输入模型（逻辑表/列/索引等）+ 渲染后的 SQL 与有序参数。
 - `EqlStatement`：EQL 编译后的方言 SQL 与绑定参数。生产者是 EQL 编译器，不是结构变更处理器。
 - `DmlStatement`：已渲染的 DML SQL + 有序参数 + 变更 id + `unsafeLegacyWhere` 标记。`insert` / `update` / `delete` 是可执行的已渲染 DML：既不是 DDL，也不是已编译 EQL，更不是逃生舱。谓词来自 legacy SQL 文本时 `unsafeLegacyWhere=true`，受 `sql-escape-hatch` 策略约束。
-- `EscapeHatchStatement`：`sql` / `customChange` 产生，带 `UNSAFE_SQL` 标记与来源。
+- `EscapeHatchStatement`：`sql` / `customChange` 产生，带 `UNSAFE_SQL` 标记与来源；内联 `sql` 携带与预览共用的脚本解析结果与 strip 选项。
+- `LoadDataStatement`：已校验源指纹和 mapping 的批量装载变更。
+- `SqlFileStatement`：来自单个 `sqlFile` 的外部脚本单元；保存源资源路径、原始字节读一次得到的解析结果、单元序号/总数、是否不透明及 `UNSAFE_SQL` 来源。被过滤时为不使用该变更对象的零语句结果，不产生占位语句。
 
 语句是纯数据：不含执行器、回调、连接或渲染器。它是预览与执行共用的唯一中间表示（A9）：`plan --sql`、`migrate --dry-run` 与真实执行看到的是同一组语句，执行期不得重新渲染。
 
@@ -138,7 +141,7 @@ flowchart LR
 
 在 `nop-persistence/nop-db-migration/src/main/java` 中：
 
-- 禁止导入 `java.sql.*`、`javax.sql.*`（包括 `Connection`、`Statement`、`PreparedStatement`、`CallableStatement`、`ResultSet`、`DatabaseMetaData`、`DriverManager`、`DataSource`、`SQLException`、`Timestamp` 等）。
+- 禁止导入 `java.sql.*`、`javax.sql.*`（包括 `Connection`、`Statement`、`PreparedStatement`、`CallableStatement`、`ResultSet`、`DatabaseMetaData`、`DriverManager`、`DataSource`、`SQLException`、`Timestamp` 等）。驱动 `SQLException` 的 SQLState 类判定属于 JDBC 层职责：迁移模块调用 `nop-dao` 提供的只读分类门面，不在迁移模块直接捕获或反射该类型。
 - 禁止调用 `IJdbcTemplate.runWithConnection(...)`（它把 `Connection` 交给回调）。
 - 禁止调用 `IDialect.jdbcGet*` / `jdbcSet*`。
 - 禁止 `new` 任何 JDBC 实现或使用 `DriverManager` / `DataSource`。

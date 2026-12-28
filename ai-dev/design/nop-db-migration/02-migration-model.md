@@ -70,7 +70,7 @@
 | 索引 | `createIndex` / `dropIndex` | 唯一性、列顺序、可选方法（方法属方言能力，不支持即失败） |
 | 视图 | `createView` / `dropView` | 视图体是 EQL SELECT，不是 SQL 字符串 |
 | 序列 | `createSequence` / `dropSequence` | 经 `IDialect` 的序列方法渲染 |
-| 过滤 | `dbTypeFilter` | **仅允许包住 `sql` / `customChange`**；不得用于语义变更（语义变更应查方言能力位） |
+| 过滤 | `dbTypeFilter` | 包装器仅允许包住 `sql` / `customChange`；不得用于语义变更（语义变更应查方言能力位）；`sqlFile` 自带同名过滤属性 |
 
 结构变更的属性只允许逻辑名、`StdSqlType` 与平台语义值；不允许出现原始 SQL 片段、方言函数名或带引号的物理名。
 
@@ -95,11 +95,18 @@
 | 变更 | 契约 |
 |---|---|
 | `sql` | 必须给 `reason`；可给按方言的 `<dbSpecific>`；默认不可逆；账本标记 `UNSAFE_SQL` |
+| `sqlFile` | 顶层变更，`path` 指向外部 SQL 脚本；默认不可逆，受同一逃生舱策略约束并标 `UNSAFE_SQL` |
 | `customChange` | XPL 实现，经迁移 SDK 门面访问数据库（只暴露 `IJdbcTemplate` / `IOrmTemplate`（不可用时类型化失败）/ `ITransactionTemplate` / `IDialect` / `MigrationContext`），不得引用裸 JDBC；默认不可逆、不可重放 |
 
 `sql` 的可用性由 `nop.db.migration.sql-escape-hatch` 控制：`forbid`（缺省）时含 `sql` 的迁移在计划阶段失败；`allow` 时仍逐条标记、计数并显示在 `info` 中。
 
 `sql` 允许按需拆分为多条 DDL/DML，但解析后必须拒绝 `COMMIT` / `ROLLBACK` 及其他事务控制语句；它也不得包含 `SET AUTOCOMMIT` 一类连接状态语句。逃生舱不能成为绕过事务边界的通道。
+
+`sqlFile` 的配置属性：`path`（必填）、`dbTypeFilter`（可选）、`splitStatements`（缺省 true）、`stripComments`（缺省 false）、`relativeToMigrationFile`（缺省 false）。非相对模式把 `path` 当作 VFS 资源绝对路径；相对模式以承载该迁移的源文件位置解析，两类路径都不允许越界。策略门控先于路径解析、文件存在性与方言过滤：默认 `forbid` 时即使该方言本会过滤掉也失败，空白/注释脚本和已过滤脚本同样不能绕过策略。
+
+`sqlFile` 独立于内联 `sql` 的 `<dbSpecific>`：它把外部脚本的原始字节作为唯一来源，单次读取后先做严格 UTF-8 解码（只去除一个可选前导 BOM），再对全文做结构预检和切分。支持单/双引号、反引号/方括号标识符内的分号与双写单引号转义，以及 `--`、`/* */` 注释；引号或块注释未闭合是带行定位的类型化结构错误，不执行任何前缀。`stripComments` 只在解析后的执行单元中去注释并用空格保持行号；空脚本、仅注释/分号脚本或 `splitStatements=false` 的空白脚本均为类型化空脚本错误，不能成为成功的零操作。其余方言特有 delimiter、存储过程体内分号、`GO` 等不具备通用解析语义，不在支持范围；作者应把过程体整体作为单个不透明单元或改用 `customChange`。`splitStatements=false` 表示整份脚本作为一个不透明单元，不猜测内部语句边界。
+
+`sqlFile` 的语义指纹由原始字节计算（`byteCount` 为原始字节数、`checksum` 为 SHA-256），`rowCount` 是该次解析得到的实际可执行单元数；被方言过滤时仍读取、校验结构并记录原始字节及零单元指纹，但不生成执行语句。证据与漂移判定始终使用这份原始字节指纹，不能使用去注释或规范化后的 SQL 文本。
 
 ### 4.4 控制
 

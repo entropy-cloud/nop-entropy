@@ -39,6 +39,12 @@ public final class MigrationPlanClassifier {
         if (!problem.isError()) {
             return false;
         }
+        if (problem.getCode() == MigrationProblemCode.SOURCE_FINGERPRINT_MISMATCH) {
+            // A changed external source no longer describes the SQL that was applied. The
+            // command must fail even though the non-repeatable version is already applied;
+            // exactly-once then still skips a matching source without executing it again.
+            return !snapshot.getResolved(problem.getVersion()).isEmpty();
+        }
         if (isGlobalProblem(problem.getCode())) {
             return true;
         }

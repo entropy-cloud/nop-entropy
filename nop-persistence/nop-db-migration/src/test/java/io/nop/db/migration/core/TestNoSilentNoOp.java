@@ -44,6 +44,7 @@ import java.util.Map;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_CUSTOM_CHANGE_FORBIDDEN_IN_STRICT;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_INVALID_EQL;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SOURCE_FILE_PATH_INVALID;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_DIALECT_UNSUPPORTED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_VIEW_BODY_CONFLICT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -94,6 +95,7 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         changes.put(ChangeTypes.EQL, eql());
         changes.put(ChangeTypes.DB_TYPE_FILTER, dbTypeFilter());
         changes.put(ChangeTypes.LOAD_DATA, loadData());
+        changes.put(ChangeTypes.SQL_FILE, sqlFile());
 
         Map<String, ErrorCode> expected = new LinkedHashMap<>();
         expected.put(ChangeTypes.CREATE_TABLE, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
@@ -118,6 +120,7 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         expected.put(ChangeTypes.EQL, ERR_DB_MIGRATION_INVALID_EQL);
         expected.put(ChangeTypes.DB_TYPE_FILTER, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
         expected.put(ChangeTypes.LOAD_DATA, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
+        expected.put(ChangeTypes.SQL_FILE, ERR_DB_MIGRATION_SOURCE_FILE_PATH_INVALID);
 
         assertEquals(ChangeTypes.ALL, changes.keySet());
         for (Map.Entry<String, DbChangeModel> entry : changes.entrySet()) {
@@ -144,6 +147,14 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         io.nop.db.migration.model.LoadDataChange change = new io.nop.db.migration.model.LoadDataChange();
         change.setId("noop-loadData");
         change.setType(ChangeTypes.LOAD_DATA);
+        return change;
+    }
+
+    private static io.nop.db.migration.model.SqlFileChange sqlFile() {
+        io.nop.db.migration.model.SqlFileChange change = new io.nop.db.migration.model.SqlFileChange();
+        change.setId("noop-sqlFile");
+        change.setType(ChangeTypes.SQL_FILE);
+        change.setPath("");
         return change;
     }
 

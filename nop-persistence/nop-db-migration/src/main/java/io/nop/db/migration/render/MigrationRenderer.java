@@ -21,6 +21,7 @@ import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.MigrationStatementKind;
 import io.nop.db.migration.api.RenderOutcome;
+import io.nop.db.migration.api.SqlFileStatement;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationHandlerRegistry;
 import io.nop.db.migration.core.MigrationStatementValidator;
@@ -142,6 +143,9 @@ public class MigrationRenderer implements IMigrationRenderer {
                 EscapeHatchStatement escape = (EscapeHatchStatement) statement;
                 index += MigrationStatementValidator.validateEscapeHatch(escape, version,
                         change.getId(), index);
+            } else if (statement.getKind() == MigrationStatementKind.SQL_FILE) {
+                index += MigrationStatementValidator.validateSqlFile((SqlFileStatement) statement,
+                        version, change.getId(), index);
             } else {
                 index++;
             }
@@ -180,6 +184,23 @@ public class MigrationRenderer implements IMigrationRenderer {
                 if (!load.isDryRunSkip()) {
                     requireNonBlank(change, handler, "LOAD_DATA", "resourcePath", load.getResourcePath());
                     requireNonNull(change, handler, "LOAD_DATA", "fingerprint", load.getFingerprint());
+                }
+                break;
+            }
+            case SQL_FILE: {
+                SqlFileStatement file = (SqlFileStatement) statement;
+                requireNonNull(change, handler, "SQL_FILE", "input", file.getInput());
+                requireNonBlank(change, handler, "SQL_FILE", "changeId", file.getChangeId());
+                requireNonBlank(change, handler, "SQL_FILE", "resourcePath", file.getResourcePath());
+                requireNonBlank(change, handler, "SQL_FILE", "sql", file.getSql());
+                requireNonBlank(change, handler, "SQL_FILE", "sourceLocation", file.getSourceLocation());
+                requireNonNull(change, handler, "SQL_FILE", "fingerprint", file.getFingerprint());
+                if (file.getLine() < 1) {
+                    throw invalidStatement(change, handler, "SQL_FILE", "line must be positive");
+                }
+                if (file.getStatementCount() < 1 || file.getStatementIndex() < 0
+                        || file.getStatementIndex() >= file.getStatementCount()) {
+                    throw invalidStatement(change, handler, "SQL_FILE", "statement index is out of range");
                 }
                 break;
             }

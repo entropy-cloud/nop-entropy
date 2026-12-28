@@ -86,6 +86,7 @@ import io.nop.db.migration.render.DropViewHandler;
 import io.nop.db.migration.render.EqlHandler;
 import io.nop.db.migration.render.InsertDataHandler;
 import io.nop.db.migration.render.LoadDataHandler;
+import io.nop.db.migration.render.SqlFileHandler;
 import io.nop.db.migration.render.InverseDataHandlers;
 import io.nop.db.migration.render.MigrationRenderer;
 import io.nop.db.migration.render.RenameColumnHandler;
@@ -445,6 +446,7 @@ public class MigrationEngine implements IMigrationEngine {
         handlerRegistry.register(new EqlHandler());
         handlerRegistry.register(new DbTypeFilterHandler());
         handlerRegistry.register(new LoadDataHandler());
+        handlerRegistry.register(new SqlFileHandler());
 
         // internal inverse-operation handlers: same registry, not part of the public matrix
         handlerRegistry.registerInternal(new InverseDataHandlers.UpdateHandler());

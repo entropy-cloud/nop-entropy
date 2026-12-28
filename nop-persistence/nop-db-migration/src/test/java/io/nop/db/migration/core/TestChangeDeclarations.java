@@ -252,6 +252,9 @@ class TestChangeDeclarations {
         map.put(ChangeTypes.LOAD_DATA, declaration(GuardKind.NONE, ReplayClass.NON_REPLAYABLE,
                 Atomicity.MULTI_STATEMENT, Reversibility.EXACT, ChangeTypes.LOAD_DATA,
                 BeforeImageRequirement.NONE));
+        map.put(ChangeTypes.SQL_FILE, declaration(GuardKind.NONE, ReplayClass.MANUAL,
+                Atomicity.MULTI_STATEMENT, Reversibility.IMPOSSIBLE, null,
+                BeforeImageRequirement.NONE));
         return map;
     }
 

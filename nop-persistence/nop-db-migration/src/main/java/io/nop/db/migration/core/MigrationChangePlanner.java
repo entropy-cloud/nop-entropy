@@ -131,7 +131,8 @@ public final class MigrationChangePlanner {
                                                      Reversibility reversibility,
                                                      BeforeImageRequirement beforeImage) {
         List<MigrationRiskFlag> flags = new ArrayList<>();
-        if ("sql".equals(change == null ? null : change.getType())) {
+        if (change != null && (ChangeTypes.SQL.equals(change.getType())
+                || ChangeTypes.SQL_FILE.equals(change.getType()))) {
             flags.add(MigrationRiskFlag.UNSAFE_SQL);
         }
         if (hasLegacyWhere(change)) {

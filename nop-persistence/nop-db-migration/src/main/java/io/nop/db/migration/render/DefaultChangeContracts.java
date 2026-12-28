@@ -34,6 +34,7 @@ import io.nop.db.migration.model.LoadDataChange;
 import io.nop.db.migration.model.RenameColumnChange;
 import io.nop.db.migration.model.RenameTableChange;
 import io.nop.db.migration.model.SqlChange;
+import io.nop.db.migration.model.SqlFileChange;
 import io.nop.db.migration.model.UpdateDataChange;
 
 import java.util.Collections;
@@ -41,7 +42,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The per-type static declarations (D6) and model classes of the 18 change
+ * The per-type static declarations (D6) and model classes of the 21 change
  * types. Values are conservative by construction: no type declares
  * {@code REPLAY_SAFE} without idempotency evidence, and {@code dbTypeFilter}
  * declares the wrapper floor rather than deriving it from nested changes
@@ -125,6 +126,9 @@ public final class DefaultChangeContracts {
         declarations.put(ChangeTypes.LOAD_DATA, declaration(GuardKind.NONE, ReplayClass.NON_REPLAYABLE,
                 Atomicity.MULTI_STATEMENT, Reversibility.EXACT, ChangeTypes.LOAD_DATA,
                 BeforeImageRequirement.NONE));
+        declarations.put(ChangeTypes.SQL_FILE, declaration(GuardKind.NONE, ReplayClass.MANUAL,
+                Atomicity.MULTI_STATEMENT, Reversibility.IMPOSSIBLE, null,
+                BeforeImageRequirement.NONE));
         DECLARATIONS = Collections.unmodifiableMap(declarations);
 
         Map<String, Class<? extends AbstractComponentModel>> modelClasses = new LinkedHashMap<>();
@@ -148,6 +152,7 @@ public final class DefaultChangeContracts {
         modelClasses.put(ChangeTypes.EQL, EqlChange.class);
         modelClasses.put(ChangeTypes.DB_TYPE_FILTER, DbTypeFilterChange.class);
         modelClasses.put(ChangeTypes.LOAD_DATA, LoadDataChange.class);
+        modelClasses.put(ChangeTypes.SQL_FILE, SqlFileChange.class);
         MODEL_CLASSES = Collections.unmodifiableMap(modelClasses);
     }
 

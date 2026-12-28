@@ -226,6 +226,12 @@ class TestDialectNameBranchBoundary {
         map.put("DbTypeNames.java#normalizeDbType", new GateEntry(
                 "user dbType normalization (sqlserver -> mssql), the only name-literal site",
                 DDL_SPEC, Set.of("literal:mssql")));
+        map.put("DbTypeNames.java#currentDbType", new GateEntry(
+                "normalized current dialect value used by the user-declared dbTypeFilter selector",
+                "2693-wi2 D5", Set.of("call:dialect.getName()")));
+        map.put("DbTypeNames.java#isH2Dialect", new GateEntry(
+                "zero-prefix failure safety set: only split H2 units can prove no committed prefix",
+                "2693-wi2 D7", Set.of("literal:h2")));
         return map;
     }
 

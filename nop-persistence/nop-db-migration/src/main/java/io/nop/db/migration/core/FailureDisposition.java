@@ -23,6 +23,7 @@ import java.util.List;
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_REASON;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SQL_PARTIAL_FAILURE;
 
 /**
  * The failure disposition of one non-transactional migration unit (plan D8/D9, design 04 §6.1).
@@ -93,14 +94,18 @@ final class FailureDisposition {
                     + "could not be recorded; the effect requires repair");
             return this;
         }
+        if (isPartialEffectFailure(failure)) {
+            // Both a committed prefix and an unknown outcome can come from a
+            // multi-unit SQL change; neither may enter automatic compensation even
+            // when there are earlier successful changes.
+            finishDirty(version, isSqlPartialFailure(failure)
+                    ? "the SQL script change has a committed or unknown execution outcome; "
+                    + "a partial effect exists and requires repair"
+                    : "the loadData change committed a prefix of its chunks before failing: "
+                    + "a partial effect exists and requires repair");
+            return this;
+        }
         if (executedPrefix == 0) {
-            if (isPartialEffectFailure(failure)) {
-                // v3 WI1: the loadData change committed at least one chunk inside itself;
-                // the execution prefix count alone would misread this as a clean failure
-                finishDirty(version, "the loadData change committed a prefix of its chunks before failing: "
-                        + "a partial effect exists and requires repair");
-                return this;
-            }
             // no database effect is known to exist: a clean failure, no compensation attempt
             store.finishApply(version, applyAttempt, LedgerStates.FAILED, executionTime,
                     MigrationEngine.errorCode(failure), MigrationEngine.errorMessage(failure));
@@ -181,7 +186,14 @@ final class FailureDisposition {
         if (!(failure instanceof NopException)) {
             return false;
         }
-        return ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE.getErrorCode()
+        String code = ((NopException) failure).getErrorCode();
+        return ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE.getErrorCode().equals(code)
+                || ERR_DB_MIGRATION_SQL_PARTIAL_FAILURE.getErrorCode().equals(code);
+    }
+
+    private static boolean isSqlPartialFailure(Throwable failure) {
+        return failure instanceof NopException
+                && ERR_DB_MIGRATION_SQL_PARTIAL_FAILURE.getErrorCode()
                 .equals(((NopException) failure).getErrorCode());
     }
 

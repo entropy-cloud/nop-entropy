@@ -8,19 +8,21 @@
 package io.nop.db.migration.core;
 
 import io.nop.api.core.exceptions.NopException;
-import io.nop.core.lang.sql.SQL;
-import io.nop.core.lang.sql.SqlHelper;
 import io.nop.db.migration.api.EscapeHatchSource;
 import io.nop.db.migration.api.EscapeHatchStatement;
+import io.nop.db.migration.api.SqlFileStatement;
+import io.nop.db.migration.api.SqlScript;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
+import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
+import static io.nop.db.migration.DbMigrationErrors.ARG_FILE_PATH;
 import static io.nop.db.migration.DbMigrationErrors.ARG_KEYWORD;
+import static io.nop.db.migration.DbMigrationErrors.ARG_LINE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_STATEMENT_INDEX;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SQL_SCRIPT_MALFORMED;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_TRANSACTION_CONTROL_STATEMENT;
 
 /**
@@ -60,12 +62,21 @@ public final class MigrationStatementValidator {
         if (statement == null || statement.getSource() != EscapeHatchSource.SQL) {
             return 1;
         }
-        List<String> statements = statement.isMultiStatement()
-                ? splitPayload(statement.getPayload())
-                : List.of(statement.getPayload() == null ? "" : statement.getPayload());
+        SqlScript script = statement.getSqlScript();
+        if (script == null) {
+            script = MigrationSqlScripts.parse(statement.getPayload(), statement.isMultiStatement(),
+                    statement.isStripComments(), changeId, MigrationSqlScripts.INLINE);
+        }
+        if (script.getUnits().isEmpty()) {
+            throw new NopException(ERR_DB_MIGRATION_SQL_SCRIPT_MALFORMED)
+                    .param(ARG_CHANGE_ID, changeId)
+                    .param(ARG_FILE_PATH, MigrationSqlScripts.INLINE)
+                    .param(ARG_LINE, 1)
+                    .param(ARG_DETAIL, "no executable SQL statement");
+        }
         int index = firstStatementIndex;
-        for (String sqlText : statements) {
-            String keyword = transactionControlKeyword(sqlText);
+        for (SqlScript.Unit unit : script.getUnits()) {
+            String keyword = transactionControlKeyword(unit.getSql());
             if (keyword != null) {
                 throw new NopException(ERR_DB_MIGRATION_TRANSACTION_CONTROL_STATEMENT)
                         .param(ARG_VERSION, version)
@@ -75,16 +86,20 @@ public final class MigrationStatementValidator {
             }
             index++;
         }
-        return statements.size();
+        return script.getUnits().size();
     }
 
-    /** Splits a multi-statement payload exactly like the execution side. */
-    public static List<String> splitPayload(String payload) {
-        List<String> statements = new ArrayList<>();
-        for (SQL sql : SqlHelper.splitSqlText(payload == null ? "" : payload)) {
-            statements.add(sql.getText());
+    public static int validateSqlFile(SqlFileStatement statement, String version,
+                                      String changeId, int statementIndex) {
+        String keyword = transactionControlKeyword(statement.getSql());
+        if (keyword != null) {
+            throw new NopException(ERR_DB_MIGRATION_TRANSACTION_CONTROL_STATEMENT)
+                    .param(ARG_VERSION, version)
+                    .param(ARG_CHANGE_ID, changeId)
+                    .param(ARG_STATEMENT_INDEX, statementIndex)
+                    .param(ARG_KEYWORD, keyword);
         }
-        return statements;
+        return 1;
     }
 
     /**

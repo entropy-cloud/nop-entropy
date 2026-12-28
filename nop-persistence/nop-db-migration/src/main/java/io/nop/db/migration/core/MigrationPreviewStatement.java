@@ -15,6 +15,8 @@ import io.nop.db.migration.api.EscapeHatchSource;
 import io.nop.db.migration.api.EscapeHatchStatement;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.api.MigrationStatementKind;
+import io.nop.db.migration.api.SqlFileStatement;
+import io.nop.db.migration.api.SqlScript;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -47,6 +49,8 @@ public final class MigrationPreviewStatement {
     private final String note;
     /** WI23 decision C: the compiled script body's source location, or {@code null}. */
     private final String sourceLocation;
+    private final String resourcePath;
+    private final Integer line;
 
     public MigrationPreviewStatement(MigrationStatementKind kind, String sql, List<Object> params,
                                      String version, String changeId, int changeOrder,
@@ -64,6 +68,17 @@ public final class MigrationPreviewStatement {
                                      boolean multiStatement, boolean unsafe,
                                      boolean unsafeLegacyWhere, boolean executable,
                                      String note, String sourceLocation) {
+        this(kind, sql, params, version, changeId, changeOrder, ddlKind, source, multiStatement,
+                unsafe, unsafeLegacyWhere, executable, note, sourceLocation, null, null);
+    }
+
+    public MigrationPreviewStatement(MigrationStatementKind kind, String sql, List<Object> params,
+                                     String version, String changeId, int changeOrder,
+                                     DdlKind ddlKind, EscapeHatchSource source,
+                                     boolean multiStatement, boolean unsafe,
+                                     boolean unsafeLegacyWhere, boolean executable,
+                                     String note, String sourceLocation,
+                                     String resourcePath, Integer line) {
         this.kind = kind;
         this.sql = sql;
         this.params = params == null || params.isEmpty()
@@ -80,6 +95,8 @@ public final class MigrationPreviewStatement {
         this.executable = executable;
         this.note = note;
         this.sourceLocation = sourceLocation;
+        this.resourcePath = resourcePath;
+        this.line = line;
     }
 
     /** The preview attribute view of one rendered statement of the top-level change. */
@@ -144,10 +161,26 @@ public final class MigrationPreviewStatement {
                 } else {
                     note = null;
                 }
+                String sql = escape.getPayload();
+                if (escape.getSource() == EscapeHatchSource.SQL && escape.isStripComments()) {
+                    SqlScript script = escape.getSqlScript();
+                    if (script == null) {
+                        script = MigrationSqlScripts.parse(escape.getPayload(),
+                                escape.isMultiStatement(), true, changeId, MigrationSqlScripts.INLINE);
+                    }
+                    sql = script.getEffectiveSql();
+                }
                 return new MigrationPreviewStatement(MigrationStatementKind.ESCAPE_HATCH,
-                        escape.getPayload(), null, version, changeId, changeOrder, null,
+                        sql, null, version, changeId, changeOrder, null,
                         escape.getSource(), escape.isMultiStatement(), escape.isUnsafe(),
                         false, true, note, scriptSourceLocation(escape));
+            }
+            case SQL_FILE: {
+                SqlFileStatement file = (SqlFileStatement) statement;
+                return new MigrationPreviewStatement(MigrationStatementKind.SQL_FILE, file.getSql(),
+                        null, version, file.getChangeId(), changeOrder, null, null, false, true,
+                        false, true, null, file.getSourceLocation(), file.getResourcePath(),
+                        file.getLine());
             }
             default:
                 throw new IllegalStateException("unknown statement kind: " + statement.getKind());
@@ -220,6 +253,14 @@ public final class MigrationPreviewStatement {
         return sourceLocation;
     }
 
+    public String getResourcePath() {
+        return resourcePath;
+    }
+
+    public Integer getLine() {
+        return line;
+    }
+
     /**
      * Whether the statement has text to show. WI23 D5: the script channel reports
      * its body text here (not-previewable fails for script); {@code customChange}
@@ -267,6 +308,14 @@ public final class MigrationPreviewStatement {
                 map.put("sql", sql);
                 map.put("multiStatement", multiStatement);
                 map.put("unsafe", unsafe);
+                map.put("sourceLocation", sourceLocation);
+                break;
+            }
+            case SQL_FILE: {
+                map.put("sql", sql);
+                map.put("unsafe", unsafe);
+                map.put("resourcePath", resourcePath);
+                map.put("line", line);
                 map.put("sourceLocation", sourceLocation);
                 break;
             }

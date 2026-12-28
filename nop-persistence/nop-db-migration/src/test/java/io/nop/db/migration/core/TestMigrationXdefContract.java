@@ -42,7 +42,7 @@ class TestMigrationXdefContract {
     private static final String[] CHANGE_TAGS = {
         "createTable", "dropTable", "renameTable", "addColumn", "dropColumn",
         "renameColumn", "alterColumn", "createIndex", "dropIndex", "createView", "dropView",
-        "sql", "insert", "update", "delete", "customChange", "eql", "dbTypeFilter"
+        "sql", "insert", "update", "delete", "customChange", "eql", "sqlFile", "dbTypeFilter"
     };
 
     private static final String[] PRECONDITION_TAGS = {
@@ -203,6 +203,35 @@ class TestMigrationXdefContract {
         IXDefNode filterChanges = changesetNode().getChild("dbTypeFilter").getChild("changes");
         assertNotNull(filterChanges);
         assertTrue(filterChanges.getXdefBeanBodyType().getTypeName().contains("DbChangeModel"));
+    }
+
+    @Test
+    void testSqlFileIsATopLevelChangeAndNotNestedUnderDbTypeFilterOrBatchJob() {
+        IXDefNode changeset = changesetNode();
+        IXDefNode sqlFile = changeset.getChild("sqlFile");
+        assertNotNull(sqlFile, "changeset must declare the top-level <sqlFile> change");
+        assertEquals("io.nop.db.migration.model.SqlFileChange", sqlFile.getXdefBeanClass());
+        assertNotNull(sqlFile.getAttribute("path"));
+        assertNotNull(sqlFile.getAttribute("relativeToMigrationFile"));
+        assertNotNull(sqlFile.getAttribute("splitStatements"));
+        assertNotNull(sqlFile.getAttribute("stripComments"));
+        assertNotNull(sqlFile.getAttribute("dbTypeFilter"));
+        assertTrue(sqlFile.getAttribute("relativeToMigrationFile").getType().getDefaultValue().toString()
+                .contains("false"));
+        assertTrue(sqlFile.getAttribute("splitStatements").getType().getDefaultValue().toString()
+                .contains("true"));
+        assertTrue(sqlFile.getAttribute("stripComments").getType().getDefaultValue().toString()
+                .contains("false"));
+        assertNull(changeset.getChild("dbTypeFilter").getChild("sqlFile"),
+                "the nested sqlFile declaration was removed; sqlFile is a top-level change only");
+        assertNull(changeset.getChild("dbTypeFilter").getChild("batchJob"),
+                "batchJob was not part of the approved WI2 source contract");
+        assertNull(changeset.getChild("batchJob"));
+
+        io.nop.db.migration.model.SqlFileChange model = new io.nop.db.migration.model.SqlFileChange();
+        assertTrue(model.isSplitStatements());
+        assertFalse(model.isStripComments());
+        assertFalse(model.isRelativeToMigrationFile());
     }
 
     @Test

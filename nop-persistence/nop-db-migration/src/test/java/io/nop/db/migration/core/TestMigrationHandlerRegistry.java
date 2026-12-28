@@ -48,7 +48,7 @@ class TestMigrationHandlerRegistry {
         MigrationHandlerRegistry registry = new MigrationEngine().getHandlerRegistry();
 
         assertEquals(ChangeTypes.ALL, registry.getChangeTypes());
-        assertEquals(20, registry.size());
+        assertEquals(21, registry.size());
         for (String changeType : ChangeTypes.ALL) {
             assertNotNull(registry.get(changeType), changeType);
         }
@@ -67,7 +67,7 @@ class TestMigrationHandlerRegistry {
             assertFalse(registry.getChangeTypes().contains(internal),
                     "an internal type is never part of the public change matrix: " + internal);
         }
-        assertEquals(20, registry.size(), "the public size stays twenty");
+        assertEquals(21, registry.size(), "the public size stays twenty-one");
     }
 
     @Test
@@ -78,8 +78,8 @@ class TestMigrationHandlerRegistry {
                 "the transitional set is a ratchet pinned to the plan list: it may only shrink");
         assertTrue(registry.getTransitionalTypes().isEmpty(),
                 "Phase 2 migrated every change type: no transitional handler may remain");
-        assertEquals(20, registry.getChangeTypes().size() - registry.getTransitionalTypes().size(),
-                "all twenty types are native");
+        assertEquals(21, registry.getChangeTypes().size() - registry.getTransitionalTypes().size(),
+                "all twenty-one types are native");
     }
 
     @Test

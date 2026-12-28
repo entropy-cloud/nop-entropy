@@ -17,23 +17,33 @@ import io.nop.db.migration.api.EscapeHatchSource;
 import io.nop.db.migration.api.EscapeHatchStatement;
 import io.nop.db.migration.api.EqlStatement;
 import io.nop.db.migration.api.LoadDataStatement;
+import io.nop.db.migration.api.SqlFileStatement;
+import io.nop.db.migration.api.SqlScript;
 import io.nop.db.migration.api.MigrationStatement;
 import io.nop.db.migration.core.LoadDataCsvSupport;
 import io.nop.db.migration.core.MigrationChangeMetrics;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationMetrics;
+import io.nop.db.migration.core.MigrationSqlScripts;
 import io.nop.db.migration.model.CustomChange;
 import io.nop.db.migration.model.ScriptChange;
 import io.nop.db.migration.model.LoadDataChange;
 import io.nop.db.migration.ScriptDryRun;
 import io.nop.orm.IOrmTemplate;
+import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.dao.jdbc.SqlExceptionStates;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_DETAIL;
 import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SQL_SCRIPT_MALFORMED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SQL_PARTIAL_FAILURE;
+import static io.nop.db.migration.DbMigrationErrors.ARG_FILE_PATH;
+import static io.nop.db.migration.DbMigrationErrors.ARG_LINE;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTION_FAILED;
@@ -54,6 +64,7 @@ import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOAD_DATA_P
  * template.</p>
  */
 public class MigrationStatementExecutor {
+    private static final Set<String> PROVABLY_REJECTED_SQL_CLASSES = Set.of("21", "22", "23", "42");
 
     public void executeAll(List<MigrationStatement> statements, MigrationContext context) {
         if (statements == null) {
@@ -87,6 +98,9 @@ public class MigrationStatementExecutor {
                 break;
             case ESCAPE_HATCH:
                 executeEscapeHatch((EscapeHatchStatement) statement, context);
+                break;
+            case SQL_FILE:
+                executeSqlFile((SqlFileStatement) statement, context);
                 break;
             default:
                 throw new NopException(ERR_DB_MIGRATION_EXECUTION_FAILED)
@@ -378,20 +392,84 @@ public class MigrationStatementExecutor {
         ormTemplate.executeUpdate(sql);
     }
 
+    private void executeSqlFile(SqlFileStatement statement, MigrationContext context) {
+        SqlScript.Unit unit = new SqlScript.Unit(statement.getSql(), statement.getLine(), 0,
+                statement.isOpaque());
+        executeSqlUnits(List.of(unit), statement.getStatementIndex(), statement.getChangeId(), true, context);
+    }
+
+    /**
+     * Executes validated units sequentially through one JDBC primitive. An outer
+     * transaction keeps the original error for whole-unit rollback. Without one, a
+     * committed prefix or an opaque/non-H2/uncertain JDBC failure becomes the distinct
+     * partial-failure marker; only an H2 split single command with every reachable
+     * SQLException provably rejected keeps the original clean failure.
+     */
+    private void executeSqlUnits(List<SqlScript.Unit> units, int completedBefore, String changeId,
+                                 boolean sqlFile, MigrationContext context) {
+        IJdbcTemplate jdbcTemplate = context.getJdbcTemplate();
+        boolean outerTransaction = jdbcTemplate.txn().isTransactionOpened(context.getQuerySpace());
+        int completed = completedBefore;
+        for (SqlScript.Unit unit : units) {
+            try {
+                SQL sql = SQL.begin().querySpace(context.getQuerySpace())
+                        .name("migration-sql").sqlWithParams(unit.getSql(), List.of()).end();
+                jdbcTemplate.executeUpdate(sql);
+            } catch (RuntimeException e) {
+                if (outerTransaction) {
+                    throw e;
+                }
+                if (completed > 0) {
+                    throw partialFailure(changeId, "failed after " + completed
+                            + " successfully executed statement(s); cause=" + e.getClass().getSimpleName(), e);
+                }
+                if (unit.isOpaque() || !isProvenSingleCommandDialect(context)
+                        || !SqlExceptionStates.allSqlExceptionsInClasses(e, PROVABLY_REJECTED_SQL_CLASSES)) {
+                    throw partialFailure(changeId, "execution outcome is unknown at statement "
+                            + (completedBefore + 1) + "; cause=" + e.getClass().getSimpleName(), e);
+                }
+                throw e;
+            }
+            completed++;
+            if (sqlFile) {
+                incrementUnsafeSqlMeter();
+            }
+        }
+        if (!sqlFile) {
+            incrementUnsafeSqlMeter();
+        }
+    }
+
+    private static NopException partialFailure(String changeId, String detail, RuntimeException cause) {
+        return new NopException(ERR_DB_MIGRATION_SQL_PARTIAL_FAILURE, cause)
+                .param(ARG_CHANGE_ID, changeId).param(ARG_DETAIL, detail);
+    }
+
+    private static void incrementUnsafeSqlMeter() {
+        GlobalMeterRegistry.instance().counter(MigrationMetrics.METRIC_UNSAFE_SQL).increment();
+    }
+
+    private static boolean isProvenSingleCommandDialect(MigrationContext context) {
+        return io.nop.db.migration.DbTypeNames.isH2Dialect(context.getDialect());
+    }
+
     private void executeEscapeHatch(EscapeHatchStatement statement, MigrationContext context) {
         if (statement.getSource() == EscapeHatchSource.SQL) {
-            SQL.SqlBuilder builder = SQL.begin()
-                    .querySpace(context.getQuerySpace())
-                    .name("migration-sql")
-                    .sqlWithParams(statement.getPayload(), List.of());
-            SQL sql = builder.end();
-            if (statement.isMultiStatement()) {
-                context.getJdbcTemplate().executeMultiSql(sql);
-            } else {
-                context.getJdbcTemplate().executeUpdate(sql);
+            SqlScript script = statement.getSqlScript();
+            if (script == null) {
+                String changeId = statement.getInput() == null ? null : statement.getInput().getId();
+                script = MigrationSqlScripts.parse(statement.getPayload(), statement.isMultiStatement(),
+                        statement.isStripComments(), changeId, MigrationSqlScripts.INLINE);
             }
-            // design 04 §11: every sql escape-hatch use is counted (Phase 4 unsafe-sql meter)
-            GlobalMeterRegistry.instance().counter(MigrationMetrics.METRIC_UNSAFE_SQL).increment();
+            if (script.getUnits().isEmpty()) {
+                throw new NopException(ERR_DB_MIGRATION_SQL_SCRIPT_MALFORMED)
+                        .param(ARG_CHANGE_ID, statement.getInput() == null ? null : statement.getInput().getId())
+                        .param(ARG_FILE_PATH, MigrationSqlScripts.INLINE)
+                        .param(ARG_LINE, 1)
+                        .param(ARG_DETAIL, "no executable SQL statement");
+            }
+            executeSqlUnits(script.getUnits(), 0, statement.getInput() == null
+                    ? null : statement.getInput().getId(), false, context);
             return;
         }
         if (statement.getSource() == EscapeHatchSource.SCRIPT) {

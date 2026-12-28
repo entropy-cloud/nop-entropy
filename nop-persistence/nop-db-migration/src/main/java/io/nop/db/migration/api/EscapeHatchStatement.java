@@ -27,6 +27,8 @@ public final class EscapeHatchStatement extends MigrationStatement {
     private final EscapeHatchSource source;
     private final DbChangeModel input;
     private final boolean multiStatement;
+    private final boolean stripComments;
+    private final SqlScript sqlScript;
     /**
      * WI23: the version of the migration the script change belongs to. It is injected
      * into the script context as {@code version} (D3); SQL and customChange statements
@@ -41,16 +43,30 @@ public final class EscapeHatchStatement extends MigrationStatement {
 
     public EscapeHatchStatement(String payload, boolean unsafe, EscapeHatchSource source,
                                 DbChangeModel input, boolean multiStatement, String version) {
+        this(payload, unsafe, source, input, multiStatement, version, false, null);
+    }
+
+    public EscapeHatchStatement(String payload, boolean unsafe, EscapeHatchSource source,
+                                DbChangeModel input, boolean multiStatement, String version,
+                                boolean stripComments, SqlScript sqlScript) {
         this.payload = payload;
         this.unsafe = unsafe;
         this.source = source;
         this.input = input;
         this.multiStatement = multiStatement;
         this.version = version;
+        this.stripComments = stripComments;
+        this.sqlScript = sqlScript;
     }
 
     public static EscapeHatchStatement sql(String sqlText, DbChangeModel change, boolean multiStatement) {
         return new EscapeHatchStatement(sqlText, true, EscapeHatchSource.SQL, change, multiStatement);
+    }
+
+    public static EscapeHatchStatement sql(String sqlText, DbChangeModel change, boolean multiStatement,
+                                            boolean stripComments, SqlScript sqlScript) {
+        return new EscapeHatchStatement(sqlText, true, EscapeHatchSource.SQL, change, multiStatement,
+                null, stripComments, sqlScript);
     }
 
     public static EscapeHatchStatement customChange(DbChangeModel change) {
@@ -119,6 +135,18 @@ public final class EscapeHatchStatement extends MigrationStatement {
 
     public boolean isMultiStatement() {
         return multiStatement;
+    }
+
+    public boolean isStripComments() {
+        return stripComments;
+    }
+
+    /**
+     * The parsed script attached at render time; direct API callers may leave this null
+     * and let validation/execution use the same shared parser as a fallback.
+     */
+    public SqlScript getSqlScript() {
+        return sqlScript;
     }
 
     /** The version of the migration the script belongs to, or {@code null}. */

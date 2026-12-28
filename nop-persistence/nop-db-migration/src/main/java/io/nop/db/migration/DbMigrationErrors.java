@@ -34,6 +34,7 @@ public interface DbMigrationErrors {
     String ARG_ACTUAL = "actual";
     String ARG_DETAIL = "detail";
     String ARG_FILE_PATH = "filePath";
+    String ARG_LINE = "line";
     String ARG_KEY_NAME = "keyName";
 
     /**
@@ -1200,5 +1201,31 @@ public interface DbMigrationErrors {
         "nop.err.db-migration.load-data-delete-key-invalid",
         "The deleteKey [{keyName}] of loadData change [{changeId}] is invalid: {detail}",
         ARG_KEY_NAME, ARG_CHANGE_ID, ARG_DETAIL);
+
+    /** A SQL script has unclosed quoting/comment structure (v3 WI2). */
+    ErrorCode ERR_DB_MIGRATION_SQL_SCRIPT_MALFORMED = ErrorCode.define(
+        "nop.err.db-migration.sql-script-malformed",
+        "The SQL script of change [{changeId}] at [{filePath}] line [{line}] is malformed: {detail}",
+        ARG_CHANGE_ID, ARG_FILE_PATH, ARG_LINE, ARG_DETAIL);
+
+    /** A SQL script contains no executable statement under the selected split mode (v3 WI2). */
+    ErrorCode ERR_DB_MIGRATION_SQL_FILE_EMPTY = ErrorCode.define(
+        "nop.err.db-migration.sql-file-empty",
+        "The SQL file [{filePath}] of change [{changeId}] contains no executable SQL statement",
+        ARG_FILE_PATH, ARG_CHANGE_ID);
+
+    /** A sqlFile filter/configuration value is malformed (v3 WI2). */
+    ErrorCode ERR_DB_MIGRATION_SQL_FILE_INVALID_CONFIG = ErrorCode.define(
+        "nop.err.db-migration.sql-file-invalid-config",
+        "The sqlFile change [{changeId}] is misconfigured: {detail}",
+        ARG_CHANGE_ID, ARG_DETAIL);
+
+    /**
+     * A SQL script failed after an unknown or already committed prefix; outcome is DIRTY (v3 WI2).
+     */
+    ErrorCode ERR_DB_MIGRATION_SQL_PARTIAL_FAILURE = ErrorCode.define(
+        "nop.err.db-migration.sql-partial-failure",
+        "The SQL script of change [{changeId}] has a committed or unknown prefix: {detail}",
+        ARG_CHANGE_ID, ARG_DETAIL);
 
 }

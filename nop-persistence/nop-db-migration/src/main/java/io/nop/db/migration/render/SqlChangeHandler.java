@@ -16,7 +16,9 @@ import io.nop.db.migration.api.EscapeHatchStatement;
 import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.MigrationRenderContext;
 import io.nop.db.migration.api.RenderOutcome;
+import io.nop.db.migration.api.SqlScript;
 import io.nop.db.migration.DbTypeNames;
+import io.nop.db.migration.core.MigrationSqlScripts;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DbSpecificSql;
 import io.nop.db.migration.model.SqlChange;
@@ -60,8 +62,11 @@ public class SqlChangeHandler implements IMigrationChangeHandler {
         RenderSupport.requireEscapeHatchAllowed(context, change);
         SqlChange sqlChange = (SqlChange) change;
         String sql = sqlForDialect(sqlChange, context);
+        SqlScript script = MigrationSqlScripts.parse(sql, sqlChange.isSplitStatements(),
+                sqlChange.isStripComments(), context.getChangeId(), MigrationSqlScripts.INLINE);
         return RenderOutcome.of(List.of(
-                EscapeHatchStatement.sql(sql, change, sqlChange.isSplitStatements())));
+                EscapeHatchStatement.sql(sql, change, sqlChange.isSplitStatements(),
+                        sqlChange.isStripComments(), script)));
     }
 
     /**

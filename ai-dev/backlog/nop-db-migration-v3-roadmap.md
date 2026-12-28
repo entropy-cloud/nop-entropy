@@ -29,7 +29,7 @@ v2 路线图（`nop-db-migration-v2-roadmap.md`）已于 2026-12-27 全局收口
 ## 执行纪律（沿 v2 收口口径，全计划沿用）
 
 - **H2-only 测试纪律**（lead 2026-12-25）：真库不做常规门禁；大批量场景在 H2 上验证（行数规模照测，方言面由 nop-orm/xlib 承担）。
-- **计数口径**：plain surefire per-class XML 聚合；like-for-like 基线 **1564/0/142 类**（2685 audit 修正口径）；控制台 aggregate 不得作为门禁。
+- **计数口径**：plain surefire per-class XML 聚合；v2 基线 **1564/0/142 类**（2685 audit 修正口径），WI1 closure 为 **147 类/1609 tests/0**，WI2 closure 为 **149 类/1661 tests/0 failures/0 errors/0 skipped**；控制台 aggregate 不得作为门禁。
 - **独立审计**：每 WI 独立 closure audit（不同 task_id）；plan-first 载体（migration.xdef 在 Protected 区）。
 - **账本 schema 载体裁定（F17；2026-12-28 复核补 WI2/WI3）**：v2 已冻结账本 schema（2684 Non-Goal：不扩面；归 G-1），WI1/WI2/WI3 的源指纹与执行度量都**不得扩账本 schema**。指纹只写入既有 `beforeImage` JSON 证据列的 `sourceFingerprint` 子键，头列固定 `beforeImageStatus=NOT_CAPTURED`、`beforeImageKind=FINGERPRINT` 与固定 reason；读方只能走指纹专用 codec，必须有负例证明它不会被当作 `BeforeImageDocument`。证据覆盖 WI1 的 CSV、WI2 的 SQL 文件、WI3 的作业配置/输入清单；除结构字段与资源路径外不写数据行值。WI1 plan-first 时仍须复核既有 CLOB/长度/生命周期是否足载——不足则停下报 Protected，**不得先行假设扩 schema**。
 - **执行度量（F1/F13/F17）**：只走终态事件 + 各 WI 的 analysis 报告，不写账本。`MigrationEvent` 当前只有 `durationMs`，没有行数/字节数/进度字段；因此 WI1/WI2/WI3 只在 WI20 既有 14 种事件类型上**增量增加可选数值字段**（源字节、数据行、已处理/已插入行；不适用的场景为空，不造 0），并在同 WI 更新 design 04 §九、字段白名单与负例测试。这不是新的账本 schema，但确实是对 WI20 冻结字段集的修订，不能假装字段已存在。chunk 进度不新增事件类型，也不把 `CHANGE_*` 的状态边语义改成进度心跳：终态事件只报终态聚合；逐 chunk 进度只由 batch 后端的现有状态/普通日志及 analysis 测试证据体现，不凭空承诺一个目前没有的结构化日志契约（统一 MDC 仍是 F7 Deferred）。禁止自由 map、SQL 文本或任何数据值。
@@ -57,18 +57,18 @@ WI1 ────────────┴──> WI3(batchJob)  [指纹门禁�
 WI1/WI2/WI3 ───────> WI4(定位收口) ──> WI6(DML batch) ──> WI5(全量回归+审计)
 ```
 
-> **F12 现状闸门（2026-12-28，WI1 closure 后更新）**：2692 `completed`（R3 `APPROVED`），WI1 `done`。WI2/WI3 仍需各自 plan review 后才可启动；其 worktree 中已有的 model/xdef 骨架仍是非交付脚手架，不改变 `todo`，也不能据此声称指纹/路径防护已落地。WI1 收口已把 D1 严格列绑定（`index`/`optional`、声明顺序无语义）、上限/度量和 F17 专用 codec 纳入验收并测试，旧计划缺口已关闭。
+> **F12 现状闸门（2026-12-28，WI2 closure 后更新）**：2692 `completed`（R3 `APPROVED`）WI1 `done`；2693 `completed`（closure 独立审计 R2 `APPROVED`）WI2 `done`，MA 收口。WI3 仍需自身 plan review 后才可启动；worktree 中残留的 `batchJob` model/xdef 脚手架仍是非交付内容，不改变 WI3 的 `todo`，也不能据此声称该变更已可工作。
 
 > **WI6 启动闸门（2026-12-28，WI1 closure 后更新）**：WI1 closure 已完成；WI6 仍须先立 plan，不在共用 xdef、渲染和事务执行面并行起改。其事务契约必须先进入 design 04 §4 的 DML 分支，不能只加一个 XML 标签。
 
 ## Work Item Status
 
-- ★ **里程碑：MA 数据面补全**（WI1 + WI2 全部 done）: `todo`
+- ★ **里程碑：MA 数据面补全**（WI1 + WI2 全部 done）: `done`
 - ★ **里程碑：MB 大规模数据编排**（MA + WI3 全部 done）: `todo`
 - ★ **里程碑：MC 产品化收口**（MB + WI4 + WI6 + WI5 全部 done）: `todo`
 
 - **WI1** `<loadData>` CSV 批量加载变更（plan：[2692](../plans/2692-wi1-load-data-change.md) closure R3 `APPROVED`，证据见 plan Closure）: `done`
-- **WI2** `<sqlFile>` 外部 SQL 文件变更: `todo`
+- **WI2** `<sqlFile>` 外部 SQL 文件变更（plan：[2693](../plans/2693-wi2-sql-file-change.md) closure R2 `APPROVED`，证据见 plan Closure）: `done`
 - **WI3** `<batchJob>` 大规模数据编排变更（import-db/export-db 编排）: `todo`
 - **WI4** 产品定位收口与 Deferred 归档: `todo`
 - **WI6** `<batch>` DML 原子批处理（2026-12-28 追加；先于 WI5 收口）: `todo`

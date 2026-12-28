@@ -392,6 +392,9 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
         map.put(ChangeTypes.LOAD_DATA,
                 "CSV loading uses portable INSERT/DELETE SQL built through InsertDataHandler.escapeValue:"
                         + " no dialect-specific unsupported face");
+        map.put(ChangeTypes.SQL_FILE,
+                "SQL files execute their authored statements through the shared JDBC primitive:"
+                        + " no dialect-specific unsupported face");
         return map;
     }
 

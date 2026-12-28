@@ -110,7 +110,7 @@ public class TestMigrationEngineRegistry {
         }
 
         Map<String, IMigrationChangeHandler> handlers = handlersOf(engine);
-        int defaultHandlerCount = 20; // all change types are registered from day one (D1/F11)
+        int defaultHandlerCount = 21; // all change types are registered from day one (D1/F11)
         assertEquals(threads * perThread, handlers.size() - defaultHandlerCount,
                 "concurrent registration must not lose updates");
         for (int t = 0; t < threads; t++) {

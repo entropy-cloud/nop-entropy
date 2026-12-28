@@ -40,8 +40,9 @@ public final class ChangeTypes {
     public static final String EQL = "eql";
     public static final String DB_TYPE_FILTER = "dbTypeFilter";
     public static final String LOAD_DATA = "loadData";
+    public static final String SQL_FILE = "sqlFile";
 
-    /** All 20 change types registered in this release. */
+    /** All 21 change types registered in this release. */
     public static final Set<String> ALL;
 
     static {
@@ -49,6 +50,7 @@ public final class ChangeTypes {
         Collections.addAll(all, CREATE_TABLE, DROP_TABLE, RENAME_TABLE, RENAME_COLUMN, ADD_COLUMN,
                 DROP_COLUMN, ALTER_COLUMN, CREATE_INDEX, DROP_INDEX, CREATE_VIEW, DROP_VIEW, SQL,
                 INSERT_DATA, UPDATE_DATA, DELETE_DATA, CUSTOM_CHANGE, SCRIPT, EQL, DB_TYPE_FILTER, LOAD_DATA);
+        all.add(SQL_FILE);
         ALL = Collections.unmodifiableSet(all);
     }
 

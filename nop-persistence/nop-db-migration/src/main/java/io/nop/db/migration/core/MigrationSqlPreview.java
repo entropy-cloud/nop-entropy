@@ -120,6 +120,9 @@ public final class MigrationSqlPreview {
             out.append('\n');
             return;
         }
+        if (statement.getKind() == MigrationStatementKind.SQL_FILE) {
+            out.append("-- sqlFile source: ").append(statement.getSourceLocation()).append('\n');
+        }
         out.append(statement.getSql());
         if (!statement.getSql().endsWith("\n")) {
             out.append('\n');
