@@ -78,8 +78,8 @@ public final class MigrationRepairActionClassifier {
             case CHECKSUM_MISMATCH -> List.of(RepairOption.Kind.ALIGN_CHECKSUM);
             case MISSING_MIGRATION, OUT_OF_ORDER, DUPLICATE_VERSION, UNSUPPORTED_CHECKSUM_VERSION,
                  CHECKSUM_UNKNOWN, DIALECT_UNSUPPORTED, LEDGER_SCHEMA_MISMATCH,
-                 EXISTING_SCHEMA_WITHOUT_LEDGER, BASELINE_MISMATCH, ROLLBACK_IMPOSSIBLE ->
-                    List.of();
+                 EXISTING_SCHEMA_WITHOUT_LEDGER, BASELINE_MISMATCH, ROLLBACK_IMPOSSIBLE,
+                 SOURCE_FINGERPRINT_MISMATCH -> List.of();
         };
     }
 

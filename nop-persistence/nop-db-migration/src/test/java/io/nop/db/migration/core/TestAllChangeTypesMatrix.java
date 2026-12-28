@@ -504,7 +504,7 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
     @Test
     void testEveryTypeRendersDeterministicallyOnEveryLoadableDialect() {
         Map<String, DbChangeModel> changes = representativeChanges();
-        assertEquals(19, changes.size(), "the matrix must cover all nineteen change types");
+        assertEquals(20, changes.size(), "the matrix must cover all twenty change types");
         assertEquals(new TreeSet<>(ChangeTypes.ALL), new TreeSet<>(changes.keySet()));
 
         Set<String> loadable = new TreeSet<>();
@@ -735,6 +735,17 @@ class TestAllChangeTypesMatrix extends AbstractMigrationTestCase {
         nested.setBody("SELECT 1");
         filter.setChanges(List.of(nested));
         changes.put(ChangeTypes.DB_TYPE_FILTER, filter);
+        io.nop.db.migration.model.LoadDataChange load = new io.nop.db.migration.model.LoadDataChange();
+        load.setId("rep-load");
+        load.setType(ChangeTypes.LOAD_DATA);
+        load.setTableName("rep_t");
+        load.setFile("nop/db-migration/v3/rep-load-data.csv");
+        io.nop.db.migration.model.LoadDataColumnModel loadColumn =
+                new io.nop.db.migration.model.LoadDataColumnModel();
+        loadColumn.setName("id");
+        loadColumn.setType(io.nop.db.migration.LoadDataColumnType.NUMERIC);
+        load.setColumns(List.of(loadColumn));
+        changes.put(ChangeTypes.LOAD_DATA, load);
         return changes;
     }
 

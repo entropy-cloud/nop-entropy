@@ -39,15 +39,16 @@ public final class ChangeTypes {
     public static final String SCRIPT = "script";
     public static final String EQL = "eql";
     public static final String DB_TYPE_FILTER = "dbTypeFilter";
+    public static final String LOAD_DATA = "loadData";
 
-    /** All 19 change types of the current migration model. */
+    /** All 20 change types registered in this release. */
     public static final Set<String> ALL;
 
     static {
         Set<String> all = new LinkedHashSet<>();
         Collections.addAll(all, CREATE_TABLE, DROP_TABLE, RENAME_TABLE, RENAME_COLUMN, ADD_COLUMN,
                 DROP_COLUMN, ALTER_COLUMN, CREATE_INDEX, DROP_INDEX, CREATE_VIEW, DROP_VIEW, SQL,
-                INSERT_DATA, UPDATE_DATA, DELETE_DATA, CUSTOM_CHANGE, SCRIPT, EQL, DB_TYPE_FILTER);
+                INSERT_DATA, UPDATE_DATA, DELETE_DATA, CUSTOM_CHANGE, SCRIPT, EQL, DB_TYPE_FILTER, LOAD_DATA);
         ALL = Collections.unmodifiableSet(all);
     }
 

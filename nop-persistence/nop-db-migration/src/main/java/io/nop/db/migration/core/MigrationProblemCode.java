@@ -57,7 +57,9 @@ public enum MigrationProblemCode {
     BASELINE_MISMATCH(MigrationProblem.Severity.ERROR, MigrationProblem.Source.LEDGER,
             "An applied migration is below the effective baseline"),
     ROLLBACK_IMPOSSIBLE(MigrationProblem.Severity.WARN, MigrationProblem.Source.MODEL,
-            "The migration contains a change without an inverse operation");
+            "The migration contains a change without an inverse operation"),
+    SOURCE_FINGERPRINT_MISMATCH(MigrationProblem.Severity.ERROR, MigrationProblem.Source.LEDGER,
+            "The recorded fingerprint of an external source file does not match its current content");
 
     private final MigrationProblem.Severity severity;
     private final MigrationProblem.Source source;

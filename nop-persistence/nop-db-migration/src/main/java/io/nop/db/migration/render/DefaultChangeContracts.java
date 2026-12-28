@@ -30,6 +30,7 @@ import io.nop.db.migration.model.DropTableChange;
 import io.nop.db.migration.model.DropViewChange;
 import io.nop.db.migration.model.EqlChange;
 import io.nop.db.migration.model.InsertDataChange;
+import io.nop.db.migration.model.LoadDataChange;
 import io.nop.db.migration.model.RenameColumnChange;
 import io.nop.db.migration.model.RenameTableChange;
 import io.nop.db.migration.model.SqlChange;
@@ -119,6 +120,11 @@ public final class DefaultChangeContracts {
         declarations.put(ChangeTypes.DB_TYPE_FILTER, declaration(GuardKind.NONE, ReplayClass.MANUAL,
                 Atomicity.MULTI_STATEMENT, Reversibility.IMPOSSIBLE, null,
                 BeforeImageRequirement.NONE));
+        // v3: loadData is declared-reversible with a per-row delete by deleteKey; a
+        // loadData without deleteKey yields the typed not-generatable rejection.
+        declarations.put(ChangeTypes.LOAD_DATA, declaration(GuardKind.NONE, ReplayClass.NON_REPLAYABLE,
+                Atomicity.MULTI_STATEMENT, Reversibility.EXACT, ChangeTypes.LOAD_DATA,
+                BeforeImageRequirement.NONE));
         DECLARATIONS = Collections.unmodifiableMap(declarations);
 
         Map<String, Class<? extends AbstractComponentModel>> modelClasses = new LinkedHashMap<>();
@@ -141,6 +147,7 @@ public final class DefaultChangeContracts {
         modelClasses.put(ChangeTypes.SCRIPT, io.nop.db.migration.model.ScriptChange.class);
         modelClasses.put(ChangeTypes.EQL, EqlChange.class);
         modelClasses.put(ChangeTypes.DB_TYPE_FILTER, DbTypeFilterChange.class);
+        modelClasses.put(ChangeTypes.LOAD_DATA, LoadDataChange.class);
         MODEL_CLASSES = Collections.unmodifiableMap(modelClasses);
     }
 

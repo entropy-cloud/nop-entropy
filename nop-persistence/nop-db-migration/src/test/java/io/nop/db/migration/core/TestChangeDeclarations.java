@@ -59,7 +59,7 @@ class TestChangeDeclarations {
         MigrationHandlerRegistry registry = new MigrationEngine().getHandlerRegistry();
 
         assertEquals(new TreeSet<>(ChangeTypes.ALL), new TreeSet<>(EXPECTED.keySet()),
-                "the matrix must cover exactly the nineteen change types");
+                "the matrix must cover exactly the twenty change types");
         for (Map.Entry<String, ChangeDeclarations> entry : EXPECTED.entrySet()) {
             String changeType = entry.getKey();
             ChangeDeclarations expected = entry.getValue();
@@ -248,6 +248,9 @@ class TestChangeDeclarations {
         // IMPOSSIBLE, so the constant equals the nested maximum (F14)
         map.put(ChangeTypes.DB_TYPE_FILTER, declaration(GuardKind.NONE, ReplayClass.MANUAL,
                 Atomicity.MULTI_STATEMENT, Reversibility.IMPOSSIBLE, null,
+                BeforeImageRequirement.NONE));
+        map.put(ChangeTypes.LOAD_DATA, declaration(GuardKind.NONE, ReplayClass.NON_REPLAYABLE,
+                Atomicity.MULTI_STATEMENT, Reversibility.EXACT, ChangeTypes.LOAD_DATA,
                 BeforeImageRequirement.NONE));
         return map;
     }

@@ -107,6 +107,31 @@ public final class MigrationPreviewStatement {
                         eql.getParams(), version, null, changeOrder, null, null, false, false,
                         false, true, null);
             }
+            case LOAD_DATA: {
+                io.nop.db.migration.api.LoadDataStatement load =
+                        (io.nop.db.migration.api.LoadDataStatement) statement;
+                io.nop.db.migration.model.LoadDataChange model = load.getChange();
+                String sql;
+                String note;
+                if (load.isDryRunSkip()) {
+                    sql = "-- loadData " + model.getTableName() + " (dryRun=skip): skipped in dry-run";
+                    note = "loadData is skipped in dry-run (dryRun=skip); a real run validates and loads the CSV";
+                } else {
+                    sql = "-- loadData " + model.getTableName() + " <- " + load.getResourcePath()
+                            + " rows=" + load.getFingerprint().getRowCount()
+                            + " batchSize=" + model.getBatchSize()
+                            + (load.isCompensation() ? " compensation deleteKey=" + model.getDeleteKey() : "");
+                    note = load.isCompensation()
+                            ? "streams the CSV and issues batch DELETE statements by deleteKey"
+                            : "streams the CSV and issues batch INSERT statements through escapeValue";
+                    if (!load.getUnmappedHeaders().isEmpty()) {
+                        note += "; unmappedHeaders (not imported)=" + load.getUnmappedHeaders();
+                    }
+                }
+                return new MigrationPreviewStatement(MigrationStatementKind.LOAD_DATA, sql, null,
+                        version, load.getChangeId(), changeOrder, null, null, false, false, false,
+                        !load.isDryRunSkip(), note);
+            }
             case ESCAPE_HATCH: {
                 EscapeHatchStatement escape = (EscapeHatchStatement) statement;
                 String changeId = escape.getInput() == null ? null : escape.getInput().getId();
@@ -229,6 +254,12 @@ public final class MigrationPreviewStatement {
                 map.put("sql", sql);
                 map.put("params", new ArrayList<>(params));
                 map.put("executable", executable);
+                break;
+            }
+            case LOAD_DATA: {
+                map.put("sql", sql);
+                map.put("executable", executable);
+                map.put("note", note);
                 break;
             }
             case ESCAPE_HATCH: {

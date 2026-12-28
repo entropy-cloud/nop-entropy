@@ -39,11 +39,16 @@ public final class Slf4jMigrationEventListener implements IMigrationEventListene
             return;
         }
         LOG.info("nop.db.migration.event: type={}, querySpace={}, version={}, changeId={}, "
-                        + "changeType={}, from={}, to={}, durationMs={}, errorCode={}",
+                        + "changeType={}, from={}, to={}, durationMs={}, sourceBytes={}, dataRows={}, "
+                        + "processedRows={}, insertedRows={}, errorCode={}",
                 event.getType(), event.getQuerySpace(), orAbsent(event.getVersion()),
                 orAbsent(event.getChangeId()), orAbsent(event.getChangeType()),
                 orAbsent(event.getFromState()), orAbsent(event.getToState()),
                 event.getDurationMs() == null ? ABSENT : event.getDurationMs(),
+                event.getSourceBytes() == null ? ABSENT : event.getSourceBytes(),
+                event.getDataRows() == null ? ABSENT : event.getDataRows(),
+                event.getProcessedRows() == null ? ABSENT : event.getProcessedRows(),
+                event.getInsertedRows() == null ? ABSENT : event.getInsertedRows(),
                 orAbsent(event.getErrorCode()));
     }
 

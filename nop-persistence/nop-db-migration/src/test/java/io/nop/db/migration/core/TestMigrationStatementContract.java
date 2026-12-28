@@ -71,11 +71,12 @@ class TestMigrationStatementContract {
     }
 
     @Test
-    void testExactlyFourStatementKinds() {
+    void testExactlyFiveStatementKinds() {
         assertEquals(Set.of(MigrationStatementKind.DDL, MigrationStatementKind.EQL,
-                        MigrationStatementKind.DML, MigrationStatementKind.ESCAPE_HATCH),
+                        MigrationStatementKind.DML, MigrationStatementKind.ESCAPE_HATCH,
+                        MigrationStatementKind.LOAD_DATA),
                 Set.of(MigrationStatementKind.values()));
-        assertEquals(4, MigrationStatementKind.values().length);
+        assertEquals(5, MigrationStatementKind.values().length);
     }
 
     @Test

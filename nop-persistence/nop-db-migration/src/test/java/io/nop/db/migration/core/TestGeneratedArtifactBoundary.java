@@ -70,10 +70,10 @@ class TestGeneratedArtifactBoundary {
 
         assertCoverage(check);
         assertEquals(List.of(), check.violations, String.join("\n", check.violations));
-        assertEquals(43, check.xdslFiles.size(), "model/_gen xdsl files");
+        assertEquals(47, check.xdslFiles.size(), "model/_gen xdsl files");
         assertEquals(3, check.ormEntityFiles.size(), "entity/_gen orm-entity files");
         assertEquals(List.of(PK_BUILDER), check.exceptionFiles);
-        assertEquals(47, check.generatedFiles.size(), "total generated java files");
+        assertEquals(51, check.generatedFiles.size(), "total generated java files");
         assertEquals(0, check.entityGenerateFromCount,
                 "the orm-entity family does not carry a generate-from marker today");
         assertFalse(PK_BUILDER_EXCEPTION.owner().isBlank());

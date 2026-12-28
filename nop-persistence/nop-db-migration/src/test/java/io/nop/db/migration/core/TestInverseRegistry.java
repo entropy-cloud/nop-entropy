@@ -551,6 +551,21 @@ class TestInverseRegistry {
                 change.setCompensate(compileXpl("null"));
                 return change;
             }
+            case ChangeTypes.LOAD_DATA: {
+                io.nop.db.migration.model.LoadDataChange change =
+                        new io.nop.db.migration.model.LoadDataChange();
+                change.setId("f-loadData");
+                change.setType(changeType);
+                change.setTableName("t1");
+                change.setFile("data.csv");
+                change.setDeleteKey("id");
+                io.nop.db.migration.model.LoadDataColumnModel column =
+                        new io.nop.db.migration.model.LoadDataColumnModel();
+                column.setName("id");
+                column.setType(io.nop.db.migration.LoadDataColumnType.NUMERIC);
+                change.setColumns(List.of(column));
+                return change;
+            }
             default:
                 throw new IllegalArgumentException("no representative model for " + changeType);
         }

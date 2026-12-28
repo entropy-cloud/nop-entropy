@@ -121,8 +121,9 @@ class TestMigrationLogFieldContract extends AbstractMigrationTestCase {
         }
         Collections.sort(actual);
         List<String> expected = Arrays.asList(
-                "changeId", "changeType", "durationMs", "errorCode", "fromState",
-                "querySpace", "timestamp", "toState", "type", "version");
+                "changeId", "changeType", "dataRows", "durationMs", "errorCode", "fromState",
+                "insertedRows", "processedRows", "querySpace", "sourceBytes", "timestamp",
+                "toState", "type", "version");
         assertEquals(expected, actual,
                 "the MigrationEvent payload field set is a frozen contract: no statement text, "
                         + "parameter values, before-image content, connection strings or credentials");

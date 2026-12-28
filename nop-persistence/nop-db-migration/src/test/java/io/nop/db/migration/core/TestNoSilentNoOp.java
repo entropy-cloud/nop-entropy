@@ -93,6 +93,7 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         changes.put(ChangeTypes.SCRIPT, script());
         changes.put(ChangeTypes.EQL, eql());
         changes.put(ChangeTypes.DB_TYPE_FILTER, dbTypeFilter());
+        changes.put(ChangeTypes.LOAD_DATA, loadData());
 
         Map<String, ErrorCode> expected = new LinkedHashMap<>();
         expected.put(ChangeTypes.CREATE_TABLE, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
@@ -116,6 +117,7 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         expected.put(ChangeTypes.SCRIPT, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
         expected.put(ChangeTypes.EQL, ERR_DB_MIGRATION_INVALID_EQL);
         expected.put(ChangeTypes.DB_TYPE_FILTER, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
+        expected.put(ChangeTypes.LOAD_DATA, ERR_DB_MIGRATION_CHANGE_FIELD_REQUIRED);
 
         assertEquals(ChangeTypes.ALL, changes.keySet());
         for (Map.Entry<String, DbChangeModel> entry : changes.entrySet()) {
@@ -136,6 +138,13 @@ class TestNoSilentNoOp extends AbstractMigrationTestCase {
         NopException error = assertThrows(NopException.class, () -> renderer.render(view, "1.0.0", 0));
 
         assertEquals(ERR_DB_MIGRATION_VIEW_BODY_CONFLICT.getErrorCode(), error.getErrorCode());
+    }
+
+    private static io.nop.db.migration.model.LoadDataChange loadData() {
+        io.nop.db.migration.model.LoadDataChange change = new io.nop.db.migration.model.LoadDataChange();
+        change.setId("noop-loadData");
+        change.setType(ChangeTypes.LOAD_DATA);
+        return change;
     }
 
     private static CreateTableChange createTable() {

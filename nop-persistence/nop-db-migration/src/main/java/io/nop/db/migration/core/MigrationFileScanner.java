@@ -47,6 +47,7 @@ import io.nop.db.migration.model.DropIndexChange;
 import io.nop.db.migration.model.DropTableChange;
 import io.nop.db.migration.model.DropViewChange;
 import io.nop.db.migration.model.EqlChange;
+import io.nop.db.migration.model.LoadDataChange;
 import io.nop.db.migration.model.InsertDataChange;
 import io.nop.db.migration.model.RenameTableChange;
 import io.nop.db.migration.model.SqlChange;
@@ -142,6 +143,7 @@ public class MigrationFileScanner {
         map.put(CustomChange.class, CustomChangeExecutor.CHANGE_TYPE);
         map.put(DbTypeFilterChange.class, ChangeTypes.DB_TYPE_FILTER);
         map.put(EqlChange.class, EqlChange.CHANGE_TYPE);
+        map.put(LoadDataChange.class, ChangeTypes.LOAD_DATA);
         CHANGE_TYPE_BY_CLASS = Collections.unmodifiableMap(map);
     }
 

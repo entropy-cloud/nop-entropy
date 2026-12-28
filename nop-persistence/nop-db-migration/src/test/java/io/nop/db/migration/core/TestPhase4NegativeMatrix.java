@@ -389,6 +389,9 @@ class TestPhase4NegativeMatrix extends AbstractMigrationTestCase {
                         + " the availability negative is the EQL-specific error");
         map.put(ChangeTypes.DB_TYPE_FILTER,
                 "wrapper: a filter mismatch is a no-op with an explicit reason, not an unsupported dialect");
+        map.put(ChangeTypes.LOAD_DATA,
+                "CSV loading uses portable INSERT/DELETE SQL built through InsertDataHandler.escapeValue:"
+                        + " no dialect-specific unsupported face");
         return map;
     }
 

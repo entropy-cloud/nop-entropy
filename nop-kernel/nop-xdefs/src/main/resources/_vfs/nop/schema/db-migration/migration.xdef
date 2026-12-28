@@ -707,6 +707,52 @@
             <compensate>xpl</compensate>
         </script>
 
+        <!--
+        批量加载 CSV（v3 WI1）。文件路径是迁移资源空间内的 VFS 路径：
+        relativeToMigrationFile=false 时相对资源根；true 时相对本迁移 XML 所在目录。
+        路径必须是规范化相对路径：禁止绝对路径、反斜杠、scheme 与 .. 段。
+        列映射 <column name header index type optional/>：
+        - header=true（缺省）：只按 CSV 表头标签绑定，文件列顺序与列声明顺序都无语义；
+          name 是目标表列，column.header 是来源标签（省略=name，显式空串/重复绑定/重复标签是错误）；
+          匹配前仅扣除文件起始的一个 UTF-8 BOM，其余标签原样匹配（不 trim、不改大小写）。
+          optional=true 且表头整列不存在时从 INSERT 列清单省略该列，让数据库 DEFAULT 生效。
+        - header=false：每列必须给显式 0-based index，目标列由 name 指定；不得再声明 column.header/optional；
+          所有数据行字段数必须一致，index 越界是类型化错误。
+        type ∈ STRING|NUMERIC|BOOLEAN|DATE|TIMESTAMP（缺省 STRING）。
+        deleteKey 声明可逆（逗号分隔数据列/表列名），缺省不可逆：
+        可逆时回滚按 CSV 中该键列的值生成 DELETE 补偿；key 唯一性为作者契约。
+        dryRun="skip|execute"：dry-run 下 skip=不读文件不执行；execute=只校验文件存在、
+        checksum、列映射、类型转换与上限，零插入（迁移级 dry-run 不写账本）。
+        账本以文件指纹（sha256 + 数据行数 + 字节数）存于 beforeImage JSON 证据子键。
+        maxBytes 默认 64 MiB，maxRows 默认 1,000,000 数据行（不含 header），显式覆盖不得为 0 或负数；
+        上限在首插前预检。
+        -->
+        <loadData xdef:name="LoadDataChange"
+                     xdef:bean-extends-type="io.nop.db.migration.model.DbChangeModel"
+                     xdef:body-type="list" xdef:key-attr="name"
+                     xdef:bean-body-prop="columns"
+                     xdef:bean-body-type="List&lt;io.nop.db.migration.model.LoadDataColumnModel>"
+                      id="!string"
+                tableName="!string"
+                file="!string"
+                charset="string"
+                separator="string"
+                quoteChar="string"
+                header="!boolean=true"
+                relativeToMigrationFile="!boolean=false"
+                batchSize="!int=1000"
+                maxBytes="!long=67108864"
+                maxRows="!long=1000000"
+                deleteKey="string"
+                dryRun="enum:io.nop.db.migration.ScriptDryRun">
+            <column xdef:name="LoadDataColumnModel"
+                    name="!string"
+                    header="string"
+                    index="int"
+                    optional="boolean"
+                    type="enum:io.nop.db.migration.LoadDataColumnType"/>
+        </loadData>
+
         <!-- v1 别名：custom 等价于 customChange，只允许 legacy 兼容档 -->
         <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
 
@@ -753,6 +799,7 @@
                 <customChange xdef:ref="CustomChange"/>
                 <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
                 <script xdef:ref="ScriptChange"/>
+                <loadData xdef:ref="LoadDataChange"/>
                 <eql xdef:ref="EqlChange"/>
             </changes>
         </dbTypeFilter>
@@ -796,6 +843,7 @@
             <customChange xdef:ref="CustomChange"/>
             <custom xdef:ref="CustomChange" xdef:deprecated="true"/>
             <script xdef:ref="ScriptChange"/>
+            <loadData xdef:ref="LoadDataChange"/>
             <dbTypeFilter xdef:ref="DbTypeFilterChange"/>
             <eql xdef:ref="EqlChange"/>
         </changes>

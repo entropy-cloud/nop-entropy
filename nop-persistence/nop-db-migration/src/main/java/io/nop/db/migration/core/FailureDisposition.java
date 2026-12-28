@@ -22,6 +22,7 @@ import java.util.List;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
 import static io.nop.db.migration.DbMigrationErrors.ARG_REASON;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE;
 
 /**
  * The failure disposition of one non-transactional migration unit (plan D8/D9, design 04 §6.1).
@@ -53,6 +54,7 @@ final class FailureDisposition {
     private final long executionTime;
     private final Throwable failure;
     private final MigrationCommandSession session;
+    private final boolean postExecutionEvidenceFailure;
 
     private String terminalState;
     private RuntimeException error;
@@ -61,7 +63,8 @@ final class FailureDisposition {
     FailureDisposition(MigrationEngine engine, DbMigrationModel migration, MigrationContext context,
                        MigrationTransactionCoordinator coordinator, MigrationLedgerStore store,
                        IMigrationRenderer renderer, int applyAttempt, int executedPrefix,
-                       long executionTime, Throwable failure, MigrationCommandSession session) {
+                       long executionTime, Throwable failure, MigrationCommandSession session,
+                       boolean postExecutionEvidenceFailure) {
         this.engine = engine;
         this.migration = migration;
         this.context = context;
@@ -73,6 +76,7 @@ final class FailureDisposition {
         this.executionTime = executionTime;
         this.failure = failure;
         this.session = session;
+        this.postExecutionEvidenceFailure = postExecutionEvidenceFailure;
     }
 
     /**
@@ -81,7 +85,22 @@ final class FailureDisposition {
      */
     FailureDisposition run() {
         String version = migration.getVersion();
+        if (postExecutionEvidenceFailure) {
+            // The change's data effect is already committed, but its source-fingerprint
+            // evidence could not be recorded. This is a partial effect with missing
+            // evidence, never a clean FAILED: repair must adjudicate it explicitly.
+            finishDirty(version, "the change executed but its post-execution source evidence "
+                    + "could not be recorded; the effect requires repair");
+            return this;
+        }
         if (executedPrefix == 0) {
+            if (isPartialEffectFailure(failure)) {
+                // v3 WI1: the loadData change committed at least one chunk inside itself;
+                // the execution prefix count alone would misread this as a clean failure
+                finishDirty(version, "the loadData change committed a prefix of its chunks before failing: "
+                        + "a partial effect exists and requires repair");
+                return this;
+            }
             // no database effect is known to exist: a clean failure, no compensation attempt
             store.finishApply(version, applyAttempt, LedgerStates.FAILED, executionTime,
                     MigrationEngine.errorCode(failure), MigrationEngine.errorMessage(failure));
@@ -156,6 +175,14 @@ final class FailureDisposition {
                 version, applyAttempt, executedPrefix, changeIds, compensationAttempt, destructive,
                 terminalState);
         return this;
+    }
+
+    private static boolean isPartialEffectFailure(Throwable failure) {
+        if (!(failure instanceof NopException)) {
+            return false;
+        }
+        return ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE.getErrorCode()
+                .equals(((NopException) failure).getErrorCode());
     }
 
     private void finishDirty(String version, String reason) {

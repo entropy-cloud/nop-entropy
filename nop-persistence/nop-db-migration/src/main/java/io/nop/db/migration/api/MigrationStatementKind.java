@@ -8,13 +8,14 @@
 package io.nop.db.migration.api;
 
 /**
- * The exactly four statement kinds of design 03 §4.1 (D2). This work item
- * only produces {@link #DDL}, {@link #DML} and {@link #ESCAPE_HATCH};
- * {@link #EQL} has no producer before WI18.
+ * The statement kinds of design 03 §4.1 (D2). {@code loadData} (v3 WI1) is
+ * rendered as its own {@link #LOAD_DATA} kind: unlike a SQL literal it is executed
+ * by streaming the source CSV through the same escaping renderer.
  */
 public enum MigrationStatementKind {
     DDL,
     EQL,
     DML,
-    ESCAPE_HATCH
+    ESCAPE_HATCH,
+    LOAD_DATA
 }

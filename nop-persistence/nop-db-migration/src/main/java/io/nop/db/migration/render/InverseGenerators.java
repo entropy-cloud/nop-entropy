@@ -34,6 +34,7 @@ import io.nop.db.migration.model.DropViewChange;
 import io.nop.db.migration.model.RenameColumnChange;
 import io.nop.db.migration.model.RenameTableChange;
 import io.nop.db.migration.model.ScriptChange;
+import io.nop.db.migration.model.LoadDataChange;
 
 import java.util.List;
 
@@ -76,6 +77,35 @@ final class InverseGenerators {
         }
         ScriptChange inverse = init(new ScriptChange(), context, ChangeTypes.SCRIPT);
         inverse.setBody(forward.getCompensate());
+        return inverse;
+    }
+
+    /**
+     * v3 WI1: the inverse of a {@code <loadData>} is a loadData change in compensation
+     * mode that deletes the rows addressed by {@code deleteKey}. Without deleteKey
+     * the change is not reversible and the generator rejects with typed evidence.
+     */
+    static DbChangeModel loadData(InverseChangeContext context) {
+        LoadDataChange forward = (LoadDataChange) context.getForwardChange();
+        if (forward.getDeleteKey() == null || forward.getDeleteKey().trim().isEmpty()) {
+            throw rejection(context, InverseEvidence.FORWARD_PROPERTIES,
+                    "the loadData change declares no deleteKey: it is not reversible");
+        }
+        LoadDataChange inverse = init(new LoadDataChange(), context, ChangeTypes.LOAD_DATA);
+        inverse.setTableName(forward.getTableName());
+        inverse.setFile(forward.getFile());
+        inverse.setCharset(forward.getCharset());
+        inverse.setSeparator(forward.getSeparator());
+        inverse.setQuoteChar(forward.getQuoteChar());
+        inverse.setHeader(forward.isHeader());
+        inverse.setRelativeToMigrationFile(forward.isRelativeToMigrationFile());
+        inverse.setBatchSize(forward.getBatchSize());
+        inverse.setMaxBytes(forward.getMaxBytes());
+        inverse.setMaxRows(forward.getMaxRows());
+        inverse.setDeleteKey(forward.getDeleteKey());
+        inverse.setDryRun(forward.getDryRun());
+        inverse.setColumns(forward.getColumns());
+        inverse.setCompensation(true);
         return inverse;
     }
 

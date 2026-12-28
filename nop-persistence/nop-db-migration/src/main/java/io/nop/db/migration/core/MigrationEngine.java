@@ -28,6 +28,8 @@ import io.nop.db.migration.api.BeforeImageKey;
 import io.nop.db.migration.api.BeforeImageRequirement;
 import io.nop.db.migration.api.IExecutionOnlyProbe;
 import io.nop.db.migration.api.IMigrationChangeHandler;
+import io.nop.db.migration.api.ISourceFingerprintProvider;
+import io.nop.db.migration.api.MigrationFileFingerprint;
 import io.nop.db.migration.api.IMigrationRenderer;
 import io.nop.db.migration.api.GuardEvaluationContext;
 import io.nop.db.migration.api.GuardOutcome;
@@ -83,6 +85,7 @@ import io.nop.db.migration.render.DropTableHandler;
 import io.nop.db.migration.render.DropViewHandler;
 import io.nop.db.migration.render.EqlHandler;
 import io.nop.db.migration.render.InsertDataHandler;
+import io.nop.db.migration.render.LoadDataHandler;
 import io.nop.db.migration.render.InverseDataHandlers;
 import io.nop.db.migration.render.MigrationRenderer;
 import io.nop.db.migration.render.RenameColumnHandler;
@@ -346,13 +349,66 @@ public class MigrationEngine implements IMigrationEngine {
                 .build());
     }
 
+    private MigrationEvent buildChangeEvent(MigrationContext context, MigrationEventType type, String version,
+                                             String changeId, String changeType, String fromState, String toState,
+                                             Long durationMs, String errorCode) {
+        MigrationEvent.Builder builder = MigrationEvent.builder(type).querySpace(querySpaceOf(context))
+                .version(orDash(version)).changeId(orDash(changeId)).changeType(orDash(changeType))
+                .fromState(orDash(fromState)).toState(orDash(toState))
+                .durationMs(durationMs).errorCode(errorCode);
+        if (type == MigrationEventType.CHANGE_SUCCEEDED || type == MigrationEventType.CHANGE_FAILED) {
+            MigrationChangeMetrics metrics = context.getChangeMetrics();
+            if (metrics != null) {
+                Long insertedRows = metrics.getInsertedRows();
+                if (type == MigrationEventType.CHANGE_SUCCEEDED
+                        && metrics.getUncommittedInsertedRows() != null) {
+                    // A success event carrying these rows is deferred until the outer unit
+                    // commits. Including them here never exposes an uncommitted count.
+                    insertedRows = (insertedRows == null ? 0L : insertedRows)
+                            + metrics.getUncommittedInsertedRows();
+                }
+                builder.sourceBytes(metrics.getSourceBytes()).dataRows(metrics.getDataRows())
+                        .processedRows(metrics.getProcessedRows()).insertedRows(insertedRows);
+            }
+        }
+        return builder.build();
+    }
+
+    private void clearChangeMetricsAfterTerminal(MigrationContext context, MigrationEventType type) {
+        if (type == MigrationEventType.CHANGE_SUCCEEDED || type == MigrationEventType.CHANGE_FAILED
+                || type == MigrationEventType.CHANGE_COMPENSATED) {
+            context.setChangeMetrics(null);
+        }
+    }
+
     private void emitChangeEvent(MigrationContext context, MigrationEventType type, String version,
                                  String changeId, String changeType, String fromState, String toState,
                                  Long durationMs, String errorCode) {
-        publishEvent(MigrationEvent.builder(type).querySpace(querySpaceOf(context))
-                .version(orDash(version)).changeId(orDash(changeId)).changeType(orDash(changeType))
-                .fromState(orDash(fromState)).toState(orDash(toState))
-                .durationMs(durationMs).errorCode(errorCode).build());
+        MigrationEvent event = buildChangeEvent(context, type, version, changeId, changeType,
+                fromState, toState, durationMs, errorCode);
+        publishEvent(event);
+        clearChangeMetricsAfterTerminal(context, type);
+    }
+
+    /**
+     * A metric-bearing success event inside a DDL-transaction-capable unit must not claim
+     * rows before the outer commit. Such events are queued and the caller publishes them
+     * after commit; every other event keeps the ordinary synchronous publish order.
+     */
+    private void emitChangeEvent(MigrationContext context, MigrationEventType type, String version,
+                                 String changeId, String changeType, String fromState, String toState,
+                                 Long durationMs, String errorCode,
+                                 List<MigrationEvent> deferredSuccessEvents) {
+        boolean deferred = type == MigrationEventType.CHANGE_SUCCEEDED
+                && deferredSuccessEvents != null && context.getChangeMetrics() != null;
+        MigrationEvent event = buildChangeEvent(context, type, version, changeId, changeType,
+                fromState, toState, durationMs, errorCode);
+        clearChangeMetricsAfterTerminal(context, type);
+        if (deferred) {
+            deferredSuccessEvents.add(event);
+        } else {
+            publishEvent(event);
+        }
     }
 
     /** The audit events (ROLLBACK/REPAIR/BASELINE/FAKE): version + terminal state, per D4. */
@@ -388,6 +444,7 @@ public class MigrationEngine implements IMigrationEngine {
         handlerRegistry.register(new ScriptChangeHandler());
         handlerRegistry.register(new EqlHandler());
         handlerRegistry.register(new DbTypeFilterHandler());
+        handlerRegistry.register(new LoadDataHandler());
 
         // internal inverse-operation handlers: same registry, not part of the public matrix
         handlerRegistry.registerInternal(new InverseDataHandlers.UpdateHandler());
@@ -718,10 +775,23 @@ public class MigrationEngine implements IMigrationEngine {
             throw new NopException(ERR_DB_MIGRATION_FAKE_DRY_RUN_CONFLICT)
                     .param(ARG_DETAIL, "migrateDryRun rejects a fake context");
         }
-        return withCommandLock("dry-run", context, coordinator -> {
-            IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
-            return doMigrateDryRun(context, coordinator, renderer);
-        });
+        boolean previousDryRun = context.isDryRun();
+        if (!previousDryRun) {
+            // the renderer and statement executor inspect context.isDryRun() so the
+            // dry-run strategy of value-carrying changes (script, loadData) can be
+            // applied without executing anything
+            context.setDryRun(true);
+        }
+        try {
+            return withCommandLock("dry-run", context, coordinator -> {
+                IMigrationRenderer renderer = newRenderer(context, coordinator.getDialect());
+                return doMigrateDryRun(context, coordinator, renderer);
+            });
+        } finally {
+            if (!previousDryRun) {
+                context.setDryRun(false);
+            }
+        }
     }
 
     /**
@@ -2579,6 +2649,7 @@ public class MigrationEngine implements IMigrationEngine {
             }
             coordinator.assertQuerySpaceIdentity();
             MigrationLockSession.checkBoundary();
+            captureSourceEvidence(store, changeRow, pc.getChange(), context);
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
             emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,
@@ -3082,6 +3153,7 @@ public class MigrationEngine implements IMigrationEngine {
         boolean[] began = {false};
         boolean[] completed = {false};
         int[] attempt = {0};
+        List<MigrationEvent> deferredSuccessEvents = new ArrayList<>();
         long start = CoreMetrics.currentTimeMillis();
         try {
             long executionTime = coordinator.runUnit(version, () -> {
@@ -3094,18 +3166,25 @@ public class MigrationEngine implements IMigrationEngine {
                         preparation.row.getState(), LedgerStates.RUNNING, null, null);
                 long unitStart = CoreMetrics.currentTimeMillis();
                 applyChangesInUnit(migration, context, coordinator, store, version, attempt[0],
-                        preparation.prepared, renderer, session);
+                        preparation.prepared, renderer, session, deferredSuccessEvents);
                 MigrationLockSession.checkBoundary();
                 long unitExecutionTime = CoreMetrics.currentTimeMillis() - unitStart;
                 store.finishApply(version, attempt[0], LedgerStates.SUCCEEDED, unitExecutionTime, null, null);
                 completed[0] = true;
                 return unitExecutionTime;
             });
+            // The unit has committed: only now are success events whose metrics count
+            // finished rows observable. A rolled-back unit discards them and never claims them.
+            for (MigrationEvent event : deferredSuccessEvents) {
+                publishEvent(event);
+            }
+            deferredSuccessEvents.clear();
             result.addRecord(newRecord(migration, attempt[0], LedgerStates.SUCCEEDED, executionTime, null));
             // the terminal dispatch seam (Appendix A #4): post-commit SUCCEEDED edge, once
             emitMigrationEvent(context, MigrationEventType.MIGRATION_SUCCEEDED, version,
                     LedgerStates.RUNNING, LedgerStates.SUCCEEDED, executionTime, null);
         } catch (RuntimeException | Error failure) {
+            deferredSuccessEvents.clear();
             if (MigrationLockSession.isLockLost(failure)) {
                 throw NopException.adapt(failure);
             }
@@ -3129,7 +3208,8 @@ public class MigrationEngine implements IMigrationEngine {
                                     MigrationTransactionCoordinator coordinator,
                                     MigrationLedgerStore store, String version, int attempt,
                                     List<PreparedChange> prepared, IMigrationRenderer renderer,
-                                    MigrationCommandSession session) {
+                                    MigrationCommandSession session,
+                                    List<MigrationEvent> deferredSuccessEvents) {
         for (int i = 0; i < prepared.size(); i++) {
             // D6: boundary before the change's intent row and its DDL
             MigrationLockSession.checkBoundary();
@@ -3157,11 +3237,13 @@ public class MigrationEngine implements IMigrationEngine {
             coordinator.assertQuerySpaceIdentity();
             // D6: a lease lost during the change is detected before its result is recorded
             MigrationLockSession.checkBoundary();
+            captureSourceEvidence(store, changeRow, pc.getChange(), context);
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
             emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,
                     changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
-                    LedgerStates.SUCCEEDED, CoreMetrics.currentTimeMillis() - changeStart, null);
+                    LedgerStates.SUCCEEDED, CoreMetrics.currentTimeMillis() - changeStart, null,
+                    deferredSuccessEvents);
         }
     }
 
@@ -3343,6 +3425,7 @@ public class MigrationEngine implements IMigrationEngine {
         long start = CoreMetrics.currentTimeMillis();
         int succeeded = 0;
         Exception failure = null;
+        boolean postExecutionEvidenceFailure = false;
 
         MigrationLockSession.checkBoundary();
         for (int i = 0; i < prepared.size(); i++) {
@@ -3389,6 +3472,29 @@ public class MigrationEngine implements IMigrationEngine {
             coordinator.assertQuerySpaceIdentity();
             // D6: a lease lost during the change is detected before its result is recorded
             MigrationLockSession.checkBoundary();
+            try {
+                captureSourceEvidence(store, changeRow, pc.getChange(), context);
+            } catch (Exception e) {
+                if (MigrationLockSession.isLockLost(e)) {
+                    throw NopException.adapt(e);
+                }
+                // The data effect is already committed. A best-effort FAILED marker keeps
+                // the attempt visible, and FailureDisposition forces DIRTY below: never
+                // a clean FAILED and never silently RUNNING for a recorded result.
+                try {
+                    store.finishChange(changeRow, LedgerStates.FAILED,
+                            CoreMetrics.currentTimeMillis() - changeStart, errorCode(e), errorMessage(e));
+                } catch (RuntimeException markerFailure) {
+                    e.addSuppressed(markerFailure);
+                }
+                emitChangeEvent(context, MigrationEventType.CHANGE_FAILED, version,
+                        changeRow.getChangeId(), changeRow.getChangeType(), LedgerStates.RUNNING,
+                        LedgerStates.FAILED, CoreMetrics.currentTimeMillis() - changeStart, errorCode(e));
+                insertSkipped(store, version, attempt, attempt, LedgerRunKind.APPLY, prepared, i + 1);
+                failure = e;
+                postExecutionEvidenceFailure = true;
+                break;
+            }
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
             emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,
@@ -3408,7 +3514,7 @@ public class MigrationEngine implements IMigrationEngine {
             // SUCCEEDED); otherwise DIRTY. A failure without a prefix stays a clean FAILED.
             FailureDisposition disposition = new FailureDisposition(this, migration, context,
                     coordinator, store, renderer, attempt, succeeded, executionTime, failure,
-                    session).run();
+                    session, postExecutionEvidenceFailure).run();
             // the terminal dispatch seam (Appendix A #5/#6): FailureDisposition does not
             // publish internally; the terminal edge is published here exactly once
             emitMigrationEvent(context,
@@ -3631,8 +3737,38 @@ public class MigrationEngine implements IMigrationEngine {
      * directly and produce no statements; every other change goes through the
      * statement IR, so the execution seam never sees the renderer.
      */
+    /**
+     * v3: after a forward change with an external source file succeeded, capture the
+     * source fingerprint into the ledger change row's beforeImage CLOB (F17: header
+     * stays NOT_CAPTURED/FINGERPRINT, the JSON holds the sourceFingerprint sub-document).
+     * A failure here fails the change (the evidence is part of exactly-once).
+     */
+    private void captureSourceEvidence(MigrationLedgerStore store, NopDbMigrationChange changeRow,
+                                       DbChangeModel change, MigrationContext context) {
+        IMigrationChangeHandler handler = handlerRegistry.get(change.getType());
+        if (!(handler instanceof ISourceFingerprintProvider)) {
+            return;
+        }
+        ISourceFingerprintProvider provider = (ISourceFingerprintProvider) handler;
+        // v3 F17: prefer the fingerprint computed from the bytes actually consumed by the
+        // execution pass. Re-reading the file here would let a post-execution mutation
+        // change the evidence committed for an already applied change.
+        String resourcePath = context.getVerifiedSourceResourcePath();
+        MigrationFileFingerprint fingerprint = context.getVerifiedSourceFingerprint();
+        if (resourcePath == null || fingerprint == null) {
+            resourcePath = provider.currentResourcePath(change, context);
+            fingerprint = provider.currentFingerprint(change, context);
+        }
+        String json = MigrationSourceEvidence.buildJson(fingerprint, resourcePath);
+        store.updateBeforeImage(changeRow, MigrationSourceEvidence.STATUS, MigrationSourceEvidence.KIND,
+                MigrationSourceEvidence.REASON, json);
+    }
+
     protected void executeChange(DbChangeModel change, MigrationContext context,
                                  IMigrationRenderer renderer, String version, int changeOrder) {
+        context.setChangeMetrics(null);
+        context.setVerifiedSourceFingerprint(null);
+        context.setVerifiedSourceResourcePath(null);
         IMigrationChangeHandler handler = handlerRegistry.require(change.getType(), version,
                 changeOrder, change.getId());
         if (handler instanceof IExecutionOnlyProbe && ((IExecutionOnlyProbe) handler).isExecutionOnlyProbe()) {
@@ -4622,6 +4758,7 @@ public class MigrationEngine implements IMigrationEngine {
         }
         coordinator.assertQuerySpaceIdentity();
         MigrationLockSession.checkBoundary();
+        captureSourceEvidence(store, row, change, context);
         store.finishChange(row, LedgerStates.SUCCEEDED,
                 CoreMetrics.currentTimeMillis() - changeStart, null, null);
         emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version, row.getChangeId(),
@@ -4775,6 +4912,7 @@ public class MigrationEngine implements IMigrationEngine {
             }
             coordinator.assertQuerySpaceIdentity();
             MigrationLockSession.checkBoundary();
+            captureSourceEvidence(store, changeRow, pc.getChange(), context);
             store.finishChange(changeRow, LedgerStates.SUCCEEDED,
                     CoreMetrics.currentTimeMillis() - changeStart, null, null);
             emitChangeEvent(context, MigrationEventType.CHANGE_SUCCEEDED, version,

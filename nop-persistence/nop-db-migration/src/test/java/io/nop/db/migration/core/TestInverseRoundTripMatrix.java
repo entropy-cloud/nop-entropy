@@ -133,6 +133,7 @@ class TestInverseRoundTripMatrix extends BeforeImageTestSupport {
         ROUND_TRIP_TEST_BY_TYPE.put(ChangeTypes.DELETE_DATA, "testRoundTripDeleteData");
         // WI23 Phase 2: the declared-reversible script round-trips through <compensate>
         ROUND_TRIP_TEST_BY_TYPE.put(ChangeTypes.SCRIPT, "testRoundTripScript");
+        ROUND_TRIP_TEST_BY_TYPE.put(ChangeTypes.LOAD_DATA, "testRoundTripLoadData");
     }
 
     // ------------------------------------------------------------------
@@ -374,6 +375,41 @@ class TestInverseRoundTripMatrix extends BeforeImageTestSupport {
         assertFalse(jdbcTemplate.existsTable(QS, "rt_script"),
                 "script -> compensate restores the schema");
         assertRolledBack("1.0.0", "script");
+    }
+
+    /**
+     * v3 WI1: loadData with a deleteKey round-trips through the generated delete
+     * compensation: migrate loads the CSV rows, rollback removes exactly those rows.
+     */
+    @Test
+    void testRoundTripLoadData() {
+        executeSql("CREATE TABLE rt_load (id INTEGER PRIMARY KEY, name VARCHAR(50))");
+        io.nop.db.migration.model.LoadDataChange load =
+                new io.nop.db.migration.model.LoadDataChange();
+        load.setId("c0");
+        load.setType(ChangeTypes.LOAD_DATA);
+        load.setTableName("rt_load");
+        load.setFile("nop/db-migration/v3/rt-load-data.csv");
+        load.setDeleteKey("id");
+        io.nop.db.migration.model.LoadDataColumnModel idColumn =
+                new io.nop.db.migration.model.LoadDataColumnModel();
+        idColumn.setName("id");
+        idColumn.setType(io.nop.db.migration.LoadDataColumnType.NUMERIC);
+        io.nop.db.migration.model.LoadDataColumnModel nameColumn =
+                new io.nop.db.migration.model.LoadDataColumnModel();
+        nameColumn.setName("name");
+        nameColumn.setType(io.nop.db.migration.LoadDataColumnType.STRING);
+        load.setColumns(List.of(idColumn, nameColumn));
+        DbMigrationModel migration = migration("1.0.0", changes(load));
+
+        assertTrue(engine.migrate(newContext(List.of(migration))).isSuccess());
+        assertEquals(2, countRows("rt_load"));
+
+        assertTrue(engine.rollback(RollbackSelection.last(),
+                newContext(List.of(migration))).isSuccess());
+
+        assertEquals(0, countRows("rt_load"), "loadData -> delete compensation removes the loaded rows");
+        assertRolledBack("1.0.0", ChangeTypes.LOAD_DATA);
     }
 
     // ------------------------------------------------------------------

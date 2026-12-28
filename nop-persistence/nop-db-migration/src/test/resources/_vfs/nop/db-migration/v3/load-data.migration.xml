@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<migration xmlns="/nop/schema/db-migration/migration.xdef"
+           version="3.0.0"
+           description="loadData contract fixture"
+           author="test">
+    <changeset>
+        <loadData id="ld1" tableName="ld_people" file="load-data.csv"
+                  relativeToMigrationFile="true" batchSize="1" deleteKey="id"
+                  charset="UTF-8" separator="," quoteChar='"'>
+            <column name="id" type="NUMERIC"/>
+            <column name="name" type="STRING"/>
+            <column name="active" type="BOOLEAN"/>
+            <column name="score" type="NUMERIC"/>
+            <column name="born" type="DATE"/>
+            <column name="created_at" type="TIMESTAMP"/>
+            <column name="note" type="STRING"/>
+        </loadData>
+    </changeset>
+</migration>

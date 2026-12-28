@@ -349,6 +349,37 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
     }
 
     @Override
+    public void executeBatch(java.util.List<SQL> sqlList) {
+        if (sqlList == null || sqlList.isEmpty()) {
+            return;
+        }
+        runWithConnection("jdbc.executeBatch", sqlList.get(0), null, conn -> {
+            IDialect dialect = getDialectForQuerySpace(sqlList.get(0).getQuerySpace());
+            Statement stmt = null;
+            RuntimeException error = null;
+            try {
+                stmt = conn.createStatement();
+                for (SQL sql : sqlList) {
+                    if (sql.getParams() != null && !sql.getParams().isEmpty()) {
+                        throw new IllegalArgumentException(
+                                "executeBatch accepts parameterless SQL statements only");
+                    }
+                    stmt.addBatch(sql.getText());
+                }
+                stmt.executeBatch();
+                JdbcHelper.SQL_LOG.info("nop.jdbc.executeBatch:count={},name={}", sqlList.size(),
+                        sqlList.get(0).getName());
+                return null;
+            } catch (SQLException e) {
+                error = dialect.getSQLExceptionTranslator().translate(sqlList.get(0), e);
+                throw error;
+            } finally {
+                IoHelper.safeCloseObject(stmt);
+            }
+        });
+    }
+
+    @Override
     public <T> T executeStatement(@Nonnull SQL sql, LongRangeBean range, @Nonnull Function<IComplexDataSet, T> callback,
                                   ICancelToken cancelToken) {
         return runWithConnection("jdbc.executeStatement", sql, range, conn -> {

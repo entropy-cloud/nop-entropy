@@ -32,6 +32,10 @@ public final class MigrationEvent {
     private final String fromState;
     private final String toState;
     private final Long durationMs;
+    private final Long sourceBytes;
+    private final Long dataRows;
+    private final Long processedRows;
+    private final Long insertedRows;
     private final String errorCode;
     private final long timestamp;
 
@@ -44,6 +48,10 @@ public final class MigrationEvent {
         this.fromState = builder.fromState;
         this.toState = builder.toState;
         this.durationMs = builder.durationMs;
+        this.sourceBytes = builder.sourceBytes;
+        this.dataRows = builder.dataRows;
+        this.processedRows = builder.processedRows;
+        this.insertedRows = builder.insertedRows;
         this.errorCode = builder.errorCode;
         this.timestamp = builder.timestamp;
     }
@@ -87,6 +95,26 @@ public final class MigrationEvent {
         return durationMs;
     }
 
+    /** Raw source bytes of an external-file backed change; {@code null} when not applicable. */
+    public Long getSourceBytes() {
+        return sourceBytes;
+    }
+
+    /** Data rows known from the source; {@code null} when not applicable. */
+    public Long getDataRows() {
+        return dataRows;
+    }
+
+    /** Rows read/attempted in the terminal interval; {@code null} when not applicable. */
+    public Long getProcessedRows() {
+        return processedRows;
+    }
+
+    /** Rows committed as inserted; {@code null} when not applicable. */
+    public Long getInsertedRows() {
+        return insertedRows;
+    }
+
     public String getErrorCode() {
         return errorCode;
     }
@@ -106,6 +134,10 @@ public final class MigrationEvent {
         private String fromState;
         private String toState;
         private Long durationMs;
+        private Long sourceBytes;
+        private Long dataRows;
+        private Long processedRows;
+        private Long insertedRows;
         private String errorCode;
         private long timestamp = CoreMetrics.currentTimeMillis();
 
@@ -149,6 +181,33 @@ public final class MigrationEvent {
         public Builder durationMs(Long durationMs) {
             this.durationMs = durationMs;
             return this;
+        }
+
+        public Builder sourceBytes(Long sourceBytes) {
+            this.sourceBytes = requireNonNegative("sourceBytes", sourceBytes);
+            return this;
+        }
+
+        public Builder dataRows(Long dataRows) {
+            this.dataRows = requireNonNegative("dataRows", dataRows);
+            return this;
+        }
+
+        public Builder processedRows(Long processedRows) {
+            this.processedRows = requireNonNegative("processedRows", processedRows);
+            return this;
+        }
+
+        public Builder insertedRows(Long insertedRows) {
+            this.insertedRows = requireNonNegative("insertedRows", insertedRows);
+            return this;
+        }
+
+        private static Long requireNonNegative(String field, Long value) {
+            if (value != null && value < 0L) {
+                throw new IllegalArgumentException(field + " must not be negative: " + value);
+            }
+            return value;
         }
 
         public Builder errorCode(String errorCode) {
@@ -200,6 +259,9 @@ public final class MigrationEvent {
     public String toString() {
         return "MigrationEvent{" + type + ", querySpace=" + querySpace + ", version=" + version
                 + ", changeId=" + changeId + ", changeType=" + changeType + ", from=" + fromState
-                + ", to=" + toState + ", durationMs=" + durationMs + ", errorCode=" + errorCode + "}";
+                + ", to=" + toState + ", durationMs=" + durationMs
+                + ", sourceBytes=" + sourceBytes + ", dataRows=" + dataRows
+                + ", processedRows=" + processedRows + ", insertedRows=" + insertedRows
+                + ", errorCode=" + errorCode + "}";
     }
 }

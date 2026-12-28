@@ -173,6 +173,16 @@ public class MigrationRenderer implements IMigrationRenderer {
                 requireSql(change, handler, eql.getSql(), "EQL");
                 break;
             }
+            case LOAD_DATA: {
+                io.nop.db.migration.api.LoadDataStatement load = (io.nop.db.migration.api.LoadDataStatement) statement;
+                requireNonBlank(change, handler, "LOAD_DATA", "changeId", load.getChangeId());
+                requireNonNull(change, handler, "LOAD_DATA", "change", load.getChange());
+                if (!load.isDryRunSkip()) {
+                    requireNonBlank(change, handler, "LOAD_DATA", "resourcePath", load.getResourcePath());
+                    requireNonNull(change, handler, "LOAD_DATA", "fingerprint", load.getFingerprint());
+                }
+                break;
+            }
             case ESCAPE_HATCH: {
                 EscapeHatchStatement escape = (EscapeHatchStatement) statement;
                 requireNonNull(change, handler, "ESCAPE_HATCH", "source", escape.getSource());

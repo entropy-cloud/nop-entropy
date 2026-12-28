@@ -9,20 +9,26 @@ package io.nop.db.migration.executor;
 
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.metrics.GlobalMeterRegistry;
+import io.nop.api.core.annotations.txn.TransactionPropagation;
 import io.nop.core.lang.sql.SQL;
 import io.nop.db.migration.api.DdlStatement;
 import io.nop.db.migration.api.DmlStatement;
 import io.nop.db.migration.api.EscapeHatchSource;
 import io.nop.db.migration.api.EscapeHatchStatement;
 import io.nop.db.migration.api.EqlStatement;
+import io.nop.db.migration.api.LoadDataStatement;
 import io.nop.db.migration.api.MigrationStatement;
+import io.nop.db.migration.core.LoadDataCsvSupport;
+import io.nop.db.migration.core.MigrationChangeMetrics;
 import io.nop.db.migration.core.MigrationContext;
 import io.nop.db.migration.core.MigrationMetrics;
 import io.nop.db.migration.model.CustomChange;
 import io.nop.db.migration.model.ScriptChange;
+import io.nop.db.migration.model.LoadDataChange;
 import io.nop.db.migration.ScriptDryRun;
 import io.nop.orm.IOrmTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static io.nop.db.migration.DbMigrationErrors.ARG_CHANGE_ID;
@@ -31,6 +37,7 @@ import static io.nop.db.migration.DbMigrationErrors.ARG_VERSION;
 import static io.nop.db.migration.DbMigrationErrors.ARG_QUERY_SPACE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_SDK_ORM_TEMPLATE_UNAVAILABLE;
 import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_EXECUTION_FAILED;
+import static io.nop.db.migration.DbMigrationErrors.ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE;
 
 /**
  * The statement execution seam (D9): it executes the ordered statements
@@ -75,6 +82,9 @@ public class MigrationStatementExecutor {
             case EQL:
                 executeEql((EqlStatement) statement, context);
                 break;
+            case LOAD_DATA:
+                executeLoadData((LoadDataStatement) statement, context);
+                break;
             case ESCAPE_HATCH:
                 executeEscapeHatch((EscapeHatchStatement) statement, context);
                 break;
@@ -82,6 +92,264 @@ public class MigrationStatementExecutor {
                 throw new NopException(ERR_DB_MIGRATION_EXECUTION_FAILED)
                         .param(ARG_VERSION, (String) null)
                         .param(ARG_DETAIL, "unknown statement kind: " + statement.getKind());
+        }
+    }
+
+    /**
+     * v3 WI1: streams the CSV source, builds one INSERT per data row and executes
+     * the rows in chunks of {@code batchSize}. Each chunk runs in a REQUIRED
+     * transaction: inside a DDL-transaction-capable unit it joins the outer unit
+     * transaction and rolls back with the whole unit; otherwise it is an independent
+     * chunk transaction that commits only after every statement in the chunk succeeds
+     * and rolls back the whole chunk on any statement failure. The source bytes consumed
+     * by this execution pass are digested and the render-time fingerprint is verified
+     * at EOF; the verified value is handed to evidence capture through the context.
+     */
+    private void executeLoadData(LoadDataStatement statement, MigrationContext context) {
+        if (context.isDryRun() || statement.isDryRunSkip()) {
+            return;
+        }
+        LoadDataChange change = statement.getChange();
+        int batchSize = change.getBatchSize();
+        if (statement.isCompensation()) {
+            executeCompensation(statement, context, change, batchSize);
+            return;
+        }
+        List<SQL> batch = new ArrayList<>(batchSize);
+        long[] committedRows = {0};
+        MigrationChangeMetrics metrics = new MigrationChangeMetrics();
+        if (statement.getFingerprint() != null) {
+            metrics.setSourceBytes(statement.getFingerprint().getByteCount());
+            metrics.setDataRows(statement.getFingerprint().getRowCount());
+        }
+        metrics.setProcessedRows(0L);
+        metrics.setInsertedRows(0L);
+        metrics.setUncommittedInsertedRows(0L);
+        context.setChangeMetrics(metrics);
+        try {
+            LoadDataCsvSupport.ScanResult scan = LoadDataCsvSupport.scanVerified(change, context,
+                    statement.getResourcePath(), statement.getFingerprint(),
+                    (rowIndex, names, literals) -> {
+                        metrics.setProcessedRows(metrics.getProcessedRows() + 1);
+                        batch.add(buildInsert(context, change.getTableName(), names, literals));
+                        if (batch.size() >= batchSize) {
+                            flushLoadDataBatch(batch, context, committedRows, change);
+                        }
+                    });
+            flushLoadDataBatch(batch, context, committedRows, change);
+            // Persist exactly what the execution stream read; evidence capture must
+            // not re-open the file after this point.
+            context.setVerifiedSourceFingerprint(scan.getFingerprint());
+            context.setVerifiedSourceResourcePath(statement.getResourcePath());
+        } catch (RuntimeException e) {
+            throw partialOrOriginal(change, committedRows[0], e, false);
+        }
+    }
+
+    /**
+     * v3 WI1 D4: the delete compensation only runs when the current source still
+     * matches the fingerprint recorded with the applied change. The complete delete
+     * stream is one transaction: its rows are never committed before the source has
+     * been verified through EOF. A changed or unreadable source is a typed rejection;
+     * rows are never deleted from a file that does not describe what was originally
+     * loaded. Rollback enters a suspended scope, so this REQUIRED transaction is the
+     * compensation's own atomic boundary.
+     */
+    private void executeCompensation(LoadDataStatement statement, MigrationContext context,
+                                     LoadDataChange change, int batchSize) {
+        verifyCompensationFingerprint(statement, context);
+        List<String> keys = LoadDataCsvSupport.deleteKeys(change.getId(), change.getDeleteKey());
+        boolean[] streamVerified = {false};
+        try {
+            context.getJdbcTemplate().txn().runInTransaction(context.getQuerySpace(),
+                    TransactionPropagation.REQUIRED, txn -> {
+                        List<SQL> batch = new ArrayList<>(batchSize);
+                        long[] committedRows = {0};
+                        LoadDataCsvSupport.scanVerified(change, context, statement.getResourcePath(),
+                                statement.getFingerprint(), (rowIndex, names, literals) -> {
+                                    batch.add(buildDelete(context, change.getTableName(), names, literals, keys));
+                                    if (batch.size() >= batchSize) {
+                                        flushLoadDataBatch(batch, context, committedRows, change);
+                                    }
+                                });
+                        flushLoadDataBatch(batch, context, committedRows, change);
+                        streamVerified[0] = true;
+                        return null;
+                    });
+        } catch (RuntimeException e) {
+            // The whole delete stream rolls back when verification or any DELETE fails. Only
+            // a failure after the verified stream returned can be an unknown commit outcome.
+            throw partialOrOriginal(change, 0L, e, streamVerified[0]);
+        }
+    }
+
+    /**
+     * v3 WI1 D4: the delete compensation only runs when the current source still
+     * matches the fingerprint recorded with the applied change. A modified or
+     * unreadable source is a typed rejection; rows are never deleted from a file
+     * that does not describe what was originally loaded.
+     */
+    private void verifyCompensationFingerprint(LoadDataStatement statement, MigrationContext context) {
+        String version = statement.getVersion();
+        String changeId = statement.getChangeId();
+        String forwardId = changeId != null
+                && changeId.startsWith(io.nop.db.migration.api.InverseChangeContext.GENERATED_ID_PREFIX)
+                ? changeId.substring(io.nop.db.migration.api.InverseChangeContext.GENERATED_ID_PREFIX.length())
+                : changeId;
+        io.nop.db.migration.ledger.MigrationLedgerStore store =
+                new io.nop.db.migration.ledger.MigrationLedgerStore(context.getJdbcTemplate(),
+                        context.getQuerySpace());
+        io.nop.db.migration.entity.NopDbMigrationHistory history =
+                version == null ? null : store.loadHistory(version);
+        String recordedJson = null;
+        if (history != null && history.getApplyAttempt() != null) {
+            recordedJson = store.loadBeforeImageContent(version, history.getApplyAttempt(), forwardId);
+        }
+        io.nop.db.migration.api.MigrationFileFingerprint recorded =
+                io.nop.db.migration.core.MigrationSourceEvidence.fingerprintOf(recordedJson);
+        if (recorded == null || !recorded.equals(statement.getFingerprint())) {
+            throw new NopException(io.nop.db.migration.DbMigrationErrors
+                    .ERR_DB_MIGRATION_SOURCE_FINGERPRINT_MISMATCH)
+                    .param(io.nop.db.migration.DbMigrationErrors.ARG_FILE_PATH,
+                            statement.getResourcePath())
+                    .param(ARG_CHANGE_ID, changeId)
+                    .param(ARG_DETAIL, recorded == null
+                            ? "no readable fingerprint evidence is recorded for the applied change"
+                            : "current checksum/rows do not match the recorded fingerprint");
+        }
+    }
+
+    private void flushLoadDataBatch(List<SQL> batch, MigrationContext context, long[] committedRows,
+                                    LoadDataChange change) {
+        if (batch.isEmpty()) {
+            return;
+        }
+        List<SQL> chunk = new ArrayList<>(batch);
+        boolean[] statementsExecuted = {false};
+        // A DDL-transaction-capable unit already owns an outer transaction. REQUIRED joins it so
+        // a later chunk/change failure rolls back the whole unit; no chunk can then be a
+        // committed prefix. On dialects without DDL transactions the unit is suspended, so
+        // REQUIRED opens one independent transaction per chunk and prior chunks stay committed.
+        boolean joinedOuter = context.getJdbcTemplate().txn().isTransactionOpened(context.getQuerySpace());
+        try {
+            context.getJdbcTemplate().txn().runInTransaction(context.getQuerySpace(),
+                    TransactionPropagation.REQUIRED, txn -> {
+                        context.getJdbcTemplate().executeBatch(chunk);
+                        statementsExecuted[0] = true;
+                        return null;
+                    });
+            if (!joinedOuter) {
+                // This chunk's own transaction committed successfully: only now are these rows
+                // proven committed. When joined to the outer unit, commit proof belongs to that
+                // outer transaction and the engine's unit outcome, not to this callback.
+                committedRows[0] += chunk.size();
+            }
+            MigrationChangeMetrics metrics = context.getChangeMetrics();
+            if (metrics != null) {
+                if (joinedOuter) {
+                    // The outer unit has not committed yet: these rows are pending, never
+                    // committed insertedRows until a deferred success event is published.
+                    metrics.setUncommittedInsertedRows((metrics.getUncommittedInsertedRows() == null
+                            ? 0L : metrics.getUncommittedInsertedRows()) + chunk.size());
+                } else {
+                    metrics.setInsertedRows((metrics.getInsertedRows() == null
+                            ? 0L : metrics.getInsertedRows()) + chunk.size());
+                }
+            }
+            batch.clear();
+        } catch (RuntimeException e) {
+            if (statementsExecuted[0] && !joinedOuter) {
+                // The statements ran but this chunk's own commit failed: the chunk is neither
+                // proven committed nor proven rolled back. Classify it as partial/DIRTY
+                // even when no earlier chunk committed.
+                throw partialOrOriginal(change, committedRows[0], e, true);
+            }
+            // The chunk rolled back; only independently committed earlier chunks remain.
+            // Inside the outer unit committedRows stays zero and the engine rolls back all.
+            throw partialOrOriginal(change, joinedOuter ? 0L : committedRows[0], e, false);
+        }
+    }
+
+    private RuntimeException partialOrOriginal(LoadDataChange change, long committedRows,
+                                               RuntimeException e, boolean uncertainCommit) {
+        if (e instanceof NopException
+                && ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE.getErrorCode()
+                .equals(((NopException) e).getErrorCode())) {
+            return e;
+        }
+        if (committedRows <= 0 && !uncertainCommit) {
+            return e;
+        }
+        StringBuilder detail = new StringBuilder("the chunk execution failed after ")
+                .append(committedRows).append(" committed row(s)");
+        if (uncertainCommit) {
+            detail.append("; the commit outcome of the failing chunk is unknown and rows may have been applied");
+        }
+        detail.append("; cause=").append(e == null ? null : e.getClass().getSimpleName());
+        return new NopException(ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE, e)
+                .param(ARG_CHANGE_ID, change.getId())
+                .param(io.nop.db.migration.DbMigrationErrors.ARG_ROW_INDEX, committedRows)
+                .param(ARG_DETAIL, detail.toString());
+    }
+
+    private SQL buildInsert(MigrationContext context, String tableName, List<String> names,
+                            List<String> literals) {
+        StringBuilder sql = new StringBuilder(128);
+        sql.append("INSERT INTO ").append(context.getDialect().escapeSQLName(tableName)).append(" (");
+        appendIdentifiers(sql, context, names);
+        sql.append(") VALUES (");
+        for (int i = 0; i < literals.size(); i++) {
+            if (i > 0) {
+                sql.append(", ");
+            }
+            sql.append(literals.get(i));
+        }
+        sql.append(")");
+        return SQL.begin().querySpace(context.getQuerySpace()).name("migration-load-data")
+                .sql(sql.toString()).end();
+    }
+
+    private SQL buildDelete(MigrationContext context, String tableName, List<String> names,
+                            List<String> literals, List<String> keys) {
+        StringBuilder sql = new StringBuilder(128);
+        sql.append("DELETE FROM ").append(context.getDialect().escapeSQLName(tableName)).append(" WHERE ");
+        for (int i = 0; i < keys.size(); i++) {
+            String key = keys.get(i);
+            int index = indexOfName(names, key);
+            if (index < 0) {
+                throw LoadDataCsvSupport.invalidConfig(null, "deleteKey [" + key
+                        + "] is not present in the CSV mapping");
+            }
+            if (i > 0) {
+                sql.append(" AND ");
+            }
+            sql.append(context.getDialect().escapeSQLName(names.get(index)));
+            String literal = literals.get(index);
+            if ("NULL".equals(literal)) {
+                sql.append(" IS NULL");
+            } else {
+                sql.append(" = ").append(literal);
+            }
+        }
+        return SQL.begin().querySpace(context.getQuerySpace()).name("migration-load-data-compensation")
+                .sql(sql.toString()).end();
+    }
+
+    private static int indexOfName(List<String> names, String key) {
+        for (int i = 0; i < names.size(); i++) {
+            if (names.get(i).equalsIgnoreCase(key)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void appendIdentifiers(StringBuilder sql, MigrationContext context, List<String> names) {
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) {
+                sql.append(", ");
+            }
+            sql.append(context.getDialect().escapeSQLName(names.get(i)));
         }
     }
 

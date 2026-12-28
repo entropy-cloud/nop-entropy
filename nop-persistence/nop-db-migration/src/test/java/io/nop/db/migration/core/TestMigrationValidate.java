@@ -52,6 +52,7 @@ import static io.nop.db.migration.core.MigrationProblemCode.LEDGER_SCHEMA_MISMAT
 import static io.nop.db.migration.core.MigrationProblemCode.MISSING_MIGRATION;
 import static io.nop.db.migration.core.MigrationProblemCode.OUT_OF_ORDER;
 import static io.nop.db.migration.core.MigrationProblemCode.ROLLBACK_IMPOSSIBLE;
+import static io.nop.db.migration.core.MigrationProblemCode.SOURCE_FINGERPRINT_MISMATCH;
 import static io.nop.db.migration.core.MigrationProblemCode.RUNNING_MIGRATION;
 import static io.nop.db.migration.core.MigrationProblemCode.UNSUPPORTED_CHECKSUM_VERSION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -94,13 +95,13 @@ class TestMigrationValidate extends AbstractMigrationTestCase {
     void testVocabularyHasTheThirteenDesignCodesPlusTheExtensionInPriorityOrder() {
         List<MigrationProblemCode> codes = MigrationProblemCode.ordered();
 
-        assertEquals(14, codes.size(), "13 design codes plus the non-design extension");
+        assertEquals(15, codes.size(), "13 design codes plus the non-design extension plus the v3 source fingerprint code");
         assertEquals(List.of(
                 RUNNING_MIGRATION, DIRTY_MIGRATION, FAILED_MIGRATION,
                 CHECKSUM_MISMATCH, UNSUPPORTED_CHECKSUM_VERSION, CHECKSUM_UNKNOWN,
                 MISSING_MIGRATION, DUPLICATE_VERSION, OUT_OF_ORDER, DIALECT_UNSUPPORTED,
                 LEDGER_SCHEMA_MISMATCH, EXISTING_SCHEMA_WITHOUT_LEDGER, BASELINE_MISMATCH,
-                ROLLBACK_IMPOSSIBLE), codes,
+                ROLLBACK_IMPOSSIBLE, SOURCE_FINGERPRINT_MISMATCH), codes,
                 "the declaration order is the single priority order (state, checksum, other)");
         assertEquals(MigrationProblem.Severity.WARN, CHECKSUM_UNKNOWN.getSeverity(),
                 "CHECKSUM_UNKNOWN is the non-design extension and only warns");

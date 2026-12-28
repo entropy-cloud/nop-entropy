@@ -1,0 +1,3 @@
+id,name,active,score,born,created_at,note
+1,Alice,true,10.50,2000-01-02,2000-01-02 03:04:05,"hello, world"
+2,"Bob ""B""",false,,"2001-02-03","2001-02-03 04:05:06",""

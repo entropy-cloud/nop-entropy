@@ -12,6 +12,7 @@ import io.nop.dao.dialect.IDialect;
 import io.nop.dao.jdbc.IJdbcTemplate;
 import io.nop.db.migration.MigrationParseMode;
 import io.nop.db.migration.SqlEscapeHatchPolicy;
+import io.nop.db.migration.api.MigrationFileFingerprint;
 import io.nop.db.migration.model.DbMigrationModel;
 import io.nop.orm.IOrmTemplate;
 
@@ -53,6 +54,9 @@ public class MigrationContext {
     private IOrmTemplate ormTemplate;
     private BeforeImageCapturePolicy captureBeforeImage = BeforeImageCapturePolicy.DESTRUCTIVE;
     private boolean sqlPreview;
+    private MigrationChangeMetrics changeMetrics;
+    private MigrationFileFingerprint verifiedSourceFingerprint;
+    private String verifiedSourceResourcePath;
     private BeforeImageLimits beforeImageLimits = new BeforeImageLimits(
             BeforeImageLimits.DEFAULT_MAX_ROWS, BeforeImageLimits.DEFAULT_MAX_BYTES,
             BeforeImageLimits.DEFAULT_MAX_BYTES);
@@ -436,6 +440,36 @@ public class MigrationContext {
         return labels != null && labels.contains(label);
     }
     
+    /** Terminal numeric metrics of the currently executing change; cleared around execution. */
+    public MigrationChangeMetrics getChangeMetrics() {
+        return changeMetrics;
+    }
+
+    public void setChangeMetrics(MigrationChangeMetrics changeMetrics) {
+        this.changeMetrics = changeMetrics;
+    }
+
+    /**
+     * v3 F17: the fingerprint computed from the exact byte stream consumed by the
+     * successful execution pass. Evidence capture must persist this value and never
+     * re-read the source file after execution.
+     */
+    public MigrationFileFingerprint getVerifiedSourceFingerprint() {
+        return verifiedSourceFingerprint;
+    }
+
+    public void setVerifiedSourceFingerprint(MigrationFileFingerprint verifiedSourceFingerprint) {
+        this.verifiedSourceFingerprint = verifiedSourceFingerprint;
+    }
+
+    public String getVerifiedSourceResourcePath() {
+        return verifiedSourceResourcePath;
+    }
+
+    public void setVerifiedSourceResourcePath(String verifiedSourceResourcePath) {
+        this.verifiedSourceResourcePath = verifiedSourceResourcePath;
+    }
+
     public boolean matchesContext(String targetContext) {
         if (targetContext == null || targetContext.trim().isEmpty()) {
             return true;

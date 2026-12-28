@@ -110,7 +110,13 @@ public class InsertDataHandler implements IMigrationChangeHandler {
         if (value == null) {
             return "NULL";
         }
-        return "'" + value.replace("'", "''") + "'";
+        // v3 F2/F1 sentinel proof: string escaping has one owner, the dialect literal
+        // implementation (quote doubling and, for backslash-escaping dialects, slash
+        // escaping). loadData must not build a second quote/escape path.
+        if (dialect == null) {
+            throw new IllegalArgumentException("a dialect is required for SQL string literal escaping");
+        }
+        return dialect.getStringLiteral(value);
     }
 
     @Override

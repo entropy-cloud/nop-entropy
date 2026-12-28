@@ -33,6 +33,8 @@ public interface DbMigrationErrors {
     String ARG_EXPECTED = "expected";
     String ARG_ACTUAL = "actual";
     String ARG_DETAIL = "detail";
+    String ARG_FILE_PATH = "filePath";
+    String ARG_KEY_NAME = "keyName";
 
     /**
      * The script dialect declared by a {@code <script>} change (WI23).
@@ -1122,4 +1124,81 @@ public interface DbMigrationErrors {
         "The schema meta lookup of aspect [{aspect}] on table [{tableName}] in querySpace "
             + "[{querySpace}] failed: {detail}",
         ARG_ASPECT, ARG_TABLE_NAME, ARG_QUERY_SPACE, ARG_DETAIL);
+    /**
+     * An external source file reference ({@code <loadData file>}, {@code <sqlFile path>},
+     * {@code <batchJob>} config) is not a safe migration resource-space path (v3).
+     */
+    ErrorCode ERR_DB_MIGRATION_SOURCE_FILE_PATH_INVALID = ErrorCode.define(
+        "nop.err.db-migration.source-file-path-invalid",
+        "The source file path [{filePath}] of change [{changeId}] is invalid: {detail}",
+        ARG_FILE_PATH, ARG_CHANGE_ID, ARG_DETAIL);
+
+    /** An external source file does not exist in the migration resource space (v3). */
+    ErrorCode ERR_DB_MIGRATION_SOURCE_FILE_NOT_FOUND = ErrorCode.define(
+        "nop.err.db-migration.source-file-not-found",
+        "The source file [{filePath}] of change [{changeId}] does not exist in the migration resource space",
+        ARG_FILE_PATH, ARG_CHANGE_ID);
+
+    /** Reading an external source file failed (v3). */
+    ErrorCode ERR_DB_MIGRATION_SOURCE_FILE_READ_FAILED = ErrorCode.define(
+        "nop.err.db-migration.source-file-read-failed",
+        "Reading the source file [{filePath}] of change [{changeId}] failed: {detail}",
+        ARG_FILE_PATH, ARG_CHANGE_ID, ARG_DETAIL);
+
+    /** The loadData structural configuration is invalid (v3 WI1). */
+    ErrorCode ERR_DB_MIGRATION_LOAD_DATA_INVALID_CONFIG = ErrorCode.define(
+        "nop.err.db-migration.load-data-invalid-config",
+        "The loadData change [{changeId}] is misconfigured: {detail}",
+        ARG_CHANGE_ID, ARG_DETAIL);
+
+    /** The CSV source does not match the declared column mapping (v3 WI1). */
+    ErrorCode ERR_DB_MIGRATION_LOAD_DATA_COLUMN_MAPPING_INVALID = ErrorCode.define(
+        "nop.err.db-migration.load-data-column-mapping-invalid",
+        "The loadData change [{changeId}] column [{columnName}] mapping is invalid: {detail}",
+        ARG_CHANGE_ID, ARG_COLUMN_NAME, ARG_DETAIL);
+
+    /** A CSV value can not be converted to the declared column type (v3 WI1). */
+    ErrorCode ERR_DB_MIGRATION_LOAD_DATA_TYPE_CONVERSION_FAILED = ErrorCode.define(
+        "nop.err.db-migration.load-data-type-conversion-failed",
+        "The loadData change [{changeId}] can not convert the value at row [{rowIndex}], column [{columnName}] "
+            + "to type [{expected}]: {detail}",
+        ARG_CHANGE_ID, ARG_ROW_INDEX, ARG_COLUMN_NAME, ARG_EXPECTED, ARG_DETAIL);
+
+    /** The CSV input is malformed (v3 WI1). */
+    ErrorCode ERR_DB_MIGRATION_LOAD_DATA_CSV_MALFORMED = ErrorCode.define(
+        "nop.err.db-migration.load-data-csv-malformed",
+        "The CSV source [{filePath}] of loadData change [{changeId}] is malformed: {detail}",
+        ARG_FILE_PATH, ARG_CHANGE_ID, ARG_DETAIL);
+
+    /** Some chunks of a loadData change were committed before a later chunk failed (v3 WI1). */
+    ErrorCode ERR_DB_MIGRATION_LOAD_DATA_PARTIAL_FAILURE = ErrorCode.define(
+        "nop.err.db-migration.load-data-partial-failure",
+        "The loadData change [{changeId}] failed after committing [{rowIndex}] rows: "
+            + "a partial effect exists and requires repair: {detail}",
+        ARG_CHANGE_ID, ARG_ROW_INDEX, ARG_DETAIL);
+
+    /** The recorded source fingerprint disagrees with the current source file (v3). */
+    ErrorCode ERR_DB_MIGRATION_SOURCE_FINGERPRINT_MISMATCH = ErrorCode.define(
+        "nop.err.db-migration.source-fingerprint-mismatch",
+        "The source file [{filePath}] of change [{changeId}] changed after the migration was applied: {detail}",
+        ARG_FILE_PATH, ARG_CHANGE_ID, ARG_DETAIL);
+
+    /** The recorded source fingerprint evidence is unreadable (v3). */
+    ErrorCode ERR_DB_MIGRATION_SOURCE_FINGERPRINT_EVIDENCE_UNREADABLE = ErrorCode.define(
+        "nop.err.db-migration.source-fingerprint-evidence-unreadable",
+        "The source fingerprint evidence of version [{version}] change [{changeId}] is unreadable: {detail}",
+        ARG_VERSION, ARG_CHANGE_ID, ARG_DETAIL);
+
+    /** The loadData CSV source exceeds maxBytes or maxRows (v3 WI1 F1/F13). */
+    ErrorCode ERR_DB_MIGRATION_LOAD_DATA_LIMIT_EXCEEDED = ErrorCode.define(
+        "nop.err.db-migration.load-data-limit-exceeded",
+        "The loadData change [{changeId}] exceeds a source limit: {detail}",
+        ARG_CHANGE_ID, ARG_DETAIL);
+
+    /** The loadData deleteKey declaration is invalid (v3 WI1). */
+    ErrorCode ERR_DB_MIGRATION_LOAD_DATA_DELETE_KEY_INVALID = ErrorCode.define(
+        "nop.err.db-migration.load-data-delete-key-invalid",
+        "The deleteKey [{keyName}] of loadData change [{changeId}] is invalid: {detail}",
+        ARG_KEY_NAME, ARG_CHANGE_ID, ARG_DETAIL);
+
 }

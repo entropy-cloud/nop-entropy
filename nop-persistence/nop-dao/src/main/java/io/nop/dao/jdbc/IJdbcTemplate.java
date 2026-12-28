@@ -109,6 +109,25 @@ public interface IJdbcTemplate extends ISqlExecutor, IDialectProvider {
      * @param rows            行批数据，每行按 columns 对齐
      * @param policy          无原生 upsert 时的显式行为（必填，无默认值）
      */
+    /**
+     * Executes a batch of parameterless SQL statements on the current connection /
+     * transaction of the query space (v3 WI1, loadData chunk execution). The default
+     * implementation falls back to sequential {@link #executeUpdate(SQL)} calls;
+     * JDBC implementations may use one JDBC {@code Statement} batch.
+     *
+     * <p>All SQL texts must be parameterless; the batch preserves statement order.
+     * Failures are translated by the dialect SQL exception translator of the first
+     * statement.</p>
+     */
+    default void executeBatch(List<SQL> sqlList) {
+        if (sqlList == null) {
+            return;
+        }
+        for (SQL sql : sqlList) {
+            executeUpdate(sql);
+        }
+    }
+
     default void upsertBatch(String querySpace, String sqlName, String tableName,
                              List<String> columns, List<String> conflictColumns, List<String> updateColumns,
                              List<Object[]> rows, UpsertPolicy policy) {

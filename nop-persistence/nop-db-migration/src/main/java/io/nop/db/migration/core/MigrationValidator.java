@@ -10,12 +10,16 @@ package io.nop.db.migration.core;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.commons.util.StringHelper;
 import io.nop.dao.jdbc.IJdbcTemplate;
+import io.nop.db.migration.api.IMigrationChangeHandler;
 import io.nop.db.migration.api.IMigrationRenderer;
+import io.nop.db.migration.api.ISourceFingerprintProvider;
+import io.nop.db.migration.api.MigrationFileFingerprint;
 import io.nop.db.migration.api.Reversibility;
 import io.nop.db.migration.entity.NopDbMigrationHistory;
 import io.nop.db.migration.ledger.LedgerStates;
 import io.nop.db.migration.ledger.LedgerTableInspection;
 import io.nop.db.migration.ledger.MigrationChecksumAlgorithms;
+import io.nop.db.migration.ledger.MigrationLedgerStore;
 import io.nop.db.migration.model.DbChangeModel;
 import io.nop.db.migration.model.DbMigrationModel;
 import io.nop.db.migration.model.RollbackDefinition;
@@ -45,6 +49,7 @@ import static io.nop.db.migration.core.MigrationProblemCode.MISSING_MIGRATION;
 import static io.nop.db.migration.core.MigrationProblemCode.OUT_OF_ORDER;
 import static io.nop.db.migration.core.MigrationProblemCode.ROLLBACK_IMPOSSIBLE;
 import static io.nop.db.migration.core.MigrationProblemCode.RUNNING_MIGRATION;
+import static io.nop.db.migration.core.MigrationProblemCode.SOURCE_FINGERPRINT_MISMATCH;
 import static io.nop.db.migration.core.MigrationProblemCode.UNSUPPORTED_CHECKSUM_VERSION;
 
 /**
@@ -114,6 +119,7 @@ public final class MigrationValidator {
         validateVersions(problems);
         validateOutOfOrder(problems);
         validateDialect(problems);
+        validateSourceFingerprints(problems);
         return new MigrationValidationResult(snapshot.getQuerySpace(), problems.all(),
                 outOfOrderPolicy);
     }
@@ -289,7 +295,10 @@ public final class MigrationValidator {
                 if (handlers.get(change.getType()) == null) {
                     continue;
                 }
-                if (handlers.get(change.getType()).getDeclarations().getReversibility()
+                boolean loadDataWithoutKey = change instanceof io.nop.db.migration.model.LoadDataChange
+                        && StringHelper.isBlank(((io.nop.db.migration.model.LoadDataChange) change).getDeleteKey());
+                if (!loadDataWithoutKey
+                        && handlers.get(change.getType()).getDeclarations().getReversibility()
                         != Reversibility.IMPOSSIBLE) {
                     continue;
                 }
@@ -304,6 +313,64 @@ public final class MigrationValidator {
             problems.add(ROLLBACK_IMPOSSIBLE, version,
                     "add an explicit <rollback> changeset or keep the migration: changes="
                             + impossible);
+        }
+    }
+
+    /**
+     * v3: for every applied version whose change declares an external source file, compare
+     * the fingerprint stored in the change row's beforeImage evidence (F17) with the
+     * current file. A changed, missing or unreadable source file is a typed problem: it is
+     * never silently ignored. The judge never throws for a problem.
+     */
+    private void validateSourceFingerprints(ProblemCollector problems) {
+        MigrationLedgerStore store = new MigrationLedgerStore(context.getJdbcTemplate(),
+                snapshot.getQuerySpace());
+        for (DbMigrationModel migration : snapshot.getResolved()) {
+            String version = migration.getVersion();
+            NopDbMigrationHistory history = snapshot.getHistory(version);
+            if (history == null || !LedgerStates.isApplied(history.getState())
+                    || Boolean.TRUE.equals(history.getBaseline())) {
+                continue;
+            }
+            Integer applyAttempt = history.getApplyAttempt() != null
+                    ? history.getApplyAttempt() : history.getAttempt();
+            if (applyAttempt == null || migration.getChangeset() == null) {
+                continue;
+            }
+            for (DbChangeModel change : migration.getChangeset()) {
+                IMigrationChangeHandler handler = handlers.get(change.getType());
+                if (!(handler instanceof ISourceFingerprintProvider)) {
+                    continue;
+                }
+                ISourceFingerprintProvider provider = (ISourceFingerprintProvider) handler;
+                String detail = "changeId=" + change.getId();
+                try {
+                    String content = store.loadBeforeImageContent(version, applyAttempt, change.getId());
+                    MigrationFileFingerprint recorded = MigrationSourceEvidence.fingerprintOf(content);
+                    if (recorded == null) {
+                        problems.add(SOURCE_FINGERPRINT_MISMATCH, version, detail
+                                + " no source fingerprint evidence is recorded in the ledger");
+                        continue;
+                    }
+                    String recordedPath = MigrationSourceEvidence.resourcePathOf(content);
+                    String currentPath = provider.currentResourcePath(change, context);
+                    MigrationFileFingerprint current = provider.currentFingerprint(change, context);
+                    if (!recorded.equals(current) || !Objects.equals(recordedPath, currentPath)) {
+                        problems.add(SOURCE_FINGERPRINT_MISMATCH, version, detail
+                                + " restore the source file or keep the migration: recordedChecksum="
+                                + recorded.getChecksum() + " currentChecksum=" + current.getChecksum()
+                                + " recordedRows=" + recorded.getRowCount() + " currentRows="
+                                + current.getRowCount() + " recordedPath=" + recordedPath
+                                + " currentPath=" + currentPath);
+                    }
+                } catch (RuntimeException e) {
+                    String errorCode = e instanceof NopException
+                            ? ((NopException) e).getErrorCode() : e.getClass().getName();
+                    problems.add(SOURCE_FINGERPRINT_MISMATCH, version, detail
+                            + " the source file or its fingerprint evidence can not be read: "
+                            + errorCode + " detail=" + MigrationEngine.errorMessage(e));
+                }
+            }
         }
     }
 
