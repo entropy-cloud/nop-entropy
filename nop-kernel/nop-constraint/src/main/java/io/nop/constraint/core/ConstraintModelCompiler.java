@@ -8,6 +8,7 @@ import io.nop.constraint.model.ConstraintModelDraft;
 import io.nop.constraint.model.ConstraintModels;
 import io.nop.constraint.model.SourceRef;
 import io.nop.constraint.model.dsl.ConstraintDslModel;
+import io.nop.constraint.core.proof.ConstraintObligationRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,22 @@ import java.util.List;
  */
 public class ConstraintModelCompiler {
 
+    private final ConstraintObligationRegistry proofRegistry;
+
+    public ConstraintModelCompiler() {
+        this(ConstraintObligationRegistry.DEFAULT);
+    }
+
+    /**
+     * Compiles with a custom proof obligation registry (for tests and extended deployments); the
+     * registry coverage is validated on every compile.
+     */
+    public ConstraintModelCompiler(ConstraintObligationRegistry proofRegistry) {
+        if (proofRegistry == null)
+            throw new IllegalArgumentException("proofRegistry must not be null");
+        this.proofRegistry = proofRegistry;
+    }
+
     /**
      * Compiles the authoring model produced by the xdsl-loader.
      *
@@ -32,6 +49,7 @@ public class ConstraintModelCompiler {
      */
     public ConstraintModel compile(ConstraintDslModel model) {
         List<ConstraintCompileError> errors = collectErrors(model);
+        checkObligationCoverage(errors);
         throwIfFailed(errors);
         return compileLowered(model);
     }
@@ -43,6 +61,7 @@ public class ConstraintModelCompiler {
      */
     public ConstraintModel compile(ConstraintModelDraft draft) {
         List<ConstraintCompileError> errors = collectErrors(draft);
+        checkObligationCoverage(errors);
         throwIfFailed(errors);
         return asCanonical(draft);
     }
@@ -84,7 +103,7 @@ public class ConstraintModelCompiler {
         ConstraintModelDraft lowered = new ConstraintDslLowerer(new ArrayList<>(), SourceRef.NONE)
                 .lowerModel(model);
         lowered.freeze(true);
-        return ConstraintModels.asCanonical(lowered);
+        return attachTrace(ConstraintModels.asCanonical(lowered));
     }
 
     private ConstraintModel asCanonical(ConstraintModelDraft draft) {
@@ -103,11 +122,32 @@ public class ConstraintModelCompiler {
         for (io.nop.constraint.model.ConstraintSet set : draft.getConstraintSets())
             copy.addConstraintSet(set);
         copy.freeze(true);
-        return ConstraintModels.asCanonical(copy);
+        return attachTrace(ConstraintModels.asCanonical(copy));
+    }
+
+    /**
+     * WI8: assigns the stable obligation ids and origin chains over the canonical plan and
+     * attaches the resulting trace index, reachable from the model alone at validation time.
+     */
+    private static ConstraintModel attachTrace(ConstraintModel canonical) {
+        return ConstraintModels.withTrace(canonical,
+                io.nop.constraint.core.proof.TraceIndexBuilder.build(canonical));
     }
 
     private void throwIfFailed(List<ConstraintCompileError> errors) {
         if (!errors.isEmpty())
             throw new ConstraintCompileException(errors.get(0), errors);
+    }
+
+    /**
+     * WI6 compiler integration point: the proof obligation registry must stay closed over the
+     * canonical AST; a missing lowering rule is a compile error, not a silent runtime gap.
+     */
+    private void checkObligationCoverage(List<ConstraintCompileError> errors) {
+        for (Class<?> kind : proofRegistry.findMissingKeys())
+            errors.add(new ConstraintCompileError(ConstraintCompileError.OBLIGATION_COVERAGE,
+                    "constraint obligation registry is missing the lowering rule for node kind: "
+                            + kind.getName(),
+                    SourceRef.NONE, null));
     }
 }

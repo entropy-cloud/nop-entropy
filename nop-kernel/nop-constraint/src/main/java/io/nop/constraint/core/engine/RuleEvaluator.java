@@ -49,9 +49,9 @@ final class RuleEvaluator {
             else if (rule instanceof ConstraintRule.AllOf)
                 outcome = evalAllOf(((ConstraintRule.AllOf) rule).rules(), scope, path);
             else if (rule instanceof ConstraintRule.AnyOf)
-                outcome = evalAnyOf(((ConstraintRule.AnyOf) rule).rules(), scope, path);
+                outcome = evalAnyOf((ConstraintRule.AnyOf) rule, scope, path);
             else if (rule instanceof ConstraintRule.ExactlyOne)
-                outcome = evalExactlyOne(((ConstraintRule.ExactlyOne) rule).rules(), scope, path);
+                outcome = evalExactlyOne((ConstraintRule.ExactlyOne) rule, scope, path);
             else if (rule instanceof ConstraintRule.Not)
                 outcome = evalNot((ConstraintRule.Not) rule, scope, path);
             else if (rule instanceof ConstraintRule.When)
@@ -92,7 +92,7 @@ final class RuleEvaluator {
         String checkPath = suffix.isEmpty() ? path
                 : (path.isEmpty() ? suffix : path + "." + suffix);
         return RuleOutcome.violated(st.violation(EngineState.CODE_CHECK, "Check predicate is violated",
-                Map.of("dataPath", checkPath), checkPath, List.of()));
+                Map.of("dataPath", checkPath), checkPath, List.of(), rule));
     }
 
     /**
@@ -128,7 +128,8 @@ final class RuleEvaluator {
      * UNKNOWN; otherwise all-NOT_APPLICABLE; otherwise VIOLATED with one aggregated diagnostic
      * keeping every branch cause. The empty AnyOf is VIOLATED.
      */
-    RuleOutcome evalAnyOf(List<ConstraintRule> rules, EvalScope scope, String path) {
+    RuleOutcome evalAnyOf(ConstraintRule.AnyOf anyOf, EvalScope scope, String path) {
+        List<ConstraintRule> rules = anyOf.rules();
         List<io.nop.constraint.model.ConstraintDiagnostic> violations = new ArrayList<>();
         boolean sawUnknown = false;
         int notApplicable = 0;
@@ -150,7 +151,8 @@ final class RuleEvaluator {
         if (!rules.isEmpty() && notApplicable == rules.size())
             return RuleOutcome.NOT_APPLICABLE;
         return RuleOutcome.violated(st.violation(EngineState.CODE_ANY_OF,
-                "No AnyOf branch is satisfied", Map.of("branches", rules.size()), path, violations));
+                "No AnyOf branch is satisfied", Map.of("branches", rules.size()), path, violations,
+                anyOf));
     }
 
     /**
@@ -158,7 +160,8 @@ final class RuleEvaluator {
      * UNKNOWN is SATISFIED; exactly one with UNKNOWN is UNKNOWN; zero with UNKNOWN is UNKNOWN; zero
      * with all NOT_APPLICABLE is NOT_APPLICABLE; otherwise VIOLATED.
      */
-    RuleOutcome evalExactlyOne(List<ConstraintRule> rules, EvalScope scope, String path) {
+    RuleOutcome evalExactlyOne(ConstraintRule.ExactlyOne exactlyOne, EvalScope scope, String path) {
+        List<ConstraintRule> rules = exactlyOne.rules();
         List<io.nop.constraint.model.ConstraintDiagnostic> violations = new ArrayList<>();
         int satisfied = 0;
         int unknown = 0;
@@ -188,7 +191,8 @@ final class RuleEvaluator {
             params.put("satisfied", satisfied);
             params.put("reason", "multiple");
             return RuleOutcome.violated(st.violation(EngineState.CODE_EXACTLY_ONE,
-                    "More than one ExactlyOne branch is satisfied", params, path, violations));
+                    "More than one ExactlyOne branch is satisfied", params, path, violations,
+                    exactlyOne));
         }
         if (satisfied == 1)
             return unknown > 0 ? RuleOutcome.UNKNOWN : RuleOutcome.SATISFIED;
@@ -200,7 +204,7 @@ final class RuleEvaluator {
         params.put("satisfied", 0);
         params.put("reason", "zero");
         return RuleOutcome.violated(st.violation(EngineState.CODE_EXACTLY_ONE,
-                "No ExactlyOne branch is satisfied", params, path, violations));
+                "No ExactlyOne branch is satisfied", params, path, violations, exactlyOne));
     }
 
     /**
@@ -215,7 +219,7 @@ final class RuleEvaluator {
                 Map<String, Object> params = new LinkedHashMap<>();
                 params.put("origin", String.valueOf(rule.rule()));
                 return RuleOutcome.violated(st.violation(EngineState.CODE_NOT,
-                        "Negated predicate is satisfied", params, path, outcome.violations));
+                        "Negated predicate is satisfied", params, path, outcome.violations, rule));
             }
             case VIOLATED:
                 return RuleOutcome.SATISFIED;
@@ -268,7 +272,7 @@ final class RuleEvaluator {
             Map<String, Object> params = new LinkedHashMap<>();
             params.put("matched", trueGuards);
             return RuleOutcome.violated(st.violation(EngineState.CODE_CASES,
-                    "More than one Cases guard is true", params, path, List.of()));
+                    "More than one Cases guard is true", params, path, List.of(), rule));
         }
         if (sawUnknown)
             return RuleOutcome.UNKNOWN;
@@ -279,7 +283,7 @@ final class RuleEvaluator {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("matched", 0);
         return RuleOutcome.violated(st.violation(EngineState.CODE_CASES,
-                "No Cases guard is true and no else rule exists", params, path, List.of()));
+                "No Cases guard is true and no else rule exists", params, path, List.of(), rule));
     }
 
     /**

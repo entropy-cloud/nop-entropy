@@ -60,6 +60,9 @@ public final class ConstraintCompileError {
     public static final String RULE_MISPLACED = "CONSTRAINT_RULE_MISPLACED";
     public static final String MODEL_ROOT_RULE = "CONSTRAINT_MODEL_ROOT_RULE";
 
+    // ----- proof lowering registry -----
+    public static final String OBLIGATION_COVERAGE = "CONSTRAINT_OBLIGATION_COVERAGE";
+
     private final String code;
     private final String message;
     private final SourceRef source;

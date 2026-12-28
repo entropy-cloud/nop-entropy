@@ -49,6 +49,19 @@ public final class ConstraintModels {
     }
 
     /**
+     * Compiler-only WI8 seam: attaches the traceability index produced by
+     * {@code io.nop.constraint.core.proof.TraceIndexBuilder} to a canonical plan, returning a new
+     * immutable model. Must only be used by {@code io.nop.constraint.core.ConstraintModelCompiler}
+     * after its validation pass; a null index is replaced by the empty index.
+     */
+    public static ConstraintModel withTrace(ConstraintModel model,
+                                            io.nop.constraint.core.proof.TraceIndex traceIndex) {
+        if (model == null)
+            throw new IllegalArgumentException("ConstraintModel must not be null");
+        return model.withTraceIndex(traceIndex);
+    }
+
+    /**
      * Compiler-only assembly of a named constraint set from validated pieces.
      */
     public static ConstraintSet setOf(String id, TypeRef subjectType, Map<String, Object> params,

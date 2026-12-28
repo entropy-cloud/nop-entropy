@@ -1,6 +1,6 @@
 # nop-constraint Roadmap — 通用对象树约束模型
 
-> Last updated: 2026-12-29（WI0–WI5 closure audit PASS，M0+M1 达成。Watch：WI2 authoring 的 check id/code/message 尚未进 canonical Check 类型（engine 统一 nop.constraint.check），需在 WI11 conformance 前以小型 Fix WI 收口）
+> Last updated: 2026-12-29（WI0–WI6、WI8 closure audit PASS，M0+M1 达成，M2 差 WI7。Watch：① WI2 authoring 的 check id/code/message 尚未进 canonical Check 类型，需在 WI11 前以小型 Fix WI 收口；② Traced.equals 非对称性 watch-only）
 > 位置：`ai-dev/backlog/`
 > 设计基线（规范文档，当前结论的唯一来源）：`ai-dev/design/nop-constraint/README.md`
 > 相关契约：`docs-for-ai/02-core-guides/xdef-and-xdsl.md`、`docs-for-ai/02-core-guides/model-first-development.md`
@@ -113,9 +113,9 @@
 
 ### M2 — Proof 与可追溯性
 
-- [ ] WI6 Obligation registry + total lowerer：`ConstraintObligationRegistry` 的 key set 覆盖每个封闭 plan node kind（Rule/BoolExpr/ValueExpr/CollectionCheck，含 `OpaqueExpr`），每个 key 注册 `LoweringRule`；`ConstraintObligationLowerer` 对每个 node 返回 `Obligations` 或 `Unprovable`；父组合使用与运行时相同的四值代数，sound short-circuit 允许，`AnyOf`/`ExactlyOne` 的 composite violation 需要 common witness；缺失 `LoweringRule` 是编译/加载错误；constructor 表覆盖 `Present`/`NotNull`/`TypeOf`/`Size`/`Unique`/`Sorted`/`RuleForAll`/`QuantifierForAll`/`QuantifierExists`/`ArithEq`/`Invariant`/`Transition`/`DynamicForAll`/`Select`/`Aggregate`/`Fact`/`Focus`/`Derived` 等；`GuardSat` 不在 v1 required coverage；`OpaqueExpr` 返回 `UNPROVABLE(UNSUPPORTED_EXPR)`；proof 不直接读取 `filter-bean`/`QueryBean.aggregates`。（Deliverable: registry + lowerer + 负例测试；deps: WI1、WI2、WI3；Item Type: Proof）
+- [x] WI6 Obligation registry + total lowerer：`ConstraintObligationRegistry` 的 key set 覆盖每个封闭 plan node kind（Rule/BoolExpr/ValueExpr/CollectionCheck，含 `OpaqueExpr`），每个 key 注册 `LoweringRule`；`ConstraintObligationLowerer` 对每个 node 返回 `Obligations` 或 `Unprovable`；父组合使用与运行时相同的四值代数，sound short-circuit 允许，`AnyOf`/`ExactlyOne` 的 composite violation 需要 common witness；缺失 `LoweringRule` 是编译/加载错误；constructor 表覆盖 `Present`/`NotNull`/`TypeOf`/`Size`/`Unique`/`Sorted`/`RuleForAll`/`QuantifierForAll`/`QuantifierExists`/`ArithEq`/`Invariant`/`Transition`/`DynamicForAll`/`Select`/`Aggregate`/`Fact`/`Focus`/`Derived` 等；`GuardSat` 不在 v1 required coverage；`OpaqueExpr` 返回 `UNPROVABLE(UNSUPPORTED_EXPR)`；proof 不直接读取 `filter-bean`/`QueryBean.aggregates`。（Deliverable: registry + lowerer + 负例测试；deps: WI1、WI2、WI3；Item Type: Proof）
 - [ ] WI7 Proof adapter + witness：`ConstraintProofAdapter` SPI；最终 `CheckVerdict`、pointwise `RuleResult`、`Witness`/`ProofResult`；证明目标包含 params；`canSolve` 按 obligation AST/assumptions；顶层 conjunction 拆分；复合 `AnyOf`/`ExactlyOne`/`Not`/`When`/`Cases` 整体求解；`PROVED` 需 completeness；有界搜索只能 `VIOLATED`/`UNPROVABLE`；witness 由参考 evaluator 重放；witness 带 params、`branchStatuses`/`causes`；common witness 比较完整 assignment；记录 engine/version/assumptions/bounds。（Deliverable: adapter SPI + reference/test adapter + witness 测试；deps: WI3、WI6；Item Type: Proof）
-- [ ] WI8 Traceability：`obligationId` 稳定分配；origin chain（RULE/GUARD/QUANTIFIER/REF_DEFINITION/REF_USE/COLLECTION_CHECK/GENERATED/PARAM/FACT/DERIVED/PROJECTION）；`ConstraintDiagnostic` 带 `obligationId`/`source`/`dataPath`/`causes`；`ProofResult` 带 origin/witness/branchStatuses；source 与 dataPath 分离。（Deliverable: traceability 实现 + 测试；deps: WI2、WI6；Item Type: Feature）
+- [x] WI8 Traceability：`obligationId` 稳定分配；origin chain（RULE/GUARD/QUANTIFIER/REF_DEFINITION/REF_USE/COLLECTION_CHECK/GENERATED/PARAM/FACT/DERIVED/PROJECTION）；`ConstraintDiagnostic` 带 `obligationId`/`source`/`dataPath`/`causes`；`ProofResult` 带 origin/witness/branchStatuses；source 与 dataPath 分离。（Deliverable: traceability 实现 + 测试；deps: WI2、WI6；Item Type: Feature）
 
 ### M3 — Projection 与兼容
 

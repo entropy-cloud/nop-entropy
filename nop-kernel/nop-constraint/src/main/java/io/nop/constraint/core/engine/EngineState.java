@@ -15,6 +15,7 @@ import io.nop.constraint.model.ConstraintSeverity;
 import io.nop.constraint.model.DataPath;
 import io.nop.constraint.model.Disposition;
 import io.nop.constraint.model.SourceRef;
+import io.nop.constraint.core.proof.TraceIndex;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -57,6 +58,10 @@ final class EngineState {
     final ConstraintValidationContext ctx;
     final ConstraintModel model;
     final IConstraintSchema schema;
+    // WI8 traceability: node -> obligationId map produced by the compiler; empty (never null)
+    // for models assembled outside the compiler, in which case node-owned diagnostics keep a
+    // null obligationId per the documented policy.
+    final TraceIndex trace;
     final boolean asyncMode;
     final long deadlineNanos;
 
@@ -81,6 +86,7 @@ final class EngineState {
         this.ctx = ctx;
         this.asyncMode = asyncMode;
         this.schema = schema;
+        this.trace = model.traceIndex();
         long timeoutMillis = ctx.limits().timeoutMillis();
         this.deadlineNanos = timeoutMillis > 0 ? System.nanoTime() + timeoutMillis * 1_000_000L : 0L;
         for (ConstraintSet set : model.constraintSets())
@@ -275,8 +281,21 @@ final class EngineState {
      */
     ConstraintDiagnostic violation(String code, String message, Map<String, Object> params, String dataPath,
                                    List<ConstraintDiagnostic> causes) {
+        return violation(code, message, params, dataPath, causes, null);
+    }
+
+    /**
+     * Node-aware violation creation (WI8): the obligationId of the owning rule node is resolved
+     * from the model trace index. Engine-level diagnostics without an owning model node (limit
+     * hits, schema resolution, missing refs — see {@link #addInfoDiagnostic}) legitimately keep a
+     * null obligationId; this is a documented policy, not a silent skip.
+     */
+    ConstraintDiagnostic violation(String code, String message, Map<String, Object> params, String dataPath,
+                                   List<ConstraintDiagnostic> causes, Object node) {
+        String obligationId = node == null ? null : trace.obligationIdOf(node);
         ConstraintDiagnostic diagnostic = ConstraintModelsBridge.diagnostic(code, message, params,
-                ConstraintSeverity.ERROR, DataPath.of(dataPath), modelSource(), null, null, causes,
+                ConstraintSeverity.ERROR, DataPath.of(dataPath), modelSource(), null, obligationId,
+                causes,
                 Disposition.EVALUATED);
         errorCount++;
         if (ctx.collectionStrategy() == ConstraintValidationContext.CollectionStrategy.FAIL_FAST

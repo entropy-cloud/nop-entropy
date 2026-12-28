@@ -4,6 +4,7 @@
 package io.nop.constraint.model;
 
 import io.nop.api.core.util.Guard;
+import io.nop.constraint.core.proof.TraceIndex;
 
 import java.util.List;
 import java.util.Map;
@@ -28,11 +29,16 @@ public final class ConstraintModel {
     private final List<ConstraintSet> constraintSets;
     private final ConstraintRule rootRule;
     private final SourceRef source;
+    // WI8 traceability: compiler-produced node -> (obligationId, Origin) map. Identity-based, so
+    // it is deliberately EXCLUDED from equals/hashCode/toString (value equality of two compiled
+    // models must not depend on instance identity of the trace).
+    private final TraceIndex traceIndex;
 
     ConstraintModel(String targetType, String schema, Map<String, Object> params,
                     List<ConstraintFactDecl> factDeclarations,
                     List<ConstraintDerivedProperty> derivedProperties,
-                    List<ConstraintSet> constraintSets, ConstraintRule rootRule, SourceRef source) {
+                    List<ConstraintSet> constraintSets, ConstraintRule rootRule, SourceRef source,
+                    TraceIndex traceIndex) {
         this.targetType = Guard.notNull(targetType, "targetType");
         this.schema = schema;
         this.params = ConstraintSet.copyMap(params);
@@ -41,6 +47,7 @@ public final class ConstraintModel {
         this.constraintSets = List.copyOf(Guard.notNull(constraintSets, "constraintSets"));
         this.rootRule = Guard.notNull(rootRule, "rootRule");
         this.source = Guard.notNull(source, "source");
+        this.traceIndex = traceIndex == null ? TraceIndex.empty() : traceIndex;
     }
 
     static ConstraintModel of(String targetType, String schema, Map<String, Object> params,
@@ -48,7 +55,19 @@ public final class ConstraintModel {
                               List<ConstraintDerivedProperty> derivedProperties,
                               List<ConstraintSet> constraintSets, ConstraintRule rootRule, SourceRef source) {
         return new ConstraintModel(targetType, schema, params, factDeclarations, derivedProperties,
-                constraintSets, rootRule, source);
+                constraintSets, rootRule, source, TraceIndex.empty());
+    }
+
+    /**
+     * WI8 compiler seam: returns a copy of this model carrying the given trace index. Used only
+     * by {@link ConstraintModels#withTrace(ConstraintModel, TraceIndex)} right after the
+     * compiler's canonical assembly; the trace is reachable from the model alone because
+     * {@code ConstraintEngine.validate(value, model, context)} has no other handle.
+     */
+    ConstraintModel withTraceIndex(TraceIndex traceIndex) {
+        return new ConstraintModel(targetType, schema, params, factDeclarations, derivedProperties,
+                constraintSets, rootRule, source,
+                traceIndex == null ? TraceIndex.empty() : traceIndex);
     }
 
     public String targetType() {
@@ -81,6 +100,15 @@ public final class ConstraintModel {
 
     public SourceRef source() {
         return source;
+    }
+
+    /**
+     * The compiler-produced traceability index (never null; empty for models assembled outside
+     * the compiler). Maps model nodes to their stable {@code obligationId} and {@code Origin}
+     * chain by node identity.
+     */
+    public TraceIndex traceIndex() {
+        return traceIndex;
     }
 
     @Override

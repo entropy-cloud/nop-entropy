@@ -57,17 +57,18 @@ final class CollectionCheckEvaluator {
         }
         CollectionCheckSpec spec = rule.spec();
         if (spec.kind() == io.nop.constraint.model.CollectionCheckKind.SIZE)
-            return evalSize((CollectionCheckSpec.Size) spec, collection, path);
+            return evalSize((CollectionCheckSpec.Size) spec, collection, path, rule);
         if (spec.kind() == io.nop.constraint.model.CollectionCheckKind.UNIQUE)
-            return evalUnique((CollectionCheckSpec.Unique) spec, collection, scope, path);
+            return evalUnique((CollectionCheckSpec.Unique) spec, collection, scope, path, rule);
         if (spec.kind() == io.nop.constraint.model.CollectionCheckKind.SORTED)
-            return evalSorted((CollectionCheckSpec.Sorted) spec, collection, path);
+            return evalSorted((CollectionCheckSpec.Sorted) spec, collection, path, rule);
         if (spec.kind() == io.nop.constraint.model.CollectionCheckKind.DISTINCT)
-            return evalDistinct((CollectionCheckSpec.Distinct) spec, collection, path);
+            return evalDistinct((CollectionCheckSpec.Distinct) spec, collection, path, rule);
         throw new IllegalStateException("Unknown CollectionCheckSpec kind: " + spec.getClass().getName());
     }
 
-    private RuleOutcome evalSize(CollectionCheckSpec.Size spec, ConstraintValue collection, String path) {
+    private RuleOutcome evalSize(CollectionCheckSpec.Size spec, ConstraintValue collection, String path,
+                                 ConstraintRule.CollectionCheck rule) {
         int size = collection.size();
         Integer min = spec.minSize();
         Integer max = spec.maxSize();
@@ -77,13 +78,13 @@ final class CollectionCheckEvaluator {
             params.put(PARAM_MIN_SIZE, min);
             params.put(PARAM_MAX_SIZE, max);
             return RuleOutcome.violated(st.violation(EngineState.CODE_SIZE,
-                    "Collection size is out of the allowed range", params, path, List.of()));
+                    "Collection size is out of the allowed range", params, path, List.of(), rule));
         }
         return RuleOutcome.SATISFIED;
     }
 
     private RuleOutcome evalUnique(CollectionCheckSpec.Unique spec, ConstraintValue collection,
-                                   EvalScope scope, String path) {
+                                   EvalScope scope, String path, ConstraintRule.CollectionCheck rule) {
         List<?> elements = collection.elements();
         boolean isMap = collection.kind() == ConstraintValue.Kind.MAP;
         List<?> keys = isMap ? new ArrayList<>(collection.entries()) : elements;
@@ -106,7 +107,7 @@ final class CollectionCheckEvaluator {
                         missingParams.put(PARAM_INDEX, indexKey);
                         return RuleOutcome.violated(st.violation(EngineState.CODE_UNIQUE_KEY_MISSING,
                                 "Unique key is missing on a collection element", missingParams, path,
-                                List.of()));
+                                List.of(), rule));
                     case UNPROVABLE:
                     default:
                         return RuleOutcome.UNKNOWN;
@@ -124,7 +125,7 @@ final class CollectionCheckEvaluator {
                 params.put(PARAM_FIRST_INDEX, firstIndex);
                 params.put(PARAM_DUPLICATE_INDEX, indexKey);
                 return RuleOutcome.violated(st.violation(EngineState.CODE_UNIQUE,
-                        "Collection contains duplicate keys", params, path, List.of()));
+                        "Collection contains duplicate keys", params, path, List.of(), rule));
             }
         }
         return RuleOutcome.SATISFIED;
@@ -163,7 +164,7 @@ final class CollectionCheckEvaluator {
     }
 
     private RuleOutcome evalDistinct(CollectionCheckSpec.Distinct spec, ConstraintValue collection,
-                                     String path) {
+                                     String path, ConstraintRule.CollectionCheck rule) {
         List<?> elements = collection.elements();
         Map<Object, Integer> seen = new LinkedHashMap<>();
         for (int i = 0; i < elements.size(); i++) {
@@ -177,13 +178,14 @@ final class CollectionCheckEvaluator {
                 params.put(PARAM_FIRST_INDEX, firstIndex);
                 params.put(PARAM_DUPLICATE_INDEX, i);
                 return RuleOutcome.violated(st.violation(EngineState.CODE_DISTINCT,
-                        "Collection contains duplicate elements", params, path, List.of()));
+                        "Collection contains duplicate elements", params, path, List.of(), rule));
             }
         }
         return RuleOutcome.SATISFIED;
     }
 
-    private RuleOutcome evalSorted(CollectionCheckSpec.Sorted spec, ConstraintValue collection, String path) {
+    private RuleOutcome evalSorted(CollectionCheckSpec.Sorted spec, ConstraintValue collection, String path,
+                                   ConstraintRule.CollectionCheck rule) {
         List<?> elements = collection.elements();
         io.nop.constraint.model.SortNullPolicy nullPolicy = spec.spec().nullPolicy();
         java.util.List<Object> values = new ArrayList<>(elements.size());
@@ -218,7 +220,7 @@ final class CollectionCheckEvaluator {
                 Map<String, Object> params = new LinkedHashMap<>();
                 params.put(PARAM_INDEX, i);
                 return RuleOutcome.violated(st.violation(EngineState.CODE_SORTED,
-                        "Collection is not sorted at the given index", params, path, List.of()));
+                        "Collection is not sorted at the given index", params, path, List.of(), rule));
             }
         }
         return RuleOutcome.SATISFIED;
