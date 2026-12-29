@@ -2,7 +2,7 @@
 
 **范围**：`ConstraintModel` 到 proof obligation 的 total lowering、verdict/disposition、witness、引擎能力边界与可追溯性。
 
-**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
+**状态**：WI1-WI3 已落地（plan→obligation total lowering、witness/trace 已实现并有测试覆盖，v1，nop-constraint 2.0.0-SNAPSHOT）；Transition/DynamicForAll 发射路径为后续工作项。
 
 ## 一、证明目标
 

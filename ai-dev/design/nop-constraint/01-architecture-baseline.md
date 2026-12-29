@@ -2,7 +2,7 @@
 
 **范围**：`nop-constraint` 的架构分层、核心对象职责、模块边界、依赖方向与单语义源。
 
-**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
+**状态**：WI1-WI3 已落地（分层、核心对象与模块边界已实现并有测试覆盖，v1，nop-constraint 2.0.0-SNAPSHOT）；真实求解器为 SPI（未接线 `ConstraintEngine`），接线为后续工作项。
 
 ## 一、分层
 

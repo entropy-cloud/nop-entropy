@@ -2,7 +2,7 @@
 
 **范围**：`constraint-*` xdef 文件、`ConstraintDslModel` authoring DTO、XML 结构验证与语义验证的边界、源码定位。
 
-**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
+**状态**：WI1-WI3 已落地（constraint-* xdef 与 authoring DTO 已实现并有测试覆盖，v1，nop-constraint 2.0.0-SNAPSHOT）。
 
 ## 一、命名与边界
 

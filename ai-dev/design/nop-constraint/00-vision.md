@@ -2,7 +2,7 @@
 
 **范围**：面向任意对象树的约束模型，覆盖单对象、对象集合、嵌套对象、集合元素与跨对象事实。
 
-**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
+**状态**：WI1-WI3 已落地（对象树约束模型 v1 实现并有测试覆盖，nop-constraint 2.0.0-SNAPSHOT）；真实求解器为 SPI（`ReferenceProofAdapter` 枚举式实现已存在但 `ConstraintEngine` 未接线），接线为后续工作项。
 
 ## 一、问题
 

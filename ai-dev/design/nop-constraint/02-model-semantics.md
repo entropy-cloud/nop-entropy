@@ -2,7 +2,7 @@
 
 **范围**：`ConstraintModel` 的 typed value model、subject/schema 契约、rule/expression AST、outcome 组合、集合语义、引用与效果边界。
 
-**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
+**状态**：WI1-WI3 已落地（value model / rule/expression AST / outcome 组合语义已实现并有测试覆盖，v1，nop-constraint 2.0.0-SNAPSHOT）；Transition/DynamicForAll 发射路径为后续工作项。
 
 ## 一、Value model
 

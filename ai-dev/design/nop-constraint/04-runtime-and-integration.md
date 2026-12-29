@@ -2,7 +2,7 @@
 
 **范围**：`ConstraintEngine`、`ConstraintModelCompiler`、`ConstraintModelBuilder`、`ConstraintIValidatorAdapter`、XMeta/ORM SPI、projection/DTO、错误码与 i18n。
 
-**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
+**状态**：WI1-WI3 已落地（`ConstraintEngine`/`ConstraintModelCompiler`/`ConstraintModelBuilder`/`ConstraintIValidatorAdapter` 已实现并有测试覆盖，v1，nop-constraint 2.0.0-SNAPSHOT）；真实求解器为 SPI（`ReferenceProofAdapter` 未接入 `ConstraintEngine`），XMeta/ORM 自动挂接为后续工作项。
 
 ## 一、编程入口
 
