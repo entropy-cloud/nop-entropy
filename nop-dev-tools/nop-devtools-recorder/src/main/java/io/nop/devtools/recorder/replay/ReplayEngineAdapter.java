@@ -34,8 +34,17 @@ public class ReplayEngineAdapter {
     public Object executeGraphqlOrRest(Map<String, Object> request) {
         if (graphQLEngine == null)
             return null;
+        String queryText = (String) request.get("query");
+        // R2.3（plan 2717）：/r/ REST 录制文档是普通化操作文本（无 $data 声明，载荷走
+        // HTTP body→引擎 data 变量）。回放文档需显式携带：声明 $data 并在首个 biz 字段
+        // 处注入 (data: $data)（JSON 类型实测可承接任意 map 载荷）
+        Map<String, Object> vars = (Map<String, Object>) request.get("variables");
+        if (queryText != null && !queryText.contains("$data") && vars != null && vars.containsKey("data")) {
+            queryText = queryText.replaceFirst("(?s)(mutation\\s*)\\{", "$1($data: JSON) {");
+            queryText = queryText.replaceFirst("(?s)(\\w+__\\w+)\\s*\\{", "$1(data: $data) {");
+        }
         GraphQLRequestBean bean = new GraphQLRequestBean();
-        bean.setQuery((String) request.get("query"));
+        bean.setQuery(queryText);
         Object operationName = request.get("operationName");
         if (operationName instanceof String str && !str.isEmpty())
             bean.setOperationName(str);
