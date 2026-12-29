@@ -25,6 +25,9 @@ function arg(name, fallback) {
 const baseUrl = arg('base-url', 'http://127.0.0.1:18119').replace(/\/$/, '');
 const outDir = path.resolve(arg('out', '_tmp/r22-artifacts'));
 const fluxRoot = path.resolve(arg('flux-root', '/Volumes/data2/app/nop-chaos-flux'));
+// ISS-0002 workaround knob：SPA 页面在录制激活后 fetch 不达服务器（ISS-0002）；
+// 用同源非 SPA 文档（/q/health JSON 文本）承载同一套浏览器侧流程。
+const pagePath = arg('page-path', '/');
 
 function fail(message) {
   console.error(`[r22] FAIL: ${message}`);
@@ -54,7 +57,7 @@ mkdirSync(outDir, { recursive: true });
 const launcher = await import(path.join(fluxRoot, 'packages/flux-test-server/dist/launcher.js'));
 const browser = await launcher.launchBrowser({ headless: true, additionalArgs: ['--run-all-compositor-stages-before-draw', '--disable-frame-rate-limit'] });
 try {
-  const page = await browser.newPage(`${baseUrl}/`, { width: 1440, height: 900 });
+  const page = await browser.newPage(`${baseUrl}${pagePath}`, { width: 1440, height: 900 });
   await new Promise((r) => setTimeout(r, 2000));
 
   let outcome;
@@ -207,7 +210,9 @@ try {
   writeFileSync(path.join(outDir, 'bundle-files-index.json'), JSON.stringify(contents.map((c) => ({ file: c.file, bytes: c.text.length })), null, 2));
   const all = contents.map((c) => c.text).join('\n');
   const hasFrontend = all.includes('frontend-event');
-  const hasBackendHttp = all.includes('http-request-start');
+  // 导出时 http-request-start 条目被 RecordingBundleAssembler 归并为 lineage step 文件
+  // （backend/steps/NNN__<path>.request.json5）——按服务端步骤产物断言
+  const hasBackendHttp = all.includes('LoginApi__login') && bundleFiles.some((f) => f.includes('backend/steps/'));
   const hasInteractionKey = all.includes('it-r22-e2e');
   const hasRecordingSession = all.includes(outcome.recordingSessionId);
   writeFileSync(path.join(outDir, 'bundle-assertions.json'), JSON.stringify({

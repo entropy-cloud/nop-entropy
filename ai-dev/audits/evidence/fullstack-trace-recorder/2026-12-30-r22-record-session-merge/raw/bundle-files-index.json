@@ -1,0 +1,66 @@
+[
+  {
+    "file": "backend/expected/sql-trace.jsonl",
+    "bytes": 11650
+  },
+  {
+    "file": "backend/expected/tables/io.nop.auth.dao.entity.NopAuthSession.csv",
+    "bytes": 954
+  },
+  {
+    "file": "backend/fixture/manifest.json5",
+    "bytes": 666
+  },
+  {
+    "file": "backend/fixture/snapshots/init/io.nop.auth.dao.entity.NopAuthSession.csv",
+    "bytes": 104
+  },
+  {
+    "file": "backend/steps/001__r_LoginApi__login.request.json5",
+    "bytes": 1757
+  },
+  {
+    "file": "backend/steps/001__r_LoginApi__login.response.json5",
+    "bytes": 1096
+  },
+  {
+    "file": "backend/steps/002__r_LoginApi__login.request.json5",
+    "bytes": 1758
+  },
+  {
+    "file": "backend/steps/002__r_LoginApi__login.response.json5",
+    "bytes": 1101
+  },
+  {
+    "file": "backend/steps/003__r_LoginApi__login.request.json5",
+    "bytes": 1758
+  },
+  {
+    "file": "backend/steps/003__r_LoginApi__login.response.json5",
+    "bytes": 1101
+  },
+  {
+    "file": "backend/steps/004__r_LoginApi__login.request.json5",
+    "bytes": 1758
+  },
+  {
+    "file": "backend/steps/004__r_LoginApi__login.response.json5",
+    "bytes": 1101
+  },
+  {
+    "file": "causality.json",
+    "bytes": 3251
+  },
+  {
+    "file": "frontend/client-entries.json5",
+    "bytes": 2994
+  },
+  {
+    "file": "manifest.json5",
+    "bytes": 16988
+  },
+  {
+    "file": "vars-lineage.json5",
+    "bytes": 4286
+  }
+]

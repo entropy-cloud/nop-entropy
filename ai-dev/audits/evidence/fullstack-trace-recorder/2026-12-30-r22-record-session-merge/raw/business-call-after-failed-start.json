@@ -1,0 +1,10 @@
+{
+  "recordingEchoed": false,
+  "startError": {
+    "code": "nop.err.devtools.method-not-implemented"
+  },
+  "healthStatus": 200,
+  "healthChecksOk": 2,
+  "reloginStatus": 200,
+  "reloginOk": true
+}

@@ -1,0 +1,2 @@
+[r22] steps: 2 :: {"s":["login-ok","attach-ok","recorded-start","pre-biz","bizPreA=200","biz0=200","biz1=200","biz2=200","biz-done:[{\"status\":200,\"seq\":0},{\"status\":200,\"seq\":1},{\"status\":200,\"seq\":2}]","pre-flush pending=0","post-flush"],"b":[{"status":200,"seq":0},{"status":200,"seq":1},{"status":200,"seq":2}],"p":0}
+[r22] PASS sessionId=287f4124-cb4d-4ed7-8439-aa1970b5307a bundleDir=/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/287f4124-cb4d-4ed7-8439-aa1970b5307a

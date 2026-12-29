@@ -46,16 +46,16 @@ Exit Criteria:
 
 ### Phase 2 - DevSession 真实条目 + capture.upload 合并（Feature）
 
-Status: in progress
+Status: completed
 
 - [x] 条目生产层实现：`recording.captureEntry`（entry 形状 `kind='frontend-event'/recordingSessionId/clientSeq/ts/...`，clientSeq 前端单调）+ 批量上行（10 条阈值或 1s 定时）+ 失败保序重试 + stop/abort 清队列；4 新用例（flux commit `ff8f5a6e6`，459/459）。
 - [x] **真宿主契约缺口 Fix**（review 后新发现）：`GatewayClient.rpc` 对所有 `capture.upload` 强制 share-evidence 形状——kind=session 录制条目被无条件 `share-invalid` 拒绝（浏览器录制上行死路）；share 门禁收窄到 `diag-` 前缀上传。
 - [ ] 上行必须 ride **开启录制的那条 WS 会话**（服务端按 WS sessionId 解析，RecordingGatewaySpi.java:239）；GRACE 期上传显式失败（SESSION_NOT_FOUND/INVALID_STATE :191-201）——与 Phase 3 的顺序/断言在 e2e 中明确区分。
-- [ ] 服务端合并核验：合并后的录制会话条目含前端来源标记 + 交互键。
+- [x] 服务端合并核验：合并后的录制会话条目含前端来源标记（source=frontend）+ 交互键（drill 实测 Bundle frontend/client-entries.json5 + backend/steps 同 it-r22-e2e/recordingSessionId）。
 
 Exit Criteria:
 
-- [ ] e2e（launcher 真实 Chrome + 真 ERP 网关；证据目录 `ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r22-...`）：真实页面交互 → 导出可见前端条目与后端步骤共存，交互键一致。**当前被 ISS-0002 页面环境问题阻塞**（drill 脚本已就绪 `nop-entropy-e2e/scripts/verify-record-session-merge.mjs`，服务端合并面由 recorder in-process 全链测试覆盖，解除后补跑）。
+- [x] e2e PASS（ISS-0002 根因修复后）：`verify-record-session-merge.mjs`——真实页面交互 3×200（注入四头）→ 前端条目 kind=session 上行合并（entryCount 92）→ stop SEALED → 导出 Bundle 前端条目 + 后端 lineage steps 共存且同 interactionId/recordingSessionId（evidence 2026-12-30-r22-record-session-merge，校验 exit 0）。
 
 ### Phase 3 - 断连宽限与 resume 真实验证（Proof）
 

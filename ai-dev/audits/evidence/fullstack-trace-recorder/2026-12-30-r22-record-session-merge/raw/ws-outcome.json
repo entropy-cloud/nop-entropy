@@ -1,0 +1,71 @@
+{
+  "steps": [
+    "login-ok",
+    "attach-ok",
+    "recorded-start",
+    "pre-biz",
+    "bizPreA=200",
+    "biz0=200",
+    "biz1=200",
+    "biz2=200",
+    "biz-done:[{\"status\":200,\"seq\":0},{\"status\":200,\"seq\":1},{\"status\":200,\"seq\":2}]",
+    "pre-flush pending=0",
+    "post-flush"
+  ],
+  "recordingEchoed": true,
+  "recordingSessionId": "287f4124-cb4d-4ed7-8439-aa1970b5307a",
+  "bizCalls": [
+    {
+      "status": 200,
+      "seq": 0
+    },
+    {
+      "status": 200,
+      "seq": 1
+    },
+    {
+      "status": 200,
+      "seq": 2
+    }
+  ],
+  "statusBeforeStop": {
+    "recordingSessionId": "287f4124-cb4d-4ed7-8439-aa1970b5307a",
+    "state": "ACTIVE",
+    "currentSeq": 64,
+    "entryCount": 92,
+    "droppedCount": 0,
+    "activeRequestCount": 0,
+    "limitWarning": false,
+    "truncated": false,
+    "createdAt": 1798570795080,
+    "sealedAt": 0
+  },
+  "mark": {
+    "marked": true
+  },
+  "stopped": {
+    "recordingSessionId": "287f4124-cb4d-4ed7-8439-aa1970b5307a",
+    "state": "SEALED",
+    "currentSeq": 65,
+    "droppedCount": 0,
+    "touchLedgerId": "aa1716382c29dbb442e7338a0b377dc83689be8d370056e86e76b8f1516d352e"
+  },
+  "exported": {
+    "format": "bundle-dir-ref",
+    "bundleDirRef": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/287f4124-cb4d-4ed7-8439-aa1970b5307a",
+    "bundleId": "b6c46bac-9bd8-40d5-b4da-57a245af1a2d",
+    "layers": {
+      "frontend": false,
+      "backendFixture": true,
+      "backendSteps": true,
+      "e2eSpec": false
+    },
+    "checksums": {
+      "causality.json": "85976e43ba07a9debd7b7e9355c281c9c92a96888ff82c53932ad43d04929cda",
+      "vars-lineage.json5": "ac4579fa9dcfedc856bb99845586c7b22545a74b7d68561c43cb862ccb8b698f",
+      "backend/expected/tables/io.nop.auth.dao.entity.NopAuthSession.csv": "a35d72a85bf42b81a410218e4c3e1c0757666a7b92035dbff29495f4a445a9c5",
+      "backend/fixture/manifest.json5": "471d5326cd2dbdf5b812a9996c6ba57b039e90dead4b648e6b4c49fbeee41d46",
+      "frontend/client-entries.json5": "dd2dd9847ccd9c3562a872f23fa1f7f90c3cc03c8be6ac4b918733924f5b442a"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 ---
 id: ISS-0002
 title: Headless-Chrome e2e 环境下 ERP SPA 页面的 fetch 在录制激活后不达服务器（页面环境问题，非服务端）
-status: open
+status: resolved
 severity: major
 source:
   kind: auto-discovered
@@ -10,7 +10,7 @@ reported: 2026-12-30
 reporter: lead（fullstack-trace-recorder roadmap R2.2 执行，plan 2716 Phase 2 e2e）
 ---
 
-## 现象
+## 现象（2026-12-30 已定位根因并修复，见文末 Resolution）
 
 真实 ERP 页面（http://127.0.0.1:18119/，headless Chrome via flux-test-server launcher）中：
 request-correlation 安装（录制激活缝 `resolveRecordingSession` 返回活跃 recordingSessionId）且网关
@@ -45,3 +45,21 @@ plan 2716 Phase 2/3 的真浏览器 e2e（页面交互 → kind=session 上行 �
 
 `nop-entropy-e2e/scripts/verify-record-session-merge.mjs`（对 recorder-on 的 ERP 实例运行；
 ws-outcome/steps 轮询停在 `pre-biz`，bizCalls 空）。
+
+
+## Resolution（2026-12-30）
+
+jstack 实锤：挂起请求的线程 park 在 `RecordingHttpServerFilter.captureRequestBody:204` →
+`IAsyncBody.getText()`（= `FutureHelper.syncGet`）等待 body future——而 body 只能由同一个
+vert.x eventloop 投递 → IO 线程自锁，约 1/5 请求随机挂死至客户端断开（"SPA 环境问题"假设
+不成立，是服务端 recorder 的 IO 线程阻塞）。
+
+修复（nop-entropy commit `3958e7f79e`）：`captureRequestBody` 改非阻塞探测——body future
+未完成即登记 `requestBodyCaptureGap=request-body-not-buffered-at-filter` 跳过捕获（缓冲容器
+已完成时照常捕获）；regression 测试 `pendingAsyncBodyMustNotBlockFilterThread`（永不完成的
+future + 1s 超时守护，nop-devtools-recorder 188/188）。
+
+真宿主验证：修复后探针 10/10 请求 200（<0.25s）；r22 drill PASS——录制头注入页面业务调用
+200、前端条目 kind=session 上行合并（entryCount 92）、导出 Bundle 前端条目 + 后端 lineage
+steps 同 interactionId/recordingSessionId（evidence 2026-12-30-r22-record-session-merge，
+校验 exit 0）。

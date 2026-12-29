@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-30-r22-record-session-merge",
+  "title": "R2.2 real-browser drill: recording headers injected on page API calls, frontend entries uploaded via capture.upload(kind=session), exported bundle contains frontend-event entries and backend lineage steps sharing one interactionId + recordingSessionId; recording start failure leaves business surface unaffected",
+  "profile": "backend-http-integration-proof",
+  "capturedAt": "2026-12-30T03:00:26+08:00",
+  "archivedAt": "2026-12-30T03:00:26+08:00",
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "3958e7f79ecf1de619def9fe27c69e6aa5d0d9a9",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": null,
+      "provenanceNote": "Drill scripts + ISS-0002 fix (RecordingHttpServerFilter non-blocking body capture, commit 3958e7f79e) committed before archive. nop-ib: nop-devtools-recorder 188/188 (incl. pendingAsyncBodyMustNotBlockFilterThread), nop-devtools-gateway 69/69.",
+      "dirtyPaths": []
+    },
+    "app": {
+      "repo": "nop-app-erp",
+      "commit": "e43d06da8d27eb166dc356667922b02e87e34329",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": null,
+      "provenanceNote": "Recorder dependency from e43d06da8d27eb16; fresh _tmp/r22-erp-run launch with -Dnop.devtools.gateway.enabled=true -Dnop.devtools.recorder.enabled=true; jars installed from nop-entropy commit 3958e7f79e.",
+      "dirtyPaths": []
+    },
+    "frontend": {
+      "status": "notCaptured",
+      "reason": "real Chrome page driven via flux-test-server launcher with the flux gateway-client + request-correlation dist bundles injected in-page (flux commits ed7e6a00a/29c309581/ff8f5a6e6); no separate frontend repo test session",
+      "repo": null,
+      "commit": null
+    }
+  },
+  "flux": {
+    "status": "notApplicable",
+    "reason": "no flux-test spec runner; launcher library + dist bundles injected into the ERP page",
+    "runId": null,
+    "testCaseId": null
+  },
+  "environment": {
+    "os": "macOS",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26",
+    "nopIbVersion": null,
+    "nopIbJobId": null
+  },
+  "invocation": {
+    "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+    "command": "node nop-entropy-e2e/scripts/verify-record-session-merge.mjs --base-url http://127.0.0.1:18119 --out _tmp/r22-artifacts",
+    "shell": "zsh",
+    "exitCode": 0,
+    "startedAt": "2026-12-30T03:00:26+08:00",
+    "finishedAt": "2026-12-30T03:00:26+08:00"
+  },
+  "testSummary": [
+    {
+      "module": "r22-record-session-merge",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "ws-outcome",
+      "storage": "repo",
+      "path": "raw/ws-outcome.json",
+      "mediaType": "application/json",
+      "bytes": 2092,
+      "sha256": "356624db8a298288c31b6f8d6ae27e1b05aac92e148b4190097d9a3c8e1a8f7d"
+    },
+    {
+      "id": "bundle-assertions",
+      "storage": "repo",
+      "path": "raw/bundle-assertions.json",
+      "mediaType": "application/json",
+      "bytes": 254,
+      "sha256": "979be3cc499490b55060e86b5258526b5764773d00c1a6fb6761d101b8318b47"
+    },
+    {
+      "id": "bundle-files-index",
+      "storage": "repo",
+      "path": "raw/bundle-files-index.json",
+      "mediaType": "application/json",
+      "bytes": 1367,
+      "sha256": "5510c91dec229e7d02485a5a90e1a689cd84e74589180b3b28aa33dfe79db1cc"
+    },
+    {
+      "id": "business-call-after-failed-start",
+      "storage": "repo",
+      "path": "raw/business-call-after-failed-start.json",
+      "mediaType": "application/json",
+      "bytes": 198,
+      "sha256": "687479a0244de6af4ee7bd53df7fd09ae751dab8b8c905897018044771935a5a"
+    },
+    {
+      "id": "drill-log",
+      "storage": "repo",
+      "path": "raw/drill-log.txt",
+      "mediaType": "text/plain",
+      "bytes": 511,
+      "sha256": "53d51953c5dc45c9c7c36db062f595116fed677d4ed6b1bf8410a78f6decf21d"
+    },
+    {
+      "id": "drill-script",
+      "storage": "repo",
+      "path": "raw/drill-script.mjs",
+      "mediaType": "text/javascript",
+      "bytes": 11080,
+      "sha256": "07035ad4d19ef360a566ca05fccc30ce0f57998cef2dcd5722c53a86f708a4a7"
+    },
+    {
+      "id": "isolation-script",
+      "storage": "repo",
+      "path": "raw/isolation-script.mjs",
+      "mediaType": "text/javascript",
+      "bytes": 4939,
+      "sha256": "8746f4a6ce710d213448eb03f98251ac8bb0c90e7f4e3d84726ad412dc315c46"
+    }
+  ],
+  "knownCaptureGaps": [
+    {
+      "id": "bundle-not-copied-into-repo",
+      "kind": "not-captured",
+      "description": "Exported bundle stays under the ERP instance target dir (bundleDir in raw/bundle-assertions.json, 16 files); raw/bundle-files-index.json records the file inventory and raw/bundle-assertions.json the four assertions (frontend-event present, backend steps present, shared interactionId, recordingSessionId).",
+      "artifactIds": [
+        "bundle-files-index",
+        "bundle-assertions"
+      ]
+    }
+  ],
+  "notes": "En-route live defect ISS-0002 fixed (3958e7f79e): captureRequestBody synced on the vert.x IO thread waiting for the async body (~1/5 requests hung until client disconnect); non-blocking probe now records requestBodyCaptureGap when the body future is pending. Probe after fix: 10/10 requests 200 <0.25s. Drill asserts: recording.v1 echo, 3 real page-origin business calls 200 with injected recording headers, frontend-event entries uploaded (entryCount 92 pre-stop), stop SEALED, export bundle contains frontend-event + backend LoginApi__login lineage steps + shared it-r22-e2e + recordingSessionId."
+}
