@@ -319,6 +319,12 @@ public class RecordingBundleAssembler {
                     // status/code/data）——模板保留 headers 会导致必然不匹配
                     if ("rpc-proxy".equals(step.protocol()))
                         responseMap.remove("headers");
+                    // R2.3（plan 2717）：rest 步骤经 executeGraphqlOrRest 回放（产出 {data,errors}），
+                    // 录制侧 REST 信封键（headers/status/code/msg/bizFatal）在模板中必致
+                    // field-not-exists——与 rpc-proxy 同理剥离信封键，保留 data
+                    if ("rest".equals(step.protocol()))
+                        for (String envelopeKey : new String[]{"headers", "status", "code", "msg", "message", "bizFatal"})
+                            responseMap.remove(envelopeKey);
                     step.setResponse(responseMap);
                 }
             } catch (Exception e) {
