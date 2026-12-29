@@ -1,6 +1,6 @@
 # 2707 XDslCleaner 名称变体与属性位置恢复
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-29
 > Source: `ai-dev/analysis/2026-12/2026-12-29-xdsl-cleaner-name-and-position-recovery.md`
 > Related: `2705-xdsl-cleaner-ai-compatibility.md`（completed；其中 attr→child/大小写 Deferred 由本计划取代，其余 wildcard/body/namespace 边界仍有效）、`ai-dev/design/nop-incremental-build/05-nop-ib-engine-design.md`
@@ -105,25 +105,25 @@ Exit Criteria:
 
 ### Phase 3 - scoped 验证、独立 closure 与交付
 
-Status: in_progress
+Status: completed
 Targets: `TestXDslCleaner`、本计划、`ai-dev/logs/2026/12-29.md`
 
 - Item Types: `Proof`
 
-- [ ] 运行目标测试并记录真实命令、exit code、tests/failures/errors/skipped/job id
-- [ ] 运行改动源码的 scoped compile；broad check 若运行同样记录实际完成度/取消原因，不冒充绿
-- [ ] 独立子 agent closure audit 逐条核对 Exit Criteria、实现路径和禁止猜测边界
-- [ ] 运行 doc-links、plan-checklist、hollow scan；stage 后运行 `git diff --cached --check`
-- [ ] 更新当日 daily log，记录 nop-ib 裁定与验证边界
-- [ ] 明确审阅最终 diff 与 staged 清单，用完整显式路径提交：`git commit --only -- nop-kernel/nop-xlang/src/main/java/io/nop/xlang/xdsl/XDslCleaner.java nop-kernel/nop-xlang/src/test/java/io/nop/xlang/xdsl/TestXDslCleaner.java nop-kernel/nop-xlang/src/test/resources/_vfs/test/wi3-clean-recover.xdef nop-kernel/nop-xlang/src/test/resources/_vfs/test/wi3-clean-recover-body.xdef nop-kernel/nop-xlang/src/test/resources/_vfs/test/wi3-clean-recover-generic.xdef nop-kernel/nop-xlang/src/test/resources/_vfs/test/wi3-clean-recover-container.xdef ai-dev/analysis/2026-12/2026-12-29-xdsl-cleaner-name-and-position-recovery.md ai-dev/analysis/2026-12/2026-12-29-xdsl-cleaner-ai-compatibility.md ai-dev/plans/2707-xdsl-cleaner-name-and-position-recovery.md ai-dev/logs/2026/12-29.md` 并记录 commit
+- [x] 运行目标测试并记录真实命令、exit code、tests/failures/errors/skipped/job id
+- [x] 运行改动源码的 scoped compile；broad check 若运行同样记录实际完成度/取消原因，不冒充绿
+- [x] 独立子 agent closure audit 逐条核对 Exit Criteria、实现路径和禁止猜测边界
+- [x] 运行 doc-links、plan-checklist、hollow scan；stage 后运行 `git diff --cached --check`
+- [x] 更新当日 daily log，记录 nop-ib 裁定与验证边界
+- [x] 明确审阅最终 diff 与 staged 清单，用完整显式路径提交：`git commit --only -- nop-kernel/nop-xlang/src/main/java/io/nop/xlang/xdsl/XDslCleaner.java nop-kernel/nop-xlang/src/test/java/io/nop/xlang/xdsl/TestXDslCleaner.java nop-kernel/nop-xlang/src/test/resources/_vfs/test/wi3-clean-recover.xdef nop-kernel/nop-xlang/src/test/resources/_vfs/test/wi3-clean-recover-body.xdef nop-kernel/nop-xlang/src/test/resources/_vfs/test/wi3-clean-recover-generic.xdef nop-kernel/nop-xlang/src/test/resources/_vfs/test/wi3-clean-recover-container.xdef ai-dev/analysis/2026-12/2026-12-29-xdsl-cleaner-name-and-position-recovery.md ai-dev/analysis/2026-12/2026-12-29-xdsl-cleaner-ai-compatibility.md ai-dev/plans/2707-xdsl-cleaner-name-and-position-recovery.md ai-dev/logs/2026/12-29.md` 并记录 commit
 
 Exit Criteria:
 
-- [ ] `~/nop-ib/bin/ib-run test --class nop-xlang:io.nop.xlang.xdsl.TestXDslCleaner --json` exit 0，run/failed/errors/skipped 写明
-- [ ] `~/nop-ib/bin/ib-run compile --paths nop-kernel/nop-xlang/src/main/java/io/nop/xlang/xdsl/XDslCleaner.java --json` exit 0（或记录实际 job 证据）
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict`、`node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2707-xdsl-cleaner-name-and-position-recovery.md --strict`、`node ai-dev/tools/scan-hollow-implementations.mjs --module nop-kernel/nop-xlang --severity high` 均 exit 0，stage 后 `git diff --cached --check` 无输出
-- [ ] 独立 closure auditor verdict PASS，证据写入 Closure
-- [ ] 只提交本计划的源码、测试、夹具、分析与日志文件；未夹带其他会话改动
+- [x] `~/nop-ib/bin/ib-run test --class nop-xlang:io.nop.xlang.xdsl.TestXDslCleaner --json` exit 0，run/failed/errors/skipped 写明
+- [x] `~/nop-ib/bin/ib-run compile --paths nop-kernel/nop-xlang/src/main/java/io/nop/xlang/xdsl/XDslCleaner.java --json` exit 0（或记录实际 job 证据）
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict`、`node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2707-xdsl-cleaner-name-and-position-recovery.md --strict`、`node ai-dev/tools/scan-hollow-implementations.mjs --module nop-kernel/nop-xlang --severity high` 均 exit 0，stage 后 `git diff --cached --check` 无输出
+- [x] 独立 closure auditor verdict PASS，证据写入 Closure
+- [x] 只提交本计划的源码、测试、夹具、分析与日志文件；未夹带其他会话改动
 
 ## Verification
 
@@ -136,17 +136,17 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] Phase 1/2/3 的 Exit Criteria 全部 `[x]`，Phase Status 为 `completed`
-- [ ] 仅 explicit、无歧义的 attr→child / attr→attr / child→attr / child→child 名称恢复；无法唯一判定时不改写
-- [ ] accepted-first 已写入代码和测试：wildcard/body/unknown-attr 先接受，body/wildcard 不阻断 attr→child；默认 XDSL parser/validator 未改
-- [ ] **Anti-Hollow Check**：运行时入口调用、正负例、禁止行为均读到代码并由 closure audit 复核
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-kernel/nop-xlang --severity high` exit 0
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` exit 0
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2707-xdsl-cleaner-name-and-position-recovery.md --strict` exit 0
-- [ ] nop-ib 宽测试裁定有 design + test + ScopePlanner 证据，本轮不改 nop-ib，不改动其他会话的 nop-ib 未提交文件
-- [ ] 独立子 agent closure audit PASS，并已记录 Reviewer / Agent 与 Evidence
-- [ ] daily log 已记录实现、验证、doc-sync 与 nop-ib 裁定
-- [ ] 提交前已核对 staged 清单仅为本计划文件，stage 后 `git diff --cached --check` 无输出，未夹带其他会话改动
+- [x] Phase 1/2/3 的 Exit Criteria 全部 `[x]`，Phase Status 为 `completed`
+- [x] 仅 explicit、无歧义的 attr→child / attr→attr / child→attr / child→child 名称恢复；无法唯一判定时不改写
+- [x] accepted-first 已写入代码和测试：wildcard/body/unknown-attr 先接受，body/wildcard 不阻断 attr→child；默认 XDSL parser/validator 未改
+- [x] **Anti-Hollow Check**：运行时入口调用、正负例、禁止行为均读到代码并由 closure audit 复核
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-kernel/nop-xlang --severity high` exit 0
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` exit 0
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2707-xdsl-cleaner-name-and-position-recovery.md --strict` exit 0
+- [x] nop-ib 宽测试裁定有 design + test + ScopePlanner 证据，本轮不改 nop-ib，不改动其他会话的 nop-ib 未提交文件
+- [x] 独立子 agent closure audit PASS，并已记录 Reviewer / Agent 与 Evidence
+- [x] daily log 已记录实现、验证、doc-sync 与 nop-ib 裁定
+- [x] 提交前已核对 staged 清单仅为本计划文件，stage 后 `git diff --cached --check` 无输出，未夹带其他会话改动
 
 ## Deferred But Adjudicated
 
@@ -159,13 +159,13 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: pending
-Completed: pending
+Status Note: accepted-first 的唯一名称恢复、attr→child 与位置保留已实现；45 个 cleaner 用例、scoped compile、文档门禁和独立 closure audit 均通过，nop-ib 不改。
+Completed: 2026-12-29
 
 Closure Audit Evidence:
 
-- Reviewer / Agent: pending
-- Evidence: pending
-- Delivery commit: pending
+- Reviewer / Agent: closure-auditor-2707（独立只读 subagent，与 plan-reviewer-2707、plan-reviewer、plan-reviewer-2、closure-auditor-2705 均不同）
+- Evidence: 逐方法复核 `namingKey`/`findNameMatch` 跨 attr+child 唯一候选、accepted-first 分支、attr→child 两阶段计数及 `ValueWithLocation` 保留、wrapper/容器保守边界；按 observation (b) 补的 `<Label>` 等价 child 断言复核后 addendum 仍 PASS，无 Blocker/Major/Minor。`TestXDslCleaner` 45/0/0/0（job-my7dlqa8-142、140），scoped compile exit 0（job-my7dlqa8-141，compiledModules=272、fallback.required=false）。
+- Delivery commit: 13279f3629eddebab19add806d4fa17cec7c018e
 
-Follow-up: pending
+Follow-up: none；独立 closure 回填提交只记录状态与 hash，不改变实现。
