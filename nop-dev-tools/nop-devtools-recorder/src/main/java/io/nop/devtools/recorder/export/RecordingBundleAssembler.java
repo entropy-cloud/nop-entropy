@@ -66,6 +66,12 @@ public class RecordingBundleAssembler {
                         target.request().put("body", entry.get("requestBody"));
                         if (entry.get("requestBodyCaptureGap") != null)
                             target.request().put("bodyCaptureGap", entry.get("requestBodyCaptureGap"));
+                        // R2.3（plan 2717）：/r/ REST 步骤载荷走 HTTP body（REST 层把它作为引擎
+                        // 变量 data 传入）；回放端 executeGraphqlOrRest 只读 query/variables，
+                        // 故把 body.data 映射为 variables.data（录制 query 文本不含内联参数）
+                        if ("rest".equals(target.protocol()) && entry.get("requestBody") instanceof Map<?, ?> restBody
+                                && restBody.containsKey("data") && !target.request().containsKey("variables"))
+                            target.request().put("variables", new LinkedHashMap<>(Map.of("data", restBody.get("data"))));
                     }
                     break;
                 }
@@ -86,12 +92,6 @@ public class RecordingBundleAssembler {
                     Object rawBody = entry.get("requestBody");
                     if (rawBody != null)
                         request.put("body", rawBody);
-                    // R2.3（plan 2717）：/r/ REST 步骤的载荷走 HTTP body（REST 层把它作为
-                    // 引擎变量 data 传入）；回放端 executeGraphqlOrRest 只读 query/variables，
-                    // 故把 body.data 映射为 variables.data（录制 query 文本不含内联参数）
-                    if ("rest".equals(step.protocol()) && request.get("body") instanceof Map<?, ?> restBody
-                            && restBody.containsKey("data") && !request.containsKey("variables"))
-                        request.put("variables", new LinkedHashMap<>(Map.of("data", restBody.get("data"))));
                     // FT2.3（plan 2604）：/px/{serviceName}/{opName} 路径解析出分派目标
                     if ("rpc-proxy".equals(step.protocol())) {
                         String[] segments = path.split("/");
