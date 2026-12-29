@@ -50,7 +50,11 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
 
 - [x] ISS-0002 确认：已 RESOLVED（`3958e7f79e` 服务端 IO 线程阻塞修复，E2E 基线已含；回归在测）。
 - [ ] ERP SPA 业务页面最小接入 `NopDebuggerPanel`（真实控件：start/stop + 录制状态可见；
-      不做 Console 级完整面板——那是 R5.1）。
+      不做 Console 级完整面板——那是 R5.1）。**核验进展（本轮）**：ERP 运行时 SPA shell 由
+      quarkus 静态资源承载（`/` 返回 import-map + `assets/index-*.js` rolldown 构建产物）——
+      shell 前端**源码仓归属尚未定位**（nop-app-erp 仓内无前端 src；候选：nop-entropy 平台 web
+      模块 / 独立前端仓）。挂载工作的第一步是定位 shell 源码仓并在其依赖中引入 nop-debugger
+      panel；若 shell 源码不在本路线图三仓内，按 guide 立项裁定（findings → owner 仓 issue）。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
 
 Exit Criteria:
