@@ -10,8 +10,11 @@ package io.nop.quarkus.web.ws;
 import io.nop.graphql.core.ws.IWebSocketHandler;
 import io.nop.xlang.debug.web.DebugGatewayRuntime;
 import io.nop.xlang.debug.web.DebugWebSocketHandler;
+import jakarta.websocket.OnClose;
+import jakarta.websocket.OnError;
+import jakarta.websocket.OnMessage;
+import jakarta.websocket.OnOpen;
 import jakarta.websocket.CloseReason;
-import jakarta.websocket.Endpoint;
 import jakarta.websocket.EndpointConfig;
 import jakarta.websocket.Session;
 import jakarta.websocket.server.ServerEndpoint;
@@ -29,9 +32,9 @@ import java.util.Map;
  */
 @ApplicationScoped
 @ServerEndpoint("/ws/xlang-debugger")
-public class XLangDebugWebSocketEndpoint extends Endpoint {
+public class XLangDebugWebSocketEndpoint {
 
-    @Override
+    @OnOpen
     public void onOpen(Session session, EndpointConfig config) {
         DebugGatewayRuntime runtime = DebugGatewayRuntime.singleton();
         if (runtime == null) {
@@ -46,7 +49,14 @@ public class XLangDebugWebSocketEndpoint extends Endpoint {
         DebugWebSocketHandler handler = runtime.createHandler(wsSession, debugToken);
 
         session.getUserProperties().put("xlang-debug.handler", handler);
-        session.addMessageHandler(String.class, handler::onMessage);
+    }
+
+    /** POJO 模式消息入口（同 {@link DevToolsGatewayWebSocketEndpoint} 的 R2.1 live defect 修复）。 */
+    @OnMessage
+    public void onMessage(Session session, String message) {
+        Object handler = session.getUserProperties().get("xlang-debug.handler");
+        if (handler instanceof DebugWebSocketHandler h)
+            h.onMessage(message);
     }
 
     static String extractQueryParam(Session session, String paramName) {
@@ -67,7 +77,7 @@ public class XLangDebugWebSocketEndpoint extends Endpoint {
         }
     }
 
-    @Override
+    @OnClose
     public void onClose(Session session, CloseReason closeReason) {
         IWebSocketHandler handler = (IWebSocketHandler) session.getUserProperties().get("xlang-debug.handler");
         if (handler != null) {
@@ -75,7 +85,7 @@ public class XLangDebugWebSocketEndpoint extends Endpoint {
         }
     }
 
-    @Override
+    @OnError
     public void onError(Session session, Throwable thr) {
         IWebSocketHandler handler = (IWebSocketHandler) session.getUserProperties().get("xlang-debug.handler");
         if (handler != null) {

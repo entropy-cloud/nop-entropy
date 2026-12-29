@@ -28,6 +28,8 @@ import static io.nop.devtools.recorder.NopRecorderConfigs.CFG_RECORDER_EXPORT_RO
  * 产出 bundle-dir-ref 形态（zip-base64 显式 unsupported）。
  */
 public class RecordingGatewaySpi implements IRecordingGatewaySpi {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(RecordingGatewaySpi.class);
+
     private final RecordingSessionManager sessionManager;
     private final IRecordingBundleExporter exporter;
     private final RecordingBundleAssembler assembler;
@@ -67,6 +69,10 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
             for (Map.Entry<String, Object> entry : options.entrySet())
                 session.setMetadata(entry.getKey(), entry.getValue());
         }
+        // R2.1（plan 2715）：服务端日志面必须承载 recordingSessionId——演练/审计以
+        // 「控制面 start 后日志可查 sessionId」为验收锚点。
+        LOG.info("nop.devtools.recorder.session-start:gatewaySessionId={},recordingSessionId={},owner={}",
+                sessionId, session.recordingSessionId(), ownerUserId);
         return session.recordingSessionId();
     }
 
@@ -90,6 +96,8 @@ public class RecordingGatewaySpi implements IRecordingGatewaySpi {
     @Override
     public Map<String, Object> stop(String recordingSessionId) {
         LiveRecordingSession session = sessionManager.stop(recordingSessionId);
+        LOG.info("nop.devtools.recorder.session-stop:recordingSessionId={},state={}",
+                session.recordingSessionId(), session.state().name());
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("recordingSessionId", session.recordingSessionId());
         result.put("state", session.state().name());

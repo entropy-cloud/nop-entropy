@@ -146,6 +146,9 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("sessionId", boundSession.sessionId());
         result.put("leaseTtlMillis", runtime.leaseTtlMillis());
+        // plan 2715（R2.1 契约缺口 F1）：客户端心跳间隔随租约派生（租约/3，下限 1s），
+        // schema 已含 heartbeatIntervalMs 字段——原先只回 leaseTtlMillis 使客户端只能猜。
+        result.put("heartbeatIntervalMs", Math.max(1000L, runtime.leaseTtlMillis() / 3));
         // plan 2598 Phase 2：能力协商——仅在装配录制 SPI 且具备 devtools:record 时回显 recording.v1
         result.put("capabilities", negotiatedCapabilities(sessionId, userContext));
         sendResult(id, result);
@@ -173,7 +176,9 @@ public class DevToolsGatewayHandler implements IWebSocketHandler {
     private void heartbeat(String id) {
         DevToolsSession session = requireSession();
         session.touch();
-        sendResult(id, Map.of("sessionId", session.sessionId()));
+        // plan 2715（契约缺口 F8）：methods.schema.json 的 sessionHeartbeatResult 要求
+        // {ok:true, ts}——原返回 {sessionId} 违反自身 schema。
+        sendResult(id, Map.of("ok", true, "ts", System.currentTimeMillis()));
     }
 
     private void logEmit(String id, Map<String, Object> params) {

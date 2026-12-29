@@ -62,7 +62,12 @@ public class TestDevToolsGatewayEndpointQuarkus {
         endpoint.onOpen(session, null);
         assertTrue(session.userProperties.containsKey(HANDLER_KEY),
                 "handler must be mounted when runtime exists");
-        assertEquals(1, session.messageHandlers.size(), "String message handler registered");
+        // R2.1 plan 2715：POJO 注解式端点——消息经 @OnMessage 委派（原先 addMessageHandler
+        // 在 undertow 的 @ServerEndpoint 下不会触发，消息被静默丢弃）。未知 method 触发
+        // error envelope 回执，证明入站消息确实到达 handler。
+        endpoint.onMessage(session, "{\"id\":\"p1\",\"method\":\"no.such.method\"}");
+        assertEquals(1, session.sentMessages.size(), "@OnMessage must forward to the mounted handler");
+        assertTrue(((String) session.sentMessages.get(0)).contains("p1"), "reply must echo the rpc id");
 
         // onClose/onError 无 handler 或有 handler 均为安全透传
         endpoint.onClose(session, new jakarta.websocket.CloseReason(
@@ -75,6 +80,7 @@ public class TestDevToolsGatewayEndpointQuarkus {
     static class FakeSession implements jakarta.websocket.Session {
         final Map<String, Object> userProperties = new java.util.HashMap<>();
         final List<Object> messageHandlers = new java.util.ArrayList<>();
+        final List<Object> sentMessages = new java.util.ArrayList<>();
         volatile int closeCode = -1;
         volatile String closeReason;
         volatile boolean closed;
@@ -167,7 +173,61 @@ public class TestDevToolsGatewayEndpointQuarkus {
 
         @Override
         public jakarta.websocket.RemoteEndpoint.Basic getBasicRemote() {
-            throw new UnsupportedOperationException();
+            return new jakarta.websocket.RemoteEndpoint.Basic() {
+                @Override
+                public void sendText(String text) {
+                    sentMessages.add(text);
+                }
+
+                @Override
+                public void sendBinary(java.nio.ByteBuffer data) {
+                }
+
+                @Override
+                public void sendObject(Object o) {
+                    sentMessages.add(String.valueOf(o));
+                }
+
+                @Override
+                public void sendText(String text, boolean isLast) {
+                    sentMessages.add(text);
+                }
+
+                @Override
+                public void sendBinary(java.nio.ByteBuffer data, boolean isLast) {
+                }
+
+                @Override
+                public java.io.OutputStream getSendStream() {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public java.io.Writer getSendWriter() {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public void sendPing(java.nio.ByteBuffer applicationData) {
+                }
+
+                @Override
+                public void sendPong(java.nio.ByteBuffer applicationData) {
+                }
+
+                @Override
+                public void flushBatch() {
+                }
+
+                @Override
+                public void setBatchingAllowed(boolean allowed) {
+                }
+
+                @Override
+                public boolean getBatchingAllowed() {
+                    return false;
+                }
+            };
         }
 
         @Override

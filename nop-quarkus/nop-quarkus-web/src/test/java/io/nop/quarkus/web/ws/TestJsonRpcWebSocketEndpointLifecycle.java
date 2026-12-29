@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -127,7 +128,16 @@ public class TestJsonRpcWebSocketEndpointLifecycle {
 
         Object handler = stub.userProperties.get("graphql.handler");
         assertInstanceOf(IWebSocketHandler.class, handler, "onOpen must register the jsonrpc handler");
-        assertTrue(stub.messageHandlerTypes.contains(String.class), "String message handler must be registered");
+        // R2.1 plan 2715：POJO 注解式端点——入站消息必须走 @OnMessage 委派（结构钉：
+        // addMessageHandler 在 undertow 的 @ServerEndpoint 下不会触发，消息被静默丢弃）
+        try {
+            assertNotNull(JsonRpcWebSocketEndpoint.class
+                    .getMethod("onMessage", jakarta.websocket.Session.class, String.class)
+                    .getAnnotation(jakarta.websocket.OnMessage.class),
+                    "@OnMessage must annotate the POJO message entry");
+        } catch (NoSuchMethodException e) {
+            throw new AssertionError("onMessage(Session,String) entry missing", e);
+        }
 
         endpoint.onClose(session, new CloseReason(CloseReason.CloseCodes.NORMAL_CLOSURE, "bye"));
         assertTrue(stub.closed, "onClose must close the websocket session");

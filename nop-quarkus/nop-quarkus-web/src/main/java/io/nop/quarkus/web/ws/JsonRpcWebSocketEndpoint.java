@@ -26,7 +26,10 @@ import io.nop.http.api.server.IHttpServerContext;
 import io.nop.quarkus.web.utils.QuarkusExecutorHelper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.websocket.CloseReason;
-import jakarta.websocket.Endpoint;
+import jakarta.websocket.OnClose;
+import jakarta.websocket.OnError;
+import jakarta.websocket.OnMessage;
+import jakarta.websocket.OnOpen;
 import jakarta.websocket.EndpointConfig;
 import jakarta.websocket.Session;
 import jakarta.websocket.server.ServerEndpoint;
@@ -39,9 +42,9 @@ import java.util.function.BiFunction;
 
 @ApplicationScoped
 @ServerEndpoint("/ws/jsonrpc")
-public class JsonRpcWebSocketEndpoint extends Endpoint {
+public class JsonRpcWebSocketEndpoint {
 
-    @Override
+    @OnOpen
     public void onOpen(Session session, EndpointConfig config) {
         IGraphQLEngine engine = BeanContainer.instance().getBeanByType(IGraphQLEngine.class);
 
@@ -75,12 +78,19 @@ public class JsonRpcWebSocketEndpoint extends Endpoint {
 
         session.getUserProperties().put("graphql.handler", handler);
 
-        session.addMessageHandler(String.class, handler::onMessage);
 
         // 4.4-C4-002（plan 2562 裁定 E②）：装配完成（extractor 注入 + message handler 注册）
         // 后才入 LIVE_HANDLERS——keepalive ping 不再发往半装配 session。
         handler.markReady();
     }
+    /** POJO 模式消息入口（同 {@link DevToolsGatewayWebSocketEndpoint} 的 R2.1 live defect 修复）。 */
+    @OnMessage
+    public void onMessage(Session session, String message) {
+        Object handler = session.getUserProperties().get("graphql.handler");
+        if (handler instanceof JsonRpcWebSocketHandler h)
+            h.onMessage(message);
+    }
+
 
     private ApiRequest<?> toApiRequest(JsonRpcRequest request) {
         ApiRequest<Object> apiRequest = new ApiRequest<>();
@@ -135,7 +145,7 @@ public class JsonRpcWebSocketEndpoint extends Endpoint {
         return headers;
     }
 
-    @Override
+    @OnClose
     public void onClose(Session session, CloseReason closeReason) {
         IWebSocketHandler handler = (IWebSocketHandler) session.getUserProperties().get("graphql.handler");
         if (handler != null) {
@@ -143,7 +153,7 @@ public class JsonRpcWebSocketEndpoint extends Endpoint {
         }
     }
 
-    @Override
+    @OnError
     public void onError(Session session, Throwable thr) {
         IWebSocketHandler handler = (IWebSocketHandler) session.getUserProperties().get("graphql.handler");
         if (handler != null) {

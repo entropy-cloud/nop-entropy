@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -96,7 +97,9 @@ class TestAttachOwnershipAndIdentity {
 
         // A 的会话归属与身份不被覆盖：心跳仍走 alice 上下文
         handlerA.onMessage("{\"id\":\"a2\",\"method\":\"session.heartbeat\"}");
-        assertTrue(((Map<?, ?>) connA.lastFrame().get("result")).containsKey("sessionId"));
+        // 契约 {ok:true, ts}（plan 2715 F8）
+        assertTrue((Boolean) ((Map<?, ?>) connA.lastFrame().get("result")).get("ok"));
+        assertNotNull(((Map<?, ?>) connA.lastFrame().get("result")).get("ts"));
         assertEquals("alice", runtime.sessionUserContext(handlerA.boundSession()).getUserId());
     }
 

@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -40,9 +41,11 @@ class TestDevToolsGatewayEndToEnd {
                 + "\"permissions\":[\"devtools:debug\",\"devtools:intercept-write\"],\"token\":\"u1\"}}");
         assertEquals("e2e", ((Map<String, Object>) lastResult(ws)).get("sessionId"));
 
-        // 2. heartbeat
+        // 2. heartbeat —— 契约 {ok:true, ts}（plan 2715 F8：原先误返回 {sessionId}）
         handler.onMessage("{\"id\":\"2\",\"method\":\"session.heartbeat\"}");
-        assertEquals("e2e", ((Map<String, Object>) lastResult(ws)).get("sessionId"));
+        Map<String, Object> heartbeatResult = (Map<String, Object>) lastResult(ws);
+        assertEquals(true, heartbeatResult.get("ok"));
+        assertNotNull(heartbeatResult.get("ts"));
 
         // 3. log.emit
         handler.onMessage("{\"id\":\"3\",\"method\":\"log.emit\",\"params\":{"
