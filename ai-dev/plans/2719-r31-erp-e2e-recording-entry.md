@@ -1,6 +1,6 @@
 # 2719 — R3.1 ERP 真实 E2E 录制入口
 
-> Plan Status: draft
+> Plan Status: active
 > Plan ID: 2719
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R3.1（deps R2 ✓ 全部 closed）
@@ -18,10 +18,20 @@ debugger 控件触发（测试代码不得绕过浏览器直接发 `record.*`）
 - flux `nop-debugger` 有真实面板 UI：`src/panel/recording-tab.tsx`（录制控件）+
   `gateway-panel`——真实页面控件触发 record.start/stop 的载体存在。
 - 后端链路（R2.1-R2.4）真宿主全通：四头注入、kind=session 上行、export、回放、脱敏。
-- **核心风险：ISS-0002（SPA 页面录制激活后页面 fetch 不达服务器）仍未解**——真实 SPA 业务页面
-  + 有机交互正是该缺陷的命中面；此前所有 drill 均用同源非 SPA 文档 + 注入 bundle 绕开。
-  R3.1 的「真实用户交互走业务页面」要求使其不可再绕开：**ISS-0002 修复很可能成为本 plan 的
-  Phase 1 主项**（排查 flux request-correlation wrap 在 SPA 页面与页面自身 fetch 的相互作用）。
+- **ISS-0002 已 RESOLVED**（review-2719 M-1 修正）：根因是**服务端**
+  `RecordingHttpServerFilter.captureRequestBody` 在 IO 线程 `syncGet` 自锁（"SPA 环境问题"假设
+  不成立），修复 commit `3958e7f79e`（recorder 内，本 E2E 基线已含）+ 回归
+  `pendingAsyncBodyMustNotBlockFilterThread`；r22 真宿主 drill PASS。SPA 页面真实交互路径不再被
+  服务端阻塞面挡住。
+- **Panel 挂载是未建工作**（review-2719 M-2 修正）：flux 面板控件齐全
+  （`src/panel/recording-tab.tsx:81-94` start/mark/stop/abort/export，data-testid 完整，经
+  gateway-controller:455/466 发 record.*），但 nop-app-erp 无任何页面 import
+  `NopDebuggerPanel`——真实页面控件触发要求把最小 panel 接入 ERP 页面作为显式 Feature 工作。
+- traceId 索引数据充足：request-correlation 每请求注入 nop-id + W3C traceparent（:228），R1.3
+  getTrace（plan 2713）提供 span 树查询面，r22 已证 interactionId/recordingSessionId 同键合并。
+- Harness：`nop-entropy-e2e/tests/e2e/flux/*.flux-spec.ts`（auth-login 等 10+ 真实 ERP 页面 spec，
+  run-flux-test.sh + flux-test-server launcher）——注意 auth-login 注释：headless 登录走 mock
+  fallback RPC，选业务页面/交互路径时须核验真实表单面可用。
 - ERP SPA 业务页面形态待核验（nop-app-erp 是否加载 flux debugger panel 的页面；登录后主页面路由）。
 
 ## Goals（Item Types: `Feature`）
@@ -32,21 +42,21 @@ debugger 控件触发（测试代码不得绕过浏览器直接发 `record.*`）
 
 ## Scope / Phases
 
-### Phase 1 - ISS-0002 修复或显式裁定 + ERP SPA 页面核验（Fix + Verification）
+### Phase 1 - ERP SPA 页面最小 panel 接入（Feature）
 
 Status: active
 
-Targets: flux request-correlation、ERP SPA 页面
+Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
 
-- [ ] 复现并定位 ISS-0002 根因（SPA 页面激活录制后页面 fetch 不达服务器的机制——wrap 与页面
-      fetch 的相互作用/头注入副作用/连接复用等），修复或给出可辩护的显式裁定（不得再以 drill
-      旋钮绕过 R3.1 本体要求）。
-- [ ] 核验 ERP SPA 页面可承载 debugger panel 控件（页面如何挂 panel、登录后业务操作路由）。
+- [x] ISS-0002 确认：已 RESOLVED（`3958e7f79e` 服务端 IO 线程阻塞修复，E2E 基线已含；回归在测）。
+- [ ] ERP SPA 业务页面最小接入 `NopDebuggerPanel`（真实控件：start/stop + 录制状态可见；
+      不做 Console 级完整面板——那是 R5.1）。
+- [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
 
 Exit Criteria:
 
-- [ ] ISS-0002 有修复 commit + 回归（SPA 页面激活录制后业务 fetch 到达服务器并有条目）；
-      页面载体核验落 plan；无臆测接口。
+- [ ] 真实 ERP SPA 页面渲染 debugger 录制控件（真实控件点击可 start/stop）；业务页面交互路径
+      核验落 plan；无臆测接口。
 
 ### Phase 2 - flux E2E 录制场景（Feature）
 
@@ -81,7 +91,7 @@ Status: planned
 
 ## Non-Blocking Follow-ups
 
-（无新增；ISS-0002 若在 Phase 1 完整修复则该项关闭。）
+（无新增。ISS-0002 已 RESOLVED（3958e7f79e），不再作为本 plan 依赖面。）
 
 ## Closure
 
@@ -96,6 +106,6 @@ Closure Audit Evidence:
 
 ### Risks And Rollback
 
-- ISS-0002 根因若落在 flux 包深处且修复面大：拆分为独立修复 plan，本 plan 等其完成后继续
-  （登记依赖，不降级验收）。
-- ERP SPA 面板挂载形态若不支持控件触发：以最小 panel 接入为 Phase 1.5 显式立项，不绕过。
+- ERP SPA 面板接入若与现有页面样式/路由冲突：最小化挂载面（状态条 + 两个控件），不重构页面。
+- headless 下登录/页面行为走 mock fallback：选交互路径时逐项核验真实数据面，不可核验的交互
+  更换页面，不以 mock 冒充。
