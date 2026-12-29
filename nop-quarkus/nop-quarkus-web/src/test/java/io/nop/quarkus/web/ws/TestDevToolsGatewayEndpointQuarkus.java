@@ -168,7 +168,73 @@ public class TestDevToolsGatewayEndpointQuarkus {
 
         @Override
         public jakarta.websocket.RemoteEndpoint.Async getAsyncRemote() {
-            throw new UnsupportedOperationException();
+            // R2.1 plan 2715：出站走 async remote（undertow 禁 IO 线程 blocking send），
+            // 桩同步转发到 sentMessages 供 @OnMessage 委派断言使用
+            return new jakarta.websocket.RemoteEndpoint.Async() {
+                @Override
+                public java.util.concurrent.Future<java.lang.Void> sendText(String text) {
+                    sentMessages.add(text);
+                    return java.util.concurrent.CompletableFuture.completedFuture(null);
+                }
+
+                @Override
+                public void sendText(String text, jakarta.websocket.SendHandler handler) {
+                    sentMessages.add(text);
+                    handler.onResult(new jakarta.websocket.SendResult());
+                }
+
+                @Override
+                public java.util.concurrent.Future<java.lang.Void> sendBinary(java.nio.ByteBuffer data) {
+                    return java.util.concurrent.CompletableFuture.completedFuture(null);
+                }
+
+                @Override
+                public void sendBinary(java.nio.ByteBuffer data, jakarta.websocket.SendHandler handler) {
+                    handler.onResult(new jakarta.websocket.SendResult());
+                }
+
+                @Override
+                public java.util.concurrent.Future<java.lang.Void> sendObject(Object o) {
+                    sentMessages.add(String.valueOf(o));
+                    return java.util.concurrent.CompletableFuture.completedFuture(null);
+                }
+
+                @Override
+                public void sendObject(Object o, jakarta.websocket.SendHandler handler) {
+                    sentMessages.add(String.valueOf(o));
+                    handler.onResult(new jakarta.websocket.SendResult());
+                }
+
+                @Override
+                public long getSendTimeout() {
+                    return 0;
+                }
+
+                @Override
+                public void setSendTimeout(long timeout) {
+                }
+
+                @Override
+                public void setBatchingAllowed(boolean allowed) {
+                }
+
+                @Override
+                public boolean getBatchingAllowed() {
+                    return false;
+                }
+
+                @Override
+                public void flushBatch() {
+                }
+
+                @Override
+                public void sendPing(java.nio.ByteBuffer applicationData) {
+                }
+
+                @Override
+                public void sendPong(java.nio.ByteBuffer applicationData) {
+                }
+            };
         }
 
         @Override
