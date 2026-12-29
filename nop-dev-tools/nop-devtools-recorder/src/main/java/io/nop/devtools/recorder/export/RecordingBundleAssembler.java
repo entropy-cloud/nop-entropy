@@ -272,7 +272,7 @@ public class RecordingBundleAssembler {
      * 响应体 JSON 解析为步骤 response；解析失败如实登记 captureGap，不伪造。
      */
     @SuppressWarnings("unchecked")
-    private static final String[] VOLATILE_KEYS = {"createTime", "updateTime", "createdBy", "updateBy", "version", "delVersion"};
+    private static final String[] VOLATILE_KEYS = {"createTime", "updateTime", "createdBy", "updateBy", "updatedBy", "updatedTime", "version", "delVersion"};
 
     /** 递归剥离易变审计键（一层 map + data 子对象）。 */
     private void stripVolatileKeys(Map<String, Object> node) {
