@@ -1,6 +1,6 @@
 # 2718 — R2.4 真实录制包的脱敏验收
 
-> Plan Status: draft
+> Plan Status: active
 > Plan ID: 2718
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R2.4（deps R2.2 ✓ closed）
@@ -23,10 +23,21 @@ fail-closed。正向脱敏与反向泄漏用例都有自动断言；没有脱敏
   期望表同样过敏感列扫描（:297）；fail-closed：未标记脱敏的敏感列导出即抛
   `NopRecorderErrors.java:33`（:352）。
 - R2.3 roundtrip drill 基础设施可复用（页面录制 + export + ReplayDriver）。
-- 已知缺口：真实页面录制的 **登录请求体含 principalSecret**（登录在 record.start 之前发生则不
-  入 Bundle；若窗口内含登录/带 token 调用则必须被掩码——验收点）；敏感业务字段的实际数据面
-  （ERP partner 无明显敏感业务列——用 contactPerson/creditLimit 之类承载"敏感业务字段"语义，
-  或用 fail-closed 反向用例构造）。
+- 已知缺口（review-2718 NEEDS-FIX×3 折入）：
+  - **fail-closed 泄漏写出**：Exporter 在违规检查**之前**写 CSV（writeCsv ~:294/:353 先于
+    findViolation）→ 抛 ERR_DEVTOOLS_RECORDER_UNMASKED_SENSITIVE_COLUMN 时 bundleDir 残留
+    敏感明文文件，无清理；现有测试仅断言错误码、无「无写出」断言、未覆盖主 findViolation 路径。
+  - **未脱敏表面**：graphql/rpc `responseBody`（Logger:230,234 原样 stringify——登录
+    accessToken 若经 graphql 面录制即裸出）、`requestVariables`（~:226 原样）、frontend 会话条目
+    无掩码调用（redactionProof.frontendApplied 仅存在性声明）、非 JSON body 原样返回。
+  - **敏感列规则硬编码** `^(password|passwd|pwd|salt)$`（FixtureBundleSensitiveRules:31-33）；
+    ErpMdPartner 无匹配列（contactPerson/creditLimit 载体方案作废）——现实载体：
+    `NopAuthUser.password`（nop auth orm）或 drill 侧显式 addRule 注入并证明真宿主接线。
+  - principalSecret 经 isSensitiveKey "secret" 命中、accesstoken 在 SENSITIVE_FIELDS——REST 登录
+    体已掩码；graphql 面未掩码（见上）。
+  - **归档纪律不可执行**：check-fullstack-evidence.mjs 无 redactionProof 检查——本 plan 显式裁定：
+    扩展校验器（要求 redactionProof 且 maskedFieldCount/ruleSetVersion 非空）或如实登记
+    drill-only 承载 + ISS 延期。
 
 ## Goals（Item Types: `Proof`）
 
@@ -35,24 +46,29 @@ fail-closed。正向脱敏与反向泄漏用例都有自动断言；没有脱敏
    未遮蔽敏感值（全文本 grep 反向泄漏断言）、redactionProof 完整且 maskedFieldCount>0。
 2. fail-closed 反向用例：构造未声明脱敏的敏感列数据 → 导出必须拒绝（NopRecorderErrors 错误码）
    且无 Bundle 落盘（或落盘不含该数据）。
-3. 归档纪律：无 redactionProof/redactionProof 不完整的 Bundle 被证据链路拒绝（evidence 校验器
-   或 drill 断言承载）。
+3. 归档纪律（已裁定）：扩展 `check-fullstack-evidence.mjs`——证据包引用的 Bundle 必须带完整
+   redactionProof（maskedFieldCount/ruleSetVersion 非空）；不满足即校验失败（无 redactionProof
+   不得归档由工具承载，非 drill-only 逃生口）。
 
 ## Scope / Phases
 
-### Phase 1 - 数据面与规则核验（Verification）
+### Phase 1 - 数据面与规则核验 + 缺口修复（Verification + Fix）
 
 Status: active
 
-Targets: RecordingPayloadMask、RecordingBundleExporter fail-closed 链、ERP 数据面
+Targets: RecordingPayloadMask、RecordingBundleExporter fail-closed 链、RecordingGraphQLLogger、ERP 数据面
 
-- [ ] 核验 fail-closed 触发链（in-process：导出含未标记敏感列的期望表 → 断言错误码 + 无写出；
-      现有测试覆盖程度核对，缺则补）。
-- [ ] 确定 drill 的敏感业务字段载体（哪个字段/列 + 期望表数据形态）。
+- [ ] Fix：fail-closed 无泄漏写出——导出违规时删除已写 bundleDir（或先检后写）+ 新增测试：
+      未脱敏敏感列（主 findViolation 路径）→ 错误码断言 + **无文件写出断言**。
+- [ ] 裁定并落地：graphql `responseBody`/`requestVariables` 掩码（走 RecordingPayloadMask 同族
+      规则；accessToken 泄漏面）——或如实记录有界 drill（REST-only 表面）+ 残余缺口 issue。
+- [ ] 数据载体定案：`NopAuthUser.password` 列（规则命中）或 drill 显式 addRule 注入并证明真宿主
+      接线；contactPerson/creditLimit 方案作废。
 
 Exit Criteria:
 
-- [ ] fail-closed in-process 断言绿；数据载体写进 plan 附录；无臆测接口。
+- [ ] fail-closed 无写出断言绿；graphql 面掩码落地或残余缺口登记；数据载体定案写入 plan 附录；
+      无臆测接口。
 
 ### Phase 2 - 真宿主脱敏 drill（Proof）
 
@@ -106,4 +122,5 @@ Closure Audit Evidence:
 ### Risks And Rollback
 
 - 敏感列构造污染 ERP 数据：写入用可辨识测试标识，drill 末尾 clearEntity 清理。
+- graphql 面掩码若引入误掩码（非敏感同名字段），按 live 实测收窄规则并登记。
 - fail-closed 行为若与现有导出器实现不一致（如配置绕过），按 live 实测登记新 issue，不降级。
