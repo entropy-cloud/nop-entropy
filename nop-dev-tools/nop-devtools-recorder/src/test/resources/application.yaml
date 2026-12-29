@@ -1,0 +1,12 @@
+# Recorder tests include plain JUnit classes that initialize the Nop platform
+# through the nop-ib worker resetter. Give their default initialization an H2
+# datasource so it does not depend on a stale target/test-classes artifact.
+nop:
+  debug: true
+  orm:
+    init-database-schema: true
+  datasource:
+    driver-class-name: org.h2.Driver
+    jdbc-url: jdbc:h2:mem:recorder-test
+    username: sa
+    password:

@@ -17,6 +17,7 @@
 - 默认导出根为 `target/recording-bundles`；`TestRecordingFullChainE2E` 有 5 个导出用例（其中 4 个回放）：`testFullChain_recordExportReplay`（显式 `target/recording-e2e/<session>`）、`testRpcProxyRecordReplay`（省略 bundleDir，默认根）、`testRequiresNew_innerCommitsOuterRollsBack` 与 `testTxnRollback_beforeImageNotInExpected`（共用 `stopAndExport()`，默认根，以上三处为默认根导出）、`testFrontendMergeGraceResumeFullChain`（显式 `target/recording-e2e-ft45`）。须在每次测试开始前把 SPI 导出根设为该次测试独有的 `_tmp` 下目录，覆盖显式与默认两类路径；IoC 修好后会触发 fail-closed 的 `export-dir-outside-root`，必须同批修复。
 - `TestRecordingGatewaySpiExport` 已有绝对路径越界与 `..` 穿越拒绝用例、根内合法导出用例；目前没有符号链接逃逸用例。真实生产路径使用 `File.getCanonicalFile()` 做边界校验。
 - 预算回归用 100 字节预算、最多 3 条、每条 30 字节，循环 50 次。当前占用稳定为 90 字节；`LiveRecordingSession` 及 `docs-for-ai/03-modules/nop-devtools-recorder.md` 明确约定“达到 80% 告警、100% 自动封存”，所以 90% 时 `limitWarning=true` 符合契约，测试中 `assertFalse(session.isLimitWarning())` 与契约矛盾。该测试仍须钉住丢弃回减（估算 90、dropped 47）、无 truncated、仍 ACTIVE。
+- clean worktree 在 `211a8c1d60` 的首跑暴露另一处环境依赖：`177` tests / `6` failed，4 个 ledger 类在 resetter default initialize 时缺 datasource，`TestTouchLedgerQueryBizModel` 的 3 个方法缺 JSON provider。对照发现 main 的 `nop-devtools-recorder/target/test-classes/application.yaml` 是 2026-12-20 的未跟踪构建残留，clean checkout 没有对应源文件，导致 29 个 plain JUnit 类的 worker 默认初始化依赖偶然缓存。补回 tracked `src/test/resources/application.yaml`（H2 内存 datasource、`nop.orm.init-database-schema=true`，性质与此旧残留一致）后 clean 模块重跑 `185`/`0`；不以删测试或跳过类替代。
 - 共享工作区存在其他会话的 `ai-dev/**` 未提交改动；本计划仅改 recorder / autotest resetter 相关文件与本人拥有的 evidence/plan/log 文档，不 reset/stash，不使用 `git add -A`。
 
 ## Goals
@@ -94,6 +95,7 @@ Targets: `TestLiveRecordingSessionBudget.java`、必要时预算实现或其公�
 
 - [x] 实现已符合 owner doc 与 `LiveRecordingSession` 的 80%/100% 契约（`TestRecordingSessionManager` 已断言 80% 告警）；把 `TestLiveRecordingSessionBudget` 第 38 行错误期望改为 `assertTrue(session.isLimitWarning())`，并更正“稳定态不触发 80%”的旧注释，不改生产实现、不删断言。
 - [x] 保留并运行驱逐回减、droppedCount、无 truncated、ACTIVE 状态，以及 100% 真超限封存断言；新增低于 80% 不告警、恰达 80% 告警但不截断的边界断言，防止告警阈值被改坏。
+- [x] 修复 clean checkout 暴露的 recorder 默认测试配置缺失：把原先只存在于 worktree `target/test-classes` 的 `application.yaml` 收敛为 tracked `src/test/resources/application.yaml`，让 plain JUnit 类的 worker resetter 默认初始化在干净 JVM 中有 H2 datasource；clean 复跑 185/0。
 - [ ] 用 roadmap 规定命令重跑整个 `nop-devtools-recorder` 模块，确认 183/9 的失败集清零，测试数不减少（允许新增安全/预算反例使计数上升）；原始输出保存在 `_tmp/r01-recorder-module-final.json` 与 `.err`，命令/退出码/测试计数/commit 写入 plan 与日志；R0.2 负责永久归档。
 - [ ] 提交仅含本计划改动的 commit；从该 commit 在干净 worktree（不携带当前 dirty 文件）按同一命令重跑 recorder 模块 exit 0，并记录 commit hash、worktree 路径与结果。
 - [ ] 更新本 plan 的全部 checklist/状态，写 `ai-dev/logs/2026/12-29.md`；运行 doc gates。
