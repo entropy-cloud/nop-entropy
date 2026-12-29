@@ -63,6 +63,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -367,7 +368,9 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         assertTrue(nextId > 200, "回放后序列游标必须越过预置主键, next=" + nextId);
 
         // 7. 状态收口
-        assertEquals("EXPORTED", sessionManager.require(recordingSessionId).state().name());
+        assertEquals("EXPORTED", session.state().name());
+        assertNull(sessionManager.find(recordingSessionId),
+                "EXPORTED 会话必须立即从 manager 会话表移除（T-4d）");
     }
 
     /**
@@ -483,6 +486,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
 
         gatewayHandler.onMessage("{\"id\":\"c3\",\"method\":\"record.stop\",\"params\":{"
                 + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+        LiveRecordingSession exportedSession = sessionManager.require(recordingSessionId);
         gatewayHandler.onMessage("{\"id\":\"c4\",\"method\":\"record.export\",\"params\":{"
                 + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
         String bundleDir = requireBundleInsideExportRoot(
@@ -490,7 +494,10 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
 
         // 导出断言：rpc-proxy 协议步骤 + 请求体 + 分派目标
         RecordingBundleData bundleData = new RecordingBundleAssembler()
-                .assemble(sessionManager.require(recordingSessionId), null);
+                .assemble(exportedSession, null);
+        assertEquals("EXPORTED", exportedSession.state().name());
+        assertNull(sessionManager.find(recordingSessionId),
+                "EXPORTED 会话必须立即从 manager 会话表移除（T-4d）");
         assertEquals(1, bundleData.steps().size());
         var step = bundleData.steps().get(0);
         assertEquals("rpc-proxy", step.protocol(), "/px/ 路径必须归类 rpc-proxy");
@@ -843,6 +850,7 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
             // ⑥ stop → export
             ftHandler.onMessage("{\"id\":\"f7\",\"method\":\"record.stop\",\"params\":{"
                     + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+            LiveRecordingSession exportedSession = sessionManager.require(recordingSessionId);
             File requestedBundleDir = new File(exportRoot, "frontend-" + recordingSessionId);
             ftHandler.onMessage("{\"id\":\"f8\",\"method\":\"record.export\",\"params\":{"
                     + "\"recordingSessionId\":\"" + recordingSessionId + "\",\"options\":{"
@@ -853,7 +861,10 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
 
             // 断言：bundle 同时含后端 steps 与 frontend source 条目（合并导出）
             RecordingBundleData bundleData = new RecordingBundleAssembler()
-                    .assemble(sessionManager.require(recordingSessionId), null);
+                    .assemble(exportedSession, null);
+            assertEquals("EXPORTED", exportedSession.state().name());
+            assertNull(sessionManager.find(recordingSessionId),
+                    "EXPORTED 会话必须立即从 manager 会话表移除（T-4d）");
             assertTrue(bundleData.steps().size() >= 2, "后端步骤必须存在");
             String exported = readFileTree(new java.io.File(bundleDir));
             assertTrue(exported.contains("click-save") && exported.contains("click-replay"),

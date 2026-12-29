@@ -55,6 +55,7 @@ public static void resetAfter(String testClass)    // 类执行后：销毁/清�
 
 - 发现顺序：仓库根 `nop-ib.config.json` 的 `test.resetters` 类名列表 → ServiceLoader（`io.nop.ib.junit.TestEnvironmentResetter` 接口，可选路径）→ 都没有则仅通用层；
 - 方法缺失/类缺失/抛异常：跳过并记入该类执行结果的 reset 告警（异常 ⇒ worker 退役）；
+- **Nop 配置边界**：Nop 侧 resetter 不得在 `NopJunitExtension.beforeAll` 应用类级 `@NopTestConfig` 之前预初始化 `CoreInitialization`；对由该扩展管理的测试类，只有在已有初始化容器时才应先 `destroy()`，让扩展按本类配置重建，未初始化则留空。`NopJunitExtension` 依赖的 `CoreInitialization.initialize()` 在容器已初始化时是 no-op，提前初始化会吞掉类级配置并造成条件 bean 缺失；普通非受管 JUnit 类仍由 resetter 初始化。
 
 
 - 通用层固定执行顺序：快照 System.properties（before）→ 执行 → 恢复（after）→ 强制 `nop.autotest.force-save-output=false`、`nop.autotest.disable-snapshot=false`；
