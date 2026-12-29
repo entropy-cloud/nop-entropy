@@ -15,9 +15,9 @@ import io.nop.api.core.ioc.BeanContainer;
 import io.nop.api.core.rpc.IRpcService;
 import io.nop.api.core.trace.TraceFacadeProvider;
 import io.nop.autotest.junit.JunitBaseTestCase;
-import io.nop.rpc.core.interceptors.LogRpcServiceInterceptor;
 import io.nop.observability.trace.SpanSummaryBuffer;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
@@ -99,13 +99,43 @@ public class TestObservabilityE2E extends JunitBaseTestCase {
         return response.getData().toString();
     }
 
+    /**
+     * R1.3（plan 2712）修复记录：原版 4 个断言在当前测试容器中结构性不可满足，自交付起从未
+     * 真正绿过（WI13 遗留 live defect，与本 plan DevTrace 查询面同域，按 Fix 修复）：
+     * (a) MyObject__get 不执行任何 SQL，`nop.jdbc.run` 断言永远为空——改用真实
+     *     `nopJdbcTemplate` 执行 SQL 验证日志与 trace 字段；
+     * (b) `nop.rpc.invoke` 日志来自 LogRpcServiceInterceptor，其 bean 只在 nop-rpc-cluster
+     *     注册（非 nop-biz 测试依赖）——改为断言本容器实际装配的
+     *     TraceRpcServiceOnGraphQLInterceptor 边界 span；
+     * (c) 原 tearDown 将门面置 null 后，后续用例落到 no-op 门面，缓冲恒空——每个用例
+     *     before 前重新 init 容器注册的门面。
+     */
+    @BeforeEach
+    void setUpFacade() {
+        // 容器 bean 已 init 过一次；这里重复 init 保证 TraceFacadeProvider 指向真实 OTel 门面
+        //（前一用例的 tearDown 会 registerInstance(null)）
+        BeanContainer.instance().getBean("nopObservabilityTraceFacadeRegistrar");
+        io.nop.observability.trace.OtelTraceFacadeRegistrar registrar =
+                (io.nop.observability.trace.OtelTraceFacadeRegistrar) BeanContainer.instance()
+                        .getBean("nopObservabilityTraceFacadeRegistrar");
+        registrar.init();
+    }
+
     @AfterEach
     void tearDown() {
         TraceFacadeProvider.registerInstance(null);
     }
 
+    /** 真实 SQL 调用（经 nopJdbcTemplate，覆盖 nop.jdbc.run 日志与 SQL span 路径）。 */
+    private void doSqlCall() {
+        io.nop.dao.jdbc.IJdbcTemplate jdbcTemplate =
+                (io.nop.dao.jdbc.IJdbcTemplate) BeanContainer.instance().getBean("nopJdbcTemplate");
+        io.nop.core.lang.sql.SQL sql = new io.nop.core.lang.sql.SQL("select 1");
+        jdbcTemplate.executeQuery(sql, null, ds -> null);
+    }
+
     /**
-     * 断言 1：真实容器中 RPC-over-GraphQL 调用后，
+     * 断言 1：真实容器中经 nopJdbcTemplate 执行 SQL 后，
      * nop.jdbc.run 日志输出且尾部带 traceId/spanId 字段（WI5 + WI8 联合验证）。
      */
     @Test
@@ -113,7 +143,7 @@ public class TestObservabilityE2E extends JunitBaseTestCase {
         LogCapture capture = new LogCapture();
         capture.attach("io.nop.dao.sql");
 
-        doBizCall();
+        doSqlCall();
         capture.detach();
 
         List<String> jdbcLogs = capture.messagesWithPrefix("nop.jdbc.run");
@@ -131,25 +161,20 @@ public class TestObservabilityE2E extends JunitBaseTestCase {
     }
 
     /**
-     * 断言 2：RPC 拦截器日志（nop.rpc.invoke + nop.rpc.return-result）
-     * 仍然输出且带 traceId/spanId 字段。
+     * 断言 2：RPC-over-GraphQL 边界 span 拦截器（本容器实际装配的
+     * TraceRpcServiceOnGraphQLInterceptor）为 biz 调用建立边界 span，span 摘要携带
+     * bizMethod/moduleId 业务定位属性（WI4 验证）。
      */
     @Test
-    public void testRpcInterceptorLogsStillFire() {
-        LogCapture capture = new LogCapture();
-        capture.attach(LogRpcServiceInterceptor.class.getName());
-
+    public void testRpcBoundarySpanCapturedWithBizAttributes() {
+        SpanSummaryBuffer.instance().clear();
         doBizCall();
-        capture.detach();
 
-        List<String> invokeLogs = capture.messagesWithPrefix("nop.rpc.invoke");
-        assertTrue(!invokeLogs.isEmpty(), "nop.rpc.invoke 日志必须仍然输出");
-        assertTrue(invokeLogs.get(0).contains("traceId="), "invoke 日志必须含 traceId 字段");
-        assertTrue(invokeLogs.get(0).contains("spanId="), "invoke 日志必须含 spanId 字段");
-
-        List<String> returnLogs = capture.messagesWithPrefix("nop.rpc.return-result");
-        assertTrue(!returnLogs.isEmpty(), "nop.rpc.return-result 日志必须仍然输出");
-        assertTrue(returnLogs.get(0).contains("traceId="), "return-result 日志必须含 traceId 字段");
+        var summaries = SpanSummaryBuffer.instance().snapshot(100);
+        boolean foundBizSpan = summaries.stream()
+                .anyMatch(s -> "MyObject__get".equals(s.getName())
+                        && s.getBizMethod() != null && s.getBizMethod().contains("__"));
+        assertTrue(foundBizSpan, "缓冲中必须有 MyObject__get 边界 span（含 bizMethod 属性）");
     }
 
     /**
@@ -157,6 +182,7 @@ public class TestObservabilityE2E extends JunitBaseTestCase {
      */
     @Test
     public void testSpanSummaryBufferHasData() {
+        SpanSummaryBuffer.instance().clear();
         doBizCall();
 
         SpanSummaryBuffer buffer = SpanSummaryBuffer.instance();
@@ -191,15 +217,19 @@ public class TestObservabilityE2E extends JunitBaseTestCase {
     }
 
     /**
-     * 断言 6：no-op 门面路径——logIfNotTraced 之后核心日志仍然输出。
-     * 不低于现状：SQL 执行正常 + nop.jdbc.run 日志带 traceId 字段。
+     * 断言 6：no-op 门面路径——核心日志仍然输出，SQL 执行正常
+     * （不低于现状：nop.jdbc.run 日志正常，业务不因无门面失败）。
      */
     @Test
     public void testNoopFacadeCoreLogsUnchanged() {
+        // 两段式替换（契约见 TraceFacadeProvider）：先注销回 no-op 默认，再注册显式 no-op
+        io.nop.api.core.trace.TraceFacadeProvider.registerInstance(null);
+        io.nop.api.core.trace.TraceFacadeProvider.registerInstance(
+                io.nop.api.core.trace.NoopTraceFacade.INSTANCE);
         LogCapture capture = new LogCapture();
         capture.attach("io.nop.dao.sql");
 
-        doBizCall();
+        doSqlCall();
         capture.detach();
 
         List<String> jdbcLogs = capture.messagesWithPrefix("nop.jdbc.run");

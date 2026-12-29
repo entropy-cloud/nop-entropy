@@ -66,6 +66,25 @@ public class SpanSummaryBuffer implements SpanExporter {
         return Collections.unmodifiableList(ret);
     }
 
+    /**
+     * 按 traceId 检索该 trace 的全部 span（环形缓冲内有界遍历）。
+     *
+     * @return 按 startAt 升序的不可变列表，最多 limit 条；无命中返回空列表。
+     */
+    public synchronized List<SpanSummary> findByTraceId(String traceId, int limit) {
+        List<SpanSummary> ret = new ArrayList<>();
+        if (traceId == null || traceId.isEmpty())
+            return Collections.unmodifiableList(ret);
+        for (int i = 0; i < size && ret.size() < limit; i++) {
+            int pos = (writePos - 1 - i + ring.length * 1000) % ring.length;
+            SpanSummary s = ring[pos];
+            if (s != null && traceId.equals(s.getTraceId()))
+                ret.add(s);
+        }
+        ret.sort((a, b) -> Long.compare(a.getStartAt(), b.getStartAt()));
+        return Collections.unmodifiableList(ret);
+    }
+
     public synchronized int size() {
         return size;
     }
@@ -85,6 +104,7 @@ public class SpanSummaryBuffer implements SpanExporter {
             String[] errorCode = new String[1];
             String[] moduleId = new String[1];
             String[] bizMethod = new String[1];
+            String[] bizObject = new String[1];
             var attributes = span.getAttributes();
             attributes.forEach((key, value) -> {
                 String k = key.getKey();
@@ -94,10 +114,14 @@ public class SpanSummaryBuffer implements SpanExporter {
                     moduleId[0] = attributes.get(AttributeKey.stringKey(k));
                 else if ("bizMethod".equals(k))
                     bizMethod[0] = attributes.get(AttributeKey.stringKey(k));
+                else if ("bizObject".equals(k))
+                    bizObject[0] = attributes.get(AttributeKey.stringKey(k));
             });
             record(new SpanSummary(span.getName(), durationMs,
                     span.getStatus().getStatusCode() == io.opentelemetry.api.trace.StatusCode.ERROR,
-                    moduleId[0], bizMethod[0], span.getStartEpochNanos() / 1_000_000));
+                    moduleId[0], bizMethod[0], span.getStartEpochNanos() / 1_000_000,
+                    span.getTraceId(), span.getSpanId(), span.getParentSpanId(),
+                    errorCode[0], bizObject[0]));
         }
         return CompletableResultCode.ofSuccess();
     }
@@ -120,15 +144,35 @@ public class SpanSummaryBuffer implements SpanExporter {
         private final String moduleId;
         private final String bizMethod;
         private final long startAt;
+        private final String traceId;
+        private final String spanId;
+        private final String parentSpanId;
+        private final String errorCode;
+        private final String bizObject;
 
+        /**
+         * 兼容构造器（R1.3 前调用方）：id 与 errorCode/bizObject 字段为空。
+         */
         public SpanSummary(String name, long durationMs, boolean error,
                            String moduleId, String bizMethod, long startAt) {
+            this(name, durationMs, error, moduleId, bizMethod, startAt, null, null, null, null, null);
+        }
+
+        public SpanSummary(String name, long durationMs, boolean error,
+                           String moduleId, String bizMethod, long startAt,
+                           String traceId, String spanId, String parentSpanId,
+                           String errorCode, String bizObject) {
             this.name = name;
             this.durationMs = durationMs;
             this.error = error;
             this.moduleId = moduleId;
             this.bizMethod = bizMethod;
             this.startAt = startAt;
+            this.traceId = traceId;
+            this.spanId = spanId;
+            this.parentSpanId = parentSpanId;
+            this.errorCode = errorCode;
+            this.bizObject = bizObject;
         }
 
         public String getName() { return name; }
@@ -137,5 +181,10 @@ public class SpanSummaryBuffer implements SpanExporter {
         public String getModuleId() { return moduleId; }
         public String getBizMethod() { return bizMethod; }
         public long getStartAt() { return startAt; }
+        public String getTraceId() { return traceId; }
+        public String getSpanId() { return spanId; }
+        public String getParentSpanId() { return parentSpanId; }
+        public String getErrorCode() { return errorCode; }
+        public String getBizObject() { return bizObject; }
     }
 }

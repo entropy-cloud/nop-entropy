@@ -157,6 +157,15 @@
         </ioc:condition>
     </bean>
 
+    <!-- R1.3（plan 2712）Fix：DevTraceBizModel 此前无任何 bean 注册（collect-beans 只收集已注册
+         bean），Plan 2630 的查询面自交付起不可经容器访问。范式同 DevDoc/DevTool 开发期诊断面，
+         由 nop.debug 门控；动作本身仍有 admin @Auth。 -->
+    <bean id="nopDevTraceBizModel" class="io.nop.biz.dev.DevTraceBizModel">
+        <ioc:condition>
+            <if-property name="nop.debug"/>
+        </ioc:condition>
+    </bean>
+
     <bean id="nopQueryBeanArgsNormalizer" ioc:default="true" class="io.nop.biz.crud.QueryBeanArgsNormalizer"/>
 
     <bean id="nopFilterArgsNormalizer" class="io.nop.biz.crud.FilterArgsNormalizer"/>

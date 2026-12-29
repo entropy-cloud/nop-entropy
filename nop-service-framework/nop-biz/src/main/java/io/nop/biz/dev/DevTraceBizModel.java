@@ -24,8 +24,10 @@ import java.util.Map;
  * observability WI13（Plan 2630）：诊断查询面（DevTrace）——errorStats/findTraces/
  * spanSummaries 三查询动作（admin 权限，范式同 DevStat）。仅读内存缓冲；无数据时返回空。
  *
- * <p>getTrace 完整 span 树还原归 WI15 部署面（设计 §8 裁定）；slowSpans 独立排序动作
- * 由 spanSummaries 客户端排序等价承载。</p>
+ * <p>R1.3（Plan 2712）：新增 {@link #getTrace(String, Integer)} 按 traceId 还原 span 集合
+ * （含 traceId/spanId/parentSpanId 父子关系、耗时、错误与 bizObject/bizMethod 业务属性）；
+ * 未命中时返回 found=false 与明确 unavailableReason（采样未入缓冲或环形容量覆盖）。
+ * slowSpans 独立排序动作仍由 spanSummaries 客户端排序等价承载（Plan 2630 裁定）。</p>
  */
 @Locale("zh-CN")
 @BizModel("DevTrace")
@@ -67,5 +69,47 @@ public class DevTraceBizModel {
             @Name("limit") @Optional @Description("最大返回条数") Integer limit) {
         int lim = limit == null ? 100 : limit;
         return SpanSummaryBuffer.instance().snapshot(lim);
+    }
+
+    @BizQuery
+    @Auth(roles = "admin")
+    @Description("按 traceId 还原该 trace 的 span 集合（父子关系/耗时/错误/业务属性）；未命中时 found=false 并给出原因")
+    public Map<String, Object> getTrace(
+            @Name("traceId") @Description("W3C/OTel traceId（32 位 hex）") String traceId,
+            @Name("limit") @Optional @Description("最大返回 span 条数") Integer limit) {
+        Map<String, Object> ret = new java.util.HashMap<>();
+        if (traceId == null || traceId.trim().isEmpty()) {
+            ret.put("found", false);
+            ret.put("unavailableReason", "traceId is blank");
+            return ret;
+        }
+        int lim = limit == null ? 500 : limit;
+        List<SpanSummaryBuffer.SpanSummary> spans =
+                SpanSummaryBuffer.instance().findByTraceId(traceId.trim(), lim);
+        if (spans.isEmpty()) {
+            ret.put("found", false);
+            ret.put("unavailableReason",
+                    "no spans buffered for traceId (unsampled, or evicted from the bounded ring buffer nop.span-summary.size)");
+            return ret;
+        }
+        List<Map<String, Object>> items = new ArrayList<>(spans.size());
+        for (SpanSummaryBuffer.SpanSummary s : spans) {
+            Map<String, Object> item = new java.util.HashMap<>();
+            item.put("traceId", s.getTraceId());
+            item.put("spanId", s.getSpanId());
+            item.put("parentSpanId", s.getParentSpanId());
+            item.put("name", s.getName());
+            item.put("durationMs", s.getDurationMs());
+            item.put("error", s.isError());
+            item.put("startAt", s.getStartAt());
+            item.put("moduleId", s.getModuleId());
+            item.put("bizObject", s.getBizObject());
+            item.put("bizMethod", s.getBizMethod());
+            item.put("errorCode", s.getErrorCode());
+            items.add(item);
+        }
+        ret.put("found", true);
+        ret.put("spans", items);
+        return ret;
     }
 }

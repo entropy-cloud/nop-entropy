@@ -74,4 +74,66 @@ public class TestSpanSummaryBuffer {
         SpanSummaryBuffer.SpanSummary summary = buffer.snapshot(1).get(0);
         assertTrue(summary.isError());
     }
+
+    // ---- R1.3（plan 2712）：id 字段填充、bizObject 抽取、findByTraceId ----
+
+    @Test
+    public void testExportStoresIdsAndBizObject() {
+        SpanSummaryBuffer buffer = new SpanSummaryBuffer(8);
+        Attributes attributes = Attributes.builder()
+                .put("bizObject", "ErpMdPartner")
+                .put("bizMethod", "ErpMdPartner__save")
+                .put("moduleId", "ErpMdPartner")
+                .build();
+        buffer.export(List.of(spanData(attributes, StatusCode.OK)));
+
+        SpanSummaryBuffer.SpanSummary s = buffer.snapshot(1).get(0);
+        assertEquals("0102030405060708090a0b0c0d0e0f10", s.getTraceId());
+        assertEquals("0102030405060708", s.getSpanId());
+        assertEquals("0000000000000000", s.getParentSpanId(), "根 span 如实存 OTel invalid parent 的全零 spanId");
+        assertEquals("ErpMdPartner", s.getBizObject());
+    }
+
+    @Test
+    public void testFindByTraceIdFiltersAndSorts() {
+        SpanSummaryBuffer buffer = new SpanSummaryBuffer(16);
+        buffer.record(new SpanSummaryBuffer.SpanSummary("a", 1, false, null, null, 300,
+                "trace-A", "span-a1", "", null, null));
+        buffer.record(new SpanSummaryBuffer.SpanSummary("b", 1, false, null, null, 100,
+                "trace-B", "span-b1", "", null, null));
+        buffer.record(new SpanSummaryBuffer.SpanSummary("c", 1, false, null, null, 200,
+                "trace-A", "span-a2", "span-a1", null, null));
+
+        List<SpanSummaryBuffer.SpanSummary> hits = buffer.findByTraceId("trace-A", 10);
+        assertEquals(2, hits.size());
+        assertEquals("c", hits.get(0).getName(), "按 startAt 升序");
+        assertEquals("a", hits.get(1).getName());
+        assertEquals("span-a1", hits.get(0).getParentSpanId());
+        assertTrue(buffer.findByTraceId("trace-missing", 10).isEmpty());
+        assertTrue(buffer.findByTraceId(null, 10).isEmpty());
+        assertTrue(buffer.findByTraceId("", 10).isEmpty());
+        assertEquals(1, buffer.findByTraceId("trace-A", 1).size(), "limit 生效");
+    }
+
+    @Test
+    public void testRingOverwriteRemovesOldTrace() {
+        SpanSummaryBuffer buffer = new SpanSummaryBuffer(2);
+        buffer.record(new SpanSummaryBuffer.SpanSummary("old", 1, false, null, null, 1,
+                "trace-OLD", "s1", "", null, null));
+        buffer.record(new SpanSummaryBuffer.SpanSummary("n1", 1, false, null, null, 2,
+                "trace-NEW", "s2", "", null, null));
+        buffer.record(new SpanSummaryBuffer.SpanSummary("n2", 1, false, null, null, 3,
+                "trace-NEW", "s3", "s2", null, null));
+
+        assertTrue(buffer.findByTraceId("trace-OLD", 10).isEmpty(), "环形覆盖后旧 trace 不可查");
+        assertEquals(2, buffer.findByTraceId("trace-NEW", 10).size());
+    }
+
+    @Test
+    public void testLegacyConstructorStillWorks() {
+        SpanSummaryBuffer.SpanSummary s = new SpanSummaryBuffer.SpanSummary("op", 5, false, "mod", "m", 1);
+        assertEquals("op", s.getName());
+        assertEquals(null, s.getTraceId());
+        assertEquals(null, s.getBizObject());
+    }
 }
