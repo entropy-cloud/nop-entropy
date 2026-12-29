@@ -13,7 +13,7 @@
     "post-flush"
   ],
   "recordingEchoed": true,
-  "recordingSessionId": "287f4124-cb4d-4ed7-8439-aa1970b5307a",
+  "recordingSessionId": "b48b23df-484f-48ce-9d33-4e02d6e216c0",
   "bizCalls": [
     {
       "status": 200,
@@ -29,31 +29,31 @@
     }
   ],
   "statusBeforeStop": {
-    "recordingSessionId": "287f4124-cb4d-4ed7-8439-aa1970b5307a",
+    "recordingSessionId": "b48b23df-484f-48ce-9d33-4e02d6e216c0",
     "state": "ACTIVE",
     "currentSeq": 64,
-    "entryCount": 92,
+    "entryCount": 96,
     "droppedCount": 0,
     "activeRequestCount": 0,
     "limitWarning": false,
     "truncated": false,
-    "createdAt": 1798570795080,
+    "createdAt": 1798577908026,
     "sealedAt": 0
   },
   "mark": {
     "marked": true
   },
   "stopped": {
-    "recordingSessionId": "287f4124-cb4d-4ed7-8439-aa1970b5307a",
+    "recordingSessionId": "b48b23df-484f-48ce-9d33-4e02d6e216c0",
     "state": "SEALED",
     "currentSeq": 65,
     "droppedCount": 0,
-    "touchLedgerId": "aa1716382c29dbb442e7338a0b377dc83689be8d370056e86e76b8f1516d352e"
+    "touchLedgerId": "87edcd3e5b9e3f26ba60646e0015c8f3f120fc231572ad57ca97480e0e437f2e"
   },
   "exported": {
     "format": "bundle-dir-ref",
-    "bundleDirRef": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/287f4124-cb4d-4ed7-8439-aa1970b5307a",
-    "bundleId": "b6c46bac-9bd8-40d5-b4da-57a245af1a2d",
+    "bundleDirRef": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/b48b23df-484f-48ce-9d33-4e02d6e216c0",
+    "bundleId": "a6c918e0-7325-498e-b8ef-d19f4b9a67aa",
     "layers": {
       "frontend": false,
       "backendFixture": true,
@@ -61,11 +61,11 @@
       "e2eSpec": false
     },
     "checksums": {
-      "causality.json": "85976e43ba07a9debd7b7e9355c281c9c92a96888ff82c53932ad43d04929cda",
+      "causality.json": "69ba493d3905e42a6c849656bdfcf723098bf3a72780a6c8709899661b7dea2e",
       "vars-lineage.json5": "ac4579fa9dcfedc856bb99845586c7b22545a74b7d68561c43cb862ccb8b698f",
-      "backend/expected/tables/io.nop.auth.dao.entity.NopAuthSession.csv": "a35d72a85bf42b81a410218e4c3e1c0757666a7b92035dbff29495f4a445a9c5",
-      "backend/fixture/manifest.json5": "471d5326cd2dbdf5b812a9996c6ba57b039e90dead4b648e6b4c49fbeee41d46",
-      "frontend/client-entries.json5": "dd2dd9847ccd9c3562a872f23fa1f7f90c3cc03c8be6ac4b918733924f5b442a"
+      "backend/expected/tables/io.nop.auth.dao.entity.NopAuthSession.csv": "6bd24c76ad634d66692c5ddfcbbe0f54c745021a85554bee1e67bf666ab2a955",
+      "backend/fixture/manifest.json5": "3b2bc4b03d95cec930d9f5dd5f298cbd3f2030181148f93b8418ec434a3959d3",
+      "frontend/client-entries.json5": "ea8121e8b2e3df5aec7ffafefa8b0b19f6162c26b4bf6cb3cb23113b077d73ba"
     }
   }
 }

@@ -5,7 +5,7 @@
   },
   {
     "file": "backend/expected/tables/io.nop.auth.dao.entity.NopAuthSession.csv",
-    "bytes": 954
+    "bytes": 953
   },
   {
     "file": "backend/fixture/manifest.json5",
@@ -17,7 +17,7 @@
   },
   {
     "file": "backend/steps/001__r_LoginApi__login.request.json5",
-    "bytes": 1757
+    "bytes": 1859
   },
   {
     "file": "backend/steps/001__r_LoginApi__login.response.json5",
@@ -25,7 +25,7 @@
   },
   {
     "file": "backend/steps/002__r_LoginApi__login.request.json5",
-    "bytes": 1758
+    "bytes": 1860
   },
   {
     "file": "backend/steps/002__r_LoginApi__login.response.json5",
@@ -33,7 +33,7 @@
   },
   {
     "file": "backend/steps/003__r_LoginApi__login.request.json5",
-    "bytes": 1758
+    "bytes": 1860
   },
   {
     "file": "backend/steps/003__r_LoginApi__login.response.json5",
@@ -41,7 +41,7 @@
   },
   {
     "file": "backend/steps/004__r_LoginApi__login.request.json5",
-    "bytes": 1758
+    "bytes": 1860
   },
   {
     "file": "backend/steps/004__r_LoginApi__login.response.json5",

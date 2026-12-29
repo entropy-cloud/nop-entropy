@@ -68,7 +68,7 @@
       "path": "raw/ws-outcome.json",
       "mediaType": "application/json",
       "bytes": 2092,
-      "sha256": "356624db8a298288c31b6f8d6ae27e1b05aac92e148b4190097d9a3c8e1a8f7d"
+      "sha256": "c158114d705ff190ee19c4d4491c766d2c961dfe3f0e8bbe22ce4e0c8b46fb89"
     },
     {
       "id": "bundle-assertions",
@@ -76,7 +76,7 @@
       "path": "raw/bundle-assertions.json",
       "mediaType": "application/json",
       "bytes": 254,
-      "sha256": "979be3cc499490b55060e86b5258526b5764773d00c1a6fb6761d101b8318b47"
+      "sha256": "2d31031d1668cc31fef7830cfcff8bb1c26d3a4ea461e401190a43dcd7b99c90"
     },
     {
       "id": "bundle-files-index",
@@ -84,7 +84,7 @@
       "path": "raw/bundle-files-index.json",
       "mediaType": "application/json",
       "bytes": 1367,
-      "sha256": "5510c91dec229e7d02485a5a90e1a689cd84e74589180b3b28aa33dfe79db1cc"
+      "sha256": "2b1c7dd6e02d5705dd9f809ec7854c8d1e228bfaddc3795d4be376e92352a7a1"
     },
     {
       "id": "business-call-after-failed-start",
@@ -100,7 +100,7 @@
       "path": "raw/drill-log.txt",
       "mediaType": "text/plain",
       "bytes": 511,
-      "sha256": "53d51953c5dc45c9c7c36db062f595116fed677d4ed6b1bf8410a78f6decf21d"
+      "sha256": "8cc89d11b835713faebcaf9f66008abee288f815348164a3fa69d405fc721409"
     },
     {
       "id": "drill-script",
@@ -130,5 +130,5 @@
       ]
     }
   ],
-  "notes": "En-route live defect ISS-0002 fixed (3958e7f79e): captureRequestBody synced on the vert.x IO thread waiting for the async body (~1/5 requests hung until client disconnect); non-blocking probe now records requestBodyCaptureGap when the body future is pending. Probe after fix: 10/10 requests 200 <0.25s. Drill asserts: recording.v1 echo, 3 real page-origin business calls 200 with injected recording headers, frontend-event entries uploaded (entryCount 92 pre-stop), stop SEALED, export bundle contains frontend-event + backend LoginApi__login lineage steps + shared it-r22-e2e + recordingSessionId."
+  "notes": "En-route live defect ISS-0002 fixed (3958e7f79e): captureRequestBody synced on the vert.x IO thread waiting for the async body (~1/5 requests hung until client disconnect); non-blocking probe now records requestBodyCaptureGap when the body future is pending. Probe after fix: 10/10 requests 200 <0.25s. Drill asserts: recording.v1 echo, 3 real page-origin business calls 200 with injected recording headers, frontend-event entries uploaded (entryCount 92 pre-stop), stop SEALED, export bundle contains frontend-event + backend LoginApi__login lineage steps + shared it-r22-e2e + recordingSessionId. Post-ISS-0002 hardening (83d886d145): VertxHttpServerContext caches the body text at consumption; recorder captures request bodies post-handler — all 4 exported backend steps now carry request.body and the bundle has zero blocking-for-h2 gaps (strengthens R2.3 feasibility)."
 }
