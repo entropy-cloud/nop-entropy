@@ -49,6 +49,7 @@ public final class ConstraintCompileError {
 
     // ----- rule structure -----
     public static final String CHECK_PREDICATE_COUNT = "CONSTRAINT_CHECK_PREDICATE_COUNT";
+    public static final String AUTHORED_METADATA_ILLEGAL = "CONSTRAINT_AUTHORED_METADATA_ILLEGAL";
     public static final String RULE_BODY_COUNT = "CONSTRAINT_RULE_BODY_COUNT";
     public static final String RULE_EMPTY_COMBINATOR = "CONSTRAINT_RULE_EMPTY_COMBINATOR";
     public static final String CASE_ILLEGAL = "CONSTRAINT_CASE_ILLEGAL";

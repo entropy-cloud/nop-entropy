@@ -159,6 +159,15 @@ public class ConstraintModelBuilder {
         return ConstraintRule.Check.of(expr);
     }
 
+    /**
+     * A check node carrying authored metadata (roadmap WI13). Null fields keep the engine
+     * fallback diagnostic behavior.
+     */
+    public static ConstraintRule.Check check(BoolExpr expr, String constraintId, String code,
+                                             String messageKey, ConstraintSeverity severity) {
+        return ConstraintRule.Check.of(expr, constraintId, code, messageKey, severity);
+    }
+
     public static ConstraintRule.AllOf allOf(List<ConstraintRule> rules) {
         return ConstraintRule.AllOf.of(rules);
     }

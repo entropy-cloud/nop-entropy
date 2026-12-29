@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Negative sample (roadmap WI13): an unknown authored severity value is a compile error. -->
+<constraintModel targetType="test.Object">
+    <rules>
+        <constraint id="neg" severity="URGENT">
+            <check code="c">
+                <expr><![CDATA[false]]></expr>
+            </check>
+        </constraint>
+    </rules>
+</constraintModel>

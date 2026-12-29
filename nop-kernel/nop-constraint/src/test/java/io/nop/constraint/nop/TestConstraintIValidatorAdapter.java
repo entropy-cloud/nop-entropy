@@ -16,10 +16,16 @@ import io.nop.constraint.model.ConstraintResult;
 import io.nop.constraint.model.ConstraintSeverity;
 import io.nop.constraint.model.DataPath;
 import io.nop.constraint.model.Disposition;
+import io.nop.core.initialize.CoreInitialization;
+import io.nop.core.i18n.I18nMessageManager;
 import io.nop.core.model.validator.DefaultValidationErrorCollector;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -40,6 +46,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * path.
  */
 public class TestConstraintIValidatorAdapter {
+
+    private static final String AUTHORED_KEY = "nop.err.constraint.test.authored";
+    private static final String AUTHORED_TEXT = "Authored check message from i18n";
+
+    @BeforeAll
+    public static void init() {
+        CoreInitialization.initialize();
+        Map<String, String> messages = new HashMap<>();
+        messages.put(AUTHORED_KEY, AUTHORED_TEXT);
+        I18nMessageManager.instance().registerMessages("en", messages);
+    }
+
+    @AfterAll
+    public static void destroy() {
+        CoreInitialization.destroy();
+    }
 
     private static IFactResolver pendingFacts(CompletableFuture<FactResult> stage) {
         return new IFactResolver() {
@@ -224,6 +246,44 @@ public class TestConstraintIValidatorAdapter {
         assertTrue(bean.isResolved());
         assertEquals("Check predicate is violated", bean.getDescription());
         assertEquals("", bean.getParam("dataPath"));
+    }
+
+    @Test
+    public void testAuthoredMetadataEndToEndThroughAdapter() {
+        // Roadmap WI13 / plan 2705: engine -> mapper -> collector with authored metadata. The
+        // authored WARN severity is collected by DefaultValidationErrorCollector(100) while an
+        // ERROR stays fatal; the authored messageKey resolves via i18n and the errorCode is the
+        // authored code.
+        io.nop.constraint.model.ConstraintRule.Check warnRule =
+                io.nop.constraint.model.ConstraintModelBuilder.check(
+                        io.nop.constraint.model.ConstraintModelBuilder.boolLit(false),
+                        "c1", "authored.code", AUTHORED_KEY, ConstraintSeverity.WARN);
+        ConstraintIValidatorAdapter<Object> adapter =
+                new ConstraintIValidatorAdapter<>(model(warnRule),
+                        ConstraintValidationContext.builder().locale(java.util.Locale.ENGLISH)
+                                .build());
+
+        ListValidationErrorCollector collector = new ListValidationErrorCollector();
+        adapter.validate(null, collector);
+        assertEquals(1, collector.getErrors().size());
+        ErrorBean warnBean = collector.getErrors().get(0);
+        assertEquals("authored.code", warnBean.getErrorCode());
+        assertEquals(50, warnBean.getSeverity());
+        assertEquals(AUTHORED_TEXT, warnBean.getDescription());
+        assertTrue(warnBean.isResolved());
+        assertEquals("c1", warnBean.getParam("constraintId"));
+
+        // The same authored metadata at ERROR severity is fatal for collector(100): validation
+        // throws instead of collecting.
+        io.nop.constraint.model.ConstraintRule.Check errorRule =
+                io.nop.constraint.model.ConstraintModelBuilder.check(
+                        io.nop.constraint.model.ConstraintModelBuilder.boolLit(false),
+                        "c1", "authored.code", AUTHORED_KEY, ConstraintSeverity.ERROR);
+        ConstraintIValidatorAdapter<Object> fatalAdapter =
+                new ConstraintIValidatorAdapter<>(model(errorRule),
+                        ConstraintValidationContext.builder().build());
+        assertThrows(NopRebuildException.class,
+                () -> fatalAdapter.validate(null, new DefaultValidationErrorCollector(100)));
     }
 
     private static io.nop.constraint.model.ConstraintRule unknownCheckRule() {

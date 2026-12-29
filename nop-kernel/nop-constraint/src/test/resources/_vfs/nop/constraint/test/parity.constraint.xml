@@ -30,7 +30,8 @@
             <rules>
                 <constraint id="skuRequired">
                     <when><![CDATA[sku != null]]></when>
-                    <check>
+                    <check code="app.order.item.sku.nonEmpty"
+                           message="app.order.item.sku.nonEmpty" severity="WARN">
                         <expr><![CDATA[sku != '']]></expr>
                     </check>
                 </constraint>

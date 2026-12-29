@@ -292,11 +292,24 @@ final class EngineState {
      */
     ConstraintDiagnostic violation(String code, String message, Map<String, Object> params, String dataPath,
                                    List<ConstraintDiagnostic> causes, Object node) {
+        return violation(code, message, params, dataPath, causes, node,
+                ConstraintSeverity.ERROR, null);
+    }
+
+    /**
+     * Violation creation with authored metadata (roadmap WI13): the diagnostic of a Check with
+     * authored declarations carries the authored code/messageKey/severity/constraintId. A null
+     * severity keeps the engine default ERROR; a null constraintId keeps the current fallback
+     * behavior (no constraint id on the diagnostic).
+     */
+    ConstraintDiagnostic violation(String code, String messageKey, Map<String, Object> params,
+                                   String dataPath, List<ConstraintDiagnostic> causes, Object node,
+                                   ConstraintSeverity severity, String constraintId) {
         String obligationId = node == null ? null : trace.obligationIdOf(node);
-        ConstraintDiagnostic diagnostic = ConstraintModelsBridge.diagnostic(code, message, params,
-                ConstraintSeverity.ERROR, DataPath.of(dataPath), modelSource(), null, obligationId,
-                causes,
-                Disposition.EVALUATED);
+        ConstraintDiagnostic diagnostic = ConstraintModelsBridge.diagnostic(code, messageKey, params,
+                severity == null ? ConstraintSeverity.ERROR : severity,
+                DataPath.of(dataPath), modelSource(), constraintId, obligationId,
+                causes, Disposition.EVALUATED);
         errorCount++;
         if (ctx.collectionStrategy() == ConstraintValidationContext.CollectionStrategy.FAIL_FAST
                 && errorCount >= ctx.limits().maxErrors())

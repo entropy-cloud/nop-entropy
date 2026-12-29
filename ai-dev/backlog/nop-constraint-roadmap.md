@@ -124,7 +124,7 @@
 
 ### M4 — Conformance 与文档
 
-- [ ] WI13 Authoring code/message 收口（Watch ① Fix）：WI2 authoring surface 声明的 `check`/`constraint` 的 `id`/`code`/`message`/`severity` 需进入 canonical 模型与诊断链——compiler 在 ConstraintSet/Rule 级携带 authored 元数据，engine 诊断使用 authored code/message/severity（缺省回退现行为 `nop.constraint.check`）；WI4 adapter i18n 按 authored messageKey 解析。（Deliverable: canonical 元数据字段 + compiler 透传 + engine 消费 + i18n 测试；deps: WI4、WI3；Item Type: Fix——修复 WI1 canonical Check 类型省略 authored 元数据的契约缺口）
+- [x] WI13 Authoring code/message 收口（Watch ① Fix）：WI2 authoring surface 声明的 `check`/`constraint` 的 `id`/`code`/`message`/`severity` 需进入 canonical 模型与诊断链——compiler 在 ConstraintSet/Rule 级携带 authored 元数据，engine 诊断使用 authored code/message/severity（缺省回退现行为 `nop.constraint.check`）；WI4 adapter i18n 按 authored messageKey 解析。（Deliverable: canonical 元数据字段 + compiler 透传 + engine 消费 + i18n 测试；deps: WI4、WI3；Item Type: Fix——修复 WI1 canonical Check 类型省略 authored 元数据的契约缺口）
 - [ ] WI11 Conformance suite：单对象/嵌套对象/集合整体/`ForEach`/空集合/`Missing`/`Null`/`Unique`/`Ref`/`Focus`/`AnyOf`/`ExactlyOne`/`Not`/`Cases`/`Let`；`RuleResult` 四值组合与 `NOT_APPLICABLE`；`FactCall`/`Select`/derived property；`<when>` 子节点、`<check><expr>`/`<check><filter>` 子节点、`filter-bean`/`QueryBean.aggregates` 形状；opaque expr 的 runtime/proof 边界；xdef 负例；builder/XML parity；Nop adapter severity/i18n（`code != messageKey`、未解析 key fallback、`setResolved(true)` 防重译）/collector 异常；XMeta alias/计算属性；projection；witness 重放/common witness/branch evidence；`UNPROVABLE` 原因。（Deliverable: conformance 测试集 + 报告；deps: WI2、WI3–WI9；Item Type: Proof）
 - [ ] WI12 文档收口：`docs-for-ai` owner doc（实现后）、`ai-dev/design/README.md` 索引、`source-anchors`、当日 `ai-dev/logs/`；设计/roadmap 链接检查。（Deliverable: 文档变更 + 检查结果；deps: WI4、WI5、WI7、WI9、WI11；Item Type: Docs）
 

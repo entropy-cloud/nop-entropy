@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Authored metadata inheritance matrix (roadmap WI13, plan 2705): rule-only inheritance lives in
+  the fragment set (a constraint node is only allowed as a set rule / top-level rule); the root
+  allOf carries the check-only, override (both) and neither quadrants.
+-->
+<constraintModel targetType="test.Object">
+    <fragments>
+        <constraintSet id="RuleOnly" subjectType="test.Object">
+            <rules>
+                <constraint id="ruleOnly" code="rule.code" message="rule.msg" severity="WARN">
+                    <check>
+                        <expr><![CDATA[false]]></expr>
+                    </check>
+                </constraint>
+            </rules>
+        </constraintSet>
+    </fragments>
+    <rules>
+        <constraint id="orderValid">
+            <allOf>
+                <check id="checkOnly" code="check.code" message="check.msg" severity="INFO">
+                    <expr><![CDATA[false]]></expr>
+                </check>
+                <not id="bothNode" code="rule.code" message="rule.msg" severity="WARN">
+                    <check code="check.code">
+                        <expr><![CDATA[false]]></expr>
+                    </check>
+                </not>
+                <check>
+                    <expr><![CDATA[false]]></expr>
+                </check>
+            </allOf>
+        </constraint>
+    </rules>
+</constraintModel>

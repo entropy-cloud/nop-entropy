@@ -85,14 +85,23 @@ final class RuleEvaluator {
             return RuleOutcome.UNKNOWN;
         if ((Boolean) result)
             return RuleOutcome.SATISFIED;
-        // The canonical Check carries no authored code/id (they are compile-surface only), so the
-        // engine emits its stable check code with the runtime data path and model source. The
-        // diagnostic path is refined by the predicate's navigation suffix (e.g. items[2].sku).
+        // The diagnostic path is refined by the predicate's navigation suffix (e.g. items[2].sku).
         String suffix = ExprEvaluator.navPath(rule.expr());
         String checkPath = suffix.isEmpty() ? path
                 : (path.isEmpty() ? suffix : path + "." + suffix);
-        return RuleOutcome.violated(st.violation(EngineState.CODE_CHECK, "Check predicate is violated",
-                Map.of("dataPath", checkPath), checkPath, List.of(), rule));
+        Map<String, Object> params = Map.of("dataPath", checkPath);
+        // Authored metadata (roadmap WI13): a check that declares any of
+        // code/message/severity/constraintId gets them on the diagnostic; a check without any
+        // authored value keeps the fallback code/severity and a null constraintId (current
+        // behavior, pinned by tests).
+        if (rule.code() == null && rule.messageKey() == null && rule.constraintId() == null
+                && rule.severity() == null)
+            return RuleOutcome.violated(st.violation(EngineState.CODE_CHECK,
+                    "Check predicate is violated", params, checkPath, List.of(), rule));
+        String code = rule.code() != null ? rule.code() : EngineState.CODE_CHECK;
+        String messageKey = rule.messageKey() != null ? rule.messageKey() : code;
+        return RuleOutcome.violated(st.violation(code, messageKey, params, checkPath, List.of(),
+                rule, rule.severity(), rule.constraintId()));
     }
 
     /**

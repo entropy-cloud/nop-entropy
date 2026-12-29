@@ -88,17 +88,23 @@ public class TestConstraintModelParity extends BaseTestCase {
 
         Map<String, Object> setParams = new LinkedHashMap<>();
         setParams.put("minQty", null);
+        // Authored metadata (roadmap WI13): mirrors the parity XML's check-level
+        // code/message/severity plus the inherited constraint id.
         ConstraintRule setRule = ConstraintModelBuilder.whenRule(
                 notNullNav("sku"),
                 ConstraintModelBuilder.check(ConstraintModelBuilder.compare(CompareOp.NE,
-                        navThis("sku"), ConstraintModelBuilder.lit(""))));
+                        navThis("sku"), ConstraintModelBuilder.lit("")),
+                        "skuRequired", "app.order.item.sku.nonEmpty",
+                        "app.order.item.sku.nonEmpty", io.nop.constraint.model.ConstraintSeverity.WARN));
         builder.addConstraintSet("OrderItem", TypeRef.of("app.OrderItem"), setParams, List.of(setRule));
 
         ConstraintRule rootRule = ConstraintModelBuilder.whenRule(
                 ConstraintModelBuilder.compare(CompareOp.GT,
                         ConstraintModelBuilder.valVar("maxItems"), ConstraintModelBuilder.lit(0L)),
                 ConstraintModelBuilder.allOf(Arrays.asList(
-                        ConstraintModelBuilder.check(notNullNav("items")),
+                        // inherits the enclosing constraint id per the WI13 rule-level inheritance
+                        ConstraintModelBuilder.check(notNullNav("items"), "orderValid", null, null,
+                                null),
                         ConstraintModelBuilder.collectionCheck(
                                 ConstraintModelBuilder.sizeSpec(1, null)),
                         ConstraintModelBuilder.forEach(navThis("items"), "item", null,

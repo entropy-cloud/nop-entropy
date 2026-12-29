@@ -29,36 +29,97 @@ public sealed interface ConstraintRule permits ConstraintRule.Check, ConstraintR
 
     /**
      * The only atomic rule: assert a boolean expression on the current focus.
+     *
+     * <p>Authored metadata (roadmap WI13): {@code constraintId}/{@code code}/{@code messageKey}/
+     * {@code severity} carry the authoring surface declarations of the {@code check} node (or the
+     * enclosing {@code constraint} node it inherits undeclared attributes from). All fields are
+     * nullable: a check without authored metadata keeps the engine fallback diagnostic
+     * ({@code nop.constraint.check}, ERROR severity, null constraintId).</p>
      */
     final class Check implements ConstraintRule {
 
         private final BoolExpr expr;
+        private final String constraintId;
+        private final String code;
+        private final String messageKey;
+        private final ConstraintSeverity severity;
 
         Check(BoolExpr expr) {
+            this(expr, null, null, null, null);
+        }
+
+        Check(BoolExpr expr, String constraintId, String code, String messageKey,
+              ConstraintSeverity severity) {
             this.expr = Guard.notNull(expr, "expr");
+            this.constraintId = constraintId;
+            this.code = code;
+            this.messageKey = messageKey;
+            this.severity = severity;
         }
 
         static Check of(BoolExpr expr) {
             return new Check(expr);
         }
 
+        static Check of(BoolExpr expr, String constraintId, String code, String messageKey,
+                        ConstraintSeverity severity) {
+            return new Check(expr, constraintId, code, messageKey, severity);
+        }
+
         public BoolExpr expr() {
             return expr;
         }
 
+        /**
+         * The authored {@code id} of the owning constraint node, or null when no id is declared.
+         */
+        public String constraintId() {
+            return constraintId;
+        }
+
+        /**
+         * The authored stable error code, or null when the engine keeps its fallback code.
+         */
+        public String code() {
+            return code;
+        }
+
+        /**
+         * The authored {@code message} (i18n key or template fallback), or null when the engine
+         * uses the resolved code as the message key.
+         */
+        public String messageKey() {
+            return messageKey;
+        }
+
+        /**
+         * The authored severity, or null for the engine default ERROR.
+         */
+        public ConstraintSeverity severity() {
+            return severity;
+        }
+
         @Override
         public boolean equals(Object o) {
-            return this == o || (o instanceof Check && expr.equals(((Check) o).expr));
+            return this == o || (o instanceof Check && expr.equals(((Check) o).expr)
+                    && Objects.equals(constraintId, ((Check) o).constraintId)
+                    && Objects.equals(code, ((Check) o).code)
+                    && Objects.equals(messageKey, ((Check) o).messageKey)
+                    && severity == ((Check) o).severity);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(expr);
+            return Objects.hash(expr, constraintId, code, messageKey, severity);
         }
 
         @Override
         public String toString() {
-            return "Check[" + expr + "]";
+            if (constraintId == null && code == null && messageKey == null && severity == null)
+                return "Check[" + expr + "]";
+            return "Check[constraintId=" + constraintId + ", code=" + code
+                    + ", messageKey=" + messageKey + ", severity=" + severity + ", expr=" + expr
+                    + "]";
         }
     }
 

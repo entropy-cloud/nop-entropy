@@ -7,6 +7,7 @@ import io.nop.api.core.util.SourceLocation;
 import io.nop.core.resource.component.AbstractComponentModel;
 import io.nop.constraint.model.AggregateKind;
 import io.nop.constraint.model.CollectionCheckSpec;
+import io.nop.constraint.model.ConstraintSeverity;
 import io.nop.constraint.model.ConstraintModelDraft;
 import io.nop.constraint.model.ConstraintModelBuilder;
 import io.nop.constraint.model.ConstraintRule;
@@ -31,12 +32,16 @@ import io.nop.constraint.model.dsl.RefArgsDsl;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.Iterator;
+import java.util.function.Function;
 
 /**
  * Internal single lowering pass from the {@link ConstraintDslModel} authoring DTO to a
@@ -53,6 +58,11 @@ final class ConstraintDslLowerer {
 
     private final List<ConstraintCompileError> errors;
     private final SourceRef defaultSource;
+    // Rule-lowering stack used for authored metadata inheritance (roadmap WI13): a check node
+    // inherits undeclared id/code/message/severity attributes from the nearest enclosing rule node
+    // that declares them. Entry order is outermost-first, so the top of the stack is the node
+    // currently being lowered.
+    private final Deque<ConstraintRuleDsl> ruleStack = new ArrayDeque<>();
 
     ConstraintDslLowerer(List<ConstraintCompileError> errors, SourceRef defaultSource) {
         this.errors = errors;
@@ -162,43 +172,48 @@ final class ConstraintDslLowerer {
         String type = rule.getType() == null ? ConstraintRuleDsl.TYPE_CONSTRAINT : rule.getType();
         SourceRef loc = source(rule);
         String path = path(setId, rule);
-        switch (type) {
-            case ConstraintRuleDsl.TYPE_CONSTRAINT:
-                return lowerConstraint(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_CHECK:
-                return lowerCheck(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_ALL_OF:
-                return lowerCombinator(ConstraintRuleDsl.TYPE_ALL_OF, rule.getAllOf(), rule, scope,
-                        setId, inCases, loc, path);
-            case ConstraintRuleDsl.TYPE_ANY_OF:
-                return lowerCombinator(ConstraintRuleDsl.TYPE_ANY_OF, rule.getAnyOf(), rule, scope,
-                        setId, inCases, loc, path);
-            case ConstraintRuleDsl.TYPE_EXACTLY_ONE:
-                return lowerCombinator(ConstraintRuleDsl.TYPE_EXACTLY_ONE, rule.getExactlyOne(), rule,
-                        scope, setId, inCases, loc, path);
-            case ConstraintRuleDsl.TYPE_NOT:
-                return lowerNot(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_CASES:
-                return lowerCases(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_LET:
-                return lowerLet(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_REF:
-                return lowerRef(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_FOCUS:
-                return lowerFocus(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_FOR_EACH:
-                return lowerForEach(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_COLLECTION_CHECK:
-                return lowerCollectionCheck(rule, scope, setId, loc, path);
-            case ConstraintRuleDsl.TYPE_CASE:
-            case ConstraintRuleDsl.TYPE_ELSE:
-                addError(ConstraintCompileError.RULE_MISPLACED,
-                        "rule node '" + type + "' is only allowed inside a <cases> block", loc, path);
-                return null;
-            default:
-                addError(ConstraintCompileError.RULE_MISPLACED,
-                        "unknown rule node type '" + type + "'", loc, path);
-                return null;
+        ruleStack.push(rule);
+        try {
+            switch (type) {
+                case ConstraintRuleDsl.TYPE_CONSTRAINT:
+                    return lowerConstraint(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_CHECK:
+                    return lowerCheck(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_ALL_OF:
+                    return lowerCombinator(ConstraintRuleDsl.TYPE_ALL_OF, rule.getAllOf(), rule, scope,
+                            setId, inCases, loc, path);
+                case ConstraintRuleDsl.TYPE_ANY_OF:
+                    return lowerCombinator(ConstraintRuleDsl.TYPE_ANY_OF, rule.getAnyOf(), rule, scope,
+                            setId, inCases, loc, path);
+                case ConstraintRuleDsl.TYPE_EXACTLY_ONE:
+                    return lowerCombinator(ConstraintRuleDsl.TYPE_EXACTLY_ONE, rule.getExactlyOne(), rule,
+                            scope, setId, inCases, loc, path);
+                case ConstraintRuleDsl.TYPE_NOT:
+                    return lowerNot(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_CASES:
+                    return lowerCases(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_LET:
+                    return lowerLet(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_REF:
+                    return lowerRef(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_FOCUS:
+                    return lowerFocus(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_FOR_EACH:
+                    return lowerForEach(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_COLLECTION_CHECK:
+                    return lowerCollectionCheck(rule, scope, setId, loc, path);
+                case ConstraintRuleDsl.TYPE_CASE:
+                case ConstraintRuleDsl.TYPE_ELSE:
+                    addError(ConstraintCompileError.RULE_MISPLACED,
+                            "rule node '" + type + "' is only allowed inside a <cases> block", loc, path);
+                    return null;
+                default:
+                    addError(ConstraintCompileError.RULE_MISPLACED,
+                            "unknown rule node type '" + type + "'", loc, path);
+                    return null;
+            }
+        } finally {
+            ruleStack.pop();
         }
     }
 
@@ -240,8 +255,57 @@ final class ConstraintDslLowerer {
         }
         if (predicate == null)
             return null;
-        ConstraintRule check = ConstraintModelBuilder.check(predicate);
+        // Authored metadata (roadmap WI13): check-level attributes override the enclosing rule
+        // node's declarations; undeclared attributes inherit per-attribute from the nearest
+        // enclosing rule node that declares them.
+        String constraintId = inheritAuthored(rule.getId(), ConstraintRuleDsl::getId);
+        String code = inheritAuthored(rule.getCode(), ConstraintRuleDsl::getCode);
+        String messageKey = inheritAuthored(rule.getMessage(), ConstraintRuleDsl::getMessage);
+        ConstraintSeverity severity = parseSeverity(
+                inheritAuthored(rule.getSeverity(), ConstraintRuleDsl::getSeverity), loc, path);
+        ConstraintRule check = ConstraintModelBuilder.check(predicate, constraintId, code, messageKey,
+                severity);
         return withGuard(rule, check, scope, setId, loc, path);
+    }
+
+    /**
+     * Authored metadata resolution (roadmap WI13): the check node's own attribute wins; a null
+     * attribute inherits the nearest enclosing rule node's declaration (innermost-out). The
+     * constraint-set level has no authored metadata surface, so the inheritance chain ends at the
+     * enclosing rule node.
+     */
+    private String inheritAuthored(String own, Function<ConstraintRuleDsl, String> getter) {
+        if (own != null)
+            return own;
+        // iterator() walks head-first: the head is the most recently pushed node, so the first
+        // element is the check node itself and the walk is innermost-out as documented.
+        Iterator<ConstraintRuleDsl> ancestors = ruleStack.iterator();
+        if (ancestors.hasNext())
+            ancestors.next();
+        while (ancestors.hasNext()) {
+            String inherited = getter.apply(ancestors.next());
+            if (inherited != null)
+                return inherited;
+        }
+        return null;
+    }
+
+    /**
+     * Parses the authored severity attribute. An unknown value is a compile error, never a silent
+     * fallback (roadmap WI13).
+     */
+    private ConstraintSeverity parseSeverity(String value, SourceRef loc, String path) {
+        if (value == null)
+            return null;
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        try {
+            return ConstraintSeverity.valueOf(normalized);
+        } catch (IllegalArgumentException e) {
+            addError(ConstraintCompileError.AUTHORED_METADATA_ILLEGAL,
+                    "unknown check severity '" + value + "' (expected ERROR, WARN or INFO)", loc,
+                    path);
+            return null;
+        }
     }
 
     private ConstraintRule lowerCombinator(String kind, List<ConstraintRuleDsl> children,
