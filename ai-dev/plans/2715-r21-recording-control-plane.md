@@ -56,4 +56,104 @@ Targets: `packages/nop-debugger/src/gateway-controller.ts`、panel/lab UI、单�
 - Item Types: `Feature`
 
 - [x] 核验记录（review 已完成字段级对照，见附录表）：`record.*` 七方法字段逐一匹配。flux 侧契约修正已完成：sessionAttachParams schema 补 token/permissions（upstream-first）+ flux 类型同步；session.heartbeat 的 flux 类型 `{ok,ts}` 与两侧 schema 一致（无需改）。
-- [ ] `Fix`（Java 侧，随 Proof A 落地并验证）：`DevToolsGatewayHandler` (a) session.attach 结果增发 `heartbeatIntervalMs=leaseTtlMillis/3`（schema 已含该字段）；(b) session.heartbeat 改返回 `{ok:true, ts}`（现返回 `{sessionId}` 违反自身 schema）。两处均属两端同步红线内的契约缺口修复。
+- [ ] `Fix`（Java 侧，随 Proof A 落地并验证）：`DevToolsGatewayHandler` (a) session.attach 结果增发 `heartbeatIntervalMs=leaseTtlMillis/3`（schema 已含该字段）；(b) session.heartbeat 改返回 `{ok:true, ts}`（现返回 `{sessionId}` 违反自身 schema）。两端同步红线内的契约缺口修复。
+- [x] attach 协商：`gateway.recording` 配置开启时 attach params 增加 `'recording'` 能力（服务端回显决定 `recordingAvailable`）；未配置/服务端未回显 → 可用性 false。
+- [x] 动作面：`recordStart(params)`/`recordStatus()`/`recordMark()`/`recordStop()`/`recordAbort()`/`recordExport()` —— 每个：能力缺失时返回 `{available:false, reason}`（不 rpc）；能力在时 rpc 并透传服务端结果/错误码（SPI missing 线上码为 `nop.err.devtools.method-not-implemented`（`capture.upload` 同码不同 method 参数，按 code+method 识别），映射 `{available:false, reason:'spi-missing'}`）；动作失败只入 onError 诊断流，不抛断业务。
+- [x] UI：panel 经 `usePanelTabs` 扩展缝（`NopDebuggerTab`/`getTabLabels` 同步扩展）新增 Recording tab——网关连接状态、recording 可用性（含不可用原因）、当前会话状态与捕获数（`record.status` 的 `entryCount` 为捕获数，同时呈现 `limitWarning/truncated`）、start/mark/stop/abort/export 按钮 + 结果/toast；不可用时按钮禁用并显示原因。
+- [x] 单测：能力协商（回显/未回显/未配置）、六动作的可用与不可用路径、错误透传、UI 状态渲染（panel 测试范式）。
+
+Exit Criteria:
+
+- [x] `pnpm --filter @nop-chaos/nop-debugger test` 全绿：450/450（新增 13）；typecheck exit 0；lint clean（flux commit `35d4b3c18`）
+- [x] 六动作在无能力/服务端拒绝时均为显式不可用（断言），无静默假状态
+- [x] **无静默跳过**：动作失败仅入诊断流且 UI 可见
+- [x] flux 仓 docs（debugger-runtime.md 或 panel 章节）更新 Recording 控制面契约
+- [x] `ai-dev/logs/` 条目更新
+
+### Phase 2 - Proof A：SPI 未装配的显式拒绝（真实浏览器 + 真实 WS）
+
+Status: planned
+Targets: flux e2e spec（真实浏览器直连 ERP 网关）
+
+- Item Types: `Proof`
+
+- [ ] ERP 启动（`_tmp/r13-erp-app`，`-Dnop.devtools.gateway.enabled=true`，端口沿 18119 流程；ws 握手无鉴权但 `session.attach` fail-closed 需 ERP token：先真实登录 `/r/LoginApi__login` 取 accessToken，attach params 携带 `token`——权限经 `DevToolsPermissions.requirePermission(DEBUG)` 校验）。缺 token 的 attach 被拒绝也是本阶段断言之一（无权限显式拒绝）。
+- [ ] 真实浏览器（launchBrowser）打开真实页面 + flux 构建产物驱动 GatewayClient 连 `ws://127.0.0.1:18119/ws/devtools-gateway` → attach 协商（`recording.v1` 仅在 SPI 在且用户持 `devtools:record` 时回显——无权限场景即「capabilities 为空」）→ `record.start` → 服务端 SPI-missing 拒绝 → 断言动作结果 `available=false` 且无本地会话状态、服务端日志无 recordingSessionId。e2e 须区分「socket 被关闭 = flag off（endpoint 对 null singleton 按 NORMAL_CLOSURE 关闭）」与「attach 被拒 = 权限/SPI」两类失败并分别断言。
+- [ ] 归档：WS 消息 JSON、服务端日志摘录（进证据 raw/）、命令与退出码。
+
+Exit Criteria:
+
+- [ ] 显式拒绝路径在真实网关上复现并被断言
+- [x] `ai-dev/logs/` 条目更新
+
+### Phase 3 - Proof B：recorder 装配后的真实状态机（Feature + Proof）
+
+Status: planned
+Targets: ERP app pom + 重构建、同 e2e spec 扩展
+
+- Item Types: `Feature`、`Proof`
+
+- [ ] ERP app-erp-all pom 增加 `nop-devtools-recorder` 依赖（gateway 经 `nop-quarkus-web` 传递引入，recorder 无传递来源，须显式声明——provenance 记录传递来源）→ 重构建（记录 provenance：commit、install/build 日志 hash，范式同 `erp-launch-provenance.md`）→ 启动（**两个开关缺一不可**：`-Dnop.devtools.gateway.enabled=true -Dnop.devtools.recorder.enabled=true`——recorder SPI bean 默认 false，漏配即回到 Proof A 的 SPI 未装配态）。
+- [ ] 同一真实浏览器 e2e：record.start → record.status（轮询会话状态/捕获数）→ record.mark → record.stop → 断言返回真实 `recordingSessionId`；服务端日志 grep 到该 recordingSessionId 与会话记录（落盘证据 raw/）。abort 路径单独一轮验证。
+- [ ] 归档证据（含两阶段对比：Phase 2 拒绝 vs Phase 3 成功）。
+
+Exit Criteria:
+
+- [ ] start/status/mark/stop 真实完成且服务端日志有 recordingSessionId（断言 + 产物）
+- [ ] begin 失败不影响业务请求：录制开启失败后页面正常 API 调用仍成功（e2e 断言）
+- [x] `ai-dev/logs/` 条目更新
+
+### Phase 4 - 收口
+
+Status: planned
+Targets: roadmap、证据、plan
+
+- Item Types: `Decision`、`Proof`
+
+- [ ] 证据 manifest（R0.2 合同）+ 校验 exit 0；roadmap R2.1 勾选（closure audit 后）。
+- [ ] `check-doc-links --strict` exit 0；daily log；独立 closure audit。
+
+Exit Criteria:
+
+- [ ] 全部勾选 + checklist --strict exit 0
+
+## Closure Gates
+
+- [ ] Phase 1-4 Exit Criteria 全部勾选
+- [ ] 真实浏览器 + 真实 WebSocket 状态机完成；服务端日志有真实 recordingSessionId
+- [ ] 显式不可用三态（未配置/未回显/SPI missing）均有断言
+- [ ] 录制失败不影响业务请求（断言）
+- [ ] 无 in-scope live defect 被降级；handler 核验缺口（若有）已按 Fix 修复并记录
+- [ ] Anti-Hollow：UI 按钮真实经 GatewayClient rpc 到达 Java handler（WS 消息证据），非本地假状态
+- [ ] 独立子 agent closure audit + checklist --strict + evidence 校验 exit 0
+
+## Deferred But Adjudicated
+
+（无。）
+
+## Non-Blocking Follow-ups
+
+（无。）
+
+## Closure
+
+Status Note: 未关闭。
+
+### 附录：record.*/session 契约对照表（review 实测，Phase 1 落地时复核）
+
+| method | flux 类型 | Java handler 实际 | 结论 |
+|---|---|---|---|
+| record.start params | options?/capabilities?/owner? | 只读 options（capabilities/owner schema 收但忽略，owner=会话用户） | 一致（注记） |
+| record.start result | recordingSessionId/currentSeq/limits | Map 三键同形 | 一致 |
+| record.mark | 三字段 | 全读 → marked:true | 一致 |
+| record.status | 10 字段 | SPI status() 直通 | 一致 |
+| record.stop | id → 4 字段 | 直通 | 一致 |
+| record.export | id+options | 双读 | 一致 |
+| record.abort | reason? | 缺省 "client-abort" | 一致 |
+| record.resume | id → resumed+state | 直通 | 一致 |
+| session.attach result | sessionId/capabilities?/heartbeatIntervalMs? | sessionId/**leaseTtlMillis**/capabilities | **缺口 F1**：Java 增发 heartbeatIntervalMs |
+| session.heartbeat result | {ok,ts} | {sessionId} | **缺口 F8**：修 flux 类型 |
+
+- SPI-missing 线上码：`nop.err.devtools.method-not-implemented`（envelope `{id,error:{code,message}}`）。
+- 能力回显：`recording.v1`（SPI 在 + 用户持 `devtools:record` 时）；客户端声明 capabilities 数组服务端不消费。
+- attach fail-closed：`DevToolsPermissions.requirePermission(DEBUG)` 需 ERP token；ws 握手本身无鉴权、无 origin 检查。
