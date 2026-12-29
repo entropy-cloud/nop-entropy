@@ -40,8 +40,10 @@ public class ReplayEngineAdapter {
         // 处注入 (data: $data)（JSON 类型实测可承接任意 map 载荷）
         Map<String, Object> vars = (Map<String, Object>) request.get("variables");
         if (queryText != null && !queryText.contains("$data") && vars != null && vars.containsKey("data")) {
-            queryText = queryText.replaceFirst("(?s)(mutation\\s*)\\{", "$1($data: JSON) {");
-            queryText = queryText.replaceFirst("(?s)(\\w+__\\w+)\\s*\\{", "$1(data: $data) {");
+            queryText = queryText.replaceFirst("(?s)(mutation\\s*)\\{",
+                    "$1(" + java.util.regex.Matcher.quoteReplacement("$data") + ": JSON) {");
+            queryText = queryText.replaceFirst("(?s)(\\w+__\\w+)\\s*\\{",
+                    "$1(data: " + java.util.regex.Matcher.quoteReplacement("$data") + ") {");
         }
         GraphQLRequestBean bean = new GraphQLRequestBean();
         bean.setQuery(queryText);
