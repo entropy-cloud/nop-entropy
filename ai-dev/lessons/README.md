@@ -40,3 +40,4 @@
 | 23 | [23-fix-of-fix-verification-standard.md](23-fix-of-fix-verification-standard.md) | fix-of-fix 验证标准：修复单测全绿 ≠ 缺陷族边缘闭合 | 2026-12-02 |
 | 24 | [24-module-ioc-loading-constraints.md](24-module-ioc-loading-constraints.md) | 新模块 IoC 装载三硬约束：`_module` 标记、`app-*.beans.xml` 命名、collect-beans 前缀——缺一静默失效 | 2026-12-19 |
 | 25 | [25-lock-root-follows-output-parent.md](25-lock-root-follows-output-parent.md) | 锁根跟随输出父目录：apply 类 API 的输出必须放调用私有目录，绝不落共享根 | 2026-12-25 |
+| 26 | [26-shared-worktree-stash-discipline.md](26-shared-worktree-stash-discipline.md) | 共享 worktree 内禁止 pathspec push + 裸 pop 的分步 stash 配对；push 后校验栈顶条目、pop 按引用取、冲突出现在非自己工作面 = 误弹信号回退而非解冲突 | 2026-12-29 |

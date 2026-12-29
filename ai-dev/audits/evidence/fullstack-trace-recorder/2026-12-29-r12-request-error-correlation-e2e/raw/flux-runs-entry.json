@@ -1,0 +1,10 @@
+{
+  "runId": "2026-12-29T12-59-29-030Z-request-error-correlation",
+  "startedAt": "2026-12-29T12:59:34.910Z",
+  "durationMs": 5604,
+  "baseUrl": "http://127.0.0.1:4353",
+  "passed": 1,
+  "failed": 0,
+  "total": 1,
+  "mode": "spec"
+}
