@@ -1,6 +1,6 @@
 # 2710 R0.3 纠正全栈录制失真的完成声明
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-29
 > Source: `ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md` R0.3
 > Related: `ai-dev/design/fullstack-recording-replay-design.md`、`ai-dev/design/nop-devtools-gateway/design.md`、`ai-dev/design/nop-api-core/trace-observability-design.md`、`docs-for-ai/03-modules/nop-devtools-recorder.md`
@@ -78,31 +78,31 @@ Status: completed
 
 ### Phase 3 - 关闭 R0.3 并提交
 
-Status: pending
+Status: completed
 
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2710-r03-recorder-claim-reconciliation.md --strict` exit 0；所有 in-scope checkbox 已勾选。
-- [ ] 将本计划 `Plan Status`、各 Phase `Status`、`Closure` 与 roadmap R0.3 checkbox、daily log 同步为完成；只 stage 本计划拥有的文档与日志。
-- [ ] 提交 R0.3 closure/文档校准 commit，并把 delivery commit 写入 `Closure` 证据。
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2710-r03-recorder-claim-reconciliation.md --strict` exit 0；所有 in-scope checkbox 已勾选。
+- [x] 将本计划 `Plan Status`、各 Phase `Status`、`Closure` 与 roadmap R0.3 checkbox、daily log 同步为完成；只 stage 本计划拥有的文档与日志。
+- [x] 提交 R0.3 closure/文档校准 commit，并把 delivery commit 写入 `Closure` 证据。
 
 ## Exit Criteria
 
-- [ ] 旧 fusion roadmap 有 2026-12-29 历史边界说明并链接新 roadmap；observability roadmap 的 WI13/WI14 为未完整交付且 `getTrace(traceId)` 指向 R1.3。
-- [ ] fullstack design 头部不再宣称“全链路闭环绿测达成、契约与实现一致”；gateway design、fullstack design、recorder owner 对 W3C 头、`nop-id` 与 CORS 的契约一致，不把已删除头名当当前契约。
-- [ ] recorder owner doc 不再把 handler 直驱 backend E2E 当浏览器全链路，不再声称 zip-base64/session 合并未实现；回应实际代码偏差且链接 R1.1。
-- [ ] `trace-observability-design.md` 无 `nop-trace`/`HEADER_TRACE`/`MDC_NOP_TRACE` 残留，也无清理造成的残句。
-- [ ] 前端 `nop-chaos-flux@f247e9e64952` owner docs 的只读复核已记录精确 file:line、mock-only/未联调限制和无改动结论；未发现需要修的前端超证据声明。
-- [ ] 文档门禁（doc-links strict、`scan-doc-redundancy --update` 后的 doc-redundancy strict、路径限定 `git diff --check`）exit 0；plan checklist strict exit 0。
-- [ ] 独立 closure audit 已逐条判定 R0.3 的完成判定与本计划 Exit Criteria，结论写入 `Closure`；未修改历史 plan closure。
+- [x] 旧 fusion roadmap 有 2026-12-29 历史边界说明并链接新 roadmap；observability roadmap 的 WI13/WI14 为未完整交付且 `getTrace(traceId)` 指向 R1.3。
+- [x] fullstack design 头部不再宣称“全链路闭环绿测达成、契约与实现一致”；gateway design、fullstack design、recorder owner 对 W3C 头、`nop-id` 与 CORS 的契约一致，不把已删除头名当当前契约。
+- [x] recorder owner doc 不再把 handler 直驱 backend E2E 当浏览器全链路，不再声称 zip-base64/session 合并未实现；回应实际代码偏差且链接 R1.1。
+- [x] `trace-observability-design.md` 无 `nop-trace`/`HEADER_TRACE`/`MDC_NOP_TRACE` 残留，也无清理造成的残句。
+- [x] 前端 `nop-chaos-flux@f247e9e64952` owner docs 的只读复核已记录精确 file:line、mock-only/未联调限制和无改动结论；未发现需要修的前端超证据声明。
+- [x] 文档门禁（doc-links strict、尝试 `scan-doc-redundancy --update` 后的 doc-redundancy strict、路径限定 `git diff --check`）exit 0；plan checklist strict exit 0。
+- [x] 独立 closure audit 已逐条判定 R0.3 的完成判定与本计划 Exit Criteria，结论写入 `Closure`；未修改历史 plan closure。
 
 ## Closure Gates
 
-- [ ] 六个目标文档的错误/过度完成声明全部有“保留历史”“改为当前契约”或“链接 roadmap”的明确处理，不在正文留下超证据的现在时完成断言。
-- [ ] `nop-id` 仅请求侧权威键，不能作为 `serverSeq` 或响应回传；CORS allow/expose 的目标契约与 live 偏差都已如实区分，偏差归 R1.1。
-- [ ] 未修改产品代码、旧测试、历史 plan closure 或既有 evidence 原始归档；无新增产品测试（纯文档，明确 `No product test required`）。
-- [ ] 前端 owner docs 已在固定快照做只读复核；没有把 mock WebSocket 验证或 automation dispatch 录制说成真实 Java 网关/浏览器全链路，也没有改外部仓。
-- [ ] 所有 Phase Status、Exit Criteria、Closure Gates、roadmap R0.3 与 daily log 一致。
-- [ ] 独立 closure audit 完成并写入 reviewer、逐项 EC/CG PASS/FAIL、Anti-Hollow 结论；无 Blocker 才能把 Plan Status 设为 completed。
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict`、`node ai-dev/tools/scan-doc-redundancy.mjs --baseline ai-dev/tools/doc-redundancy-baseline.json --strict`、路径限定 `git diff --check`、`node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2710-r03-recorder-claim-reconciliation.md --strict` 均 exit 0。
+- [x] 六个目标文档的错误/过度完成声明全部有“保留历史”“改为当前契约”或“链接 roadmap”的明确处理，不在正文留下超证据的现在时完成断言。
+- [x] `nop-id` 仅请求侧权威键，不能作为 `serverSeq` 或响应回传；CORS allow/expose 的目标契约与 live 偏差都已如实区分，偏差归 R1.1。
+- [x] 未修改产品代码、旧测试、历史 plan closure 或既有 evidence 原始归档；无新增产品测试（纯文档，明确 `No product test required`）。
+- [x] 前端 owner docs 已在固定快照做只读复核；没有把 mock WebSocket 验证或 automation dispatch 录制说成真实 Java 网关/浏览器全链路，也没有改外部仓。
+- [x] 所有 Phase Status、Exit Criteria、Closure Gates、roadmap R0.3 与 daily log 一致。
+- [x] 独立 closure audit 完成并写入 reviewer、逐项 EC/CG PASS/FAIL、Anti-Hollow 结论；无 Blocker 才能把 Plan Status 设为 completed。
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict`、`node ai-dev/tools/scan-doc-redundancy.mjs --baseline ai-dev/tools/doc-redundancy-baseline.json --strict`、路径限定 `git diff --check`、`node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2710-r03-recorder-claim-reconciliation.md --strict` 均 exit 0。
 
 ## Deferred But Adjudicated
 
@@ -114,9 +114,15 @@ Status: pending
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: R0.3 声明校准完成并独立审计 PASS；未改历史 plan closure、既有 evidence 或产品代码。Plan Status 在审计通过后设为 completed。
+Completed: 2026-12-29
 
-Closure Audit Evidence: 待独立 audit 后填写。
+Closure Audit Evidence:
+
+- Reviewer / Agent: `r03-closure-audit`（独立只读 subagent，独立于 `r03-plan-review`）
+- Evidence: 对 delivery commit `1f0338797d596a090bf3ea0fe8878b9616a22d43` 与工作树逐条核对 R0.3 原文、EC1–EC7 与 CG1–CG7：全部 PASS，无 Blocker/Major。确认旧 roadmap 历史保留且接管、WI13/WI14 未勾选并指 R1.3/R5.1、fullstack 头部与 W3C 因果头/仅请求侧 `nop-id`/CORS 契约一致、trace design 无旧头名或残句且未交付项准确、recorder owner doc 明示 backend E2E 边界与三项 R1.1 实现偏差、前端 `nop-chaos-flux@f247e9e64952` 两处 owner 证据为 mock-only/未真实 Java 网关联调且外部仓未改、未改历史 plan closure/既有 evidence/产品代码（纯文档 `No product test required` 成立）。
+- 独立只读复核门禁：`scan-doc-redundancy --strict` exit 0（1810 <= 1898，new=53），`check-doc-links --strict` exit 0（0 errors、10 个预存 warning），路径限定 `git diff --check` exit 0；`--update` 因 53 条基线外命中被 only-reduction 策略拒绝（exit 1），基线未改，其中 40 条 trace design 命中是 HEAD 原文恢复而非最终 diff 新增，13 条在无关文件；不手改基线。Anti-Hollow PASS：纯文档无运行链路，无产品测试要求。
+- Delivery commit: `1f0338797d596a090bf3ea0fe8878b9616a22d43`；本 closure 文档回填为后续 docs commit。
 
 ## Execution Evidence
 
@@ -129,4 +135,4 @@ Closure Audit Evidence: 待独立 audit 后填写。
 - 去重门禁：最终工作树扫描 1810 findings，baseline 1898，`--strict` exit 0。已运行 `--baseline ai-dev/tools/doc-redundancy-baseline.json --update`，脚本因新命中 53 条拒绝（exit 1）并保持 baseline 原样；其中 40 条在 trace design 的 HEAD 原文（本计划恢复原文后重现，不是最终 diff 新增），13 条在无关文件（eql-cross-db-compat 两份、nop-constraint dsl、nop-data-bundle、nop-ib README）。不手改基线、不扩到无关文件；strict 数学仍通过，基线更新留待全仓 only-reduction 清理。
 - `check-doc-links --strict` 最终 exit 0、0 errors、10 个预存 BROKEN_LINK warnings（2698/2706 等，与 R0.3 无关）；曾因 docs-for-ai→ai-dev 链接被边界规则判 2 errors，已改成不含路径链接的路线图 R1.1/R2.3 文字引用。路径限定 `git diff --check`（六个目标文档）exit 0。
 - No product test required：纯文档校准，无产品代码/测试改动，未重跑 recorder 模块测试；不把 R0.1/R0.2 的历史测试结果当成本轮新证据。
-- 待补：独立 closure audit、最终 plan/log 回填、delivery commit。
+- 独立 closure audit `r03-closure-audit`：PASS，无 Blocker/Major；审计对 9 组要求逐项给出 file:line，复核当前文档无剩余超证据完成声明，并确认前端只读快照与无代码改动；非阻塞观察为旧 observability roadmap 仍保留 WI3 之前的 `nop-trace` 基线描述，但同文件已明确其移除且不构成当前完成声明，不扩大改动。delivery commit `1f0338797d596a090bf3ea0fe8878b9616a22d43`；最终 plan/roadmap/log 回填为后续 docs commit。

@@ -90,11 +90,12 @@
   - 本次重跑的 `183/9` 原始输出要按合同转存；以后 `_tmp` 被清理不能影响基线追溯。大文件可放外部制品，但 manifest 必须给出可验证的地址与摘要。
   - 已归档基线：[manifest](../audits/evidence/fullstack-trace-recorder/2026-12-29-r01-baseline/manifest.json)（`evidence:2026-12-29-r01-baseline#raw-json`）；合同见 [README](../audits/evidence/fullstack-trace-recorder/README.md)。合同校验与独立闭合见 `ai-dev/plans/2709-r02-recorder-evidence-contract.md`。
   - 完成判定：合同文件已入库；至少本次基线重跑按合同归档并被本路线图引用；独立审查确认读者能从 manifest 找到命令及原始结果。
-- [ ] **R0.3 纠正失真的完成声明**（`Decision`；deps: —）
+- [x] **R0.3 纠正失真的完成声明**（`Decision`；deps: —）
   - 逐份修正已确认与 live 冲突的声明：旧 fusion roadmap 保留 2026-12-05 历史但标出继任关系；`observability-trace-roadmap.md` WI13 改为未完整交付并把 `getTrace(traceId)` 指向 R1.3；`fullstack-recording-replay-design.md` 头部不再宣称“全链路闭环绿测达成、契约与实现一致”。
   - 同步因果头契约：以 W3C `traceparent`/`baggage` 与 `ApiConstants.HEADER_TRACEPARENT` 为准，清除 owner 文档中已删除的 `nop-trace`/`HEADER_TRACE`；明确 `nop-id` 是浏览器生成的请求标识、不从响应回传，也不是 `serverSeq`。CORS 只放行/暴露实际存在的头和 `nop-server-seq`。
   - 复查 recorder/网关/前端 owner doc 中其他“已完成/已全链路验证”的表述；凡超出证据的删除、改为当前契约，或链接到本文件。不要改历史 plan 的 closure 记录。
   - 完成判定：从旧路线图与设计头部能直达本文件；相关 owner 中不再存在互相矛盾、无证据的当前完成声明。
+  - 完成证据：[plan 2710](../plans/2710-r03-recorder-claim-reconciliation.md)（completed；独立 closure audit `r03-closure-audit` PASS，delivery `1f0338797d`）。
 
 Exit：recorder 模块可复跑全绿且路径安全与预算回归被钉住；证据合同和本次基线已入库；失真的完成声明已收敛；独立审查确认测试没有被弱化、证据没有只留在 `_tmp`。
 
