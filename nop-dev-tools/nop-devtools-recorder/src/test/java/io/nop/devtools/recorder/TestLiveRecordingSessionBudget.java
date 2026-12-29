@@ -27,7 +27,7 @@ public class TestLiveRecordingSessionBudget {
 
     @Test
     public void testEvictionDecrementsEstimatedBytesAndKeepsSessionActive() {
-        // 预算 100 字节、上限 3 条：稳定态写入不触发 80%/100% 封存
+        // 预算 100 字节、上限 3 条：当前占用 90%，触发 80% 告警但不触发 100% 封存
         LiveRecordingSession session = new LiveRecordingSession("r", "gw", "u", 100, 3);
         for (int i = 0; i < 50; i++)
             session.append(entry("m" + i), 30);
@@ -35,8 +35,22 @@ public class TestLiveRecordingSessionBudget {
         assertEquals(3, session.size());
         assertEquals(90, session.estimatedBytes());
         assertEquals(47, session.droppedCount());
-        assertFalse(session.isLimitWarning());
+        assertTrue(session.isLimitWarning());
         assertFalse(session.isTruncated());
+        assertEquals(RecordingState.ACTIVE, session.state());
+    }
+
+    @Test
+    public void testWarningOnlyAtEightyPercentThreshold() {
+        LiveRecordingSession session = new LiveRecordingSession("r", "gw", "u", 100, 100);
+        session.append(entry("below"), 79);
+        assertFalse(session.isLimitWarning(), "低于 80% 不得提前告警");
+        assertFalse(session.isTruncated());
+        assertEquals(RecordingState.ACTIVE, session.state());
+
+        session.append(entry("boundary"), 1);
+        assertTrue(session.isLimitWarning(), "恰达 80% 必须告警");
+        assertFalse(session.isTruncated(), "80% 只告警，不得自动封存");
         assertEquals(RecordingState.ACTIVE, session.state());
     }
 

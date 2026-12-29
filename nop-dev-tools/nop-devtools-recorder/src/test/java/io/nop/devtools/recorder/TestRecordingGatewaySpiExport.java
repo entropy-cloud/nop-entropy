@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -198,6 +199,28 @@ public class TestRecordingGatewaySpiExport {
                 () -> spi.export(session.recordingSessionId(), options));
         assertEquals(ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT.getErrorCode(), e.getErrorCode());
         assertFalse(new File(tempDir, "escape").exists(), "穿越逃逸不得写出到根外的文件");
+    }
+
+    /** T-4c：根内符号链接指向根外时仍须 fail-closed，且不得写出根外文件。 */
+    @Test
+    public void testExportRejectsSymlinkEscape() throws Exception {
+        RecordingSessionManager manager = new RecordingSessionManager();
+        File root = new File(tempDir, "bundles-root-symlink");
+        File outside = new File(tempDir, "outside-root-symlink");
+        assertTrue(root.mkdirs());
+        assertTrue(outside.mkdirs());
+        Files.createSymbolicLink(new File(root, "link").toPath(), outside.toPath());
+        RecordingGatewaySpi spi = new RecordingGatewaySpi(manager,
+                new RecordingBundleExporter(provider), null);
+        spi.setExportRootDir(root);
+        LiveRecordingSession session = sealedSession(manager, "gw-t4c-d");
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("bundleDir", new File(root, "link/bundle").getAbsolutePath());
+
+        NopException e = assertThrows(NopException.class,
+                () -> spi.export(session.recordingSessionId(), options));
+        assertEquals(ERR_DEVTOOLS_RECORDER_EXPORT_DIR_OUTSIDE_ROOT.getErrorCode(), e.getErrorCode());
+        assertFalse(new File(outside, "bundle").exists(), "符号链接逃逸不得写出到根外");
     }
 
     /** T-4c：根内的相对子目录导出仍正常工作。 */

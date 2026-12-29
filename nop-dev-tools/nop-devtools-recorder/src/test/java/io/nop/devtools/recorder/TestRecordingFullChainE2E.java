@@ -39,7 +39,10 @@ import org.junit.jupiter.api.Test;
 
 import javax.sql.DataSource;
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -47,6 +50,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +58,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -112,8 +117,14 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
     /** 当前录制的 recordingSessionId（FakeHttpContext 头引用）。 */
     private volatile String recordingSessionId;
 
+    /** 当次测试独有的合法导出根（位于仓库 `_tmp/r01-e2e` 下，不进入默认导出根）。 */
+    private File exportRoot;
+
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException {
+        exportRoot = Files.createTempDirectory(recorderTempBase(), "run-").toFile();
+        recordingGatewaySpi.setExportRootDir(exportRoot);
+
         webService = new E2EGraphQLWebService();
         httpFilter = new RecordingHttpServerFilter(sessionManager);
 
@@ -130,6 +141,12 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
     @AfterEach
     void tearDown() {
         recordingSessionId = null;
+        if (recordingGatewaySpi != null)
+            recordingGatewaySpi.setExportRootDir(null);
+        if (exportRoot != null) {
+            deleteTree(exportRoot.toPath());
+            exportRoot = null;
+        }
     }
 
     // ==================== IoC 装配面（Phase 3 Deferred ③） ====================
@@ -270,13 +287,15 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         Map<String, Object> stopResult = resultPayload(wsSession);
         assertEquals("SEALED", stopResult.get("state"));
 
-        File bundleDir = new File("target/recording-e2e/" + recordingSessionId);
+        File requestedBundleDir = new File(exportRoot, recordingSessionId);
         gatewayHandler.onMessage("{\"id\":\"a4\",\"method\":\"record.export\",\"params\":{"
                 + "\"recordingSessionId\":\"" + recordingSessionId + "\","
-                + "\"options\":{\"format\":\"bundle-dir-ref\",\"bundleDir\":\"" + bundleDir.getPath().replace('\\', '/')
+                + "\"options\":{\"format\":\"bundle-dir-ref\",\"bundleDir\":\"" + requestedBundleDir.getPath().replace('\\', '/')
                 + "\"}}}");
         Map<String, Object> exportResult = resultPayload(wsSession);
         assertEquals("bundle-dir-ref", exportResult.get("format"));
+        File bundleDir = new File(requireBundleInsideExportRoot(
+                String.valueOf(exportResult.get("bundleDirRef"))));
         assertTrue(new File(bundleDir, "manifest.json5").isFile(), "manifest.json5 必须存在");
         assertTrue(new File(bundleDir, "vars-lineage.json5").isFile());
 
@@ -466,7 +485,8 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
                 + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
         gatewayHandler.onMessage("{\"id\":\"c4\",\"method\":\"record.export\",\"params\":{"
                 + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
-        String bundleDir = String.valueOf(resultPayload(wsSession).get("bundleDirRef"));
+        String bundleDir = requireBundleInsideExportRoot(
+                String.valueOf(resultPayload(wsSession).get("bundleDirRef")));
 
         // 导出断言：rpc-proxy 协议步骤 + 请求体 + 分派目标
         RecordingBundleData bundleData = new RecordingBundleAssembler()
@@ -554,12 +574,13 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
         recordingSessionId = String.valueOf(resultPayload(wsSession).get("recordingSessionId"));
     }
 
-    private String stopAndExport() {
+    private String stopAndExport() throws Exception {
         gatewayHandler.onMessage("{\"id\":\"z1\",\"method\":\"record.stop\",\"params\":{"
                 + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
         gatewayHandler.onMessage("{\"id\":\"z2\",\"method\":\"record.export\",\"params\":{"
                 + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
-        return String.valueOf(resultPayload(wsSession).get("bundleDirRef"));
+        return requireBundleInsideExportRoot(
+                String.valueOf(resultPayload(wsSession).get("bundleDirRef")));
     }
 
     /** 在录制态下执行一段事务脚本（filter 附着 RecordingContext；脚本抛错按原样上抛）。 */
@@ -822,10 +843,13 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
             // ⑥ stop → export
             ftHandler.onMessage("{\"id\":\"f7\",\"method\":\"record.stop\",\"params\":{"
                     + "\"recordingSessionId\":\"" + recordingSessionId + "\"}}");
+            File requestedBundleDir = new File(exportRoot, "frontend-" + recordingSessionId);
             ftHandler.onMessage("{\"id\":\"f8\",\"method\":\"record.export\",\"params\":{"
                     + "\"recordingSessionId\":\"" + recordingSessionId + "\",\"options\":{"
-                    + "\"format\":\"bundle-dir-ref\",\"bundleDir\":\"target/recording-e2e-ft45\"}}}");
-            String bundleDir = String.valueOf(resultPayload(wsSession).get("bundleDirRef"));
+                    + "\"format\":\"bundle-dir-ref\",\"bundleDir\":\""
+                    + requestedBundleDir.getPath().replace('\\', '/') + "\"}}}");
+            String bundleDir = requireBundleInsideExportRoot(
+                    String.valueOf(resultPayload(wsSession).get("bundleDirRef")));
 
             // 断言：bundle 同时含后端 steps 与 frontend source 条目（合并导出）
             RecordingBundleData bundleData = new RecordingBundleAssembler()
@@ -861,6 +885,42 @@ class TestRecordingFullChainE2E extends JunitBaseTestCase {
     }
 
     // ==================== 基础设施 ====================
+
+    private static Path recorderTempBase() throws IOException {
+        Path current = Paths.get("").toAbsolutePath();
+        while (current != null && !Files.isDirectory(current.resolve("ai-dev")))
+            current = current.getParent();
+        if (current == null)
+            throw new IOException("cannot locate repository root from " + Paths.get("").toAbsolutePath());
+        Path base = current.resolve("_tmp/r01-e2e");
+        Files.createDirectories(base);
+        return base;
+    }
+
+    /** 所有合法导出都必须落在当次测试的合法根内；越界则立即失败。 */
+    private String requireBundleInsideExportRoot(String bundleDirRef) throws IOException {
+        File bundleDir = new File(bundleDirRef).getCanonicalFile();
+        Path root = exportRoot.getCanonicalFile().toPath();
+        assertTrue(bundleDir.toPath().startsWith(root),
+                "bundleDir 必须位于当次测试导出根内: " + bundleDir + ", root=" + root);
+        return bundleDir.getPath();
+    }
+
+    private static void deleteTree(Path root) {
+        if (root == null || !Files.exists(root))
+            return;
+        try (Stream<Path> paths = Files.walk(root)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // 测试临时目录清理失败不改变用例结果。
+                }
+            });
+        } catch (IOException ignored) {
+            // 测试临时目录清理失败不改变用例结果。
+        }
+    }
 
     /** 经真实 HTTP filter + GraphQLWebService 管道执行一步业务请求，返回 save 场景的生成主键。 */
     private long executeRecordedStep(String path, Map<String, Object> variables, String query) {

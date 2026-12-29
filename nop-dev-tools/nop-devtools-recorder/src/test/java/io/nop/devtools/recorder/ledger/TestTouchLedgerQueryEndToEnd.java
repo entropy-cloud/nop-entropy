@@ -18,6 +18,7 @@ import io.nop.devtools.recorder.RecordingConstants;
 import io.nop.devtools.recorder.RecordingContext;
 import io.nop.devtools.recorder.RecordingGatewaySpi;
 import io.nop.devtools.recorder.RecordingSessionManager;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,11 @@ public class TestTouchLedgerQueryEndToEnd {
     @BeforeAll
     static void init() {
         CoreInitialization.initialize();
+    }
+
+    @AfterAll
+    static void destroy() {
+        CoreInitialization.destroy();
     }
 
     @AfterEach
