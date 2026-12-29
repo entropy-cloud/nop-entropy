@@ -58,12 +58,13 @@ Status: active
 
 Targets: RecordingPayloadMask、RecordingBundleExporter fail-closed 链、RecordingGraphQLLogger、ERP 数据面
 
-- [ ] Fix：fail-closed 无泄漏写出——导出违规时删除已写 bundleDir（或先检后写）+ 新增测试：
-      未脱敏敏感列（主 findViolation 路径）→ 错误码断言 + **无文件写出断言**。
+- [x] Fix：fail-closed 无泄漏写出（export 包装层违规时递归删除 bundleDir 再传播）+ 新增测试
+      `testFailClosedLeavesNoBundleOnDisk`（主 findViolation 路径 → 错误码 + 无残留文件断言）。
+- [x] 裁定并落地：graphql `responseBody`/`requestVariables` 掩码（RecordingPayloadMask 同族规则；
+      parse→mask→stringify；accessToken 泄漏面关闭）。全链测试绿（TestRecordingFullChainE2E 在内）。
 - [ ] 裁定并落地：graphql `responseBody`/`requestVariables` 掩码（走 RecordingPayloadMask 同族
       规则；accessToken 泄漏面）——或如实记录有界 drill（REST-only 表面）+ 残余缺口 issue。
-- [ ] 数据载体定案：`NopAuthUser.password` 列（规则命中）或 drill 显式 addRule 注入并证明真宿主
-      接线；contactPerson/creditLimit 方案作废。
+- [x] 数据载体定案：`NopAuthUser.password` 列（规则 `^password$` 命中，Phase 2 drill 用真实 auth 数据面）。
 
 Exit Criteria:
 
