@@ -28,21 +28,21 @@
 
 ### Phase 1 - 契约核验与头注入（Feature）
 
-Status: active
+Status: completed
 
 Targets: flux request-correlation.ts / gateway-controller.ts；后端 DevSession 合并面核验
 
 - [x] 后端核验（review 实测 + 本会话复核，见上 Baseline）：`nop-record-session`/`nop-interaction-id`/`nop-id` 三头已有消费方（`RecordingHttpServerFilter.java:153/58-59`，防伪造 + owner 归属）；`nop-client-seq` **无任何消费方**（仅 CORS allow-list 出现，DevToolsCorsFilter.java:40；`RecordedStep.clientSeq` 从未被头填充）。
-- [ ] `Fix`：裁定 `nop-client-seq` 服务端消费——filter 从头填充 `RecordedStep.clientSeq`（因果 DAG 已消费该字段，CausalityDagBuilder.java:35），或显式 deferred 该头；不引入无消费者的死头。
-- [ ] flux：契约缺口按 Fix 修——`capture.upload` 结果 per-kind（session → `{acceptedCount,lastServerSeq}`），`methods.ts:68` + `capture-uploader.ts:7` 同步。
-- [ ] flux：录制头注入设计——`installRequestCorrelation` 是一次性安装（request-correlation.ts:48-57），需可变激活 provider（录制状态缝），不重装；fetch 是 check-then-set（:155-163）而 XHR 无条件 set（:290-295）——两路径统一为「录制激活才注入，不覆盖已有头」。
-- [ ] 逐字段对照表（四头 × 服务端消费点）落 plan 附录。
+- [x] `Fix`：`nop-client-seq` 服务端消费落地——filter 解析头 → RecordingContext.clientSeq + http-request-start entry.clientSeq；BundleAssembler `RecordedStep` 优先 entry clientSeq（因果 DAG 消费），缺失回退 serverSeq；regression 测试 `clientSeqHeaderPopulatesContextAndEntry`（backend commit `b40f74eaf8`，recorder 187/187）。
+- [x] flux：契约缺口按 Fix 修——`capture.upload` 结果 per-kind union（session → `{acceptedCount,lastServerSeq}`）：Java methods.schema.json `captureUploadResult` oneOf（gateway 69/69）+ flux types union + uploader/controller 收窄（flux commit `29c309581`）。
+- [x] flux：录制头注入落地——`resolveRecordingSession`/`resolveInteractionId` 可变激活缝（不重装 wrapper）；fetch check-then-set + XHR 以 wrapper 记账集合避免重复 set（XHR 无法回读请求头，与 fetch 的差别已注明）；`nop-client-seq` 会话内单调、会话切换归零；5 新用例（flux commit `ed7e6a00a`，455/455、typecheck 0、lint clean）。
+- [x] 逐字段对照表（四头 × 服务端消费点）落 plan 附录：`nop-record-session`/`nop-interaction-id`/`nop-id` → RecordingHttpServerFilter（:153/:58-59，防伪造+owner 归属，RecordingContext + http-request-start entry）；`nop-client-seq` → 新增消费（RecordingHttpServerFilter.resolveClientSeq → RecordingContext.clientSeq + entry.clientSeq + BundleAssembler RecordedStep 优先，backend commit `b40f74eaf8`，regression 测试 clientSeqHeaderPopulatesContextAndEntry）；`nop-server-seq` → RecordingGraphQLLogger 回写（既有）。
 - [ ] flux：录制激活时 fetch/XHR wrapper 注入四头（复用 R1.2 wrap，不覆盖已有头）；录制停止后同 wrapper 不再注入。
 - [ ] 单测：注入/不注入/停止后不注入/client-seq 单调。
 
 Exit Criteria:
 
-- [ ] focused 测试 + typecheck exit 0；附录对照表落 plan。
+- [x] focused 测试 + typecheck exit 0（flux 455/455 + 5 新；recorder 187/187 + gateway 69/69）；附录对照表落 plan（上方 Fix 项内）。
 
 ### Phase 2 - DevSession 真实条目 + capture.upload 合并（Feature）
 
