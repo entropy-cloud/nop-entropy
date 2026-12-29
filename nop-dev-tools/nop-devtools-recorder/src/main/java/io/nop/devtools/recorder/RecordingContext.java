@@ -25,13 +25,15 @@ public final class RecordingContext {
     private final String interactionId;
     /** 请求级因果键（请求头 nop-id = 前端 requestInstanceId）。 */
     private final String requestId;
+    /** R2.2（plan 2716）：客户端会话内单调序（请求头 nop-client-seq）；未携带为 null。 */
+    private final Long clientSeq;
     private final AtomicLong childSeq = new AtomicLong();
     private final Map<String, Object> collectorState = new ConcurrentHashMap<>();
     private final Set<String> createdRows = ConcurrentHashMap.newKeySet();
     private final Map<String, Map<String, Object>> beforeImages = new ConcurrentHashMap<>();
 
     public RecordingContext(LiveRecordingSession session) {
-        this(session, null, null);
+        this(session, null, null, null);
     }
 
     /**
@@ -44,9 +46,19 @@ public final class RecordingContext {
     }
 
     public RecordingContext(LiveRecordingSession session, String interactionId, String requestId) {
+        this(session, interactionId, requestId, null);
+    }
+
+    public RecordingContext(LiveRecordingSession session, String interactionId, String requestId, Long clientSeq) {
         this.session = session;
         this.interactionId = interactionId;
         this.requestId = requestId;
+        this.clientSeq = clientSeq;
+    }
+
+    /** 客户端会话内单调序；请求未携带时为 null。 */
+    public Long clientSeq() {
+        return clientSeq;
     }
 
     public LiveRecordingSession session() {

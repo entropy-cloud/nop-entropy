@@ -16,6 +16,8 @@ import java.util.concurrent.CompletableFuture;
 import static io.nop.devtools.recorder.RecordingConstants.ATTR_RECORDING_CONTEXT;
 import static io.nop.devtools.recorder.RecordingConstants.HEADER_INTERACTION_ID;
 import static io.nop.devtools.recorder.RecordingConstants.HEADER_NOP_ID;
+import static io.nop.devtools.recorder.RecordingConstants.HEADER_CLIENT_SEQ;
+import static io.nop.devtools.recorder.RecordingConstants.HEADER_INTERACTION_ID;
 import static io.nop.devtools.recorder.RecordingConstants.HEADER_RECORDING_SESSION;
 import static io.nop.devtools.recorder.RecordingConstants.META_ALLOW_CROSS_USER;
 import static io.nop.api.core.ApiConstants.HEADER_ID;
@@ -108,6 +110,30 @@ class TestRecordingHttpServerFilter {
         runFilter(session, newContext("owner-b"), session.recordingSessionId());
 
         assertEquals(2, session.size());
+    }
+
+    @Test
+    void clientSeqHeaderPopulatesContextAndEntry() {
+        LiveRecordingSession session = manager.create("gw-cs", "u1");
+        FakeHttpContext http = new FakeHttpContext();
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+        http.headers.put(HEADER_CLIENT_SEQ, "7");
+        http.headers.put(HEADER_INTERACTION_ID, "it-42");
+        java.util.concurrent.atomic.AtomicReference<RecordingContext> attached =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        new RecordingHttpServerFilter(manager)
+                .filterAsync(http, () -> {
+                    attached.set((RecordingContext) http.context.getAttribute(ATTR_RECORDING_CONTEXT));
+                    return CompletableFuture.completedFuture(null);
+                })
+                .toCompletableFuture().join();
+
+        // R2.2（plan 2716）：nop-client-seq 从未消费 → 服务端消费 Fix
+        assertEquals(Long.valueOf(7), attached.get().clientSeq());
+        List<Map<String, Object>> entries = session.entriesSnapshot();
+        assertEquals(Long.valueOf(7), Long.valueOf(String.valueOf(entries.get(0).get("clientSeq"))));
+        assertEquals("it-42", entries.get(0).get("interactionId"));
     }
 
     @Test

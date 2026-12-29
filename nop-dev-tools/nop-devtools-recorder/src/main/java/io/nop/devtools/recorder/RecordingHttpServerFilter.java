@@ -38,6 +38,18 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         this.sessionManager = sessionManager;
     }
 
+    /** R2.2（plan 2716）：nop-client-seq 头 → 会话内单调客户端序（非法/缺失返回 null）。 */
+    private Long resolveClientSeq(IHttpServerContext httpContext) {
+        String raw = resolveHeader(httpContext, RecordingConstants.HEADER_CLIENT_SEQ);
+        if (raw == null || raw.isEmpty())
+            return null;
+        try {
+            return Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     @Override
     public int order() {
         // sys 段，紧跟 AuthHttpServerFilter(900) 之后：IOrdered.NORMAL_PRIORITY - 50
@@ -54,9 +66,11 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         if (session == null)
             return next.get();
 
+        Long clientSeq = resolveClientSeq(httpContext);
         RecordingContext recording = new RecordingContext(session,
                 resolveHeader(httpContext, RecordingConstants.HEADER_INTERACTION_ID),
-                resolveHeader(httpContext, io.nop.api.core.ApiConstants.HEADER_ID));
+                resolveHeader(httpContext, io.nop.api.core.ApiConstants.HEADER_ID),
+                clientSeq);
         Object previous = ctx.getAttribute(ATTR_RECORDING_CONTEXT);
         ctx.setAttribute(ATTR_RECORDING_CONTEXT, recording);
         // plan 2598 Phase 1：同时附着缓存守卫，供 CacheActionDecorator 经属性槽观测
@@ -77,6 +91,8 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
                 entry.put("interactionId", recording.interactionId());
             if (recording.requestId() != null)
                 entry.put("requestId", recording.requestId());
+            if (clientSeq != null)
+                entry.put("clientSeq", clientSeq);
             // FT2.2（plan 2604）：http-raw 请求体捕获（能力探测式，详见 captureRequestBody）；
             // 捕获结果随入口条目落账，截断 gap 在条目 append 后追加
             Map<String, Object> truncateGap = captureRequestBody(httpContext, entry);

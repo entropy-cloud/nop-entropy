@@ -27,6 +27,8 @@ public final class RecordingConstants {
 
     /** 响应头：完成序回写。 */
     public static final String HEADER_NOP_SERVER_SEQ = "nop-server-seq";
+    /** R2.2（plan 2716）：客户端会话内单调序（浏览器录制头）；服务端消费点 RecordingHttpServerFilter。 */
+    public static final String HEADER_CLIENT_SEQ = "nop-client-seq";
 
     /** 会话 metadata 键：允许跨用户录制（网关 attach 时已核验 devtools:record:cross-user 才会置位）。 */
     public static final String META_ALLOW_CROSS_USER = "allowCrossUser";

@@ -51,8 +51,10 @@ public class RecordingBundleAssembler {
                 case "http-request-start": {
                     long serverSeq = toLong(entry.get("serverSeq"));
                     String path = String.valueOf(entry.get("path"));
+                    // R2.2（plan 2716）：浏览器录制头 nop-client-seq 优先（缺失回退 serverSeq）
+                    long clientSeq = entry.get("clientSeq") != null ? toLong(entry.get("clientSeq")) : serverSeq;
                     RecordedStep step = new RecordedStep(index++, String.valueOf(entry.get("serverSeq")),
-                            classifyProtocol(path), path, serverSeq, serverSeq);
+                            classifyProtocol(path), path, clientSeq, serverSeq);
                     if (entry.get("txnId") != null)
                         step.setTxnId(String.valueOf(entry.get("txnId")));
                     Map<String, Object> request = new LinkedHashMap<>();
@@ -254,8 +256,10 @@ public class RecordingBundleAssembler {
                 && (step.request().containsKey("query") || step.request().containsKey("data"));
         if (step == null || stepHasPayload) {
             String protocol = rpc ? "rpc-proxy" : "graphql";
+            // R2.2（plan 2716）：条目携带 clientSeq（前端 kind=session 上行）时优先
+            long clientSeq = entry.get("clientSeq") != null ? toLong(entry.get("clientSeq")) : serverSeq;
             step = new RecordedStep(index, String.valueOf(serverSeq), protocol,
-                    rpc ? "rpc-proxy" : "graphql", serverSeq, serverSeq);
+                    rpc ? "rpc-proxy" : "graphql", clientSeq, serverSeq);
             if (entry.get("txnId") != null)
                 step.setTxnId(String.valueOf(entry.get("txnId")));
             Map<String, Object> request = new LinkedHashMap<>();
