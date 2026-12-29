@@ -1,0 +1,1 @@
+function e(e){let t=e(),n=new Set;return{getState:()=>t,setState(e){let r={...t,...e};if(r!==t){t=r;for(let e of[...n])e()}},subscribe(e){return n.add(e),()=>{n.delete(e)}}}}export{e as t};

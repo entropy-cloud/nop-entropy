@@ -1,0 +1,1 @@
+function e(e){return typeof CSS<`u`&&typeof CSS.escape==`function`?CSS.escape(`a${e}`).slice(1):e.replace(/["\\\n\r\f]/g,`\\$&`)}export{e as t};

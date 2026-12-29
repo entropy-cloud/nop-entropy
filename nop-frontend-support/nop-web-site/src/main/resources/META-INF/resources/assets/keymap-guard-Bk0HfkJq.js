@@ -1,0 +1,1 @@
+function e(e){let t=e.nativeEvent;return e.isComposing===!0||t?.isComposing===!0||(typeof e.keyCode==`number`?e.keyCode:t?.keyCode)===229}export{e as t};

@@ -1,0 +1,1 @@
+var e=.15;function t(t,n,r=e){if(!(t>0)||!(n>0))return 0;let i=r>0?r:e;return t*n*i/(n+i*t)}function n(e,t){if(t.length===0)return e;let n=t[0];for(let r=1;r<t.length;r+=1)Math.abs(t[r]-e)<Math.abs(n-e)&&(n=t[r]);return n}function r(e,t=.003){return t>0?e/t:0}function i(e){return 1-(1-Math.min(1,Math.max(0,e)))**4}export{t as a,i,r as n,n as r,e as t};

@@ -1,0 +1,1 @@
+function e(e){if(!e||typeof e!=`object`)return;let t=e;if(t.__nopPreserveLiteral===!0&&`value`in t)return t.value}function t(t){return t===!0||t===`true`||t===1||e(t)===!0}export{e as n,t};
