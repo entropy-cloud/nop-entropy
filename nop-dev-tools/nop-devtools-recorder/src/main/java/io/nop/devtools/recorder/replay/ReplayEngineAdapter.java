@@ -17,6 +17,13 @@ import java.util.Map;
 public class ReplayEngineAdapter {
     private final IGraphQLEngine graphQLEngine;
     private final IRpcServiceInvoker rpcInvoker;
+    /** R2.3（plan 2717）：宿主 driver 可注入回放上下文定制（如携带调用方用户态）。 */
+    private java.util.function.Consumer<IGraphQLExecutionContext> contextCustomizer;
+
+    public ReplayEngineAdapter withContextCustomizer(java.util.function.Consumer<IGraphQLExecutionContext> customizer) {
+        this.contextCustomizer = customizer;
+        return this;
+    }
 
     public ReplayEngineAdapter(IGraphQLEngine graphQLEngine, IRpcServiceInvoker rpcInvoker) {
         this.graphQLEngine = graphQLEngine;
@@ -38,6 +45,8 @@ public class ReplayEngineAdapter {
             bean.setVariables(variables);
 
         IGraphQLExecutionContext context = graphQLEngine.newGraphQLContext(bean);
+        if (contextCustomizer != null)
+            contextCustomizer.accept(context);
         // plan 2598 Phase 5：graphql 步骤与录制侧响应形态对齐（GraphQLResponseBean.data 才是
         // 顶层字段名映射；executeRpc 的 ApiResponse 已解包顶层字段，模板形状不一致）
         io.nop.api.core.beans.graphql.GraphQLResponseBean gql = graphQLEngine.executeGraphQL(context);
