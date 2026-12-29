@@ -127,7 +127,7 @@ Exit Criteria:
 - [x] 独立审计确认：新路径确实由 `XDslCleaner.clean` 在运行时进入；无空实现/静默 no-op；不存在被降级的 in-scope live defect
 - [x] 分析报告、计划、daily log 互相链接且日期/状态一致
 - [x] 说明并记录共享工作区的脏基线；不 reset/stash 他人改动，不使用 `git add -A`，只按显式路径 stage 本计划文件，并核对 staged 文件清单
-- [x] 交付 commit（仅包含本计划相关文件），或解释为何没有提交
+- [x] 交付 commit：`d43a826b6e`（共享 index 并发偏差——提交前恰好 staged 本计划 12 个文件，随后 WI9 会话追加其 2 个 closure 文档并抢先提交，故该 commit 不是本计划独占；已解释并由 closure auditor 接受）
 
 ## Closure Gates
 
@@ -142,7 +142,7 @@ Exit Criteria:
 - [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码为 0
 - [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2705-xdsl-cleaner-ai-compatibility.md --strict` 退出码为 0
 - [x] daily log 已记录实现、验证、doc-sync、Record-note 评估
-- [x] commit 只包含本计划相关文件；提交前已核对 staged 清单，不触碰共享工作区里他人的修改
+- [x] 提交前已核对 staged 清单恰为本计划 12 个文件、不触碰他人 worktree 修改；实际 commit `d43a826b6e` 因另一会话向同一共享 index 追加其 2 个 closure 文档而共用，偏差已记录并由 closure auditor 接受
 
 ## Deferred But Adjudicated
 
@@ -172,6 +172,7 @@ Exit Criteria:
 - 静态与文档门禁：`scan-hollow-implementations --module nop-kernel/nop-xlang --severity high` exit 0（0 findings）；`git diff --check` exit 0；`check-doc-links.mjs --strict` 见 Closure；`check-plan-checklist.mjs ... --strict` 见 Closure。
 - 审计偏差收口：初次 closure audit 发现候选容器 def 歧义的 Major 测试缺口及 `x:`/`c:` wrapper、声明 `x:` 属性、嵌套 check-ns/xmlns、check-ns 压过 unknown-attr 等边界；已补 `testDoesNotRelocateWhenContainerDefinitionIsAmbiguous`、`testControlNamespaceWrapperIsNotFlattened`、`testCheckNsOverridesUnknownAttrAllowance`，并扩展嵌套 check-ns/xmlns 断言、恢复 HEAD 的声明 `x:` 属性白名单语义、移除死增量；复审无 Blocker/Major（见 Closure）。
 - 脏基线：共享 worktree 有大量其他会话改动；只按显式路径 stage 本计划交付文件并核对 `git diff --cached --name-only`，不使用 `git add -A`、不 reset、不 stash。
+- 实际交付 commit：提交前 staged 清单恰为本计划 12 个文件；随后 WI9 会话向同一共享 index 追加其 2 个 closure 文档并抢先在 10:26:27 提交 `d43a826b6e`，把本计划 12 个文件一并落库。该 commit 同时含 2704/WI9 closure 文档和共享 daily log 两篇条目，不是 2705 独占；2705 文件内容与审计版本一致（源码 sha256 未变），没有重写历史。closure-auditor-2705 复核时发现并要求补记，明示接受此共享 index 并发偏差；本计划的补记文档由后续 docs commit 落库。
 
 ## Closure
 
@@ -182,6 +183,7 @@ Closure Audit Evidence:
 
 - Reviewer / Agent: closure-auditor-2705（独立只读 subagent，与 plan-reviewer / plan-reviewer-2 不同）
 - Evidence: 首轮定位候选容器 def 歧义缺口；修复后复核旧 Major/关键 Minor 全关闭；最终核对代码入口（`XDslCleaner.clean` → 结构恢复 helper）、真实测试 26/26（job-my7dlqa8-116）、scoped compile exit 0（job-my7dlqa8-118）、包归属/默认路径未改、计划勾选与 daily log 一致性及 staged 清单/commit。
+- Delivery commit: `d43a826b6e`（2026-12-29 10:26:27）。共享 index 并发偏差：本计划 12 个文件提交前已显式 staged，WI9 会话随后追加 2 个其 closure 文档并提交，故与 2704/WI9 closure 共用；2705 文件内容未变、无他人 worktree 修改被触碰、未重写历史。closure-auditor-2705 最终 verdict PASS（接受 broad-check 替代偏差；发现并要求补记该 commit 归属事实，补记后无保留）。
 - Gates: `scan-hollow-implementations --module nop-kernel/nop-xlang --severity high` exit 0（0 findings）；`check-doc-links.mjs --strict` exit 0（0 errors；9 个预存无关 warnings 位于 `ai-dev/plans/2698-wi-ib1-watchdog-quarantine-and-log-hygiene.md`）；`check-plan-checklist.mjs ai-dev/plans/2705-xdsl-cleaner-ai-compatibility.md --strict` exit 0（Passed 1/Failed 0）；`git diff --check` exit 0。
 
 Follow-up:
