@@ -2,7 +2,7 @@
 
 **范围**：`constraint-*` xdef 文件、`ConstraintDslModel` authoring DTO、XML 结构验证与语义验证的边界、源码定位。
 
-**状态**：目标架构（未落地）。
+**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
 
 ## 一、命名与边界
 
@@ -36,7 +36,7 @@ nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/constraint/
 
 `xdef:bean-package` 使用 `io.nop.constraint.model.dsl`；canonical plan 类型在 `io.nop.constraint.model`。`ConstraintDslModel` 继承 `AbstractComponentModel`，提供 `toNode()` 往返；由 `DslModelParser` / `ResourceComponentManager` 加载，由 `constraint.register-model.xml` 注册。XDSL registry 缓存 `ConstraintDslModel`；`ConstraintModelManager` 缓存编译后的 `ConstraintModel`。
 
-过滤不新增 xdef：`forEach`/`select`/`aggregate`/`collectionCheck` 的 `<filter>` 直接 `xdef:ref="filter.xdef"`，复用 `filter-bean`。表达式 authoring 形状为子节点 CDATA 源文本（xdef 以 plain string 捕获，保证 compiler 可拿到完整源文本做保守 lower；xpl-fn 域声明会在 parse 期把文本编译掉，运行期 xpl 编译归 WI3）；不提供属性简写，不定义第二套表达式语法。
+过滤不新增 xdef：`forEach`/`select`/`aggregate`/`collectionCheck` 的 `<filter>` 直接 `xdef:ref="filter.xdef"`，复用 `filter-bean`。表达式 authoring 形状为子节点 CDATA 源文本（xdef 以 plain string 捕获，保证 compiler 可拿到完整源文本做保守 lower；xpl-fn 域声明会在 parse 期把文本编译掉，因此表达式子节点不声明 xpl-fn 域；运行期对 opaque expr 的 XLang 求值由 `ExprEvaluator` 完成）；不提供属性简写，不定义第二套表达式语法。
 
 ## 三、XML 概念样例
 
@@ -116,7 +116,7 @@ nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/constraint/
 - `<check>` 的谓词只接受 `<expr>` 子节点（表达式源文本）或 `<filter>` 子节点；不使用 `expr` 属性。两者都编译为 `Check(BoolExpr)`。
 - `<filter>` 是 `filter-bean`，`name` 相对当前元素解析；`forEach`/`select`/`aggregate`/`collectionCheck` 共用它，不新增过滤 DSL。
 - `<aggregate>` 复用 `QueryBean.aggregates`/`QueryAggregateFieldBean` 的字段形状；`aggFunc` 为 `count`/`sum`/`min`/`max`，`sourceField` 相对当前元素，`name` 是别名，`formula` 是可选 `expr`。它不执行 `QueryBean`，不生成 SQL。
-- 表达式只通过 `<when>`/`<expr>` 子节点承载（CDATA 源文本）；compiler 把可识别形式 lower 到 canonical `BoolExpr`/`ValueExpr`，不能 lower 的 opaque expr 仍可运行时求值（运行期 XLang 编译归 WI3），但 proof 返回 `UNPROVABLE(UNSUPPORTED_EXPR)`。
+- 表达式只通过 `<when>`/`<expr>` 子节点承载（CDATA 源文本）；compiler 把可识别形式 lower 到 canonical `BoolExpr`/`ValueExpr`，不能 lower 的 opaque expr 仍可由 `ExprEvaluator` 经 XLang 运行时求值，但 proof 返回 `UNPROVABLE(UNSUPPORTED_EXPR)`。
 - `not` 只作用于 pure predicate；`when` 不是 pure predicate。
 - `code` 是稳定错误码；`message` 是 i18n key 或模板 fallback；不预本地化。
 - `severity` 可选，默认 `ERROR`；`error` 不是新 xdef 的属性。
@@ -185,14 +185,14 @@ SourceRef {
 
 v1 不定义新的封闭 XML 表达式树。authoring surface 沿用 record 的 xdef 风格，并复用 Nop 既有表达面：
 
-- **表达式子节点**：`<when>`、`<expr>` 等承载子节点 CDATA 表达式源文本（xdef 以 plain string 捕获；WI2 compiler 直接 lower 源文本，运行期 xpl 编译归 WI3）；不使用属性简写。表达式可访问 `$this`、`$root`、params、`Let`/`ForEach`/`Quantifier` 变量和已注册纯函数。
+- **表达式子节点**：`<when>`、`<expr>` 等承载子节点 CDATA 表达式源文本（xdef 以 plain string 捕获）；不使用属性简写。表达式可访问 `$this`、`$root`、params、`Let`/`ForEach`/`Quantifier` 变量和已注册纯函数。
 - **`filter-bean`**：直接 `xdef:ref="filter.xdef"`，用于 `forEach`/`select`/`aggregate`/`collectionCheck` 的 `<filter>` 子节点，也可作为 `check` 的谓词。`name` 相对当前元素解析；`<expr>` escape hatch 走 XLang 编译路径。
 - **`query-bean` aggregate shape**：`<aggregate>` 复用 `QueryBean.aggregates`/`QueryAggregateFieldBean` 的字段形状：`aggFunc`、`name`、`sourceField`、`formula`、`filter`。v1 支持 `count`/`sum`/`min`/`max`；不执行 `QueryBean`，不生成 SQL，不引入 ORM 依赖。
 - **`<when>` 子节点**是 rule-level guard，编译为 canonical `When(guard, body)`；**`<check>` 的 `<expr>`/`<filter>` 子节点**编译为 `Check(BoolExpr)`；`filter-bean` 编译为同一 `BoolExpr`；`aggregate` 编译为 `Aggregate`/`Select`。
 - canonical `BoolExpr`/`ValueExpr` 仍是唯一语义源；authoring surface 不产生第二套 evaluator 或 proof 语义。compiler 对可识别 expr 做类型化 lower；不能 lower 的 opaque expr 进入 runtime-only 的 `OpaqueExpr` canonical node，仍可由运行时 XLang 求值，但 proof 返回 `UNPROVABLE(UNSUPPORTED_EXPR)`。
 - 新增 authoring 形式必须 lower 到已有 canonical node；不得新增与 canonical AST 平行的表达式节点。
 
-表达式子节点源文本必须 lower 到 canonical `When`/`Check`/`BoolExpr`/`ValueExpr`，不能产生两套语义；同一位置不接受属性形式。`filter-bean` 的结构化操作由 `FilterBeanEvaluator`/`FilterBeanExpressionCompiler` 执行；`<expr>` escape hatch 必须走 XLang 编译路径，不能直接交给 `FilterBeanEvaluator`。`QueryBean` 的 `aggregates` 是 Java bean 字段，`query.xdef` 当前没有 `aggregates` 节点；因此复用字段形状，不声称 `xdef:ref="query.xdef"`。
+表达式子节点源文本必须 lower 到 canonical `When`/`Check`/`BoolExpr`/`ValueExpr`，不能产生两套语义；同一位置不接受属性形式。compiler 的 expr lower 是保守的正向集合（`ConstraintExprLowerer`）：布尔/字符串/数字字面量、六个比较运算符（一侧为 `null` 时 lower 为 `IsNull`/`Not(IsNull)`）、`&&`/`||`/`!`、括号布尔组、标识符点导航链（`$this`/`$root`、params、let/forEach 变量、derived property、当前 focus 属性）lower 到 canonical 节点；其余形式（方法调用、算术、索引、三元、集合字面量、不可解析文本）一律进入 runtime-only `OpaqueExpr`，proof 返回 `UNPROVABLE(UNSUPPORTED_EXPR)`。lowerer 纯语法、不求值、不编译 XLang。`filter-bean` 的结构化操作由 `FilterBeanEvaluator`/`FilterBeanExpressionCompiler` 执行；`<expr>` escape hatch 必须走 XLang 编译路径，不能直接交给 `FilterBeanEvaluator`。`QueryBean` 的 `aggregates` 是 Java bean 字段，`query.xdef` 当前没有 `aggregates` 节点；因此复用字段形状，不声称 `xdef:ref="query.xdef"`。
 
 ## 七、兼容与迁移
 

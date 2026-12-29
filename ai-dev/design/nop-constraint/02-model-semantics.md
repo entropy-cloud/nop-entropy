@@ -2,7 +2,7 @@
 
 **范围**：`ConstraintModel` 的 typed value model、subject/schema 契约、rule/expression AST、outcome 组合、集合语义、引用与效果边界。
 
-**状态**：目标架构（未落地）。
+**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
 
 ## 一、Value model
 
@@ -115,7 +115,7 @@ GuardedRule := { guard: BoolExpr, body: Rule }
 
 XML authoring surface 不直接暴露 canonical `BoolExpr`/`ValueExpr` 节点；它沿用 record 的 `<when>` 子节点风格，复用 Nop 既有表达面，由 compiler 单向 lower 到 canonical AST：
 
-- `<when>` 子节点（`xpl-fn`）→ `When(guard, body)`；`<check><expr>...</expr></check>`（`xpl-fn`）或 `<check><filter>...</filter></check>` → `Check(BoolExpr)`；不使用 `when`/`expr` 属性。
+- `<when>` 子节点（CDATA 表达式源文本）→ `When(guard, body)`；`<check><expr>...</expr></check>` 或 `<check><filter>...</filter></check>` → `Check(BoolExpr)`；不使用 `when`/`expr` 属性。
 - `<filter>`（`filter-bean`）→ `BoolExpr`；`name` 相对当前元素解析，`<expr>` escape hatch 走 XLang 编译路径。
 - `<select>` → `Select(domain, elementVar, value, where)`；`<aggregate aggFunc="..." sourceField="...">` → `Aggregate(kind, Select(domain, elementVar, Nav(elementVar, sourceField), filter))`。
 - `QueryBean.aggregates`/`QueryAggregateFieldBean` 的 `aggFunc`/`name`/`sourceField`/`formula`/`filter` 是 authoring 字段形状；`name` 是别名，`formula` 是可选 `expr`，不执行 `QueryBean` 或 SQL。
@@ -164,7 +164,7 @@ ValueExpr :=
 
 `PathSegment := Property(String) | Index(ValueExpr) | Key(ValueExpr)`。
 
-`OpaqueExpr` 是 runtime-only 的 canonical node：它保存已编译的 XLang `IEvalAction`（或可重编译的 source）与 expected type，运行时按 `RuleResult` 四值求值；proof lowerer 对它返回 `UNPROVABLE(UNSUPPORTED_EXPR)`。它只用于 compiler 无法 lower 到 typed AST 的 `expr`，不得用来绕过类型检查或作为普通表达式的默认表示。
+`OpaqueExpr` 是 runtime-only 的 canonical node：它保存表达式源文本与 expected type，运行时由 `ExprEvaluator` 经 XLang 惰性编译（`SimpleExprHelper.compileSimpleExpr`，允许未注册 scope 变量）并缓存为 `IEvalAction`，按 `RuleResult` 四值求值；proof lowerer 对它返回 `UNPROVABLE(UNSUPPORTED_EXPR)`。它只用于 compiler 无法 lower 到 typed AST 的 `expr`，不得用来绕过类型检查或作为普通表达式的默认表示。
 
 `AggregateKind := COUNT | SUM | MIN | MAX`。`Select(domain, elementVar, value, where?)` 是集合 comprehension：`domain` 为 `Missing`/`Null` 时结果为 `UNKNOWN`；空集合得到空序列；`where` 为 `UNKNOWN` 时结果为 `UNKNOWN`。`Aggregate` 消费 `Select` 或集合：`COUNT` 统计元素个数；`SUM`/`MIN`/`MAX` 忽略 `Null`/`Missing`；空集合的 `SUM=0`，`MIN`/`MAX=Missing`。`AVG` 不在 v1。authoring 的 `<aggregate>` 复用 `QueryBean.aggregates`/`QueryAggregateFieldBean` 字段形状；`aggFunc` 映射到 `AggregateKind`，`sourceField` 映射到元素上的属性路径，`filter` 映射到 `Select.where`。
 

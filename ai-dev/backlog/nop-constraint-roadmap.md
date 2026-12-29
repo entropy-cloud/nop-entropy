@@ -126,13 +126,13 @@
 
 - [x] WI13 Authoring code/message 收口（Watch ① Fix）：WI2 authoring surface 声明的 `check`/`constraint` 的 `id`/`code`/`message`/`severity` 需进入 canonical 模型与诊断链——compiler 在 ConstraintSet/Rule 级携带 authored 元数据，engine 诊断使用 authored code/message/severity（缺省回退现行为 `nop.constraint.check`）；WI4 adapter i18n 按 authored messageKey 解析。（Deliverable: canonical 元数据字段 + compiler 透传 + engine 消费 + i18n 测试；deps: WI4、WI3；Item Type: Fix——修复 WI1 canonical Check 类型省略 authored 元数据的契约缺口）
 - [x] WI11 Conformance suite：单对象/嵌套对象/集合整体/`ForEach`/空集合/`Missing`/`Null`/`Unique`/`Ref`/`Focus`/`AnyOf`/`ExactlyOne`/`Not`/`Cases`/`Let`；`RuleResult` 四值组合与 `NOT_APPLICABLE`；`FactCall`/`Select`/derived property；`<when>` 子节点、`<check><expr>`/`<check><filter>` 子节点、`filter-bean`/`QueryBean.aggregates` 形状；opaque expr 的 runtime/proof 边界；xdef 负例；builder/XML parity；Nop adapter severity/i18n（`code != messageKey`、未解析 key fallback、`setResolved(true)` 防重译）/collector 异常；XMeta alias/计算属性；projection；witness 重放/common witness/branch evidence；`UNPROVABLE` 原因。（Deliverable: conformance 测试集 + 报告；deps: WI2、WI3–WI9；Item Type: Proof）
-- [ ] WI12 文档收口：`docs-for-ai` owner doc（实现后）、`ai-dev/design/README.md` 索引、`source-anchors`、当日 `ai-dev/logs/`；设计/roadmap 链接检查。（Deliverable: 文档变更 + 检查结果；deps: WI4、WI5、WI7、WI9、WI11；Item Type: Docs）
+- [x] WI12 文档收口：`docs-for-ai` owner doc（实现后）、`ai-dev/design/README.md` 索引、`source-anchors`、当日 `ai-dev/logs/`；设计/roadmap 链接检查。（Deliverable: 文档变更 + 检查结果；deps: WI4、WI5、WI7、WI9、WI11；Item Type: Docs）
 
 - ★ **Milestone M0：契约与骨架就绪**（WI0–WI2 完成）
 - ★ **Milestone M1：运行时垂直切片可用**（WI3–WI5 完成）——**已达成（2026-12-29，plan 2698/2699/2700 closure audit PASS）**
 - ★ **Milestone M2：Proof 与可追溯性可信**（WI6–WI8 完成）——**已达成（2026-12-29，plan 2701/2702/2703 closure audit PASS）**
 - ★ **Milestone M3：Projection 与兼容面就绪**（WI9–WI10 完成）——**已达成（2026-12-29，plan 2704 closure audit PASS；WI10 经裁定不实施）**
-- ★ **Milestone M4：Conformance 与文档收口**（WI11–WI12 完成）
+- ★ **Milestone M4：Conformance 与文档收口**（WI11–WI12 完成）——**已达成（2026-12-29，plan 2706 closure audit PASS + WI12 docs closure audit PASS）**
 
 ## Milestone Exit Criteria
 
@@ -176,10 +176,10 @@
 
 ## Open Questions
 
-- [ ] `expr` 的 v1 lower 覆盖边界：哪些形式进入 canonical AST，哪些保留为 opaque runtime-only；opaque 判定必须稳定并可测试。
-- [ ] `filter-bean` 的 `<expr>` escape hatch 在 v1 是否全支持；若支持，必须走 XLang 编译路径，不能直接交给 `FilterBeanEvaluator`。
-- [ ] Projection/DTO 是否在 M3 落地，还是延后到独立 roadmap。
-- [ ] 是否需要 `ConstraintCatalog` 扁平兼容视图；当前没有 `constraint-dsl.xdef` 可迁移。
-- [ ] proof adapter 的 v1 参考实现覆盖哪些 constructor；哪些只登记 `UNSUPPORTED_CONSTRUCT`。
-- [ ] `ConstraintModelManager` 的缓存键/失效策略如何与 Nop 资源版本机制对齐。
-- [ ] `nop-constraint` 与 `nop-orm-constraint` 的模块边界何时再拆出 `api/core/xdef/nop`。
+- [x] `expr` 的 v1 lower 覆盖边界：已裁定——保守集合（字面量/六种比较含 null→IsNull/布尔组合/点导航链）→ canonical；其余 → OpaqueExpr → UNPROVABLE(UNSUPPORTED_EXPR)；集合在 `ConstraintExprLowerer` javadoc 与 WI11 conformance 测试中钉住。（设计 03 §六现行为契约）
+- [x] `filter-bean` 的 `<expr>` escape hatch：支持——走 XLang 编译路径（源经 ExprEvalAction.getExpr().display() 恢复，WI11 修复静默恒假缺陷后由 conformance 测试钉住）。（设计 03 §六；WI11 live defect ①）
+- [x] Projection/DTO：已在 M3 落地（WI9/plan 2704，closure audit PASS）；完整自动证明仍为 out-of-scope（显式 UNSUPPORTED_EXPR）。
+- [x] `ConstraintCatalog`：已裁定不实施（WI10，2026-12-29）——无待迁移 DSL、无消费方；将来如出现需求按原 WI 范围另立计划。（roadmap WI10 行）
+- [x] proof adapter v1 覆盖：`ReferenceProofAdapter` 支持 atoms（presence/eq/arith/in/typeof/collection specs/invariant/fact）与 composite 组合；Quantifier/AggregateCompare→UNSUPPORTED_CONSTRUCT，OpaqueExpr→UNSUPPORTED_EXPR，FactBool 无 assumption→MISSING_FACT。（设计 05 已更新为现行为契约；plan 2703）
+- [x] Manager 缓存：path + last-modified（mtime）键 + 显式 invalidate/invalidateAll，测试钉住命中与失效。（设计 01 现行为契约；plan 2697 Phase 2）
+- [x] 模块边界：v1 维持包级边界（io.nop.constraint.{model,core,xdef,nop,projection}），不做 Maven 再拆分；`nop-orm-constraint` 已独立成模块。（设计 01 现行为契约）

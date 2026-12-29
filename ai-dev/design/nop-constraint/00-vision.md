@@ -2,7 +2,7 @@
 
 **范围**：面向任意对象树的约束模型，覆盖单对象、对象集合、嵌套对象、集合元素与跨对象事实。
 
-**状态**：目标架构（未落地）。
+**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
 
 ## 一、问题
 
@@ -42,7 +42,7 @@ XMeta 是对象形状/类型的唯一描述，ORM 是存储映射/alias/计算�
 8. **可追溯**：sourcePath/line/attr、运行时 data path、obligationId、origin chain 分开记录。
 9. **Nop 适配而非替换**：`IValidator`/`IValidationErrorCollector`/`ErrorBean` 作为边界；不复用扁平的 `ValidatorModel` 作为核心。
 10. **XMeta/ORM 边界**：XMeta 描述“对象是什么”，ORM 描述“如何存储”，ConstraintModel 描述“在什么条件下必须满足什么”。
-11. **复用 Nop 表达面**：沿用 record 的 `<when>` 子节点风格，复用 Nop `xpl-fn` 子节点域、`filter-bean`、`QueryBean.aggregates` 字段形状；canonical typed AST 是 compiler 的输出，不是作者要手写的第二套 DSL。
+11. **复用 Nop 表达面**：沿用 record 的 `<when>` 子节点风格；表达式以 `<when>`/`<expr>` 子节点 CDATA 源文本承载，复用 Nop `filter-bean`、`QueryBean.aggregates` 字段形状，不使用属性简写；canonical typed AST 是 compiler 的输出，不是作者要手写的第二套 DSL。
 
 ## 四、非目标
 

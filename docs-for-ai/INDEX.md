@@ -221,6 +221,7 @@
 | 理解 nop-report（报表引擎） | `03-modules/nop-report.md` |
 | **在报表中渲染图表（ECharts 静态渲染）/ 直接渲染 ChartModel 或 option JSON 为 PNG/SVG** | **`02-core-guides/chart-static-render.md`**（模块边界、字体配置、双入口、opt-in 接入、xlsx 原生路径边界） |
 | 理解 nop-rule（规则引擎：决策树/矩阵、二重 DSL、Excel 编辑） | `03-modules/nop-rule.md` |
+| 理解 nop-constraint（对象树约束模型：ConstraintModel 编译/求值/proof/xdef authoring） | `03-modules/nop-constraint.md` |
 | 理解 nop-task（任务/逻辑流） | `03-modules/nop-task.md`（含 xbiz 绑定、事务模型、VFS 动态更新、step 写法、与 nop-wf/BizModel/状态机/nop-rule 的分工） |
 | 用 task flow 编排复杂业务流程 | `03-modules/nop-task.md`（xbiz action 绑定 task flow，或 Java 调 ITaskFlowManager） |
 | 理解 nop-wf（工作流/BPM） | `03-modules/nop-wf.md` + `06-extensibility/nop-wf-as-example.md`（作为平台可扩展机制案例） + `02-core-guides/workflow-configuration.md`（配置参考） + `03-runbooks/build-approval-flow.md`（审批流构建） + `03-runbooks/enable-approval-on-entity.md`（实体审批能力集成；架构背景见平台设计文档中的可审批实体集成设计） |

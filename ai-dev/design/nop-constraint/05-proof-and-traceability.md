@@ -2,7 +2,7 @@
 
 **范围**：`ConstraintModel` 到 proof obligation 的 total lowering、verdict/disposition、witness、引擎能力边界与可追溯性。
 
-**状态**：目标架构（未落地）。
+**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
 
 ## 一、证明目标
 
@@ -115,6 +115,7 @@ LoweringResult :=
 - `AnyOf`/`ExactlyOne` 的 composite `VIOLATED` 需要同一 ground value 上的 common witness；只有不同 branch 的独立 witness 时返回 `UNPROVABLE(COMMON_WITNESS_UNAVAILABLE)`。
 - `AllOf`/`AnyOf`/`ExactlyOne`/`Not`/`When`/`Cases`/`ForEach`/`Focus`/`Ref`/`Let` 都有明确的组合规则；没有“默认跳过”。
 - 组合规则由 lowerer 拥有；proof engine 不决定组合语义。
+- obligation 的 `obligationId`/`origin` 由 compiler 分配，经 `ProofTracer` 以 `Traced` 装饰器回填到 obligation 树；`Traced` 的相等性只委托被包装 obligation，trace 元数据是非语义簿记，不改变 obligation 树比较与 lowering。声明式纯 derived property 在 lowerer 内联（`Derived(name)` 展开为声明定义）；`opaque` 或未声明的计算属性返回 `UNPROVABLE`。
 
 `ConstraintObligation` 是 proof 目标 AST，包含复合与原子 constructor：
 
@@ -205,6 +206,7 @@ COMMON_WITNESS_UNAVAILABLE
 - 引擎返回 `PROVED` 时必须声明 completeness；有界搜索/采样只能返回 `VIOLATED`/`UNPROVABLE`。
 - `AnyOf`/`ExactlyOne` 的 composite violation 需要 common witness；common witness 必须在同一完整 assignment（含 params、量词/`ForEach` 变量）上重放，不能只比较 `groundValue`。没有 common witness 时返回 `UNPROVABLE(COMMON_WITNESS_UNAVAILABLE)`，不能把独立 branch witness 拼成一个 composite witness。
 - 引擎能力登记只回答“这个 engine 能解哪些 obligation”；它不改变 `ConstraintObligationRegistry` 的语义，也不改变 lowerer 的总性。
+- nop-constraint 自带 `ReferenceProofAdapter` 参考实现：proof 目标 `∀p,x` 由有限枚举的 ground domain（assumptions 提供）与参数域完备枚举求解，缺 ground domain → `UNPROVABLE(MISSING_DOMAIN)`，被引用参数无枚举域 → `UNPROVABLE(MISSING_PARAM)`，超出枚举上界 → `UNPROVABLE(BOUND_EXCEEDED)`；只有完备枚举产生 `PROVED`（completeness=true）。原子 obligation 经 `IPropertyResolver` 对具体 ground value 逐点求值；`Invariant` obligation 用 adapter 自带的封闭解释器求值 canonical `BoolExpr`（quantifier、aggregate-compare、fact-bool、opaque 布尔节点按原因返回 `UNPROVABLE`，不静默当 true/false）；组合 obligation 经 `ObligationCombinator` 在同一完整 assignment（params + 元素变量）上产 common witness；顶层 `And` 可按 part router 拆给不同 engine。
 
 ## 六、Witness 与 traceability
 

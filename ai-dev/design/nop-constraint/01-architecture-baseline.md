@@ -2,7 +2,7 @@
 
 **范围**：`nop-constraint` 的架构分层、核心对象职责、模块边界、依赖方向与单语义源。
 
-**状态**：目标架构（未落地）。
+**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
 
 ## 一、分层
 
@@ -21,7 +21,7 @@ flowchart TB
     F --> E[Proof engines]
 ```
 
-- **Authoring surface**：XML xdef 与 Java builder；只负责表达，不定义第二套语义。XML 沿用 record 的 `<when>` 子节点风格，复用 Nop `xpl-fn` 子节点域、`filter-bean` 与 `QueryBean.aggregates` 字段形状，不另造表达式/过滤/聚合 DSL。Java builder 产出 `ConstraintModelDraft`，必须经过同一个 compiler 验证。
+- **Authoring surface**：XML xdef 与 Java builder；只负责表达，不定义第二套语义。XML 沿用 record 的 `<when>` 子节点风格，表达式以子节点 CDATA 源文本承载，复用 Nop `filter-bean` 与 `QueryBean.aggregates` 字段形状，不另造表达式/过滤/聚合 DSL。Java builder 产出 `ConstraintModelDraft`，必须经过同一个 compiler 验证。
 - **Authoring DTO**：`ConstraintDslModel` 是 xdef 绑定的可变/可序列化对象，继承 `AbstractComponentModel`，提供 `toNode()` 往返。
 - **Compiler**：`ConstraintModelCompiler` 对 `ConstraintDslModel` 或 `ConstraintModelDraft` 做结构验证、语义验证、默认值、类型绑定、引用解析、表达式类型化，产出不可变 `ConstraintModel`。
 - **Core plan**：`ConstraintModel` 是唯一 canonical artifact；运行时与 proof adapter 只消费它。
@@ -135,7 +135,7 @@ nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/constraint/
 - `nop-constraint` → `nop-api-core`（`IValidator`、`ErrorBean`、`SourceLocation`）、`nop-commons`、`nop-core`/`nop-xlang`（`XNode`、xdef、filter-bean）。
 - `nop-constraint` 不依赖 `nop-orm`；XMeta/ORM 通过 `IConstraintSchema` / `IPropertyResolver` SPI 接入。
 - `nop-orm-constraint` 依赖 `nop-orm` 与 `nop-constraint`；`nop-orm` 不依赖 `nop-constraint`。
-- `nop-constraint` 不依赖 proof engine；`ConstraintProofAdapter` 是 SPI，引擎在外部实现。
+- `nop-constraint` 不依赖外部 proof engine；`ConstraintProofAdapter` 是 SPI。nop-constraint 自带 `ReferenceProofAdapter` 参考实现（有限枚举 ground domain 与参数域的完备枚举求解器），外部引擎按同一 SPI 接入。
 - `nop-constraint` 不依赖业务模块；业务模块通过 API 使用它。
 - `ConstraintIValidatorAdapter` 依赖 `nop-api-core`；不把 `IValidator` 类型泄漏进 core plan。
 
@@ -177,7 +177,7 @@ nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/constraint/
 
 - authoring surface 沿用 record 的 `<when>` 子节点风格，复用 Nop `xpl-fn` 子节点域/`filter-bean`/`QueryBean.aggregates` 字段形状；canonical typed AST 是编译结果，不是作者面。opaque expr 只能 runtime 求值，proof 返回 `UNPROVABLE(UNSUPPORTED_EXPR)`。
 - `expr`/`filter-bean`/`query-bean` 的语义漂移风险：compiler 必须 lower 到同一 canonical AST；不能直接执行两套 evaluator，也不能让 filter-bean 成为第二语义源。
-- `nop-constraint` 与 `nop-orm-constraint` 的模块边界是否需要在后续拆出 `api/core/xdef/nop`。
-- Projection/DTO 是否进入 v1，还是后续里程碑。
-- proof adapter 的 v1 支持子集与引擎能力登记方式。
-- `ConstraintModelManager` 的缓存键与失效策略需与 Nop 资源版本机制对齐。
+- v1 以 package 划分边界（`io.nop.constraint.model/core/xdef/nop/projection`），不拆分 Maven 模块；模块边界即第七节的两个 Maven 模块。
+- Projection/DTO 在 v1 中作为可选层交付（`io.nop.constraint.projection`，含 `projection.register-model.xml`）。
+- proof adapter 的 v1 支持子集由 `ReferenceProofAdapter` 承载；引擎能力登记按 `ConstraintProofAdapter.canSolve(obligation, assumptions)`。
+- `ConstraintModelManager` 按资源路径 + 资源 mtime 缓存编译结果，资源变化即失效。

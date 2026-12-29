@@ -2,7 +2,7 @@
 
 **范围**：`ConstraintEngine`、`ConstraintModelCompiler`、`ConstraintModelBuilder`、`ConstraintIValidatorAdapter`、XMeta/ORM SPI、projection/DTO、错误码与 i18n。
 
-**状态**：目标架构（未落地）。
+**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
 
 ## 一、编程入口
 
@@ -45,7 +45,7 @@ CompletionStage<ConstraintResult> async = ConstraintEngine.validateAsync(value, 
 
 ### 1.4 表达式、过滤与聚合的求值
 
-- `<when>`/`<expr>` 子节点（`xpl-fn`）由 Nop XLang 编译为 `IEvalAction`；compiler 同时把可识别形式 lower 到 canonical `BoolExpr`/`ValueExpr`。运行时优先执行 canonical AST；opaque expr 进入 `OpaqueExpr` canonical node 并回退到 XLang 求值。
+- `<when>`/`<expr>` 子节点承载表达式源文本（plain string，不经 xpl-fn 域）；compiler 把保守集合内的形式 lower 到 canonical `BoolExpr`/`ValueExpr`（lower 集合见 `03-dsl-and-xdef.md` §六），运行时优先执行 canonical AST。不能 lower 的形式进入 `OpaqueExpr` canonical node，由 `ExprEvaluator` 经 XLang（`SimpleExprHelper.compileSimpleExpr`）惰性编译并缓存后求值。
 - `filter-bean` 的结构化操作由 `FilterBeanEvaluator`/`FilterBeanExpressionCompiler` 执行；`<expr>` escape hatch 走 XLang 编译路径。`filter` 的 `name` 相对当前元素解析，`$this` 是当前元素，`$root` 是 root subject。
 - `<aggregate>` 的 `aggFunc`/`name`/`sourceField`/`formula`/`filter` 是 `QueryBean.aggregates`/`QueryAggregateFieldBean` 的字段形状；compiler lower 到 canonical `Aggregate`/`Select`，由 `ConstraintEngine` 在内存对象树上求值。它不调用 `QueryBean`、ORM 或 SQL。
 - `<when>` 子节点、`<check><expr>`/`<check><filter>` 子节点、`filter-bean`、`aggregate` 都只产生 canonical `When`/`Check`/`BoolExpr`/`Select`/`Aggregate`；运行时与 proof 不读取 XML，也不维护第二套语义。
@@ -171,6 +171,7 @@ ProjectionModel {
 - `ProjectionEvaluator` 从源对象树计算 DTO；`ConstraintModel` 可以以 DTO 的 `targetType` 验证 DTO。
 - 例：`Order + items -> OrderSummary { itemCount, totalAmount, duplicateSkuCount }`。
 - `ProjectionModel` 不替代集合语义：元素级验证仍用原集合上的 `ForEach`，集合整体约束仍用 `CollectionCheck`；projection 只计算值树，不判断合法。
+- projection 字段以 declared derived property 的形式内联进约束模型：`ProjectionConstraintInliner` 把 projection field 定义作为 derived property 写到 base draft 的副本上（不改原 draft/model），再经同一个 `ConstraintModelCompiler` 编译验证；因此 DTO 约束享受与手写 derived property 相同的 proof 内联语义。
 - `ConstraintDiagnostic.dataPath` 指向 DTO 字段；`origin` chain 包含 projection field 与源路径。
 - proof adapter 必须能看到 projection 定义；外部服务、非确定性函数或不可判定计算返回 `UNPROVABLE`。
 - `projection-model.xdef` 独立于 `constraint-model.xdef`；不把 projection 塞进 constraint model。

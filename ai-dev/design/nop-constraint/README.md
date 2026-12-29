@@ -2,7 +2,7 @@
 
 **范围**：`nop-kernel` 下的 `nop-constraint` 模块、`nop-persistence` 下的 `nop-orm-constraint` 模块、`nop-xdefs` 中的 constraint xdef、Nop `IValidator` 适配层，以及可选的 projection/DTO 层。
 
-**状态**：目标架构（未落地）。
+**状态**：已实现（v1，nop-constraint 2.0.0-SNAPSHOT）。
 
 > 本目录按 AGE（Attractor-Guided Engineering）owner-doc 模式组织。设计文档是规范性文档，只描述当前有效设计；变更历史见 git 与 AI 开发记录区。
 
