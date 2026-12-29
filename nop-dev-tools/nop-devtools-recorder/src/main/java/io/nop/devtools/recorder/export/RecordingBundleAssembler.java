@@ -48,6 +48,27 @@ public class RecordingBundleAssembler {
         for (Map<String, Object> entry : entries) {
             String kind = String.valueOf(entry.get("kind"));
             switch (kind) {
+                case "http-request-body": {
+                    // R2.3（plan 2717）：finish() 阶段捕获的请求体（独立条目，startServerSeq
+                    // 关联入口步）——归并进对应步骤的 request.body；无匹配步骤时登记 gap。
+                    long startSeq = toLong(entry.get("startServerSeq"));
+                    RecordedStep target = null;
+                    for (RecordedStep step : steps)
+                        if (toLong(step.serverSeq()) == startSeq)
+                            target = step;
+                    if (target == null) {
+                        Map<String, Object> gap = new LinkedHashMap<>();
+                        gap.put("kind", "http-raw-body-orphan");
+                        gap.put("severity", "warn");
+                        gap.put("detail", Map.of("startServerSeq", startSeq));
+                        captureGaps.add(gap);
+                    } else if (!target.request().containsKey("body")) {
+                        target.request().put("body", entry.get("requestBody"));
+                        if (entry.get("requestBodyCaptureGap") != null)
+                            target.request().put("bodyCaptureGap", entry.get("requestBodyCaptureGap"));
+                    }
+                    break;
+                }
                 case "http-request-start": {
                     long serverSeq = toLong(entry.get("serverSeq"));
                     String path = String.valueOf(entry.get("path"));

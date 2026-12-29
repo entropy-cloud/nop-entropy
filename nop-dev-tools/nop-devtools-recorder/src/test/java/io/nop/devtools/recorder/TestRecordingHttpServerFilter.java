@@ -239,8 +239,9 @@ class TestRecordingHttpServerFilter {
     }
 
     private static String lastEntryBody(LiveRecordingSession session) {
+        // R2.3（plan 2717）：body 捕获移到 finish()——独立 http-request-body 条目
         Map<String, Object> entry = session.entriesSnapshot().stream()
-                .filter(e -> "http-request-start".equals(e.get("kind"))).findFirst().orElseThrow();
+                .filter(e -> "http-request-body".equals(e.get("kind"))).findFirst().orElseThrow();
         return String.valueOf(entry.get("requestBody"));
     }
 
@@ -298,9 +299,10 @@ class TestRecordingHttpServerFilter {
 
         String body = lastEntryBody(session);
         assertTrue(body.length() < 200_000, "超长体必须截断");
-        boolean gapFound = session.entriesSnapshot().stream()
-                .anyMatch(e -> "http-raw-body-truncated".equals(e.get("kind")));
-        assertTrue(gapFound, "截断必须登记 http-raw-body-truncated");
+        Map<String, Object> bodyEntry = session.entriesSnapshot().stream()
+                .filter(e -> "http-request-body".equals(e.get("kind"))).findFirst().orElseThrow();
+        assertEquals("http-raw-body-truncated", bodyEntry.get("requestBodyCaptureGap"),
+                "截断必须在 body 条目登记 requestBodyCaptureGap");
     }
 
     @Test
@@ -331,9 +333,12 @@ class TestRecordingHttpServerFilter {
         }).toCompletableFuture().get(1, java.util.concurrent.TimeUnit.SECONDS);
 
         assertTrue(businessRan[0], "非阻塞降级后业务必须继续");
-        Map<String, Object> entry = session.entriesSnapshot().stream()
-                .filter(e -> "http-request-start".equals(e.get("kind"))).findFirst().orElseThrow();
-        assertEquals("request-body-not-buffered-at-filter", entry.get("requestBodyCaptureGap"));
+        assertTrue(session.entriesSnapshot().stream()
+                .anyMatch(e -> "http-raw-body-pending".equals(e.get("kind"))),
+                "pending body 必须登记 http-raw-body-pending warn gap");
+        assertTrue(session.entriesSnapshot().stream()
+                .noneMatch(e -> "http-request-body".equals(e.get("kind"))),
+                "pending body 不得产出 body 条目");
     }
 
     @Test
@@ -358,8 +363,9 @@ class TestRecordingHttpServerFilter {
         assertTrue(businessRan[0], "捕获故障不得中断业务（故障隔离红线）");
         Map<String, Object> entry = session.entriesSnapshot().stream()
                 .filter(e -> "http-request-start".equals(e.get("kind"))).findFirst().orElseThrow();
-        String note = String.valueOf(entry.get("requestBodyCaptureGap"));
-        assertTrue(note.startsWith("capture-failed:"), "捕获故障降级为 capture-failed 说明, got " + note);
+        assertTrue(session.entriesSnapshot().stream()
+                .anyMatch(e -> "http-raw-body-capture-failed".equals(e.get("kind"))),
+                "捕获故障必须登记 http-raw-body-capture-failed warn gap");
     }
 
     /** FT1.1：因果键头缺失时 RecordingContext 字段为 null（不凭空造键）。 */

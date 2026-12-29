@@ -83,6 +83,10 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("kind", "http-request-start");
             entry.put("recordingSessionId", recording.recordingSessionId());
+            // R2.3（plan 2717）：探测不命中（一次性流）在入口条目登记 gap（此判定不读 body，
+            // 无 IO 线程风险）；可缓冲容器的体捕获延后到 finish()。
+            if (!"off".equals(httpRawCaptureMode()) && !isBufferedContainer(httpContext))
+                entry.put("requestBodyCaptureGap", "request-body-stream-not-buffered-by-container");
             entry.put("serverSeq", entrySeq);
             entry.put("path", httpContext.getRequestPath());
             entry.put("method", httpContext.getMethod());
@@ -93,27 +97,39 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
                 entry.put("requestId", recording.requestId());
             if (clientSeq != null)
                 entry.put("clientSeq", clientSeq);
-            // FT2.2（plan 2604）：http-raw 请求体捕获（能力探测式，详见 captureRequestBody）；
-            // 捕获结果随入口条目落账，截断 gap 在条目 append 后追加
-            Map<String, Object> truncateGap = captureRequestBody(httpContext, entry);
+            // FT2.2（plan 2604）+ R2.3（plan 2717 / ISS-0002 修正）：请求体捕获移到
+            // finish()（handler 消费 body 之后 future 已完成，getNow 非阻塞可取）——
+            // 原先在 handler 前探测，真实 Vert.x 宿主上 body future 恒未完成（恒 gap，
+            // 步骤无 payload → 回放恒 blocking-for-h2），非阻塞探测在此场景等于不捕获。
             recording.append(entry);
-            if (truncateGap != null)
-                recording.append(truncateGap);
         } catch (Throwable e) {
             // 防御性隔离
         }
 
         try {
+            final long entrySeqFinal = entrySeq;
             CompletionStage<Void> ret = next.get();
-            return ret.whenComplete((r, e) -> finish(ctx, session, recording, previous, e));
+            return ret.whenComplete((r, e) -> finish(ctx, session, recording, previous, e, httpContext, entrySeqFinal));
         } catch (Throwable e) {
-            finish(ctx, session, recording, previous, e);
+            finish(ctx, session, recording, previous, e, httpContext, entrySeq);
             throw e;
         }
     }
 
     private void finish(IContext ctx, LiveRecordingSession session, RecordingContext recording,
-                        Object previous, Throwable error) {
+                        Object previous, Throwable error, IHttpServerContext httpContext, long startServerSeq) {
+        try {
+            // R2.3（plan 2717）：handler 已消费 body → future 必已完成 → getNow 非阻塞；
+            // 单独 http-request-body 条目（assembler 归并进最近步骤 payload）
+            captureRequestBody(httpContext, recording, startServerSeq);
+        } catch (Throwable e) {
+            // 防御性隔离 + 诚实化：捕获故障登记 warn gap（不中断业务）
+            Map<String, Object> gap = new LinkedHashMap<>();
+            gap.put("kind", "http-raw-body-capture-failed");
+            gap.put("severity", "warn");
+            gap.put("detail", e.getClass().getName());
+            recording.append(gap);
+        }
         try {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("kind", "http-request-end");
@@ -188,13 +204,64 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
     }
 
     /**
-     * FT2.2（plan 2604）：http-raw 入口请求体捕获。能力探测语义：容器支持可重复读取的
-     * 缓冲体时读取并脱敏入条目 {@code requestBody}（超长截断并登记
-     * {@code http-raw-body-truncated} gap）；探测不命中（如 Servlet 一次性流）时
-     * **绝不读取**（不可消费流红线），条目仍完整（{@code requestBodyCaptureGap} 说明字段）。
-     * 配置 {@code nop.devtools.recorder.http-raw-body-capture}=auto/on/off（默认 auto；
-     * on 仅应在可缓冲容器下使用）。捕获故障只降级为缺失载荷，不影响请求。
+     * FT2.2（plan 2604）+ R2.3（plan 2717 / ISS-0002 修正）：http-raw 入口请求体捕获——
+     * 改在 finish()（handler 消费 body 之后）执行，future 必已完成，getNow 非阻塞可取；
+     * 万一仍 pending（流式上传等）登记 warn gap 跳过，绝不让 IO 线程等待。
+     * 独立 http-request-body 条目（startServerSeq 关联入口步），assembler 归并进最近步骤。
      */
+    private void captureRequestBody(IHttpServerContext httpContext, RecordingContext recording, long startServerSeq) {
+        String mode = httpRawCaptureMode();
+        if ("off".equals(mode))
+            return;
+        boolean buffered;
+        if ("on".equals(mode)) {
+            buffered = true;
+        } else {
+            buffered = isBufferedContainer(httpContext);
+        }
+        try {
+            if (!buffered)
+                return; // 探测不命中（如 Servlet 一次性流）绝不读取（不可消费流红线）
+            io.nop.http.api.server.IAsyncBody asyncBody = httpContext.getRequestBody();
+            java.util.concurrent.CompletionStage<String> bodyStage = asyncBody.getTextAsync();
+            if (!bodyStage.toCompletableFuture().isDone()) {
+                Map<String, Object> gap = new LinkedHashMap<>();
+                gap.put("kind", "http-raw-body-pending");
+                gap.put("severity", "warn");
+                recording.append(gap);
+                return;
+            }
+            String body = bodyStage.toCompletableFuture().getNow(null);
+            if (body == null || body.isEmpty())
+                return;
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("kind", "http-request-body");
+            entry.put("recordingSessionId", recording.recordingSessionId());
+            entry.put("startServerSeq", startServerSeq);
+            int maxChars = NopRecorderConfigs.CFG_HTTP_RAW_BODY_MAX_CHARS.get();
+            if (body.length() > maxChars) {
+                entry.put("requestBody", maskBody(truncate(body, maxChars)));
+                entry.put("requestBodyCaptureGap", "http-raw-body-truncated");
+            } else {
+                entry.put("requestBody", maskBody(body));
+            }
+            recording.append(entry);
+        } catch (Throwable e) {
+            // 防御性隔离 + 诚实化：捕获故障登记 warn gap（不中断业务）
+            Map<String, Object> gap = new LinkedHashMap<>();
+            gap.put("kind", "http-raw-body-capture-failed");
+            gap.put("severity", "warn");
+            gap.put("detail", e.getClass().getName());
+            recording.append(gap);
+        }
+    }
+
+    /** 能力探测：recorder 无容器依赖，按实现类名识别 Vert.x 等缓冲体容器。 */
+    private boolean isBufferedContainer(IHttpServerContext httpContext) {
+        String cls = httpContext.getClass().getName();
+        return cls.contains("Vertx") || cls.contains("Buffering");
+    }
+
     /** 配置读取点（protected 供测试覆盖三态）。 */
     protected String httpRawCaptureMode() {
         return NopRecorderConfigs.CFG_HTTP_RAW_BODY_CAPTURE.get();
@@ -208,9 +275,7 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         if ("on".equals(mode)) {
             buffered = true;
         } else {
-            // 能力探测：recorder 无容器依赖，按实现类名识别 Vert.x 等缓冲体容器
-            String cls = httpContext.getClass().getName();
-            buffered = cls.contains("Vertx") || cls.contains("Buffering");
+            buffered = isBufferedContainer(httpContext);
         }
         try {
             if (!buffered) {
