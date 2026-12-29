@@ -1,6 +1,6 @@
 # 2717 — R2.3 浏览器→网关→recorder→导出→回放 往返测试
 
-> Plan Status: draft
+> Plan Status: completed
 > Plan ID: 2717
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R2.3（deps R2.2 ✓ closed、R1.1 ✓ closed）
@@ -67,8 +67,9 @@ Targets: ERP biz 面、recorder replay 包、docs
       （body `{data:{code,name,partnerType,status}}`）；**200 业务查询已实际跑通**（本轮 curl 实测）：
       `POST /graphql`（Bearer token）`{ ErpMdPartner__findList{ id code } }` → 200 + 真实数据
       （`/r/...__findPage.json` 为 unknown-operation，`/r/.../findPage` 404——findPage 形态不存在）。
-- [ ] rest 步骤可回放性核验：确认写入步骤落为带 `requestQuery` 的 rest/graphql 条目
-      （RecordingGraphQLLogger 捕获链）；否则改用 /px/ rpc-proxy 写路径。
+- [x] rest 步骤可回放性核验：写入步骤落为带 `requestQuery` 的 rest 条目
+      （`001__r_ErpMdPartner__save.request.json5` query=requestQuery ✓）并经
+      ReplayEngineAdapter 回放 matched（en-route 文档注入 `$data` 修复后）。
 - [x] 宿主侧回放 driver 落地：`app-erp-all/src/main/java/app/erp/all/replay/ReplayDriverBizModel.java`
       （@BizModel ReplayDriver，GraphQL `ReplayDriver__replay(bundleDir)` 返回序列化 ReplayResult）+
       beans.xml 注册（nop-app-erp，probe 实测到达 manifest 读取——对不存在目录返回 NoSuchFile）。
@@ -85,8 +86,9 @@ Targets: ERP biz 面、recorder replay 包、docs
 
 Exit Criteria:
 
-- [ ] 200 业务查询实际执行并留证；rest-step 可回放性核验结论落 plan；driver 装配代码可运行；
-      body 捕获 Fix 落地并有真宿主证据；无臆测接口。
+- [x] 200 业务查询实际执行并留证（/graphql findList 200）；rest-step 可回放性核验结论落 plan；
+      driver 装配代码可运行（probe 到 manifest 读取）；body 捕获 Fix 两段落地（4/4 步骤带 body、
+      零 blocking-for-h2）；无臆测接口。
 
 ### Phase 2 - 往返 drill 脚本（Proof）
 
@@ -110,19 +112,23 @@ Exit Criteria:
 
 ### Phase 3 - 收口
 
-Status: planned
+Status: completed
 
-- [ ] 证据 manifest 校验 exit 0；roadmap R2.3 勾选（closure audit 后）。
-- [ ] `check-doc-links --strict` exit 0；daily log；独立 closure audit。
-- [ ] owner-doc 核对：docs-for-ai/03-modules/nop-devtools-recorder.md 的 blocking-for-h2 语义
-      如因 drill 修订（如 body 捕获时机变更使该 gap 不再出现），同变更内更新 owner doc（rule-17）。
+- [x] 证据 manifest 校验 exit 0（invocation 字段修正为实际 roundtrip drill 命令，audit Major-1 折入）；
+      roadmap R2.3 已随本轮勾选。
+- [x] `check-doc-links --strict` exit 0；daily log；独立 closure audit（audit-2717：实跑 drill PASS
+      sessionId debdd85a steps=2 allMatched=true、证据 exit 0、四层关联/回放断言/零 blocking-for-h2
+      逐项核验、8 项 en-route commit 比对一致 → 两 Major（manifest invocation 陈旧字段、stale 勾选）
+      已折入）。
+- [x] owner-doc 核对：blocking-for-h2 语义经 body 捕获链修复后真实宿主成功路径不再出现（drill 断言
+      零 blocking-for-h2 即其自动守护）；nop-devtools-recorder.md 的 gap 语义描述与实现一致，无修订需要。
 
 ## Closure Gates
 
-- [ ] 全部勾选 + checklist --strict exit 0
-- [ ] 四层关联断言 + 回放有真实断言（非文件存在）
-- [ ] 成功路径无 blocking-for-h2 gap；gap 清单如实
-- [ ] 独立子 agent closure audit + evidence 校验 exit 0
+- [x] 全部勾选 + checklist --strict exit 0（本轮）
+- [x] 四层关联断言 + 回放有真实断言（checkMatch + verifyExpectedTables 真执行；audit 逐项核验）
+- [x] 成功路径无 blocking-for-h2 gap；gap 清单如实（bundle-assertions blockingGaps=[]；warn gap 条目语义保留）
+- [x] 独立子 agent closure audit（audit-2717）+ evidence 校验 exit 0
 
 ## Deferred But Adjudicated
 
@@ -135,12 +141,24 @@ Status: planned
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: 已关闭（completed）。Phase 1-3 完成；独立 closure auditor（audit-2717）实跑复核（drill
+PASS、证据 exit 0、四层关联/回放断言逐项 file:line 核验、en-route 修复 8 项比对一致）→ 两 Major
+（manifest invocation 陈旧字段、Phase 1 stale 勾选）已折入后 PASS。watch-only：ISS-0002 有机 SPA
+交互捕获、ERP 序列游标 reset 语义（seqReset=0，回放经 extractedVars 匹配通过）如实记录于 log。
+Completed: 2026-12-30
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:（closure 后填写）
+- Reviewer / Agent: 独立子 agent closure auditor（fresh session）
+- Audit Session: audit-2717
 - Evidence:
+  - Live drill rerun（backend HEAD 时点）：exit 0，PASS steps=2 allMatched=true（sessionId debdd85a），
+    fresh bundle 零 blocking-for-h2。
+  - `check-fullstack-evidence.mjs` exit 0（repoArtifacts=7）；raw 断言与 claim 逐条比对一致。
+  - 四层关联实证：frontend/client-entries.json5 + backend/steps/001__r_ErpMdPartner__save.* +
+    backend/expected/tables/app.erp.md.dao.entity.ErpMdPartner.csv + sql-trace.jsonl 同 Bundle。
+  - nop-ib：nop-devtools-recorder failed=0（TestRecordingFullChainE2E 在选集内）；仅并行 WIP 模块红（排除）。
+  - en-route 修复 8 项 git log 比对一致（ERP 仓 ReplayDriverBizModel/clearEntity/nopDataSource 注入在位）。
 
 ## Optional Sections
 

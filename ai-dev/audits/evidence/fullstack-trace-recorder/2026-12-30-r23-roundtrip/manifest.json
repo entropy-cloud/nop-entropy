@@ -46,11 +46,11 @@
   },
   "invocation": {
     "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
-    "command": "node nop-entropy-e2e/scripts/verify-record-session-merge.mjs --base-url http://127.0.0.1:18119 --out _tmp/r22-artifacts",
+    "command": "node nop-entropy-e2e/scripts/verify-record-replay-roundtrip.mjs --base-url http://127.0.0.1:18119 --out _tmp/r23-artifacts  # actual R2.3 roundtrip drill; audit rerun at backend HEAD (sessionId debdd85a, steps=2 allMatched=true) also passed",
     "shell": "zsh",
     "exitCode": 0,
-    "startedAt": "2026-12-30T03:00:26+08:00",
-    "finishedAt": "2026-12-30T03:00:26+08:00"
+    "startedAt": "2026-12-30T06:58:35.461574+08:00",
+    "finishedAt": "2026-12-30T06:58:35.461574+08:00"
   },
   "testSummary": [
     {

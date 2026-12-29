@@ -139,7 +139,7 @@ Exit：一个真实 ERP 页面的失败请求可以用 traceId 从浏览器报�
   - 录制激活时，请求侧自动注入 `nop-record-session`、`nop-interaction-id`、`nop-id`、`nop-client-seq`；录制关闭/非本录制请求不注入；不作为用户登录/全局请求头的永久字段。
   - 浏览器产生真实 DevSession 条目（真实 UI 交互路径，不只 automation dispatch；API、必要的前端状态）并经 `capture.upload(kind=session)` 上行合并；断连宽限与 `record.resume` 走真实 socket 验证。
   - 完成判定：导出的 Bundle 同时有真实前端条目和后端步骤，来源与时间可由同一交互键解释；不再由测试手写 JSON 代替。
-- [ ] **R2.3 浏览器→网关→recorder→导出→回放的往返测试**（`Proof`；deps: R2.2, R1.1）
+- [x] **R2.3 浏览器→网关→recorder→导出→回放的往返测试**（`Proof`；deps: R2.2, R1.1）——plan 2717 completed（closure audit PASS）；真宿主往返 drill PASS（录制 save 写+findList 查 → export → fresh-but-seeded 清空 → ReplayDriver__replay 2 steps allMatched=true → 回放再生行复现；证据 2026-12-30-r23-roundtrip 校验 exit 0）；en-route 修复 body 捕获全链（适配器缓存+快照 API）与 rest 回放对齐 5 项（全有回归）。watch-only：ISS-0002 有机 SPA、序列游标 reset 语义。
   - 在真实运行的应用中由页面开始录制，执行多次原子操作，停止导出 Bundle，清空数据后按文档用后端回放器回放；至少覆盖一次事务写入与一次 API 查询。
   - 完成判定：浏览器端动作、网络请求、后端步骤、DB 变化四层能从同一 Bundle 关联；回放有断言，不是只检查文件存在；成功路径没有 `blocking-for-h2` gap，非阻塞 gap 如实列出。
 - [ ] **R2.4 真实录制包的脱敏验收**（`Proof`；deps: R2.2）

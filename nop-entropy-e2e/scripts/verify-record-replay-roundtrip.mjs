@@ -23,6 +23,7 @@ function arg(name, fallback) {
 }
 const baseUrl = arg('base-url', 'http://127.0.0.1:18119').replace(/\/$/, '');
 const outDir = path.resolve(arg('out', '_tmp/r23-artifacts'));
+mkdirSync(outDir, { recursive: true });
 const fluxRoot = path.resolve(arg('flux-root', '/Volumes/data2/app/nop-chaos-flux'));
 const pagePath = arg('page-path', '/');
 
