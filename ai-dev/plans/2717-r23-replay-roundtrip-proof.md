@@ -69,10 +69,9 @@ Targets: ERP biz 面、recorder replay 包、docs
       （`/r/...__findPage.json` 为 unknown-operation，`/r/.../findPage` 404——findPage 形态不存在）。
 - [ ] rest 步骤可回放性核验：确认写入步骤落为带 `requestQuery` 的 rest/graphql 条目
       （RecordingGraphQLLogger 捕获链）；否则改用 /px/ rpc-proxy 写路径。
-- [ ] 宿主侧回放 driver 定义与装配：在 ERP app（devtools service/测试 harness）暴露
-      `RecordingBundlePlayer` 五依赖装配（同 TestRecordingFullChainE2E:335-343 装配法）+
-      HTTP 触发入口，Node drill 调它并读 `ReplayResult`（stepResults matched/extractedVars/
-      captureGaps；失败路径抛 NopException 须 try/catch）。
+- [x] 宿主侧回放 driver 落地：`app-erp-all/src/main/java/app/erp/all/replay/ReplayDriverBizModel.java`
+      （@BizModel ReplayDriver，GraphQL `ReplayDriver__replay(bundleDir)` 返回序列化 ReplayResult）+
+      beans.xml 注册（nop-app-erp，probe 实测到达 manifest 读取——对不存在目录返回 NoSuchFile）。
 - [x] `Fix` 第一段（已落地，commit `9386ce78ef`/`b094cbf183`）：body 捕获移到 `finish()`
       （post-handler 非阻塞 getNow）+ 去掉类名门控 + 独立 `http-request-body` 条目 + assembler
       按 startServerSeq 归并进步骤 request.body + gap 条目携带 recordingSessionId
