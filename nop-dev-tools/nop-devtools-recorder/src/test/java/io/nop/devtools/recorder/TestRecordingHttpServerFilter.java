@@ -109,7 +109,8 @@ class TestRecordingHttpServerFilter {
         session.setMetadata(META_ALLOW_CROSS_USER, true);
         runFilter(session, newContext("owner-b"), session.recordingSessionId());
 
-        assertEquals(2, session.size());
+        // R2.3（plan 2717）：start + body（post-handler 捕获）+ end = 3 条目
+        assertEquals(3, session.size());
     }
 
     @Test

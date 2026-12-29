@@ -126,6 +126,7 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
             // 防御性隔离 + 诚实化：捕获故障登记 warn gap（不中断业务）
             Map<String, Object> gap = new LinkedHashMap<>();
             gap.put("kind", "http-raw-body-capture-failed");
+            gap.put("recordingSessionId", recording.recordingSessionId());
             gap.put("severity", "warn");
             gap.put("detail", e.getClass().getName());
             recording.append(gap);
@@ -213,20 +214,16 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         String mode = httpRawCaptureMode();
         if ("off".equals(mode))
             return;
-        boolean buffered;
-        if ("on".equals(mode)) {
-            buffered = true;
-        } else {
-            buffered = isBufferedContainer(httpContext);
-        }
         try {
-            if (!buffered)
-                return; // 探测不命中（如 Servlet 一次性流）绝不读取（不可消费流红线）
+            // R2.3（plan 2717）：post-handler 阶段不再按类名探针（Quarkus 适配器类名
+            // 不含 Vertx/Buffering，恒跳过）——直接探测 body future：已完成才读
+            //（getNow 非阻塞）；一次性流此时读取会抛 → capture-failed gap（诚实降级）。
             io.nop.http.api.server.IAsyncBody asyncBody = httpContext.getRequestBody();
             java.util.concurrent.CompletionStage<String> bodyStage = asyncBody.getTextAsync();
             if (!bodyStage.toCompletableFuture().isDone()) {
                 Map<String, Object> gap = new LinkedHashMap<>();
                 gap.put("kind", "http-raw-body-pending");
+                gap.put("recordingSessionId", recording.recordingSessionId());
                 gap.put("severity", "warn");
                 recording.append(gap);
                 return;
@@ -250,6 +247,7 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
             // 防御性隔离 + 诚实化：捕获故障登记 warn gap（不中断业务）
             Map<String, Object> gap = new LinkedHashMap<>();
             gap.put("kind", "http-raw-body-capture-failed");
+            gap.put("recordingSessionId", recording.recordingSessionId());
             gap.put("severity", "warn");
             gap.put("detail", e.getClass().getName());
             recording.append(gap);
