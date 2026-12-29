@@ -1,6 +1,6 @@
 # 2711 R1.1 真实 HTTP → Biz → SQL 的单 trace 与 requestId 贯穿
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-29
 > Source: `ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md` R1.1
 > Related: `ai-dev/design/nop-api-core/trace-observability-design.md`、`docs-for-ai/03-modules/nop-devtools-recorder.md`、`docs-for-ai/02-core-guides/observability-defaults.md`、`ai-dev/audits/evidence/fullstack-trace-recorder/README.md`
@@ -94,7 +94,7 @@ Targets: `nop-kernel/nop-api-core`、`nop-observability`、`nop-network/nop-http
 
 ### Phase 3 - 真实 ERP HTTP 证明、文档和长期证据
 
-Status: in_progress
+Status: completed
 Targets: 真实 ERP 服务（`/Volumes/data2/app/nop-app-erp`）、`ai-dev/audits/evidence/fullstack-trace-recorder/`、trace design、recorder owner doc、observability defaults、source anchors、daily log、roadmap
 
 - Item Types: `Proof`、`Fix`、`Decision`
@@ -105,18 +105,18 @@ Targets: 真实 ERP 服务（`/Volumes/data2/app/nop-app-erp`）、`ai-dev/audit
 - [x] 为真实 ERP Proof 使用保留属性的诊断 exporter：基于当前 ERP 的 `LoggingSpanExporter` 扩展/替换为输出真实 spanId/parentSpanId/traceId/name/kind/duration 以及 requestId、operationName、bizObject、method 等非敏感属性（完整排序/转义，保留其它不敏感定位属性），限本次采样进程/日志；记录该 ERP 文件的 commit/dirty 与确切 diff。证明取自该 exporter 的原始输出，不从业务响应反推属性。若改用标准 OTLP exporter，则同样必须保留并归档其真实属性数据。
 - [x] 按 R0.2（含新增 app 仓字段）建立新的不可变证据包（不覆盖旧包），包含 manifest（命令、环境、起止时间、退出码、计数、nop-entropy 与 ERP 两端 commit/dirty 与真实 dirty 路径、artifact 字节数/SHA-256、已知采集缺口）、原始输出和校验结果。可核对的 Proof 引用写到计划和证据摘要；`_tmp` 只作工作线索。真实 ERP 独立仓库来源写结构化字段，不能伪造。
 - [x] 更新 `ai-dev/design/nop-api-core/trace-observability-design.md`：记录单树复用/完整上下文恢复/borrowed scope/requestId 契约与请求关联语义。更新 recorder owner doc 去除“待 R1.1 修复”的偏差并如实描述 `nop-id` 请求头、响应/CORS 与 requestId；更新 `observability-defaults.md` 的过期 OTel 描述，必要时更新 source anchors 来源行。所有规范性文档只写当前结论，不写时间演化或计划编号。
-- [ ] 更新 daily log（reverse chronological）与路线图 R1.1 状态（仅在独立 closure audit 通过后标完成），把 Evidence 链接到新 manifest 和关键原始 artifact；保留 R1.2+ 未完成。执行相关 doc gates、证据校验器和 `git diff --check`。
+- [x] 更新 daily log（reverse chronological）与路线图 R1.1 状态（仅在独立 closure audit 通过后标完成），把 Evidence 链接到新 manifest 和关键原始 artifact；保留 R1.2+ 未完成。执行相关 doc gates、证据校验器和 `git diff --check`。
 
 ### Phase 4 - 独立复验与收口
 
-Status: planned
+Status: completed
 Targets: 本计划、路线图 R1.1、daily log、交付提交
 
 - Item Types: `Proof`、`Decision`
 
-- [ ] 独立 closure audit（不同于实施者的只读 subagent）按 EC/CG 逐条核对 live 代码、测试、真实 ERP Proof 和证据合同；无 Blocker/Major，记录 PASS 与剩余 watch-only。
-- [ ] 复核证据 manifest SHA-256、校验器 exit 0、原始文件确实纳入 git（非 ignore）且未改写旧包；跑计划检查相关门禁与 diff check；确认只提交本计划拥有的显式路径，未吞共享树/R1.2+ 的改动。
-- [ ] 仅在全部 EC/CG 满足后把计划标 completed、更新 roadmap R1.1 与 daily log，最后提交显式路径并记录 commit/证据摘要。
+- [x] 独立 closure audit（不同于实施者的只读 subagent）按 EC/CG 逐条核对 live 代码、测试、真实 ERP Proof 和证据合同；无 Blocker/Major，记录 PASS 与剩余 watch-only。
+- [x] 复核证据 manifest SHA-256、校验器 exit 0、原始文件确实纳入 git（非 ignore）且未改写旧包；跑计划检查相关门禁与 diff check；确认只提交本计划拥有的显式路径，未吞共享树/R1.2+ 的改动。
+- [x] 仅在全部 EC/CG 满足后把计划标 completed、更新 roadmap R1.1 与 daily log，最后提交显式路径并记录 commit/证据摘要。
 
 ## Exit Criteria
 
@@ -142,3 +142,22 @@ Targets: 本计划、路线图 R1.1、daily log、交付提交
 - 第一轮独立对抗式审查 `r11-plan-review`（2026-12-29）：HAS-MAJOR、无 Blocker，暂不许实施。要求先修：证据合同无法结构化记录 ERP 仓；recorder 仍有 operation spanId 与 GraphQL/serverSeq 的 requestId 兜底；借用的宿主 SERVER span 需在结束前写入 requestId；异步 worker 的 requestId MDC 贯穿未指定；ERP exporter 不导出证明所需属性。另有计划状态 token、旧测试断言/新红测试描述、`_tmp` 临时性三处 minor。
 - 修订：新增 `repositories.app` 证据合同扩展与 self-test；排尽 recorder 全部 requestId 兜底并补缺头/CORS 测试；要求给借用的当前 SERVER span 写 requestId；context 交接同时恢复 trace/span/requestId MDC 并加 worker 日志断言；扩展现有 ERP 诊断 exporter 并归档原始属性输出与 ERP dirty 证据；修正状态 token、baseline 与临时线索措辞。修订后须经第二轮独立复查确认无 Blocker/Major 才能开始实施。
 - 第二轮独立复查 `r11-plan-review`（2026-12-29）：**PASS，无剩余 Blocker/Major，可开始实施**。确认五项 Major 均按 live file:line 关闭、三项 minor 已修，新增的 MDC/证据合同/exporter 项未引入新阻塞。
+
+## Closure
+
+Status Note: R1.1 完成；最终独立 closure audit 为 PASS、0 Blocker / 0 Major。首轮独立审计发现并关闭 2 Major：两份规范性设计仍把已修复的 CORS/响应 `nop-id` 偏差写成当前事实；`BaseContext.runOnContext` 已有实现但缺真 parent/MDC 回归。修复文档、补回归并新鲜复跑后复审 PASS；未实现 R1.2+。
+Completed: 2026-12-29
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: `r11-closure-audit`（fresh 只读 subagent，独立于实施者与 `r11-plan-review`）。
+- Audit: 首轮 FAIL（2 Major，无 Blocker）；修复后复审 **PASS，0 Blocker/Major**。仅留 watch-only：`IContext` 新增 abstract requestId 方法需树外实现适配；无 `nop-id` 时 recorder 不生成伪造拦截帧；ERP 包捕获时间早于测试/Javadoc 修补但运行时逻辑未变；bootstrap-runner 复制 workaround 与 ERP 全控制台未归档（已记录原因）。
+- 测试：`nop-ib` 15 个新鲜 job `job-my8b0mnw-158..172` 全 exit 0，**299 tests / 0 failed / 0 errors / 0 skipped**（直接聚焦 248；recorder 调用附带 51）。含 `runOnContext` 真 parent + 三 MDC 键、畸形 `traceparent` 单 root、HTTP/GraphQL/Biz/RPC/JDBC/recorder/CORS/默认日志模板回归；原始 JSON、job log、stderr/exit、脚本与索引在 v2 包。
+- 真实 ERP：`POST /r/ErpMdPartner__save`（请求 `nop-id=r11-20261229-proof-http-003`）返回 HTTP 200 / status 0，7-span 单树 SERVER（父为入站 W3C parent）→ `graphql.operation` → Biz save → `defaultPrepareSave` → 3 个 SQL span；所有 span 与 SQL/GraphQL 日志同 traceId/requestId，事务 2379 记录单行 `INSERT` 与 after-commit。无 `nop-id` 的 `ErpMdPartner__get` 为 4-span 单树且 requestId 不落 span/日志（GraphQL log null）。
+- 证据包（不可变，校验器 exit 0）：`2026-12-29-r11-erp-http-proof` manifest SHA-256 `f19b7312040999e11ddf8916fe624d1bec2757b29a4e15a0b45a218c5d3b98bc`；`2026-12-29-r11-focused-tests-v2` SHA-256 `1d32c0df857c3b886fae86f6b835cfa33455d1a02b80c7fc9e283e9066eb8d31`（supersedes 审计前 297-test 包，旧包未改）；旧 `r01-baseline` 校验仍通过。
+- 门禁：证据包校验与 self-test 18/18 exit 0；doc-links strict exit 0、doc-redundancy strict exit 0、staged/worktree `git diff --check` exit 0、plan checklist strict exit 0；最终复审确认 v2 `backend-change.patch` SHA-256 `45c36dbd5b620aa69b1ec0f2914c2edd8c24dceaa071622766776d4028cd3eae` 与交付索引 43 个 dirtyPaths 限定 diff 逐字节一致。
+- Delivery commit: `dd8e9098a2cf38fcedaa3c9ed1c890c4b36f8ad8`（仅 201 个本计划 owned 路径；closure 回填随后提交并由 daily log 记录）。
+
+Follow-up:
+
+- Watch-only 项已登记；无剩余 plan-owned 工作。R1.2+ 保持未完成。

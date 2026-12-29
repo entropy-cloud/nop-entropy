@@ -105,7 +105,7 @@ Exit：recorder 模块可复跑全绿且路径安全与预算回归被钉住；�
 
 身份键口径沿用设计中的因果键，不另造同类字段：`traceId`/`spanId` 来自 W3C/OTel，`requestId` 是浏览器为每次 HTTP 请求生成的唯一 `nop-id`（权威值；后端只读不改写，不靠响应回传），`interactionId` 只做交互分组，`recordingSessionId` 只标识录制会话。验收链路要能按 requestId 找请求/日志、按 traceId 找 span 树，并在同一条请求记录上把两者关联；不能用一个 ID 冒充另一个，尤其不能用 `nop-server-seq`/入口序号代替 `requestId`。
 
-- [ ] **R1.1 修复真实 ERP 运行面的后端 trace 树**（`Fix`；deps: R0）
+- [x] **R1.1 修复真实 ERP 运行面的后端 trace 树**（`Fix`；deps: R0）
   - 让真实 HTTP 请求的 W3C trace context 贯穿 HTTP→GraphQL/Biz→ORM/SQL；非根 span 的 parent 必须可回溯到同一 trace；不得再以 Nop trace 与 OTel trace 两套 ID 并行。
   - 为 BizModel/operation 提供可定位的 span 或等价属性（bizObject、method、operationName），使前端错误能定位到业务方法而不只是 JDBC。
   - 后端从请求的 `nop-id` 取 requestId 写入日志与 span，可从日志按同一 `requestId`/`traceId` 找到该请求；若字段目前缺失，在这一项补齐。同时去掉录制过滤器把入口 `serverSeq` 写成响应 `nop-id` 的行为（录制不应让 requestId 变味，无录制时也不需要这个响应头）。
