@@ -53,8 +53,18 @@ public class VertxHttpServerContext implements IHttpServerContext {
     private String characterEncoding;
 
 
+    /** R2.3（plan 2717）：handler 消费 body 后的文本快照（finish 阶段 recorder 非阻塞读取）。 */
+    private volatile String bodyTextSnapshot;
+
     public VertxHttpServerContext(RoutingContext routingContext) {
         this.routingContext = routingContext;
+        // 订阅 body 完成（多订阅安全）：缓存文本供 getBodyTextSnapshot 使用
+        try {
+            routingContext.request().body().onSuccess(v ->
+                    this.bodyTextSnapshot = v.toString(StringHelper.CHARSET_UTF8));
+        } catch (Throwable e) {
+            // 订阅失败不影响业务（快照缺失由读方降级）
+        }
         this.context = ContextProvider.currentContext();
     }
 
@@ -404,6 +414,19 @@ public class VertxHttpServerContext implements IHttpServerContext {
         });
 
         routingContext.next();
+        return future;
+    }
+
+    @Override
+    public java.util.concurrent.CompletionStage<String> getBodyTextSnapshot() {
+        // R2.3（plan 2717）：构造期已订阅 body 完成——快照在 handler 消费后即已完成，
+        // finish 阶段 recorder 非阻塞读取不会阻塞 IO 线程。
+        java.util.concurrent.CompletableFuture<String> future = new java.util.concurrent.CompletableFuture<>();
+        String snapshot = bodyTextSnapshot;
+        if (snapshot != null)
+            future.complete(snapshot);
+        else
+            future.complete("");
         return future;
     }
 

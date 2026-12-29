@@ -218,8 +218,7 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         // 适配层命名）不含 Vertx/Buffering 导致真宿主恒跳过；post-handler 阶段直接探测
         // body future（isDone 才读，getNow 非阻塞；一次性流读取抛错 → capture-failed gap）。
         try {
-            io.nop.http.api.server.IAsyncBody asyncBody = httpContext.getRequestBody();
-            java.util.concurrent.CompletionStage<String> bodyStage = asyncBody.getTextAsync();
+            java.util.concurrent.CompletionStage<String> bodyStage = httpContext.getBodyTextSnapshot();
             if (!bodyStage.toCompletableFuture().isDone()) {
                 Map<String, Object> gap = new LinkedHashMap<>();
                 gap.put("kind", "http-raw-body-pending");
@@ -286,8 +285,7 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
             // 才能投递的 body（jstack：ContextTaskQueue.syncGet park 于 eventloop），
             // 请求随机挂死（约 1/5 概率）。改为非阻塞探测：future 未完成即登记
             // captureGap 跳过捕获（绝不让 IO 线程等待）。
-            io.nop.http.api.server.IAsyncBody asyncBody = httpContext.getRequestBody();
-            java.util.concurrent.CompletionStage<String> bodyStage = asyncBody.getTextAsync();
+            java.util.concurrent.CompletionStage<String> bodyStage = httpContext.getBodyTextSnapshot();
             if (!bodyStage.toCompletableFuture().isDone()) {
                 entry.put("requestBodyCaptureGap", "request-body-not-buffered-at-filter");
                 return null;

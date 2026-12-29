@@ -25,6 +25,15 @@ import static io.nop.http.api.HttpApiErrors.ARG_HEADER_NAME;
  * 封装http请求过程，底层支持不同的Web框架，如vertx，servlet等
  */
 public interface IHttpServerContext {
+
+    /**
+     * R2.3（plan 2717）：请求体文本快照——供录制等 filter 在 handler 消费完 body 之后
+     * 读取（此时快照已完成）。默认实现委托 {@link #getRequestBody()}；容器适配器应
+     * 覆盖以提供 handler 侧缓存（filter 阶段直接 getTextAsync 会阻塞/不可恢复）。
+     */
+    default java.util.concurrent.CompletionStage<String> getBodyTextSnapshot() {
+        return getRequestBody().getTextAsync();
+    }
     String HEADER_AUTHORIZATION = "authorization";
     String BEARER_PREFIX = "Bearer ";
 
