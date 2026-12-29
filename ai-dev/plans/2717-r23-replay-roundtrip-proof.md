@@ -27,6 +27,17 @@ Bundle，清空数据后按文档用后端回放器回放。完成判定：浏�
 - 已知风险：ISS-0002（headless SPA 页面录制激活后页面 fetch 不达服务器）——R2.2 drill 用
   同源非 SPA 文档 + 注入 bundle 绕开；R2.3 原子操作必须走真实业务 API，同法或
   `page-path` 旋钮复用。
+- 回放驱动为 **in-process Java API**（`RecordingBundlePlayer` 五依赖手工装配，唯一实证用法
+  TestRecordingFullChainE2E.java:335-343；无 HTTP/CLI 入口）——真实宿主侧需自带 driver（见 Phase 2）。
+- `blocking-for-h2` 三处产源：Assembler.java:177-185（整包无 payload）/:311-318（单步缺 query/data）、
+  Player.java:255-266（http-raw 步骤 → **直接抛 PROTOCOL_UNSUPPORTED 中止回放**）。
+  classifyProtocol 仅识别 /px/ /r/ /p/ /g/ /graphql（Assembler:229-239），其余全归 http-raw——
+  录制窗口内任何页面文档/静态/devtools 请求都会污染 Bundle。
+- `/r/` REST 步骤回放只读 `requestQuery`（ReplayEngineAdapter:27-50 忽略 request.data）——
+  可回放性取决于 RecordingGraphQLLogger 的 requestQuery 捕获（Logger:126,210-226）；
+  /px/ rpc-proxy（Logger:157-174）是唯一 payload 实证的写路径。
+- 清空数据正确语义：**fresh-but-seeded**——业务表清空 + `nop_sys_sequence` 种子行保留 + 游标回拨
+  （Test:332-334；全新空 H2 无种子行必挂回放）。
 - **预期 Fix（本会话核验）**：`RecordingHttpServerFilter` 的 body 捕获在 handler 前执行——
   真实 Quarkus 宿主上 body future 恒未完成 → 恒 `request-body-not-buffered-at-filter` gap →
   步骤无 payload → `RecordingBundleAssembler.java:182` 恒产 `blocking-for-h2` → R2.3 必挂。
@@ -48,17 +59,29 @@ Bundle，清空数据后按文档用后端回放器回放。完成判定：浏�
 
 ### Phase 1 - 业务操作面核验与回放文档核验（Verification）
 
-Status: planned
+Status: active
 
 Targets: ERP biz 面、recorder replay 包、docs
 
-- [ ] 核验 ERP 可用原子操作清单（事务写入 + 查询的正确 URL/载荷/期望，复用 R1.4 drill 资产）；
-      核验 `RecordingBundlePlayer` 的文档化用法（README/docs，无文档则按测试用法并在 plan 记录）。
-- [ ] 核验「清空数据」的文档化途径（H2 fresh 目录 / PreservePk fixture 语义）与回放目标库形态。
+- [ ] 核验 ERP 可用原子操作清单：事务写入复用 R1.4 实证的 `ErpMdPartner__save` 首次 200
+      （body `{data:{code,name,partnerType,status}}`，verify-error-trace-drill.mjs:83-112）；
+      **另须实际跑通一个 200 业务查询**（修正 findPage URL/载荷并留证）——非纸面核验。
+- [ ] rest 步骤可回放性核验：确认写入步骤落为带 `requestQuery` 的 rest/graphql 条目
+      （RecordingGraphQLLogger 捕获链）；否则改用 /px/ rpc-proxy 写路径。
+- [ ] 宿主侧回放 driver 定义与装配：在 ERP app（devtools service/测试 harness）暴露
+      `RecordingBundlePlayer` 五依赖装配（同 TestRecordingFullChainE2E:335-343 装配法）+
+      HTTP 触发入口，Node drill 调它并读 `ReplayResult`（stepResults matched/extractedVars/
+      captureGaps；失败路径抛 NopException 须 try/catch）。
+- [ ] body 捕获时机 Fix：`RecordingHttpServerFilter` 的 body 捕获移到 `next.get()` 完成回调
+      （handler 消费 body 后 future 已完成，getNow 非阻塞）——否则真实宿主步骤恒无 payload、
+      恒 blocking-for-h2（见 Baseline 预期 Fix）。
+- [ ] 清空数据按 fresh-but-seeded 语义执行（业务表清空 + nop_sys_sequence 种子行保留 + 游标回拨）。
+- [ ] 录制窗口纪律：record.start 严格在页面 shell 就绪后、窗口内仅 API 流量（无导航/刷新）。
 
 Exit Criteria:
 
-- [ ] 操作清单 + 回放用法写入 plan 附录；无臆测接口。
+- [ ] 200 业务查询实际执行并留证；rest-step 可回放性核验结论落 plan；driver 装配代码可运行；
+      body 捕获 Fix 落地并有真宿主证据；无臆测接口。
 
 ### Phase 2 - 往返 drill 脚本（Proof）
 
@@ -66,10 +89,12 @@ Status: planned
 
 Targets: nop-entropy-e2e/scripts/verify-record-replay-roundtrip.mjs（新）
 
-- [ ] drill：page record.start → 写入操作（DB 变化前快照）→ 查询 → stop → export →
-      校验 Bundle 四层关联（复用 R2.2 断言法）→ 清空数据 → 回放 → 回放断言。
-- [ ] 回放断言：回放后 DB/查询结果与录制期一致（或差异如实登记为 gap）；`blocking-for-h2`
-      断言不存在。
+- [ ] drill：page record.start（窗口纪律生效后）→ 写入操作（DB 变化前快照）→ 查询 → stop →
+      export → **先读 manifest captureGaps 判 http-raw 污染（http-raw 会使回放抛异常中止，
+      无法从 ReplayResult 读 gap）** → 复用 R2.2 四层关联断言 → fresh-but-seeded 清空 →
+      经宿主 driver 回放 → 回放断言。
+- [ ] 回放断言：全部步骤 matched、血缘变量还原（回放再生 PK）、表内容/序列游标一致；
+      `blocking-for-h2` 断言不存在；失败路径 try/catch NopException 并如实归档。
 
 Exit Criteria:
 
@@ -81,6 +106,8 @@ Status: planned
 
 - [ ] 证据 manifest 校验 exit 0；roadmap R2.3 勾选（closure audit 后）。
 - [ ] `check-doc-links --strict` exit 0；daily log；独立 closure audit。
+- [ ] owner-doc 核对：docs-for-ai/03-modules/nop-devtools-recorder.md 的 blocking-for-h2 语义
+      如因 drill 修订（如 body 捕获时机变更使该 gap 不再出现），同变更内更新 owner doc（rule-17）。
 
 ## Closure Gates
 
@@ -101,6 +128,11 @@ Status: planned
 ## Closure
 
 Status Note: 未关闭。
+
+Closure Audit Evidence:
+
+- Reviewer / Agent:（closure 后填写）
+- Evidence:
 
 ## Optional Sections
 
