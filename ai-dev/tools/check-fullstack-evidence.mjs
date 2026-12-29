@@ -346,7 +346,7 @@ function validateArtifacts(errors, artifacts, evidenceRoot) {
       // R2.4（plan 2718）：归档纪律——redaction 断言工件必须携带完整 redactionProof
       //（ruleSetVersion + sensitiveColumnsFailClosed=true + maskHits>0），否则该证据包
       // 拒绝通过（无脱敏证明的 Bundle 不得归档）
-      if (artifact.id === 'redaction-assertions-json') {
+      if (artifact.id === 'redaction-assertions' || artifact.id === 'redaction-assertions-json') {
         try {
           const parsed = JSON.parse(fs.readFileSync(realCandidate, 'utf8'));
           const r = parsed.redaction || {};

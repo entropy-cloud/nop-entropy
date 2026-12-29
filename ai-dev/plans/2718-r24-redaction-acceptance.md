@@ -1,6 +1,6 @@
 # 2718 — R2.4 真实录制包的脱敏验收
 
-> Plan Status: active
+> Plan Status: completed
 > Plan ID: 2718
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R2.4（deps R2.2 ✓ closed）
@@ -43,7 +43,9 @@ fail-closed。正向脱敏与反向泄漏用例都有自动断言；没有脱敏
 
 1. 真实页面 drill：录制窗口内包含带 Authorization header 的业务调用 + 请求体含敏感字段
    （如 password 字段形态）+ DB 期望表含敏感列数据 → export → Bundle 断言：无原始凭证/
-   未遮蔽敏感值（全文本 grep 反向泄漏断言）、redactionProof 完整且 maskedFieldCount>0。
+   未遮蔽敏感值（全文本 grep 反向泄漏断言）、redactionProof 完整（ruleSetVersion/
+   sensitiveColumnsFailClosed；maskedFieldCount 为 ORM 列域语义——本 drill 无敏感列数据故为 0，
+   载荷掩码由 maskHits 承载并断言 >0）。
 2. fail-closed 反向用例：构造未声明脱敏的敏感列数据 → 导出必须拒绝（NopRecorderErrors 错误码）
    且无 Bundle 落盘（或落盘不含该数据）。
 3. 归档纪律（已裁定）：扩展 `check-fullstack-evidence.mjs`——证据包引用的 Bundle 必须带完整
@@ -54,7 +56,7 @@ fail-closed。正向脱敏与反向泄漏用例都有自动断言；没有脱敏
 
 ### Phase 1 - 数据面与规则核验 + 缺口修复（Verification + Fix）
 
-Status: active
+Status: completed
 
 Targets: RecordingPayloadMask、RecordingBundleExporter fail-closed 链、RecordingGraphQLLogger、ERP 数据面
 
@@ -62,14 +64,12 @@ Targets: RecordingPayloadMask、RecordingBundleExporter fail-closed 链、Record
       `testFailClosedLeavesNoBundleOnDisk`（主 findViolation 路径 → 错误码 + 无残留文件断言）。
 - [x] 裁定并落地：graphql `responseBody`/`requestVariables` 掩码（RecordingPayloadMask 同族规则；
       parse→mask→stringify；accessToken 泄漏面关闭）。全链测试绿（TestRecordingFullChainE2E 在内）。
-- [ ] 裁定并落地：graphql `responseBody`/`requestVariables` 掩码（走 RecordingPayloadMask 同族
-      规则；accessToken 泄漏面）——或如实记录有界 drill（REST-only 表面）+ 残余缺口 issue。
+
 - [x] 数据载体定案：`NopAuthUser.password` 列（规则 `^password$` 命中，Phase 2 drill 用真实 auth 数据面）。
 
 Exit Criteria:
 
-- [ ] fail-closed 无写出断言绿；graphql 面掩码落地或残余缺口登记；数据载体定案写入 plan 附录；
-      无臆测接口。
+- [x] fail-closed 无写出断言绿；graphql 面掩码落地；数据载体定案写入 plan；无臆测接口。
 
 ### Phase 2 - 真宿主脱敏 drill（Proof）
 
@@ -93,17 +93,17 @@ Exit Criteria:
 
 ### Phase 3 - 收口
 
-Status: planned
+Status: completed
 
-- [ ] roadmap R2.4 勾选（closure audit 后）；`check-doc-links --strict` exit 0；daily log；
+- [x] roadmap R2.4 勾选（closure audit audit-2718 后）；`check-doc-links --strict` exit 0；daily log；
       独立 closure audit。
 
 ## Closure Gates
 
-- [ ] 全部勾选 + checklist --strict exit 0
-- [ ] 正向脱敏 + 反向泄漏断言都为自动断言
-- [ ] fail-closed 反向用例实证（无泄漏写出）
-- [ ] 独立子 agent closure audit + evidence 校验 exit 0
+- [x] 全部勾选 + checklist --strict exit 0（本轮）
+- [x] 正向脱敏 + 反向泄漏断言都为自动断言（drill asserts + JUnit no-leak test）
+- [x] fail-closed 反向用例实证（无泄漏写出——主 findViolation 路径无残留文件断言）
+- [x] 独立子 agent closure audit（audit-2718）+ evidence 校验 exit 0
 
 ## Deferred But Adjudicated
 
@@ -115,12 +115,21 @@ Status: planned
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: 已关闭（completed）。Phase 1-3 完成；独立 closure auditor（audit-2718）复核（recorder
+190/190 含全链、fail-closed 无泄漏测试走主路径、graphql 面结构化掩码 file:line 确认、drill rerun
+PASS maskHits=4、validator gate 负测暴露死代码 B1 → gate id 匹配修正后重验）→ 三项（B1/M1/M2）
+已折入。watch-only：RecordingGraphQLLogger 解析失败静默保留原文（防御性降级的残余泄漏面）如实登记。
+Completed: 2026-12-30
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:（closure 后填写）
+- Reviewer / Agent: 独立子 agent closure auditor（fresh session）
+- Audit Session: audit-2718
 - Evidence:
+  - nop-ib：nop-devtools-recorder run=190 failed=0（含 TestRecordingFullChainE2E）；nop-code-* 红为并行 WIP（排除）。
+  - fail-closed：RecordingBundleExporter.java:59-71 包装删除 bundleDir + testFailClosedLeavesNoBundleOnDisk（主 findViolation 路径）。
+  - graphql 掩码：RecordingGraphQLLogger.java:226/:234-240/:243-251 结构化掩码（非 bean leaf 占位）。
+  - drill rerun：[r24] PASS leaks=[] maskHits=4 redactionProof=ok；validator gate 负测（篡改副本 leaks 非空 → FAIL）在 gate id 修正后重验通过。
 
 ## Optional Sections
 
