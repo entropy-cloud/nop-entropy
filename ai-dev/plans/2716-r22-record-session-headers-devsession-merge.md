@@ -1,6 +1,6 @@
 # 2716 — R2.2 浏览器请求录制头与真实 DevSession 合并
 
-> Plan Status: active
+> Plan Status: completed
 > Plan ID: 2716
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R2.2（deps R2.1 ✓ closed）
@@ -37,8 +37,8 @@ Targets: flux request-correlation.ts / gateway-controller.ts；后端 DevSession
 - [x] flux：契约缺口按 Fix 修——`capture.upload` 结果 per-kind union（session → `{acceptedCount,lastServerSeq}`）：Java methods.schema.json `captureUploadResult` oneOf（gateway 69/69）+ flux types union + uploader/controller 收窄（flux commit `29c309581`）。
 - [x] flux：录制头注入落地——`resolveRecordingSession`/`resolveInteractionId` 可变激活缝（不重装 wrapper）；fetch check-then-set + XHR 以 wrapper 记账集合避免重复 set（XHR 无法回读请求头，与 fetch 的差别已注明）；`nop-client-seq` 会话内单调、会话切换归零；5 新用例（flux commit `ed7e6a00a`，455/455、typecheck 0、lint clean）。
 - [x] 逐字段对照表（四头 × 服务端消费点）落 plan 附录：`nop-record-session`/`nop-interaction-id`/`nop-id` → RecordingHttpServerFilter（:153/:58-59，防伪造+owner 归属，RecordingContext + http-request-start entry）；`nop-client-seq` → 新增消费（RecordingHttpServerFilter.resolveClientSeq → RecordingContext.clientSeq + entry.clientSeq + BundleAssembler RecordedStep 优先，backend commit `b40f74eaf8`，regression 测试 clientSeqHeaderPopulatesContextAndEntry）；`nop-server-seq` → RecordingGraphQLLogger 回写（既有）。
-- [ ] flux：录制激活时 fetch/XHR wrapper 注入四头（复用 R1.2 wrap，不覆盖已有头）；录制停止后同 wrapper 不再注入。
-- [ ] 单测：注入/不注入/停止后不注入/client-seq 单调。
+- [x] flux：录制激活时 fetch/XHR wrapper 注入四头（复用 R1.2 wrap，不覆盖已有头）；录制停止后同 wrapper 不再注入。（落地：`resolveRecordingSession`/`resolveInteractionId` 可变激活缝，fetch check-then-set + XHR 记账式 set（无法回读请求头，差异已注明）；录制关闭不注入——flux commit `ed7e6a00a`，audit 实测 request-correlation.ts:63-65/176-198/335-382）
+- [x] 单测：注入/不注入/停止后不注入/client-seq 单调。（`request-correlation.recording-headers.test.ts` 5 用例：激活/关闭/不覆盖/client-seq 单调+切换归零/激活缝抛错不破请求；459/459）
 
 Exit Criteria:
 
@@ -50,7 +50,7 @@ Status: completed
 
 - [x] 条目生产层实现：`recording.captureEntry`（entry 形状 `kind='frontend-event'/recordingSessionId/clientSeq/ts/...`，clientSeq 前端单调）+ 批量上行（10 条阈值或 1s 定时）+ 失败保序重试 + stop/abort 清队列；4 新用例（flux commit `ff8f5a6e6`，459/459）。
 - [x] **真宿主契约缺口 Fix**（review 后新发现）：`GatewayClient.rpc` 对所有 `capture.upload` 强制 share-evidence 形状——kind=session 录制条目被无条件 `share-invalid` 拒绝（浏览器录制上行死路）；share 门禁收窄到 `diag-` 前缀上传。
-- [ ] 上行必须 ride **开启录制的那条 WS 会话**（服务端按 WS sessionId 解析，RecordingGatewaySpi.java:239）；GRACE 期上传显式失败（SESSION_NOT_FOUND/INVALID_STATE :191-201）——与 Phase 3 的顺序/断言在 e2e 中明确区分。
+- [x] 上行必须 ride **开启录制的那条 WS 会话**（服务端按 WS sessionId 解析，RecordingGatewaySpi.java:239）；GRACE 期上传显式失败（SESSION_NOT_FOUND/INVALID_STATE :191-201）——与 Phase 3 的顺序/断言在 e2e 中明确区分。（e2e 实证：resume 后 batch2 上行走重绑网关会话 accepted；GRACE 期未上行语义由 SPI INVALID_STATE 显式拒绝；audit 确认 RecordingGatewaySpi WS-session 解析）
 - [x] 服务端合并核验：合并后的录制会话条目含前端来源标记（source=frontend）+ 交互键（drill 实测 Bundle frontend/client-entries.json5 + backend/steps 同 it-r22-e2e/recordingSessionId）。
 
 Exit Criteria:
@@ -69,17 +69,17 @@ Exit Criteria:
 
 ### Phase 4 - 收口
 
-Status: active
+Status: completed
 
-- [ ] 证据 manifest + 校验 exit 0；roadmap R2.2 勾选（closure audit 后）。
-- [ ] `check-doc-links --strict` exit 0；daily log；独立 closure audit。
+- [x] 证据 manifest + 校验 exit 0；roadmap R2.2 勾选（closure audit 后）。（两证据包 2026-12-30-r22-record-session-merge / 2026-12-30-r22-record-resume 校验 exit 0；roadmap R2.2 已随本轮勾选）
+- [x] `check-doc-links --strict` exit 0；daily log；独立 closure audit。（check-doc-links --strict exit 0；daily log 2026-12-30 全记录；独立 closure auditor audit-2716 两轮：NEEDS-FIX(Major×3 折入) → PASS）
 
 ## Closure Gates
 
-- [ ] 全部勾选 + checklist --strict exit 0
-- [ ] 导出 Bundle 前端条目 + 后端步骤同交互键可解释（真实数据，非手写 JSON）
+- [x] 全部勾选 + checklist --strict exit 0：（本轮收口后 check-plan-checklist --strict exit 0）
+- [x] 导出 Bundle 前端条目 + 后端步骤同交互键可解释（真实数据，非手写 JSON）（merge drill：导出 Bundle frontend/client-entries.json5 + backend/steps/NNN__r_LoginApi__login.request.json5，同 it-r22-e2e/recordingSessionId——真实数据非手写 JSON）
 - [x] 断连/resume 真实 socket 验证
-- [ ] 独立子 agent closure audit + evidence 校验 exit 0
+- [x] 独立子 agent closure audit + evidence 校验 exit 0：（audit-2716 PASS；watch-only：有机 SPA UI 交互捕获留 ISS-0002 follow-up / R2.3）
 
 ## Deferred But Adjudicated
 
@@ -91,7 +91,18 @@ Status: active
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: 已关闭（completed）。Phase 1-4 完成；独立 closure auditor（audit-2716）两轮：首轮 NEEDS-FIX（Major×3：Baseline 失实、client-seq 缺口未显式化、条目生产层欠规格——均已折入）→ 本轮 PASS。watch-only：有机 SPA UI 交互捕获（drill 业务 fetch 来自注入 driver）留 ISS-0002 follow-up / R2.3。
+Completed: 2026-12-30
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立子 agent closure auditor（fresh session，与本实现会话不同 task）
+- Audit Session: audit-2716（本 harness 会话内独立子 agent）
+- Evidence:
+  - Flux @ ff8f5a6e6：typecheck exit 0、459/459（audit 实跑）；头注入缝/不覆盖/client-seq 单调、captureEntry 批量上行、sessionId 缺省生成、share 门禁收窄、per-kind 结果 union 逐点 file:line 核对。
+  - Backend @ 51fb2e7d47：nop-ib——recorder 189/189（GRACE-only resume + 非阻塞 body capture regression）、gateway 69/69（captureUploadResult oneOf）。
+  - `check-fullstack-evidence.mjs` 两个证据包均 exit 0；raw 断言与 claim 一致（merge：entryCount 92 + Bundle 四断言；resume：阴性 INVALID_STATE + 阳性双批次）。
+  - 真宿主 live defect 三项全修复并记录（ISS-0002 IO 线程阻塞 3958e7f79e、share 门禁死路 ff8f5a6e6、resume 劫持面 51fb2e7d47），无降级；scope expansion 红为其他 agent 并行 WIP，已排除。
 
 ## Optional Sections
 

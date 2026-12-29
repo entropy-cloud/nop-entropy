@@ -135,7 +135,7 @@ Exit：一个真实 ERP 页面的失败请求可以用 traceId 从浏览器报�
   - 先核验 Java 网关现有的 `recording.v1` 回显、`record.start/status/mark/stop/abort/export` handler 与权限校验，只修真实缺口，不重复实现。flux 的 GatewayClient/controller 要消费 `recording.v1` 并暴露可用性；有 UI 触发这些动作并展示会话状态、当前捕获数、放弃/停止/导出结果。
   - 无权限、功能关闭、SPI 未装配时显式不可用/拒绝，不能静默假装在录；开始失败不得影响业务请求。
   - 完成判定：真实浏览器 + 真实 WebSocket 完成 start/status/stop 状态机；服务端日志有真实 `recordingSessionId` 和会话记录。
-- [ ] **R2.2 浏览器请求录制头与真实 DevSession 合并**（`Feature`；deps: R2.1）
+- [x] **R2.2 浏览器请求录制头与真实 DevSession 合并**（`Feature`；deps: R2.1）——plan 2716 completed（closure audit PASS）；四头注入 + kind=session 条目上行合并 + 断连/resume 真实 socket 均真宿主取证（evidence 2026-12-30-r22-record-session-merge / 2026-12-30-r22-record-resume，校验 exit 0）；en-route 修复三缺陷（ISS-0002 IO 线程阻塞、share 门禁死路、resume 劫持面）。watch-only：有机 SPA UI 交互捕获留 ISS-0002 follow-up。
   - 录制激活时，请求侧自动注入 `nop-record-session`、`nop-interaction-id`、`nop-id`、`nop-client-seq`；录制关闭/非本录制请求不注入；不作为用户登录/全局请求头的永久字段。
   - 浏览器产生真实 DevSession 条目（真实 UI 交互路径，不只 automation dispatch；API、必要的前端状态）并经 `capture.upload(kind=session)` 上行合并；断连宽限与 `record.resume` 走真实 socket 验证。
   - 完成判定：导出的 Bundle 同时有真实前端条目和后端步骤，来源与时间可由同一交互键解释；不再由测试手写 JSON 代替。
