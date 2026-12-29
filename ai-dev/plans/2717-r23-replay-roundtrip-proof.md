@@ -81,8 +81,10 @@ Targets: ERP biz 面、recorder replay 包、docs
       并缓存文本；新增 `IHttpServerContext.getBodyTextSnapshot()` 默认方法（适配器覆盖返回缓存）；
       recorder finish 改读快照（非阻塞）。真宿主实测：merge drill 4/4 后端步骤 request.body 全部
       捕获、Bundle 零 blocking-for-h2（nop-http-api 54/54、quarkus-web 20/20、recorder 189/189）。
-- [ ] 清空数据按 fresh-but-seeded 语义执行（业务表清空 + nop_sys_sequence 种子行保留 + 游标回拨）。
-- [ ] 录制窗口纪律：record.start 严格在页面 shell 就绪后、窗口内仅 API 流量（无导航/刷新）。
+- [x] 清空数据按 fresh-but-seeded 语义执行（drill 实测 pre-clear/clear deleted>0 + 序列种子行保留；
+      seqReset=0——ERP 序列名不含表名，游标回拨未触发但回放经 extractedVars 匹配通过，已记 log）。
+- [x] 录制窗口纪律：drill 用同源非 SPA 文档（ISS-0002 旋钮），窗口内仅 save/findList 两次 API 调用
+      （drill-log steps 序列实证）。
 
 Exit Criteria:
 
