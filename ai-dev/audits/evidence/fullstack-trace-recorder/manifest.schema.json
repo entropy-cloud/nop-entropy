@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "manifest.schema.json",
   "title": "Nop fullstack trace/recorder evidence manifest",
+  "description": "Structural schema for the manifest field/type/enum/static-format contract. Cross-field rules (failed+errors<=run, profile containing fullstack requires frontend and flux recorded, dirtyPaths path syntax, locator immutable version anchors, supersedes resolution, actual artifact bytes/SHA and symlink containment) are enforced by check-fullstack-evidence.mjs, which is the executable gate.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -39,7 +40,7 @@
             "repo": { "type": "string", "minLength": 1 },
             "commit": { "$ref": "#/$defs/commit" },
             "dirty": { "type": "boolean" },
-            "dirtyPaths": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+            "dirtyPaths": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$" }, "uniqueItems": true },
             "dirtyPathsComplete": { "type": "boolean" },
             "dirtyDiffSha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
             "provenanceNote": { "type": "string", "minLength": 1 }
@@ -133,6 +134,27 @@
     },
     "notes": { "type": "string" }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "profile": { "type": "string", "pattern": "fullstack" } }, "required": ["profile"] },
+      "then": {
+        "properties": {
+          "repositories": {
+            "properties": {
+              "frontend": {
+                "properties": { "status": { "const": "recorded" } },
+                "required": ["status"]
+              }
+            }
+          },
+          "flux": {
+            "properties": { "status": { "const": "recorded" } },
+            "required": ["status"]
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]+$" },
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },

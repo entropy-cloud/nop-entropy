@@ -189,7 +189,44 @@ test('external latest alias is rejected', () => {
     a.locator = 'https://example.org/objects/latest';
     m.artifacts.push(a);
   });
-  assertInvalid(runValidator(dir), /locator: mutable 'latest' locator is not allowed/);
+  assertInvalid(runValidator(dir), /locator: mutable branch alias is not allowed/);
+});
+
+test('external raw main-branch URL is rejected', () => {
+  const dir = writeCase('external-main-branch', (m) => {
+    const a = externalArtifact();
+    a.locator = 'https://raw.githubusercontent.com/org/repo/main/bundle.zip';
+    m.artifacts.push(a);
+  });
+  assertInvalid(runValidator(dir), /locator: mutable branch alias is not allowed/);
+});
+
+test('external URL with no version anchor is rejected', () => {
+  const dir = writeCase('external-no-version', (m) => {
+    const a = externalArtifact();
+    a.locator = 'https://example.org/objects/bundle.zip';
+    m.artifacts.push(a);
+  });
+  assertInvalid(runValidator(dir), /locator: must contain an immutable version anchor/);
+});
+
+test('external feature-branch URL is rejected', () => {
+  const dir = writeCase('external-feature-branch', (m) => {
+    const a = externalArtifact();
+    a.locator = 'https://github.com/org/repo/blob/feature/x/bundle.zip';
+    m.artifacts.push(a);
+  });
+  assertInvalid(runValidator(dir), /locator: must contain an immutable version anchor/);
+});
+
+test('external URL pinned to a 40-hex commit is accepted', () => {
+  const dir = writeCase('external-commit-pin', (m) => {
+    const a = externalArtifact();
+    a.locator = `https://raw.githubusercontent.com/org/repo/${'d'.repeat(40)}/bundle.zip`;
+    m.artifacts.push(a);
+  });
+  const result = runValidator(dir);
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test('unresolvable supersedes reference is rejected', () => {

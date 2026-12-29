@@ -10,7 +10,7 @@
 
 ## manifest 字段合同
 
-所有字段名、类型和必填性如下。`schemaVersion` 固定为 `1`；`manifest.schema.json` 是机器可读的同一合同。标为“可空”的必填字段必须出现，不能省略。未列出的顶层/嵌套字段不接受（校验器报错，避免静默丢字段）。
+所有字段名、类型和必填性如下。`schemaVersion` 固定为 `1`；`manifest.schema.json` 是字段/类型/枚举/静态格式的机器可读结构。schema 不独立作为验收门：跨字段语义（`failed + errors <= run`、含 `fullstack` 的 profile 必须为前端/flux `recorded`、locator 的不可变版本锚点、真实文件字节/SHA 与 symlink 逃逸、`supersedes` 摘要）由可执行校验器检查；两者冲突时以本 README 与校验器为准。标为“可空”的必填字段必须出现，不能省略。未列出的顶层/嵌套字段不接受（校验器报错，避免静默丢字段）。
 
 | 字段 | 类型 | 必填 | 约束 |
 |---|---|---|---|
@@ -46,7 +46,7 @@
 `artifacts` 的两种 `storage` 变体：
 
 - `storage: "repo"`（必填）：`id`、`path`、`mediaType`、`bytes`、`sha256`。`path` 为相对**证据包目录**的 POSIX 路径，不能绝对/越出包、不能经 symlink 逃逸；`bytes` 为实际字节数，`sha256` 为 64 位小写 hex，均由校验器重算。
-- `storage: "external"`（必填）：`id`、`locator`、`mediaType`、`bytes`、`sha256`、`retrieval`、`verification`。`locator` 必须是带不可变版本标识的绝对 URI/URL，不能是 `/latest` 或可变分支别名；`retrieval` 写可复现的获取方法（如精确的对象版本/命令）；`verification` 为 `{checkedAt, method, outcome}`，其中 `checkedAt` 是带时区时间、`outcome` 必须为 `match`、`method` 非空。外部 entry 只是**可验证的远程制品描述**，校验器不会把它计作本地存在；拿到本地副本后应按 `storage: "repo"` 重新登记。
+- `storage: "external"`（必填）：`id`、`locator`、`mediaType`、`bytes`、`sha256`、`retrieval`、`verification`。`locator` 必须是带不可变版本锚点的绝对 URI/URL，不能是 `/latest`、`main`/`master`/`develop`/`trunk`/`head`/`refs/heads` 等可变分支别名；锚点形式为 7–64 位 hex 的 commit/digest 路径段、SemVer 风格（`v1.2.3`）路径段，或 `versionId`/`version`/`sha256`/`digest`/`commit` 等版本查询参数（`versionId` 可为对象存储的版本号，`version` 必须像版本号，`sha256`/`commit` 必须为 hex）。这只是 locator 的静态形式检查，不能证明远端提供者一定不篡改标签；`retrieval` 写可复现的获取方法（如精确的对象版本/命令），`verification` 为 `{checkedAt, method, outcome}`（`checkedAt` 带时区、`outcome` 必须为 `match`、`method` 非空）记录当时核验。外部 entry 只是**可验证的远程制品描述**，校验器不会把它计作本地存在；拿到本地副本后应按 `storage: "repo"` 重新登记。
 
 每个 artifact 的 `id` 在包内唯一；每个 `knownCaptureGaps` 的 `artifactIds` 只能引用已声明 artifact id。`knownCaptureGaps[]` 必填字段：`id`、`kind`（`missing-artifact` / `stale-locator` / `not-captured` / `other`）、`description`、`artifactIds`（数组，可为空）。
 

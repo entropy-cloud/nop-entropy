@@ -13,6 +13,10 @@ const COMMIT_RE = /^[0-9a-f]{40,64}$/;
 const TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const CAPTURE_STATUS = new Set(['recorded', 'notCaptured', 'notApplicable']);
 const GAP_KINDS = new Set(['missing-artifact', 'stale-locator', 'not-captured', 'other']);
+const MUTABLE_REF_TOKENS = new Set(['latest', 'main', 'master', 'develop', 'development', 'trunk', 'head']);
+const VERSION_QUERY_KEYS = new Set([
+  'versionid', 'version', 'sha256', 'sha1', 'digest', 'checksum', 'commit', 'revision', 'generation', 'x-amz-version-id'
+]);
 
 const ROOT_REQUIRED = [
   'schemaVersion', 'evidenceId', 'title', 'profile', 'capturedAt', 'archivedAt',
@@ -235,15 +239,43 @@ function checkExternalLocator(errors, locator, field) {
   }
   const pieces = parsed.pathname.split('/').filter(Boolean);
   if (pieces.length === 0) {
-    errors.push(`${field}: must include a path with an immutable version, not only a host/latest alias`);
+    errors.push(`${field}: must include a path and an immutable version anchor, not only a host/latest alias`);
   }
-  if (pieces.some((piece) => piece.toLowerCase() === 'latest')) {
-    errors.push(`${field}: mutable 'latest' locator is not allowed; pin an immutable version`);
+  let decodedPath = parsed.pathname;
+  try {
+    decodedPath = decodeURIComponent(parsed.pathname);
+  } catch {
+    // A malformed percent escape is not an immutable anchor; the normal checks below reject it.
   }
-  for (const [, value] of parsed.searchParams) {
-    if (value.toLowerCase() === 'latest' || value.toLowerCase() === 'main' || value.toLowerCase() === 'master') {
+  const pathTokens = decodedPath.split('/').filter(Boolean).map((piece) => piece.toLowerCase());
+  if (pathTokens.some((piece) => MUTABLE_REF_TOKENS.has(piece)) || /(^|\/)refs\/heads(\/|$)/i.test(decodedPath)) {
+    errors.push(`${field}: mutable branch alias is not allowed; pin an immutable version`);
+  }
+  for (const [key, value] of parsed.searchParams) {
+    const lowerKey = key.toLowerCase();
+    const lowerValue = value.toLowerCase();
+    if (MUTABLE_REF_TOKENS.has(lowerValue)) {
       errors.push(`${field}: mutable query value '${value}' is not allowed; pin an immutable version`);
     }
+    if ((lowerKey === 'ref' || lowerKey === 'branch' || lowerKey === 'tag')
+        && !/^(?:[0-9a-f]{7,64}|v?\d+\.\d+\.\d+(?:[-+][0-9a-z.-]+)?)$/i.test(value)) {
+      errors.push(`${field}: '${key}' query must be a commit hash or SemVer-like release, not a mutable ref`);
+    }
+  }
+  const hexAnchor = pathTokens.some((piece) => /^[0-9a-f]{7,64}$/.test(piece));
+  const semverAnchor = pathTokens.some((piece) => /^@?v?\d+\.\d+\.\d+(?:[-+][0-9a-z.-]+)?$/.test(piece));
+  const queryAnchor = [...parsed.searchParams].some(([key, value]) => {
+    const lowerKey = key.toLowerCase();
+    if (!VERSION_QUERY_KEYS.has(lowerKey) || value.length === 0 || MUTABLE_REF_TOKENS.has(value.toLowerCase())) {
+      return false;
+    }
+    if (lowerKey === 'version') return /^v?\d+(?:[._-]\d+)*(?:[-+][a-z0-9.-]+)?$/i.test(value);
+    if (['sha256', 'sha1', 'digest', 'checksum'].includes(lowerKey)) return /^[0-9a-f]{7,128}$/i.test(value);
+    if (['commit', 'revision'].includes(lowerKey)) return /^[0-9a-f]{7,64}$/i.test(value);
+    return /^[A-Za-z0-9][A-Za-z0-9._+:-]{0,255}$/.test(value);
+  });
+  if (!hexAnchor && !semverAnchor && !queryAnchor && pieces.length > 0) {
+    errors.push(`${field}: must contain an immutable version anchor: a 7-64 hex commit/digest path segment, a SemVer-like path segment, or a versionId/version/sha256/digest/commit query parameter`);
   }
 }
 
