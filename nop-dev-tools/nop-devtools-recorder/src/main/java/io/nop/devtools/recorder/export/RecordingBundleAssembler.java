@@ -272,6 +272,22 @@ public class RecordingBundleAssembler {
      * 响应体 JSON 解析为步骤 response；解析失败如实登记 captureGap，不伪造。
      */
     @SuppressWarnings("unchecked")
+    private static final String[] VOLATILE_KEYS = {"createTime", "updateTime", "createdBy", "updateBy", "version", "delVersion"};
+
+    /** 递归剥离易变审计键（一层 map + data 子对象）。 */
+    private void stripVolatileKeys(Map<String, Object> node) {
+        for (String key : VOLATILE_KEYS)
+            node.remove(key);
+        for (Object value : node.values())
+            if (value instanceof Map<?, ?> child && !child.isEmpty())
+                stripVolatileKeys(castMap(child));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> castMap(Map<?, ?> child) {
+        return (Map<String, Object>) child;
+    }
+
     private void attachResultPayload(Map<String, Object> entry, List<RecordedStep> steps,
                                      int index, List<Map<String, Object>> captureGaps) {
         String kind = String.valueOf(entry.get("kind"));
@@ -331,6 +347,9 @@ public class RecordingBundleAssembler {
                     if ("rest".equals(step.protocol()))
                         for (String envelopeKey : new String[]{"headers", "status", "code", "msg", "message", "bizFatal"})
                             responseMap.remove(envelopeKey);
+                    // R2.3（plan 2717）：易变审计字段（服务端生成、回放期不确定）不入模板，
+                    // 否则 subset 匹配恒失败（createdBy/createTime/version 等）
+                    stripVolatileKeys(responseMap);
                     step.setResponse(responseMap);
                 }
             } catch (Exception e) {
