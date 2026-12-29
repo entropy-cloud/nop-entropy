@@ -72,9 +72,15 @@ Targets: ERP biz 面、recorder replay 包、docs
       `RecordingBundlePlayer` 五依赖装配（同 TestRecordingFullChainE2E:335-343 装配法）+
       HTTP 触发入口，Node drill 调它并读 `ReplayResult`（stepResults matched/extractedVars/
       captureGaps；失败路径抛 NopException 须 try/catch）。
-- [ ] body 捕获时机 Fix：`RecordingHttpServerFilter` 的 body 捕获移到 `next.get()` 完成回调
-      （handler 消费 body 后 future 已完成，getNow 非阻塞）——否则真实宿主步骤恒无 payload、
-      恒 blocking-for-h2（见 Baseline 预期 Fix）。
+- [x] `Fix` 第一段（已落地，commit `9386ce78ef`/`b094cbf183`）：body 捕获移到 `finish()`
+      （post-handler 非阻塞 getNow）+ 去掉类名门控 + 独立 `http-request-body` 条目 + assembler
+      按 startServerSeq 归并进步骤 request.body + gap 条目携带 recordingSessionId
+      （recorder 189+ 全绿）。
+- [ ] `Fix` 第二段（**当前精确卡点**，commit `b094cbf183` 后真宿主实测）：`finish()` 阶段
+      `VertxHttpServerContext.getRequestBody()` → `routingContext.request().body()` 在响应结束
+      后返回空/不可恢复——步骤仍无 body。需要 **nop-quarkus-web 适配器在 handler 消费 body 时
+      缓存文本**（如 VertxHttpServerContext 记录 body 缓存/或 body() 读取后缓存），recorder
+      finish 阶段读缓存。属跨模块（nop-quarkus-web + recorder）设计变更，下轮实施。
 - [ ] 清空数据按 fresh-but-seeded 语义执行（业务表清空 + nop_sys_sequence 种子行保留 + 游标回拨）。
 - [ ] 录制窗口纪律：record.start 严格在页面 shell 就绪后、窗口内仅 API 流量（无导航/刷新）。
 
