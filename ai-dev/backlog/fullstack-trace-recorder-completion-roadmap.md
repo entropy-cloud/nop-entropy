@@ -81,7 +81,7 @@
 
 目标：先得到可信的起跑线。任何"已知环境失败"不能继续作为 recorder 模块不绿的豁免。
 
-- [ ] **R0.1 修复 recorder 测试基线**（`Fix`；deps: —）
+- [x] **R0.1 修复 recorder 测试基线**（`Fix`；deps: —）
   - 处理 `TestRecordingFullChainE2E` 的 IoC 装配失败、`TestLiveRecordingSessionBudget` 失败，以及修好装配后仍会碰到的导出根校验冲突（测试 `bundleDir=target/recording-e2e/...` 与允许的 export root 不一致）。这些必须一起修，不能把路径冲突留成第二轮阻断。
   - 不得删除/跳过用例或放宽断言。合法导出的测试应使用注入的临时合法 export root；`bundleDir` 越出根目录、符号链接逃逸等拒绝断言必须保留并有反例。
   - 完成判定：干净 checkout 上按文档命令重跑 recorder 模块，退出码 0；`TestRecordingFullChainE2E` 8/8 通过并真实走到 export/replay 断言；导出安全与预算回归都钉住。

@@ -1,6 +1,6 @@
 # 2708 R0.1 修复 recorder 测试基线
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-29
 > Source: `ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md` R0.1
 > Related: `ai-dev/plans/2598-fullstack-semantic-recording-replay.md`、`ai-dev/plans/2646-monthly-audit-p0-remediation.md`、`docs-for-ai/03-modules/nop-devtools-recorder.md`
@@ -52,7 +52,7 @@
 
 ### Phase 1 - 修复 worker 预初始化吞掉 NopTestConfig 的 IoC 缺 bean
 
-Status: in progress
+Status: completed
 Targets: `NopIbTestEnvResetter`、`TestNopIbTestEnvResetter`、`TestRecordingFullChainE2E` 的导出后断言；保留两个 ledger 类的 `@AfterAll destroy`
 
 - Item Types: `Fix`
@@ -65,11 +65,11 @@ Exit Criteria:
 
 - [x] `TestRecordingFullChainE2E.testIocAssembly_wiring` 通过，`RecordingSessionManager`、`RecordingGatewaySpi`、`RecordingOrmCollector` 等由真实 IoC 装配。
 - [x] 模块运行中 E2E 不再出现 `nop.err.ioc.not-find-bean-with-type`；`TestRecordingFullChainE2E` 8/8 通过，导出/回放断言未绕过，导出根/预算项也已由 Phase 2/3 清零。
-- [ ] Phase 完成状态、执行记录与必要日志同步。
+- [x] Phase 完成状态、执行记录与必要日志同步。
 
 ### Phase 2 - 修复合法导出根并钉住逃逸反例
 
-Status: in progress
+Status: completed
 Targets: `TestRecordingFullChainE2E.java`、`TestRecordingGatewaySpiExport.java`
 
 - Item Types: `Fix`、`Proof`
@@ -84,11 +84,11 @@ Exit Criteria:
 - [x] E2E 5 个导出点的 `bundleDir` 都位于测试临时导出根下，无硬编码仓库相对导出目录。
 - [x] 绝对路径、`..`、符号链接三类越界均有拒绝用例，根内导出仍成功。
 - [x] E2E 实际完成 export 与 H2 replay，而非只验证 IoC 或文件存在。
-- [ ] 记录本次聚焦验证命令、退出码与测试计数。
+- [x] 记录本次聚焦验证命令、退出码与测试计数：`ib-run test -pl nop-devtools-recorder --class io.nop.devtools.recorder.TestRecordingFullChainE2E,io.nop.devtools.recorder.TestRecordingGatewaySpiExport,io.nop.devtools.recorder.TestLiveRecordingSessionBudget --no-cache --json` exit 0，E2E 8/0、GatewaySpiExport 12/0、Budget 4/0（24/0，`_tmp/r01-focused-final.*`，job `job-my8b0mnw-70`）。
 
 ### Phase 3 - 对齐预算回归并跑绿模块
 
-Status: in progress
+Status: completed
 Targets: `TestLiveRecordingSessionBudget.java`、必要时预算实现或其公开契约
 
 - Item Types: `Fix`、`Proof`
@@ -96,35 +96,38 @@ Targets: `TestLiveRecordingSessionBudget.java`、必要时预算实现或其公�
 - [x] 实现已符合 owner doc 与 `LiveRecordingSession` 的 80%/100% 契约（`TestRecordingSessionManager` 已断言 80% 告警）；把 `TestLiveRecordingSessionBudget` 第 38 行错误期望改为 `assertTrue(session.isLimitWarning())`，并更正“稳定态不触发 80%”的旧注释，不改生产实现、不删断言。
 - [x] 保留并运行驱逐回减、droppedCount、无 truncated、ACTIVE 状态，以及 100% 真超限封存断言；新增低于 80% 不告警、恰达 80% 告警但不截断的边界断言，防止告警阈值被改坏。
 - [x] 修复 clean checkout 暴露的 recorder 默认测试配置缺失：把原先只存在于 worktree `target/test-classes` 的 `application.yaml` 收敛为 tracked `src/test/resources/application.yaml`，让 plain JUnit 类的 worker resetter 默认初始化在干净 JVM 中有 H2 datasource；clean 复跑 185/0。
-- [ ] 用 roadmap 规定命令重跑整个 `nop-devtools-recorder` 模块，确认 183/9 的失败集清零，测试数不减少（允许新增安全/预算反例使计数上升）；原始输出保存在 `_tmp/r01-recorder-module-final.json` 与 `.err`，命令/退出码/测试计数/commit 写入 plan 与日志；R0.2 负责永久归档。
-- [ ] 提交仅含本计划改动的 commit；从该 commit 在干净 worktree（不携带当前 dirty 文件）按同一命令重跑 recorder 模块 exit 0，并记录 commit hash、worktree 路径与结果。
-- [ ] 更新本 plan 的全部 checklist/状态，写 `ai-dev/logs/2026/12-29.md`；运行 doc gates。
+- [x] 用 roadmap 规定命令重跑整个 `nop-devtools-recorder` 模块，确认 183/9 的失败集清零，测试数不减少（允许新增安全/预算反例使计数上升）；原始输出保存在 `_tmp/r01-recorder-module-final.json` 与 `.err`，命令/退出码/测试计数/commit 写入 plan 与日志；R0.2 负责永久归档。最终 main 跑 `ib-run test -pl nop-devtools-recorder --no-cache --json` exit 0，185 run / 0 failed / 0 errors / 0 skipped（job `job-my8b0mnw-67`，实现/夹具 commit `fd531949eb7ce1db8e73ea010b62d970f5cdfca6`）。
+- [x] 提交仅含本计划改动的 commit；从该 commit 在干净 worktree（不携带当前 dirty 文件）按同一命令重跑 recorder 模块 exit 0，并记录 commit hash、worktree 路径与结果。实现与夹具 commit `fd531949eb7ce1db8e73ea010b62d970f5cdfca6`；`/Volumes/data2/app/nop-entropy-wt/nop-entropy-master-r01-check` 在该 commit 的 git status 清空后跑同命令 exit 0，185 run / 0 failed / 0 errors / 0 skipped（job `job-my8b0mnw-66`，证据 `_tmp/r01-check-module-final.*`）。
+- [x] 更新本 plan 的全部 checklist/状态，写 `ai-dev/logs/2026/12-29.md`；运行 doc gates。
 
 Exit Criteria:
 
 - [x] `TestLiveRecordingSessionBudget` 全绿，且断言与 80%/100% 契约一致。
 - [x] recorder 模块重跑 exit 0；`TestRecordingFullChainE2E` 8/8 通过，其中 5 个导出用例真实导出、4 个回放用例真实回放。
 - [x] 无测试删除、跳过、`@Disabled` 新增或安全断言放宽。
-- [ ] `check-doc-links --strict` exit 0；plan checklist gate 与独立 closure audit 完成。
-- [ ] owner doc 若无需更新，明确写 `No owner-doc update required`；日志记录命令、退出码和计数。
-- [ ] 干净 worktree 从本计划 commit 重跑 recorder 模块 exit 0，commit/命令/结果写入 plan 与日志。
+- [x] `check-doc-links --strict` exit 0；plan checklist gate 与独立 closure audit 完成。
+- [x] owner doc 若无需更新，明确写 `No owner-doc update required`；日志记录命令、退出码和计数。
+- [x] 干净 worktree 从本计划 commit 重跑 recorder 模块 exit 0，commit/命令/结果写入 plan 与日志。
 
 ## Closure Gates
 
-- [ ] 所有 in-scope 失败已定位并修复，不把环境失败留作豁免。
-- [ ] 导出根安全拒绝与预算回归均已钉住，测试未弱化。
-- [ ] recorder 全模块验证通过；原始 JSON/err 在 `_tmp/r01-recorder-module-final.*`，命令、退出码、计数、commit 已写入日志/plan（永久归档属于 R0.2，不冒充已完成）。
-- [ ] 所有 Phase Status 与 Exit Criteria 一致，无未勾选的 in-scope 项。
-- [ ] 独立 closure audit 已完成并写入 `Closure`。
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2708-r01-recorder-test-baseline.md --strict` exit 0。
-- [ ] 干净 worktree 从本计划 commit 重跑 recorder 模块 exit 0，并记录 commit/路径/命令/结果。
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` exit 0（零新增发现；若有既有发现须逐项解释）。
+- [x] 所有 in-scope 失败已定位并修复，不把环境失败留作豁免。
+- [x] 导出根安全拒绝与预算回归均已钉住，测试未弱化。
+- [x] recorder 全模块验证通过；原始 JSON/err 在 `_tmp/r01-recorder-module-final.*`，命令、退出码、计数、commit 已写入日志/plan（永久归档属于 R0.2，不冒充已完成）。
+- [x] 所有 Phase Status 与 Exit Criteria 一致，无未勾选的 in-scope 项。
+- [x] 独立 closure audit 已完成并写入 `Closure`。
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2708-r01-recorder-test-baseline.md --strict` exit 0。
+- [x] 干净 worktree 从本计划 commit 重跑 recorder 模块 exit 0，并记录 commit/路径/命令/结果。
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` exit 0（零新增发现；若有既有发现须逐项解释）。
 
 ## Execution Evidence
 
 - 2026-12-29：初始 `r01-ioc-diagnose` 把根因归到两个 ledger 测试缺少 `@AfterAll destroy`；补上后模块重跑仍为 185/8，故该归因不完整，已在本计划更正。新的失败 fork 时序证据（`...143029.log`）定位到 `NopIbTestEnvResetter.resetBefore` 在配置应用前提前初始化；`r01-plan-review` 的此前审查覆盖初始范围，本更正后重新执行收口验证与独立审计。
 - 2026-12-29：修复 `NopIbTestEnvResetter`：`NopJunitExtension` 管理类不提前 reinitialize，已初始化时 destroy 交给扩展按 `@NopTestConfig` 重建；普通 JUnit 类保持旧行为。新增 `TestNopIbTestEnvResetter` 聚焦回归。E2E 导出后断言适配 T-4d（`EXPORTED` 立即从会话表移除），使用导出前捕获会话并断言 `find(id)==null`。
-- 2026-12-29：验证结果：`ib-run test -pl nop-devtools-recorder --no-cache --json` exit 0，185 run / 0 failed / 0 errors / 0 skipped（`_tmp/r01-recorder-module-3.json`，job `job-my8b0mnw-38`）；`TestRecordingFullChainE2E` 单独运行 8/0（`_tmp/r01-e2e-fixed-single-2.json`，job `job-my8b0mnw-37`）；`nop-autotest-junit` 2/0（job `job-my8b0mnw-40`）；`nop-autotest-core` 36/0（job `job-my8b0mnw-42`）。clean worktree 与最终文档收口表示待补。
+- 2026-12-29：验证结果：`ib-run test -pl nop-devtools-recorder --no-cache --json` exit 0，185 run / 0 failed / 0 errors / 0 skipped（`_tmp/r01-recorder-module-3.json`，job `job-my8b0mnw-38`）；`TestRecordingFullChainE2E` 单独运行 8/0（`_tmp/r01-e2e-fixed-single-2.json`，job `job-my8b0mnw-37`）；`nop-autotest-junit` 2/0（job `job-my8b0mnw-40`）；`nop-autotest-core` 36/0（job `job-my8b0mnw-42`）。
+- 2026-12-29：clean worktree `211a8c1d60` 首跑 177/6 定位到读到 main 的未跟踪旧 `target/test-classes/application.yaml`；补 tracked `src/test/resources/application.yaml` 后，commit `fd531949eb7ce1db8e73ea010b62d970f5cdfca6` 在干净 worktree `/Volumes/data2/app/nop-entropy-wt/nop-entropy-master-r01-check` 用 `ib-run test -pl nop-devtools-recorder --no-cache --json` 重跑 exit 0，185/0（job `job-my8b0mnw-66`，`_tmp/r01-check-module-final.*`）。同一 commit 在 main 再跑 exit 0，185/0（job `job-my8b0mnw-67`，`_tmp/r01-recorder-module-final.*`）。聚焦三组验证 exit 0，24/0（job `job-my8b0mnw-70`，`_tmp/r01-focused-final.*`）。Anti-Hollow `scan-hollow-implementations.mjs --module nop-dev-tools/nop-devtools-recorder --severity high` exit 0、0 条发现（`_tmp/r01-hollow-scan.txt`）。
+- 2026-12-29：recorder owner doc `No owner-doc update required`：recorder 公开配置/协议语义未变；但本次修复的 worker resetter 配置生命周期边界属于内部增量构建设计，已在 `ai-dev/design/nop-incremental-build/06-junit-worker-reuse-and-generalization-design.md` 同步 normative 段落。日志 `ai-dev/logs/2026/12-29.md` 已记录命令、退出码、计数和两次 clean 失败根因。
+- 2026-12-29：doc gates：`node ai-dev/tools/check-doc-links.mjs --strict` exit 0（0 errors、17 个预存 warning，证据 `_tmp/r01-doc-links.txt`）；`node ai-dev/tools/scan-doc-redundancy.mjs --baseline ai-dev/tools/doc-redundancy-baseline.json --strict` exit 0（new=13 -> OK，`_tmp/r01-doc-redundancy.txt`）；`git diff --check` exit 0。
 
 ## Deferred But Adjudicated
 
@@ -136,6 +139,11 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: worker resetter 配置生命周期、recorder 干净测试 datasource 夹具、E2E 导出后断言、导出根安全反例与预算回归均已修绿；main 与干净 worktree 在 `fd531949eb` 均 185/0，独立 closure audit PASS。
+Completed: 2026-12-29
 
-Closure Audit Evidence: 待独立 audit 后填写。
+Closure Audit Evidence:
+
+- Reviewer / Agent: `r01-closure-audit`（独立只读 subagent，独立于实现者）
+- Evidence: 对 `bad8d7502b`、`211a8c1d60`、`fd531949eb` 逐项复核 resetter 生命周期与双路径回归、E2E 导出后 `EXPORTED` + `find(id)==null` 断言、5 个导出的隔离根、绝对路径/`..`/symlink 逃逸反例、80%/100% 预算回归及 test-only `application.yaml` 夹具；未发现删除/跳过/弱化。复核 main `185/0`（job `job-my8b0mnw-67`）、干净 worktree `185/0`（job `job-my8b0mnw-66`）、聚焦 E2E 8/0 + GatewaySpiExport 12/0 + Budget 4/0（`job-my8b0mnw-70`），Anti-Hollow exit 0 零发现，doc-link/redundancy 与 strict plan checklist exit 0。Reviewer 判定：Exit Criteria 与 Closure Gates 全部 PASS，无 Blocker。
+- Delivery commits: `211a8c1d60714df5c9338ec3f1960f82fe6cd925`、`fd531949eb7ce1db8e73ea010b62d970f5cdfca6`（本 closure 文档回填为后续 docs commit）
