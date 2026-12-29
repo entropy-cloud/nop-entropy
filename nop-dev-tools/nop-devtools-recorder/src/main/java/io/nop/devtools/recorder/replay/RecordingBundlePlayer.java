@@ -244,9 +244,13 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         Object actualResponse;
         switch (protocol) {
             case "graphql":
-            case "rest":
                 actualResponse = engineAdapter == null ? null
                         : engineAdapter.executeGraphqlOrRest(request);
+                break;
+            case "rest":
+                // R2.3（plan 2717）：rest 录制响应已解包操作键，回放侧同形解包
+                actualResponse = engineAdapter == null ? null
+                        : engineAdapter.executeGraphqlOrRest(request, true);
                 break;
             case "rpc-proxy":
                 actualResponse = engineAdapter == null ? null

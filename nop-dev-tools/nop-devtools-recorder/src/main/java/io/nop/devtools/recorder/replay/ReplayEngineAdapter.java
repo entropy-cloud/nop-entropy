@@ -32,6 +32,11 @@ public class ReplayEngineAdapter {
 
     /** graphql / rest（/r/*、/p/*）统一经 IGraphQLEngine 回放。 */
     public Object executeGraphqlOrRest(Map<String, Object> request) {
+        return executeGraphqlOrRest(request, false);
+    }
+
+    /** rest 步骤传 unwrapOperationKey=true（录制侧响应已解包操作键）。 */
+    public Object executeGraphqlOrRest(Map<String, Object> request, boolean unwrapOperationKey) {
         if (graphQLEngine == null)
             return null;
         String queryText = (String) request.get("query");
@@ -64,7 +69,7 @@ public class ReplayEngineAdapter {
         Object data = gql == null ? null : gql.getData();
         // R2.3（plan 2717）：REST 录制响应已解包操作键（data 即实体），回放引擎输出
         // 仍带 {operation:{...}}——单键且含 "__" 时解包对齐（血缘 data.id 提取依赖此形）
-        if (data instanceof Map<?, ?> dataMap && dataMap.size() == 1) {
+        if (unwrapOperationKey && data instanceof Map<?, ?> dataMap && dataMap.size() == 1) {
             Object key = dataMap.keySet().iterator().next();
             if (String.valueOf(key).contains("__"))
                 data = dataMap.get(key);
