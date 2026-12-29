@@ -62,7 +62,25 @@ public class RecordingBundleExporter implements IRecordingBundleExporter {
         if (!FORMAT_DIR_REF.equals(format))
             throw new NopException(ERR_DEVTOOLS_RECORDER_EXPORT_FORMAT_UNSUPPORTED).param("format", format);
 
-        bundleDir.mkdirs();
+        try {
+            return exportDirRef(data, bundleDir);
+        } catch (NopException e) {
+            // R2.4（plan 2718）：fail-closed 泄漏写出修复——违规抛错时 bundleDir 已写入
+            // 期望表/fixture CSV（敏感明文），必须删除残留再传播，否则泄漏落盘
+            deleteRecursively(bundleDir);
+            throw e;
+        }
+    }
+
+    private void deleteRecursively(File dir) {
+        File[] files = dir.listFiles();
+        if (files != null)
+            for (File f : files)
+                deleteRecursively(f);
+        dir.delete();
+    }
+
+    private Map<String, Object> exportDirRef(RecordingBundleData data, File bundleDir) {
 
         LineageResult lineage = lineageResolver.resolve(data.steps(), metaProvider);
         Map<String, Object> causality = dagBuilder.build(data.steps(), lineage.bindings(), null);

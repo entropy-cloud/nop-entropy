@@ -292,6 +292,29 @@ public class TestRecordingBundleExporter {
     }
 
     @Test
+    public void testFailClosedLeavesNoBundleOnDisk() {
+        // R2.4（plan 2718）：fail-closed 泄漏写出修复——主 findViolation 路径（未标记脱敏的
+        // password 列）抛错后 bundleDir 不得残留任何敏感明文文件
+        LineageEntityMeta user = entity("io.nop.demo.User", "id");
+        user.column("password", new LineageEntityMeta.ColumnMeta("password", "String", false, false, 2));
+
+        RecordingBundleData data = new RecordingBundleData("session-5b", "fail-closed-no-leak");
+        data.setSteps(List.of(step(0)));
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", 1L);
+        row.put("password", "plaintext-secret-value");
+        data.setReadSetRows(Map.of("io.nop.demo.User", new ArrayList<>(List.of(row))));
+
+        File bundleDir = new File(tempDir, "bundle5b");
+        NopException e = assertThrows(NopException.class, () -> new RecordingBundleExporter(provider)
+                .export(data, bundleDir,
+                        io.nop.devtools.recorder.export.IRecordingBundleExporter.FORMAT_DIR_REF));
+        assertEquals(ERR_DEVTOOLS_RECORDER_UNMASKED_SENSITIVE_COLUMN.getErrorCode(), e.getErrorCode());
+        assertFalse(bundleDir.exists() && bundleDir.listFiles() != null && bundleDir.listFiles().length > 0,
+                "fail-closed 后 bundleDir 不得残留文件（泄漏写出红线）");
+    }
+
+    @Test
     public void testZipBase64ExplicitlyUnsupported() {
         // FT6.1（plan 2607）落地后 zip-base64 已受支持——2598 时代的 deferred 显式失败语义
         // 由 testExportZipBase64RoundTrip / testExportZipFrameBudgetExceededFailsExplicitly 承接

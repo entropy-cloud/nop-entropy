@@ -221,17 +221,35 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
                             entry.put("requestQuery", source);
                     }
                     if (request.getVariables() != null && !request.getVariables().isEmpty())
-                        entry.put("requestVariables", request.getVariables());
+                        // R2.4（plan 2718）：variables 面同族掩码（http 层 maskBody 不覆盖此处；
+                        // 登录 accessToken/principalSecret 经 graphql 面录制不得裸出）
+                        entry.put("requestVariables", RecordingPayloadMask.mask(request.getVariables()));
                 }
             }
             if (gqlResponse != null) {
+                // R2.4（plan 2718）：响应体同族掩码（泄漏面关闭优先）——先结构化再掩码
+                //（mask 仅作用于 Map/List，直接喂 bean 会被 leaf 占位符整体替换）
                 String body = JSON.stringify(gqlResponse);
-                if (body != null)
+                if (body != null) {
+                    try {
+                        Object parsed = io.nop.core.lang.json.JsonTool.parseNonStrict(body);
+                        body = JSON.stringify(RecordingPayloadMask.mask(parsed));
+                    } catch (Throwable ignore) {
+                        // 解析失败保留原文（防御性降级）
+                    }
                     entry.put("responseBody", body);
+                }
             } else if (rpcResponse != null) {
                 String body = JSON.stringify(rpcResponse);
-                if (body != null)
+                if (body != null) {
+                    try {
+                        Object parsed = io.nop.core.lang.json.JsonTool.parseNonStrict(body);
+                        body = JSON.stringify(RecordingPayloadMask.mask(parsed));
+                    } catch (Throwable ignore) {
+                        // 解析失败保留原文（防御性降级）
+                    }
                     entry.put("responseBody", body);
+                }
             }
         } catch (Throwable e) {
             // 防御性隔离：载荷捕获失败只降级
