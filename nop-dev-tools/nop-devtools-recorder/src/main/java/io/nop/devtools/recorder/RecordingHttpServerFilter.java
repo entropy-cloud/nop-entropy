@@ -217,7 +217,19 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
                 entry.put("requestBodyCaptureGap", "request-body-stream-not-buffered-by-container");
                 return null;
             }
-            String body = httpContext.getRequestBody().getText();
+            // R2.2（plan 2716 / ISS-0002 真宿主 live defect 修复）：Vert.x 缓冲体探针
+            // 假设不成立——容器在请求未完整到达前 body future 未完成，而
+            // {@code getText()} = syncGet 会阻塞 vert.x IO 线程等待同一 IO 线程
+            // 才能投递的 body（jstack：ContextTaskQueue.syncGet park 于 eventloop），
+            // 请求随机挂死（约 1/5 概率）。改为非阻塞探测：future 未完成即登记
+            // captureGap 跳过捕获（绝不让 IO 线程等待）。
+            io.nop.http.api.server.IAsyncBody asyncBody = httpContext.getRequestBody();
+            java.util.concurrent.CompletionStage<String> bodyStage = asyncBody.getTextAsync();
+            if (!bodyStage.toCompletableFuture().isDone()) {
+                entry.put("requestBodyCaptureGap", "request-body-not-buffered-at-filter");
+                return null;
+            }
+            String body = bodyStage.toCompletableFuture().getNow(null);
             if (body == null || body.isEmpty())
                 return null;
             int maxChars = NopRecorderConfigs.CFG_HTTP_RAW_BODY_MAX_CHARS.get();

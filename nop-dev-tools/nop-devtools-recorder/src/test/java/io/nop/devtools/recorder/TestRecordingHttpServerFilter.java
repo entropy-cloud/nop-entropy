@@ -304,6 +304,39 @@ class TestRecordingHttpServerFilter {
     }
 
     @Test
+    void pendingAsyncBodyMustNotBlockFilterThread() throws Exception {
+        // R2.2（plan 2716 / ISS-0002）：body future 未完成时 syncGet 会 park vert.x
+        // IO 线程（真宿主随机挂死）——filter 必须非阻塞降级并登记 captureGap。
+        LiveRecordingSession session = manager.create("gw-pending", "u1");
+        FakeVertxHttpContext http = new FakeVertxHttpContext() {
+            @Override
+            public io.nop.http.api.server.IAsyncBody getRequestBody() {
+                return new io.nop.http.api.server.IAsyncBody() {
+                    @Override
+                    public java.util.concurrent.CompletionStage<String> getTextAsync() {
+                        return new java.util.concurrent.CompletableFuture<>(); // 永不完成
+                    }
+                };
+            }
+        };
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+
+        RecordingHttpServerFilter filter = forcedModeFilter(manager);
+        boolean[] businessRan = new boolean[1];
+        // 1s 超时守护：若 filter 阻塞在 IO 线程 syncGet，join 将超时失败
+        filter.filterAsync(http, () -> {
+            businessRan[0] = true;
+            return CompletableFuture.completedFuture(null);
+        }).toCompletableFuture().get(1, java.util.concurrent.TimeUnit.SECONDS);
+
+        assertTrue(businessRan[0], "非阻塞降级后业务必须继续");
+        Map<String, Object> entry = session.entriesSnapshot().stream()
+                .filter(e -> "http-request-start".equals(e.get("kind"))).findFirst().orElseThrow();
+        assertEquals("request-body-not-buffered-at-filter", entry.get("requestBodyCaptureGap"));
+    }
+
+    @Test
     void captureFailureDegradesWithoutBreakingBusiness() {
         LiveRecordingSession session = manager.create("gw-b4", "u1");
         FakeVertxHttpContext http = new FakeVertxHttpContext() {
