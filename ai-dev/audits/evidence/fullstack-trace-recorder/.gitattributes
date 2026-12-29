@@ -1,0 +1,3 @@
+# Raw captured logs must stay byte-for-byte intact; their stack-trace indentation
+# is evidence, not a newly authored whitespace defect.
+*/raw/* -whitespace

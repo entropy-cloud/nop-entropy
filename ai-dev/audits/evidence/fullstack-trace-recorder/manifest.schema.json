@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manifest.schema.json",
+  "title": "Nop fullstack trace/recorder evidence manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "evidenceId",
+    "title",
+    "profile",
+    "capturedAt",
+    "archivedAt",
+    "repositories",
+    "environment",
+    "invocation",
+    "testSummary",
+    "flux",
+    "artifacts",
+    "knownCaptureGaps"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "evidenceId": { "$ref": "#/$defs/id" },
+    "title": { "type": "string", "minLength": 1 },
+    "profile": { "$ref": "#/$defs/id" },
+    "capturedAt": { "$ref": "#/$defs/timestamp" },
+    "archivedAt": { "$ref": "#/$defs/timestamp" },
+    "repositories": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backend", "frontend"],
+      "properties": {
+        "backend": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repo", "commit", "dirty", "dirtyPaths", "dirtyPathsComplete", "dirtyDiffSha256", "provenanceNote"],
+          "properties": {
+            "repo": { "type": "string", "minLength": 1 },
+            "commit": { "$ref": "#/$defs/commit" },
+            "dirty": { "type": "boolean" },
+            "dirtyPaths": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+            "dirtyPathsComplete": { "type": "boolean" },
+            "dirtyDiffSha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+            "provenanceNote": { "type": "string", "minLength": 1 }
+          }
+        },
+        "frontend": {
+          "$ref": "#/$defs/frontendCapture"
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "arch", "jdk", "nopIbVersion", "nopIbJobId"],
+      "properties": {
+        "os": { "type": "string", "minLength": 1 },
+        "arch": { "type": "string", "minLength": 1 },
+        "jdk": { "type": "string", "minLength": 1 },
+        "nopIbVersion": { "type": ["string", "null"] },
+        "nopIbJobId": { "type": ["string", "null"] }
+      }
+    },
+    "invocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cwd", "command", "shell", "exitCode", "startedAt", "finishedAt"],
+      "properties": {
+        "cwd": { "type": "string", "minLength": 1 },
+        "command": { "type": "string", "minLength": 1 },
+        "shell": { "type": "string", "minLength": 1 },
+        "exitCode": { "type": "integer" },
+        "startedAt": { "$ref": "#/$defs/timestamp" },
+        "finishedAt": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "testSummary": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["module", "run", "failed", "errors", "skipped"],
+        "properties": {
+          "module": { "type": "string", "minLength": 1 },
+          "run": { "type": "integer", "minimum": 0 },
+          "failed": { "type": "integer", "minimum": 0 },
+          "errors": { "type": "integer", "minimum": 0 },
+          "skipped": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "flux": {
+      "$ref": "#/$defs/fluxCapture"
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/repoArtifact" },
+          { "$ref": "#/$defs/externalArtifact" }
+        ]
+      }
+    },
+    "knownCaptureGaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "description", "artifactIds"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "kind": { "enum": ["missing-artifact", "stale-locator", "not-captured", "other"] },
+          "description": { "type": "string", "minLength": 1 },
+          "artifactIds": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/id" }
+          }
+        }
+      }
+    },
+    "supersedes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidenceId", "manifestSha256"],
+      "properties": {
+        "evidenceId": { "$ref": "#/$defs/id" },
+        "manifestSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "notes": { "type": "string" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]+$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$"
+    },
+    "captureStatus": { "enum": ["recorded", "notCaptured", "notApplicable"] },
+    "frontendCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason", "repo", "commit"],
+      "properties": {
+        "status": { "$ref": "#/$defs/captureStatus" },
+        "reason": { "type": ["string", "null"] },
+        "repo": { "type": ["string", "null"] },
+        "commit": { "anyOf": [{ "$ref": "#/$defs/commit" }, { "type": "null" }] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "recorded" } }, "required": ["status"] },
+          "then": {
+            "properties": {
+              "reason": { "type": "null" },
+              "repo": { "type": "string", "minLength": 1 },
+              "commit": { "$ref": "#/$defs/commit" }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": { "type": "string", "minLength": 1 },
+              "repo": { "type": "null" },
+              "commit": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "fluxCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason", "runId", "testCaseId"],
+      "properties": {
+        "status": { "$ref": "#/$defs/captureStatus" },
+        "reason": { "type": ["string", "null"] },
+        "runId": { "type": ["string", "null"] },
+        "testCaseId": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "recorded" } }, "required": ["status"] },
+          "then": {
+            "properties": {
+              "reason": { "type": "null" },
+              "runId": { "type": "string", "minLength": 1 },
+              "testCaseId": { "type": "string", "minLength": 1 }
+            }
+          },
+          "else": {
+            "properties": {
+              "reason": { "type": "string", "minLength": 1 },
+              "runId": { "type": "null" },
+              "testCaseId": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "repoArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "storage", "path", "mediaType", "bytes", "sha256"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "storage": { "const": "repo" },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+        },
+        "mediaType": { "type": "string", "minLength": 1 },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "externalArtifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "storage", "locator", "mediaType", "bytes", "sha256", "retrieval", "verification"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "storage": { "const": "external" },
+        "locator": { "type": "string", "format": "uri", "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*://.+$" },
+        "mediaType": { "type": "string", "minLength": 1 },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "retrieval": { "type": "string", "minLength": 1 },
+        "verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["checkedAt", "method", "outcome"],
+          "properties": {
+            "checkedAt": { "$ref": "#/$defs/timestamp" },
+            "method": { "type": "string", "minLength": 1 },
+            "outcome": { "const": "match" }
+          }
+        }
+      }
+    }
+  }
+}

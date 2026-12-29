@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-29-r01-baseline",
+  "title": "R0.1 recorder module baseline before fixes (183 tests / 9 failed)",
+  "profile": "backend-module-test",
+  "capturedAt": "2026-12-29T12:20:57.572+08:00",
+  "archivedAt": "2026-12-29T14:16:13+08:00",
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "b735923c6ca663bb735c57cddaff0197fcc6aba0",
+      "dirty": true,
+      "dirtyPaths": [
+        "ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md",
+        "ai-dev/backlog/devtools-fullstack-fusion-roadmap.md",
+        "ai-dev/backlog/observability-trace-roadmap.md",
+        "ai-dev/design/fullstack-recording-replay-design.md",
+        "ai-dev/design/nop-devtools-gateway/design.md",
+        "ai-dev/logs/2026/12-29.md"
+      ],
+      "dirtyPathsComplete": false,
+      "dirtyDiffSha256": null,
+      "provenanceNote": "Baseline ran at HEAD b735923c6c with uncommitted ai-dev roadmap/design/log edits. dirtyPaths lists only paths supported by the prior work record; other concurrent uncommitted work may have existed. The capture-time diff was not preserved and no digest is available, so this evidence does not prove a clean worktree; the observed counts and raw bytes are authoritative for the R0.1 baseline."
+    },
+    "frontend": {
+      "status": "notCaptured",
+      "reason": "backend-only JUnit invocation; no frontend repository or browser session was executed",
+      "repo": null,
+      "commit": null
+    }
+  },
+  "environment": {
+    "os": "macOS 27.0.1 (Darwin 27.0.0)",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26.0.1 (Zulu 26.0.1)",
+    "nopIbVersion": "0.1.0",
+    "nopIbJobId": "job-my7dlqa8-143"
+  },
+  "invocation": {
+    "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+    "command": "~/nop-ib/bin/ib-run test --paths nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingFullChainE2E.java --json",
+    "shell": "bash",
+    "exitCode": 1,
+    "startedAt": "2026-12-29T12:20:09.456+08:00",
+    "finishedAt": "2026-12-29T12:20:57.572+08:00"
+  },
+  "testSummary": [
+    {
+      "module": "nop-devtools-recorder",
+      "run": 183,
+      "failed": 9,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-code-service",
+      "run": 47,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-code-web",
+      "run": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-quarkus-demo",
+      "run": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "flux": {
+    "status": "notCaptured",
+    "reason": "backend-only JUnit invocation; no flux run was started",
+    "runId": null,
+    "testCaseId": null
+  },
+  "artifacts": [
+    {
+      "id": "raw-json",
+      "storage": "repo",
+      "path": "raw/recorder-fullchain-rerun-1220.json",
+      "mediaType": "application/json",
+      "bytes": 29549,
+      "sha256": "efedfa1d19510376e1edcc6d02a0570dd2c29737d322a4d988b5ff6f1a34f0cf"
+    },
+    {
+      "id": "stderr",
+      "storage": "repo",
+      "path": "raw/recorder-fullchain-rerun-1220.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 956,
+      "sha256": "1cf586cfe985dcbb8006d56608e32c1cc12a2f893eb28755ae8b5bd9c4c78c8b"
+    },
+    {
+      "id": "test-log",
+      "storage": "repo",
+      "path": "raw/test-20261229-122009.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 48726,
+      "sha256": "f7c05742ad08e9df00fa639654ac8d488d4a99e9822618cbc3cf0abfbf255dc2"
+    },
+    {
+      "id": "job-log",
+      "storage": "repo",
+      "path": "raw/job-my7dlqa8-143.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 237929,
+      "sha256": "689c1d3aa9d2e485f3ab2f30db1f1f3805e6fa8b02d08e827dd614b00d9c275e"
+    }
+  ],
+  "knownCaptureGaps": [
+    {
+      "id": "fork-log-missing",
+      "kind": "missing-artifact",
+      "description": "payload[2].forkLog points to the old _tmp/nop-ib/fork-logs/nop-devtools-recorder-rerun-TestLiveRecordingSessionBudget-20261229-122023.log, which was already missing at archive time.",
+      "artifactIds": []
+    },
+    {
+      "id": "raw-absolute-paths",
+      "kind": "stale-locator",
+      "description": "The unmodified raw JSON logPath and payload[2].logFile contain original absolute paths. After archival, use artifact ids raw-json/job-log/test-log instead; bytes were not rewritten.",
+      "artifactIds": [
+        "raw-json",
+        "job-log",
+        "test-log"
+      ]
+    },
+    {
+      "id": "frontend-not-captured",
+      "kind": "not-captured",
+      "description": "This baseline is a backend module JUnit run; no frontend repo commit or browser capture was collected.",
+      "artifactIds": []
+    },
+    {
+      "id": "flux-not-captured",
+      "kind": "not-captured",
+      "description": "No flux run or test-case execution produced this baseline; only a backend module test ran.",
+      "artifactIds": []
+    }
+  ],
+  "notes": "Baseline evidence for R0.1 before the test repairs. 183 run / 9 failed are recorder module counts; additional modules in testSummary were incidental modules in the same ib-run invocation."
+}

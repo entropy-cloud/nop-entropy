@@ -1,0 +1,8 @@
+12:20:09.397 [main] DEBUG io.nop.commons.cache.GlobalCacheRegistry -- nop.commons.cache.register-cache:name=reflection-class-model-cache
+12:20:09.452 [main] INFO io.nop.core.reflect.ReflectionManager -- nop.register-type-converter:target=class io.nop.api.core.beans.FieldSelectionBean,converter=class io.nop.core.model.selection.FieldSelectionBeanConverter
+running: executing (10s) | log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/.nop-ib/jobs/job-my7dlqa8-143.log
+running: executing (20s) | log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/.nop-ib/jobs/job-my7dlqa8-143.log
+running: executing (30s) | log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/.nop-ib/jobs/job-my7dlqa8-143.log
+running: executing (40s) | log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/.nop-ib/jobs/job-my7dlqa8-143.log
+exit=1 state=failed fallback=-
+log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/.nop-ib/jobs/job-my7dlqa8-143.log
