@@ -1,0 +1,62 @@
+{
+  "negative": {
+    "recordingSessionId": "a6ce57ee-7bc9-411d-9017-68edf3c5bc29",
+    "resumeError": {
+      "code": "nop.err.devtools.recorder.invalid-state"
+    }
+  },
+  "positive": {
+    "recordingSessionId": "1b5897e2-7701-4323-9190-5678594469f9",
+    "batch1": {
+      "acceptedCount": 1,
+      "lastServerSeq": 1
+    },
+    "stateA": "socket-closed"
+  },
+  "resumed": {
+    "gatewaySessionIdB": "sess-1798571323938-1bmfls",
+    "resume": {
+      "resumed": true,
+      "state": "ACTIVE"
+    },
+    "batch2": {
+      "acceptedCount": 1,
+      "lastServerSeq": 2
+    },
+    "status": {
+      "recordingSessionId": "1b5897e2-7701-4323-9190-5678594469f9",
+      "state": "ACTIVE",
+      "currentSeq": 2,
+      "entryCount": 2,
+      "droppedCount": 0,
+      "activeRequestCount": 0,
+      "limitWarning": false,
+      "truncated": false,
+      "createdAt": 1798571314358,
+      "sealedAt": 0
+    },
+    "stopped": {
+      "recordingSessionId": "1b5897e2-7701-4323-9190-5678594469f9",
+      "state": "SEALED",
+      "currentSeq": 2,
+      "droppedCount": 0,
+      "touchLedgerId": "42ec6f4d6f08f74ad214ea4819e07178690ec8523349ecbc746a344c9b14081c"
+    },
+    "exported": {
+      "format": "bundle-dir-ref",
+      "bundleDirRef": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/1b5897e2-7701-4323-9190-5678594469f9",
+      "bundleId": "ae7f4f57-a5d0-4b98-8bd9-04d67dfb3c33",
+      "layers": {
+        "frontend": false,
+        "backendFixture": false,
+        "backendSteps": false,
+        "e2eSpec": false
+      },
+      "checksums": {
+        "causality.json": "d2e9987e4b78dd5f0fe6db711aaf39353b481542732ff4c4d963f77c3b70defd",
+        "vars-lineage.json5": "37a5167b33b7975e2023c089a075dd63a8172b4fcdd36d7cdf2ed08d89b00201",
+        "frontend/client-entries.json5": "c336eb3e2f4319ecf48c89eccbe8a8147143bfb2479de3ce69f761720a56a968"
+      }
+    }
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-30-r22-record-resume",
+  "title": "R2.2 Phase 3 real-socket disconnect/resume drill: abrupt WS teardown moves the recording session to GRACE, fresh-socket record.resume resumes it (entries continuous), post-resume kind=session upload succeeds, stop SEALED, export bundle carries entries from both sides; resume on non-GRACE fails explicitly",
+  "profile": "backend-http-integration-proof",
+  "capturedAt": "2026-12-30T03:08:54+08:00",
+  "archivedAt": "2026-12-30T03:08:54+08:00",
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "51fb2e7d47f5c3bee305457bd4e5edccf867ce6d",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": null,
+      "provenanceNote": "En-route live defect fixed in this plan (commit 51fb2e7d47): record.resume accepted ACTIVE→ACTIVE silently and rebound the gateway session (session-hijack face); now GRACE-only with regression test. nop-ib: nop-devtools-recorder 189/189.",
+      "dirtyPaths": []
+    },
+    "app": {
+      "repo": "nop-app-erp",
+      "commit": "e43d06da8d27eb166dc356667922b02e87e34329",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": null,
+      "provenanceNote": "Same _tmp/r22-erp-run launch profile as the r22 merge drill; jars from nop-entropy commit 51fb2e7d47.",
+      "dirtyPaths": []
+    },
+    "frontend": {
+      "status": "notCaptured",
+      "reason": "real Chrome page via flux-test-server launcher with the flux gateway-client dist bundle injected in-page (flux commit ff8f5a6e6); no separate frontend repo test session",
+      "repo": null,
+      "commit": null
+    }
+  },
+  "flux": {
+    "status": "notApplicable",
+    "reason": "no flux-test spec runner; launcher library + dist bundle injected into the ERP page",
+    "runId": null,
+    "testCaseId": null
+  },
+  "environment": {
+    "os": "macOS",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26",
+    "nopIbVersion": null,
+    "nopIbJobId": null
+  },
+  "invocation": {
+    "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+    "command": "node nop-entropy-e2e/scripts/verify-record-resume.mjs --base-url http://127.0.0.1:18119 --out _tmp/r22-artifacts",
+    "shell": "zsh",
+    "exitCode": 0,
+    "startedAt": "2026-12-30T03:08:54+08:00",
+    "finishedAt": "2026-12-30T03:08:54+08:00"
+  },
+  "testSummary": [
+    {
+      "module": "r22-record-resume",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "resume-outcome",
+      "storage": "repo",
+      "path": "raw/resume-outcome.json",
+      "mediaType": "application/json",
+      "bytes": 1886,
+      "sha256": "fb48722a2cda9e4891e5e7ec07dd455977d31289e3e592d0b4cb14d726c73dbf"
+    },
+    {
+      "id": "resume-negative",
+      "storage": "repo",
+      "path": "raw/resume-negative.json",
+      "mediaType": "application/json",
+      "bytes": 144,
+      "sha256": "5edc9ef3b74c3325c0ebfbb85aae509069f7629543359d997f9db1186b01c67b"
+    },
+    {
+      "id": "resume-bundle-assertions",
+      "storage": "repo",
+      "path": "raw/resume-bundle-assertions.json",
+      "mediaType": "application/json",
+      "bytes": 170,
+      "sha256": "a0e1a963317f671b81dbffae372a2ab1641090ccf9876c02afd3b398b1f6196e"
+    },
+    {
+      "id": "drill-log",
+      "storage": "repo",
+      "path": "raw/drill-log.txt",
+      "mediaType": "text/plain",
+      "bytes": 396,
+      "sha256": "aee0fc244d04ebf03588a43f110955cfd1db95196577ba6885b5462e19828fcd"
+    },
+    {
+      "id": "drill-script",
+      "storage": "repo",
+      "path": "raw/drill-script.mjs",
+      "mediaType": "text/javascript",
+      "bytes": 8767,
+      "sha256": "4e00c3ff72b2c0b2327236abaf41b93ee9df22327f42a701fb5fd0cdfde8b784"
+    }
+  ],
+  "knownCaptureGaps": [
+    {
+      "id": "bundle-not-copied-into-repo",
+      "kind": "not-captured",
+      "description": "Exported bundle stays under the ERP instance target dir (bundleDir in raw/resume-bundle-assertions.json); assertions record both-batch presence (before-disconnect + after-resume).",
+      "artifactIds": [
+        "resume-bundle-assertions"
+      ]
+    }
+  ],
+  "notes": "Negative: record.resume on an ACTIVE session → nop.err.devtools.recorder.invalid-state (GRACE-only contract enforced after 51fb2e7d47). Positive: abrupt transport close (no session.detach) → GRACE within 15s window → fresh attach → resumed:true → capture.upload kind=session accepted on the rebound gateway session → stop SEALED → export bundle contains before-disconnect + after-resume frontend entries."
+}

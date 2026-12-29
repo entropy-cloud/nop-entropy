@@ -1,0 +1,3 @@
+[r22-resume] negative: {"recordingSessionId":"a6ce57ee-7bc9-411d-9017-68edf3c5bc29","resumeError":{"code":"nop.err.devtools.recorder.invalid-state"}}
+[r22-resume] batch1 accepted=1; reconnecting within grace…
+[r22-resume] PASS sessionId=1b5897e2-7701-4323-9190-5678594469f9 bundleDir=/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/1b5897e2-7701-4323-9190-5678594469f9

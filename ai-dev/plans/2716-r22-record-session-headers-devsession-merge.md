@@ -59,17 +59,17 @@ Exit Criteria:
 
 ### Phase 3 - 断连宽限与 resume 真实验证（Proof）
 
-Status: planned
+Status: completed
 
-- [ ] 真实 socket：录制中断连（关 ws）→ 宽限期 → 重连 `record.resume` → 继续录制断言。
+- [x] 真实 socket：录制中断连（关 ws）→ 宽限期 → 重连 `record.resume` → 继续录制断言（`verify-record-resume.mjs`：abrupt transport close（无 session.detach）→ GRACE → 新 socket attach → resumed:true → 断连两侧 kind=session 条目均入 Bundle）。
 
 Exit Criteria:
 
-- [ ] e2e PASS + 证据归档。
+- [x] e2e PASS + 证据归档（evidence 2026-12-30-r22-record-resume，校验 exit 0；negative：非 GRACE resume 显式 `nop.err.devtools.recorder.invalid-state`——en-route live defect 51fb2e7d47：原 resume 对 ACTIVE→ACTIVE 静默重绑（会话劫持面），已收紧为 GRACE-only + regression）。
 
 ### Phase 4 - 收口
 
-Status: planned
+Status: active
 
 - [ ] 证据 manifest + 校验 exit 0；roadmap R2.2 勾选（closure audit 后）。
 - [ ] `check-doc-links --strict` exit 0；daily log；独立 closure audit。
@@ -78,7 +78,7 @@ Status: planned
 
 - [ ] 全部勾选 + checklist --strict exit 0
 - [ ] 导出 Bundle 前端条目 + 后端步骤同交互键可解释（真实数据，非手写 JSON）
-- [ ] 断连/resume 真实 socket 验证
+- [x] 断连/resume 真实 socket 验证
 - [ ] 独立子 agent closure audit + evidence 校验 exit 0
 
 ## Deferred But Adjudicated
