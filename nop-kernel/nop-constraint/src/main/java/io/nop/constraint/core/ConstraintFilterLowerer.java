@@ -4,6 +4,7 @@
 package io.nop.constraint.core;
 
 import io.nop.api.core.beans.TreeBean;
+import io.nop.commons.util.objects.ValueWithLocation;
 import io.nop.constraint.model.BoolExpr;
 import io.nop.constraint.model.ConstraintModelBuilder;
 import io.nop.constraint.model.CompareOp;
@@ -155,10 +156,31 @@ public final class ConstraintFilterLowerer {
             }
         }
         if ("expr".equals(op)) {
-            // escape hatch: the raw expression source stays runtime-only
+            // escape hatch: the raw expression source stays runtime-only. The source may be an
+            // attribute (value/src, programmatic TreeBean form) or the node body — the
+            // query/filter.xdef <expr> authoring form stores the text under the "body" attr as a
+            // location-annotated value. Dropping that attr used to lower the hatch to the opaque
+            // literal "expr"/"null" (WI11 conformance defect fix).
             Object value = node.getAttr("value");
-            String source = value != null ? String.valueOf(value) : String.valueOf(node.getAttr("src"));
-            return ConstraintModelBuilder.opaqueBool(source == null ? "expr" : source, TypeRef.DYNAMIC);
+            String source = value != null ? String.valueOf(value)
+                    : String.valueOf(node.getAttr("src"));
+            if (source == null || "null".equals(source)) {
+                Object body = node.getAttr("body");
+                if (body == null)
+                    body = node.getContentValue();
+                if (body instanceof io.nop.xlang.api.ExprEvalAction) {
+                    // the query/filter.xdef <expr> std domain compiles the authored text into an
+                    // ExprEvalAction at parse time; recover the expression text so the canonical
+                    // OpaqueExpr keeps the author's source (WI11 conformance defect fix)
+                    // display() renders null-safe navigation (a.!b) for non-null-typed
+                    // receivers; the element-relative opaque source uses plain navigation
+                    source = ((io.nop.xlang.api.ExprEvalAction) body).getExpr().display()
+                            .replace("!.", ".").trim();
+                } else {
+                    source = body == null ? "expr" : annotatedText(body).trim();
+                }
+            }
+            return ConstraintModelBuilder.opaqueBool(source, TypeRef.DYNAMIC);
         }
         throw illegal(ctx, "unsupported filter op '" + op + "'");
     }
@@ -255,6 +277,16 @@ public final class ConstraintFilterLowerer {
                 new ConstraintCompileError(ConstraintCompileError.FILTER_ILLEGAL, message, ctx.source(), ctx.path()),
                 Arrays.asList(new ConstraintCompileError(ConstraintCompileError.FILTER_ILLEGAL, message,
                         ctx.source(), ctx.path())));
+    }
+
+    /**
+     * Unwraps a location-annotated attr value to its text: {@link ValueWithLocation} yields the
+     * wrapped value; any other object renders via {@code String.valueOf}.
+     */
+    private static String annotatedText(Object value) {
+        if (value instanceof ValueWithLocation)
+            return String.valueOf(((ValueWithLocation) value).getValue());
+        return String.valueOf(value);
     }
 
     /**

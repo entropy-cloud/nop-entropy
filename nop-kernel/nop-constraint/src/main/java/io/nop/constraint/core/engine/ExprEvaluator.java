@@ -248,6 +248,12 @@ final class ExprEvaluator {
             return modelParam;
         if (st.ctx.params().containsKey(name))
             return contextParam;
+        // a declared derived property is a scope name for the authoring expression parser
+        // (ConstraintExprLowerer lowers its identifier to a Var); resolving it here keeps that
+        // contract (WI11 conformance defect fix: XML-authored derived references silently
+        // evaluated to UNKNOWN before)
+        if (st.findDerived(name) != null)
+            return derivedValue(name, scope.focus(), scope, "$this");
         return EvalSentinels.MISSING;
     }
 
@@ -538,6 +544,12 @@ final class ExprEvaluator {
      * variables, and model/context params. Sentinels are not bound (they have no Java meaning).
      */
     private void bindScope(IEvalScope xlangScope, EvalScope scope) {
+        // WI11 conformance defect fix: the filter-bean <expr> escape hatch is authored
+        // element-relative (query/filter.xdef expr domain, FilterBeanExpressionCompiler), i.e.
+        // bare identifiers navigate the focus value. Bind the focus properties first so such
+        // sources resolve; $this/$root, lexical bindings and params keep precedence (they are
+        // bound afterwards and overwrite).
+        bindFocusProperties(xlangScope, scope);
         if (!EvalSentinels.isMissing(scope.focus()) && !EvalSentinels.isUnknown(scope.focus()))
             xlangScope.setLocalValue(null, "$this", scope.focus());
         Object root = st.rootValue();
@@ -552,6 +564,34 @@ final class ExprEvaluator {
             xlangScope.setLocalValue(null, entry.getKey(), entry.getValue());
         for (Map.Entry<String, Object> entry : st.ctx.params().entrySet())
             xlangScope.setLocalValue(null, entry.getKey(), entry.getValue());
+    }
+
+    /**
+     * Binds the focus value's property names as scope locals so element-relative opaque sources
+     * (the filter-bean {@code <expr>} escape hatch convention) resolve like they do in the
+     * filter-bean evaluator. Map entries bind directly; beans bind their property names. Values
+     * that are null/Missing/Unknown stay unbound (they read as null either way).
+     */
+    private void bindFocusProperties(IEvalScope xlangScope, EvalScope scope) {
+        Object focus = scope.focus();
+        if (focus == null || EvalSentinels.isMissing(focus) || EvalSentinels.isUnknown(focus))
+            return;
+        if (focus instanceof Map) {
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) focus).entrySet()) {
+                Object value = entry.getValue();
+                if (entry.getKey() instanceof String && !EvalSentinels.isMissing(value)
+                        && !EvalSentinels.isUnknown(value))
+                    xlangScope.setLocalValue(null, (String) entry.getKey(), value);
+            }
+            return;
+        }
+        // non-Map focus: resolve property names through the same resolver the engine uses for
+        // canonical navigation, so the bare-name surface matches exactly
+        for (String prop : st.schema.members(focus)) {
+            Object value = Vals.property(focus, prop, st, scope, this, "$this");
+            if (!EvalSentinels.isMissing(value) && !EvalSentinels.isUnknown(value))
+                xlangScope.setLocalValue(null, prop, value);
+        }
     }
 
     /**

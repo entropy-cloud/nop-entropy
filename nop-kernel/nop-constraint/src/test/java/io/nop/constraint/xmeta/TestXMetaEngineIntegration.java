@@ -59,12 +59,22 @@ public class TestXMetaEngineIntegration extends BaseTestCase {
     public static class Target {
         private String name = "tom";
 
+        private Object unionValue;
+
         public String getName() {
             return name;
         }
 
         public void setName(String name) {
             this.name = name;
+        }
+
+        public Object getUnionValue() {
+            return unionValue;
+        }
+
+        public void setUnionValue(Object unionValue) {
+            this.unionValue = unionValue;
         }
     }
 
@@ -113,6 +123,23 @@ public class TestXMetaEngineIntegration extends BaseTestCase {
         ConstraintRule rule = check(compare(CompareOp.EQ, computed, lit("tom-computed")));
         ConstraintResult result = validate(model(PATH, rule), new Target(), context());
         assertEquals(EvalOutcome.SATISFIED, result.outcome(), String.valueOf(result.diagnostics()));
+    }
+
+    @Test
+    public void testEngineNavigatesUnionTaggedProperty() {
+        // WI11 conformance row 37: navigation THROUGH a union-tagged prop (subTypeProp/type
+        // oneOf) — the engine must resolve the property value via the same schema as the
+        // scalar props, not just expose the tag at the schema layer
+        Target target = new Target();
+        target.setUnionValue("abc");
+        ConstraintRule present = check(isPresent(valNav(valVar("$this"), prop("unionValue")),
+                PresencePolicy.NOT_NULL));
+        ConstraintResult ok = validate(model(PATH, present), target, context());
+        assertEquals(EvalOutcome.SATISFIED, ok.outcome(), String.valueOf(ok.diagnostics()));
+
+        ConstraintResult violated = validate(model(PATH, present), new Target(), context());
+        assertEquals(EvalOutcome.VIOLATED, violated.outcome());
+        assertEquals("unionValue", violated.diagnostics().get(0).dataPath().value());
     }
 
     @Test

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  WI11 conformance authoring surface sample (design 04 section 7 "authoring surface" row set):
+  exercises the full XML path for every weak shape found by the mapping audit —
+  <when> false/unknown guards (param-driven and data-driven), <check><expr>,
+  <check><filter> (filter-bean eq op as the check predicate), the <filter><expr> escape
+  hatch, and an opaque expr (method call) in bool position.
+  QueryBean.aggregates shapes (count/sum/min/max) ride on <derivedProperty><aggregate>.
+  The compiler enforces exactly one predicate child per <check> (<expr> XOR <filter>); gating of
+  a body expr is authored through <when> on the constraint/check (asserted by whenGate/
+  dataWhenGate).
+  Consumed by TestConformanceAuthoringXml and TestConformanceProofXml.
+-->
+<constraintModel targetType="test.Object">
+    <params>
+        <param name="maxItems" type="int" required="true"/>
+    </params>
+
+    <derivedProperties>
+        <derivedProperty name="activeCount" resultType="int">
+            <aggregate aggFunc="count" name="cnt" sourceField="items">
+                <filter>
+                    <eq name="status" value="ACTIVE"/>
+                </filter>
+            </aggregate>
+        </derivedProperty>
+        <derivedProperty name="amountSum" resultType="double">
+            <aggregate aggFunc="sum" name="total" sourceField="amounts"/>
+        </derivedProperty>
+        <derivedProperty name="amountMin" resultType="double">
+            <aggregate aggFunc="min" name="lowest" sourceField="amounts"/>
+        </derivedProperty>
+        <derivedProperty name="amountMax" resultType="double">
+            <aggregate aggFunc="max" name="highest" sourceField="amounts"/>
+        </derivedProperty>
+    </derivedProperties>
+
+    <rules>
+        <constraint id="rootRule" code="conf.root" severity="WARN">
+            <allOf>
+                <check id="whenGate" code="conf.whenGate" severity="WARN">
+                    <when><![CDATA[maxItems > 0]]></when>
+                    <expr><![CDATA[name == 'ok']]></expr>
+                </check>
+                <check id="dataWhenGate" code="conf.dataWhenGate" severity="WARN">
+                    <when><![CDATA[kind == 'TRACKED']]></when>
+                    <expr><![CDATA[name != null]]></expr>
+                </check>
+                <check id="filterExprGate" code="conf.filterExprGate" severity="WARN">
+                    <filter>
+                        <expr><![CDATA[items.size() == 2]]></expr>
+                    </filter>
+                </check>
+                <check id="filterGate" code="conf.filterGate" severity="WARN">
+                    <filter>
+                        <eq name="kind" value="OTHER"/>
+                    </filter>
+                </check>
+                <check id="aggCount" code="conf.agg.count" severity="WARN">
+                    <expr><![CDATA[activeCount == 2]]></expr>
+                </check>
+                <check id="aggSum" code="conf.agg.sum" severity="WARN">
+                    <expr><![CDATA[amountSum == 30]]></expr>
+                </check>
+                <check id="aggMinMax" code="conf.agg.minmax" severity="WARN">
+                    <expr><![CDATA[amountMin == 10 && amountMax == 20]]></expr>
+                </check>
+                <check id="opaqueGate" code="conf.opaque" severity="WARN">
+                    <expr><![CDATA[items.size() >= 0]]></expr>
+                </check>
+            </allOf>
+        </constraint>
+    </rules>
+</constraintModel>

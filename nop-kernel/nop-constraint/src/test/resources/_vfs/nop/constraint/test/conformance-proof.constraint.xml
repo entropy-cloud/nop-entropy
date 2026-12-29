@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  WI11 conformance proof-chain resource: a deliberately proof-friendly authored surface (only
+  structured guards and pure comparison exprs) for the full chain B assertions in
+  TestConformanceProofXml: XML -> compiler -> lower -> ReferenceProofAdapter solve.
+-->
+<constraintModel targetType="test.Object">
+    <params>
+        <param name="maxItems" type="int" required="true"/>
+    </params>
+
+    <rules>
+        <constraint id="proofRoot" code="conf.proof.root" severity="WARN">
+            <allOf>
+                <check id="whenGate" code="conf.proof.whenGate" severity="WARN">
+                    <when><![CDATA[maxItems > 0]]></when>
+                    <expr><![CDATA[name == 'ok']]></expr>
+                </check>
+                <check id="dataWhenGate" code="conf.proof.dataWhenGate" severity="WARN">
+                    <when><![CDATA[kind == 'TRACKED']]></when>
+                    <expr><![CDATA[name != null]]></expr>
+                </check>
+            </allOf>
+        </constraint>
+    </rules>
+</constraintModel>
