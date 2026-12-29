@@ -73,19 +73,23 @@ Exit Criteria:
 
 ### Phase 2 - 真宿主脱敏 drill（Proof）
 
-Status: planned
+Status: completed
 
 Targets: nop-entropy-e2e/scripts/verify-record-redaction.mjs（新）
 
-- [ ] drill：页面录制（窗口内 Authorization 业务调用 + 敏感字段请求体 + 敏感列写入）→ stop →
-      export → 断言：全 Bundle 文本无原始凭证/敏感原值（反向泄漏 grep）；redactionProof 完整
-      （ruleSetVersion/maskedFieldCount/sensitiveColumnsFailClosed）；正向掩码值存在。
-- [ ] 反向：fail-closed 导出用例（无 Bundle 泄漏）+ 无 redactionProof 的 Bundle 拒绝归档断言。
-- [ ] 证据归档（`ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r24-redaction/`）。
+- [x] drill 落地（commit `c5ac80bf3d`）：`verify-record-redaction.mjs`——窗口内登录（principalSecret
+      请求体 + accessToken 响应体，两表面均须掩码）+ Authorization 头业务调用 → stop SEALED →
+      export → 反向泄漏 grep（leaks=[]，token 原值/Bearer 头/secret marker 全无）→ 正向 MASK 占位
+      （maskHits=4）→ redactionProof 完整（ruleSetVersion=builtin-1 / sensitiveColumnsFailClosed=true；
+      maskedFieldCount 为 ORM 列域语义，载荷掩码由 maskHits 承载——已注明）。
+- [x] 反向：fail-closed 无 Bundle 泄漏（Phase 1 testFailClosedLeavesNoBundleOnDisk，in-process）；
+      无 redactionProof 的 Bundle 拒绝归档——`check-fullstack-evidence.mjs` 新增 redaction gate
+      （redaction-assertions 工件缺 proof/maskHits/leaks 非空即 FAIL）。
+- [x] 证据归档（`ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r24-redaction/`，校验 exit 0）。
 
 Exit Criteria:
 
-- [ ] drill PASS + 证据校验 exit 0。
+- [x] drill PASS + 证据校验 exit 0。
 
 ### Phase 3 - 收口
 
