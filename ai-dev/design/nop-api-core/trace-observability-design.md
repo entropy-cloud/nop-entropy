@@ -136,14 +136,15 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 
 ## 8. 分析工具（WI13–14）
 
-`DevTraceBizModel`（沿用 DevStat 的 admin `@Auth` 范式，纯诊断只读）**已交付 `errorStats`/`findTraces`/`spanSummaries` 三查询**；完整 `getTrace(traceId)` span 树与分析控制台页面未交付（见下）。
+`DevTraceBizModel`（沿用 DevStat 的 admin `@Auth` 范式，纯诊断只读，`nop.debug` 门控注册）**已交付 `errorStats`/`findTraces`/`spanSummaries`/`getTrace` 四查询**；分析控制台页面未交付（见下）。
 
 - `errorStats()` → WI11 聚合快照
 - `findTraces(errorCode, limit)` → WI12 环形索引反查（最新优先）
 - `spanSummaries(limit)` → WI4/WI5 span 摘要缓冲（SimpleSpanProcessor onEnd 抽取，自建 SDK 路径）
-- **`getTrace` 完整 span 树未交付**：由 `fullstack-trace-recorder-completion-roadmap.md` R1.3 接续（依赖 OTel SpanProcessor 完整 span 数据通道——global 复用路径归 OTLP/部署面裁定）；`slowSpans` 独立排序由 spanSummaries 客户端等价承载
+- **`getTrace(traceId, limit)` 已交付（R1.3，Plan 2712）**：按 traceId 从 span 摘要缓冲取回该 trace 的全部 span 条目（traceId/spanId/parentSpanId 父子关系、durationMs、error、bizObject/bizMethod/moduleId 业务属性，按 startAt 升序）；返回 `{found, spans[], unavailableReason}` 结构化 Map。未命中时 `found=false` 且 `unavailableReason` 明确不可用原因（采样未入缓冲或环形容量覆盖）；traceId 为空显式拒绝。语义边界：global OTel 复用路径（Quarkus 部署形态）下摘要缓冲不可附加（OTel 1.55+ 全局实例不可重建），该形态 `getTrace` 恒返回不可用原因——长期分析仍归 WI15 OTLP/外部后端；`slowSpans` 独立排序继续由 spanSummaries 客户端等价承载
+- **bean 注册（Plan 2712 Fix）**：`DevTraceBizModel` 此前无任何 bean 注册（`ioc:collect-beans by-annotation="BizModel"` 只收集已注册 bean），查询面自 WI13 交付起不可经容器访问；现已按 DevDoc/DevTool 开发期诊断面范式注册（`nop.debug` 门控，动作仍 admin `@Auth`）
 
-数据源与缓冲边界：自建一个 **`SpanProcessor.onEnd` 实现**挂到同一 SDK `TracerProvider`——span 结束时仅抽取索引/摘要（traceId/spanId/名称/耗时/errorCode/属性子集）进有界环形缓冲；**全量 span 仍交给 OTel `BatchProcessor`/OTLP 导出，自建缓冲不复制完整 span 对象**（内存双重占用上界 = 摘要条目 × 容量，与 §9.4 风险同层管控）。由此本地摘要缓冲与 WI15 导出读的是同一 span 流，互不旁路。无适配模块（no-op）时缓冲不存在，查询面如实返回空。WI15 开启 OTLP 后，长期分析由外部后端承担，平台查询面只保证"最近窗口"。
+数据源与缓冲边界：`SpanSummaryBuffer` 以 `SimpleSpanProcessor` 挂到自建 SDK `TracerProvider`——span 结束时（onEnd 同步，无批处理导出延迟）抽取摘要条目（traceId/spanId/parentSpanId/名称/耗时/error/errorCode/bizObject/bizMethod/moduleId）进有界环形缓冲（容量 `nop.span-summary.size` 缺省 4096，满时覆盖最旧）；**全量 span 仍交给 OTel `BatchProcessor`/OTLP 导出，自建缓冲不复制完整 span 对象**（内存双重占用上界 = 摘要条目 × 容量，与 §9.4 风险同层管控）。采样语义：未采样的 span 不进 onEnd，`getTrace` 未命中可能因采样或环形覆盖；exporter 失败不影响业务（F-02 契约），摘要缓冲同理。由此本地摘要缓冲与 WI15 导出读的是同一 span 流，互不旁路。无适配模块（no-op）时缓冲不存在，查询面如实返回空。WI15 开启 OTLP 后，长期分析由外部后端承担，平台查询面只保证"最近窗口"。
 
 分析控制台页面（链路瀑布图、错误排行表、慢环节表）**未交付**：最小“错误→trace→录制”体验由 `fullstack-trace-recorder-completion-roadmap.md` R5.1 接续，完整独立分析控制台不在其承诺内；页面数据面只按上述三查询读取。
 

@@ -26,7 +26,7 @@
 - 后端 recorder/replay/gateway 模块与协议已存在；覆盖 HTTP/GraphQL/RPC 采集、事务感知 ORM、SQL 轨迹、血缘导出、H2 回放、`capture.upload(kind=session)`、断连宽限与 `record.resume`。
 - `TestRecordingFullChainE2E` 的意图是真实 IoC + H2 + GraphQL + 事务感知采集的录制→导出→回放闭环；但它的边界与当前结果见下。
 - flux 侧已有通用 GatewayClient、DevSession 本地录制器、网关上传与 span 归因组件；`record.*` 协议在 nop-debugger 中有定义与协议测试。
-- 平台已有 OTel trace 门面、W3C 传播改造，以及 DevTrace 的 `errorStats()`、`findTraces(errorCode, limit)`、`spanSummaries(limit)` 查询；完整 `getTrace(traceId)` 尚未交付（Plan 2630 已作 Deferred 裁定）。
+- 平台已有 OTel trace 门面、W3C 传播改造，以及 DevTrace 的 `errorStats()`、`findTraces(errorCode, limit)`、`spanSummaries(limit)`、`getTrace(traceId, limit)` 查询（R1.3/Plan 2712 已交付按 traceId 的 span 还原与不可用原因契约）。
 
 ### 当前不能算完成的事实
 
@@ -114,10 +114,11 @@ Exit：recorder 模块可复跑全绿且路径安全与预算回归被钉住；�
   - 浏览器的统一请求层为每次请求生成/发送 W3C `traceparent` 与 `nop-id`，并记录响应中的 W3C trace 标识（有则记）；requestId 使用浏览器自己发出的那个值，不依赖响应回传 `nop-id`。后端 OTel span 与日志记录同一 requestId/traceId，能经 R1.3 的查询取到同一请求。
   - JS 异常、未处理 Promise rejection、API 失败事件至少携带：错误类型/消息、路由、组件或 action、traceId/requestId（存在时）、构建版本；sourcemap 可还原调用栈。
   - 完成判定：构造一个前端异常与一个 API 失败，各产生一条带正确关联键的错误记录；网络失败也无 trace 时仍有一致的错误记录。
-- [ ] **R1.3 按 traceId 还原 span 树**（`Feature`；deps: R1.1）
+- [x] **R1.3 按 traceId 还原 span 树**（`Feature`；deps: R1.1）
   - 补齐被 Plan 2630 推迟的 `getTrace(traceId)` 或等价的按 traceId 查询面（可为 DevTrace 查询或已配置的 OTel 后端导出）；返回 span 的父子关系、耗时、错误及业务属性。不得用时间窗口扫描或人工拼接来替代。
   - 说明采样、exporter 延迟/丢失、保留窗口与无数据时的可观察结果；查询必须和真实导出的 trace 对得上。
   - 完成判定：用 R1.1 的真实请求 traceId，通过文档命令/查询取到完整树（含 GraphQL、SQL 节点；业务定位信息可以是 Biz/operation span，也可以是该节点上可查的 bizObject/method 等等价属性）；不存在结果时明确显示不可用原因。
+  - 完成证据：[plan 2712](../plans/2712-r13-gettrace-span-tree.md)；`DevTrace.getTrace(traceId, limit)` 交付（found/spans/unavailableReason 契约，未命中显式不可用原因）；真实 ERP 联调 `evidence:2026-12-29-r13-gettrace-erp-proof#verdict`（[manifest](../audits/evidence/fullstack-trace-recorder/2026-12-29-r13-gettrace-erp-proof/manifest.json)）——真实 HTTP 请求 traceId 取回 10 span 的 SERVER/graphql.operation/Biz(bizObject/bizMethod)/jdbc 完整集合；顺带修复两个 WI13 遗留 live defect（DevTrace bean 未注册、TestObservabilityE2E 4 个结构性不可满足断言）。执行期边界记录：global OTel 复用形态（Quarkus 部署）下摘要缓冲须由宿主 CDI exporter 桥接，已在 proof 中按 R1.1 先例落于 app 侧并记录 provenance。
 - [ ] **R1.4 真实 ERP 的"错误→trace"演练**（`Proof`；deps: R1.1, R1.2, R1.3）
   - 从真实页面触发错误，以记录中的 traceId 查询 span 树，并核对同一请求的 GraphQL、Biz（或等价业务定位属性）、SQL span 与日志；不能靠人工按时间戳相近来猜。
   - 完成判定：保存浏览器错误截图/JSON、trace 导出、log 行与查询命令，三者 ID 相互一致；作为发布证据按 R0.2 合同归档。

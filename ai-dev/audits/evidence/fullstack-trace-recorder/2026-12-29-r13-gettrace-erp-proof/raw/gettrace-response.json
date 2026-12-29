@@ -1,0 +1,138 @@
+{
+  "data": {
+    "spans": [
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "e31cfcc5a4ef62d0",
+        "bizMethod": null,
+        "name": "POST /r/{operationName}",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "d6fdb6763fe64db9",
+        "durationMs": 3,
+        "startAt": 1798544398296
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "8cb7b4591898bf0d",
+        "bizMethod": null,
+        "name": "graphql.operation",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "e31cfcc5a4ef62d0",
+        "durationMs": 2,
+        "startAt": 1798544398297
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "7c0593707cc5203f",
+        "bizMethod": "ErpMdPartner__save",
+        "name": "ErpMdPartner__save",
+        "bizObject": "ErpMdPartner",
+        "errorCode": null,
+        "error": false,
+        "moduleId": "ErpMdPartner",
+        "parentSpanId": "8cb7b4591898bf0d",
+        "durationMs": 1,
+        "startAt": 1798544398297
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "e3fce5e2de36e495",
+        "bizMethod": null,
+        "name": "jdbc.executeQuery",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "7c0593707cc5203f",
+        "durationMs": 0,
+        "startAt": 1798544398297
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "23a404bdb82a4c65",
+        "bizMethod": "ErpMdPartner__defaultPrepareSave",
+        "name": "ErpMdPartner__defaultPrepareSave",
+        "bizObject": "ErpMdPartner",
+        "errorCode": null,
+        "error": false,
+        "moduleId": "ErpMdPartner",
+        "parentSpanId": "7c0593707cc5203f",
+        "durationMs": 0,
+        "startAt": 1798544398297
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "c06be7152ae3bd6d",
+        "bizMethod": null,
+        "name": "jdbc.executeQuery",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "7c0593707cc5203f",
+        "durationMs": 0,
+        "startAt": 1798544398297
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "f6634b692848ebb7",
+        "bizMethod": null,
+        "name": "jdbc.runWithConnection",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "8cb7b4591898bf0d",
+        "durationMs": 0,
+        "startAt": 1798544398298
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "cf30c46f8e1730b3",
+        "bizMethod": null,
+        "name": "jdbc.runWithConnection",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "7c0593707cc5203f",
+        "durationMs": 0,
+        "startAt": 1798544398298
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "6edb258618a60b87",
+        "bizMethod": null,
+        "name": "jdbc.executeQuery",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "7c0593707cc5203f",
+        "durationMs": 0,
+        "startAt": 1798544398298
+      },
+      {
+        "traceId": "b712bba2c5e5407d8c2202e3f0cf20bf",
+        "spanId": "6fa128b9e2138f60",
+        "bizMethod": null,
+        "name": "jdbc.executeQuery",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "8cb7b4591898bf0d",
+        "durationMs": 0,
+        "startAt": 1798544398299
+      }
+    ],
+    "found": true
+  },
+  "status": 0
+}

@@ -1,6 +1,6 @@
 # 2712 R1.3 按 traceId 还原 span 树（DevTrace.getTrace）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-29
 > Source: `ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md` R1.3；`ai-dev/design/nop-api-core/trace-observability-design.md` §8/§9（getTrace deferred 移交裁定）
 > Related: `ai-dev/plans/2711-r11-real-http-biz-sql-trace.md`（completed，R1.1 前置已交付）
@@ -68,10 +68,10 @@ Exit Criteria:
 - [x] `SpanSummary` 含三个 id 字段且既有字段/getter 不变（additive）
 - [x] `findByTraceId` 只返回匹配 traceId 的条目，顺序按 startAt 升序，limit 生效
 - [x] 环形覆盖语义有测试：旧 trace 被覆盖后 `findByTraceId` 返回空
-- [ ] **无静默跳过**：不新增空方法/占位返回；本 Phase 无未实现分支
+- [x] **无静默跳过**：不新增空方法/占位返回；本 Phase 无未实现分支
 - [x] `nop-ib check`（nop-observability + 依赖方 nop-biz）退出码 0（observability focused rerun exit 0，40/40；nop-biz 编译随 Phase 2 一并验证）
-- [ ] No owner-doc update required（本 Phase 为内部缓冲扩展，文档统一在 Phase 3 更新）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] No owner-doc update required（本 Phase 为内部缓冲扩展，文档统一在 Phase 3 更新）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 2 - DevTrace.getTrace 查询动作（nop-biz）
 
@@ -96,41 +96,41 @@ Exit Criteria:
 - [x] **接线验证**：`getTrace` 运行时消费的是 `SpanSummaryBuffer.findByTraceId`（SimpleSpanProcessor onEnd 已入缓冲的数据），非旁路数据源（测试断言 + 代码追踪）
 - [x] 无静默跳过：查询不 fallback 到时间窗口扫描或日志拼接
 - [x] `nop-ib check`（nop-biz 及上游模块）退出码 0（job-188：nop-biz 191/191 全绿 exit 0；含修复后的 TestObservabilityE2E）
-- [ ] No owner-doc update required（同 Phase 1，Phase 3 统一）
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] No owner-doc update required（同 Phase 1，Phase 3 统一）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ### Phase 3 - 文档收口与证据
 
-Status: planned
+Status: completed
 Targets: `ai-dev/design/nop-api-core/trace-observability-design.md`、`ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md`、`ai-dev/audits/evidence/fullstack-trace-recorder/`
 
 - Item Types: `Decision`、`Proof`
 
-- [ ] trace-observability-design.md 查询面章节：`getTrace` 已交付、语义（found/spans/unavailableReason）、保留窗口=环形容量 `nop.span-summary.size`、采样语义（未采样 span 不入缓冲 → 未命中可能因采样或覆盖）、SimpleSpanProcessor onEnd 无批处理延迟、exporter 失败不影响业务（F-02 既有契约）。
-- [ ] 清理 trace-observability-design.md 中「getTrace 完整 span 树未交付」的过时 deferred 表述（§9 gap 列表等），改为当前交付状态，保留 slowSpans 由 spanSummaries 承载的既有裁定。
-- [ ] **ERP 真实 traceId 联调验证（roadmap R1.3 完成判定的直接证据）**：按 R1.1 proof 的可复跑方式（`evidence/2026-12-29-r11-erp-http-proof/raw/run_http_proof.py` 同路径）启动真实 ERP、发起真实 HTTP 业务请求，取该请求的 traceId 通过 `DevTrace.getTrace` 查询，取得含 SERVER/graphql.operation/Biz/jdbc 的完整树并归档输出到证据 manifest。不需要前端改动（R1.4 的浏览器侧演练仍归 R1.4）。
-- [ ] 按证据合同归档本 plan 的测试运行输出（manifest 含命令/退出码/测试计数/SHA-256）。
-- [ ] roadmap R1.3 勾选（以独立 closure audit 通过为前提）并登记证据链接；完成判定以 Phase 3 的 ERP 联调验证项直接满足（真实请求 traceId → getTrace 取回含 GraphQL、SQL 节点的完整树）。
+- [x] trace-observability-design.md 查询面章节：`getTrace` 已交付、语义（found/spans/unavailableReason）、保留窗口=环形容量 `nop.span-summary.size`、采样语义（未采样 span 不入缓冲 → 未命中可能因采样或覆盖）、SimpleSpanProcessor onEnd 无批处理延迟、exporter 失败不影响业务（F-02 既有契约）。
+- [x] 清理 trace-observability-design.md 中「getTrace 完整 span 树未交付」的过时 deferred 表述（§9 gap 列表等），改为当前交付状态，保留 slowSpans 由 spanSummaries 承载的既有裁定。
+- [x] **ERP 真实 traceId 联调验证（roadmap R1.3 完成判定的直接证据）**：已完成——真实 ERP（Quarkus 宿主，app 侧新增 CDI `SpanSummaryBufferExporter` 委托平台缓冲）真实 HTTP `ErpMdPartner__save` 请求，以响应 `traceparent` 的真实 traceId 调 `DevTrace__getTrace`，`found=true` 10 span 覆盖 SERVER（`POST /r/{operationName}`）/graphql.operation/Biz（bizObject/bizMethod 属性）/jdbc.executeQuery/runWithConnection。证据 `evidence:2026-12-29-r13-gettrace-erp-proof#verdict`（[manifest](../audits/evidence/fullstack-trace-recorder/2026-12-29-r13-gettrace-erp-proof/manifest.json)，校验器 exit 0）。浏览器侧演练仍归 R1.4。
+- [x] 按证据合同归档本 plan 的测试运行输出（manifest 含命令/退出码/测试计数/SHA-256）。
+- [x] roadmap R1.3 勾选并登记证据链接 `evidence:2026-12-29-r13-gettrace-erp-proof#verdict`；完成判定以 ERP 联调验证直接满足（真实请求 traceId → getTrace 取回含 SERVER、GraphQL、SQL 节点的完整树）。勾选以独立 closure audit 通过为前提（见 Closure）。
 
 Exit Criteria:
 
-- [ ] owner doc 与 live 行为一致（无悬空/过时 deferred 表述残留）
-- [ ] 证据 manifest 入库且含可复跑命令与摘要
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
-- [ ] `ai-dev/logs/` 对应日期条目已更新
+- [x] owner doc 与 live 行为一致（无悬空/过时 deferred 表述残留）
+- [x] 证据 manifest 入库且含可复跑命令与摘要
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0（0 errors；9 个 warning 均为无关旧 plan 2698 存量）
+- [x] `ai-dev/logs/` 对应日期条目已更新
 
 ## Closure Gates
 
-- [ ] Phase 1/2/3 Exit Criteria 全部勾选
-- [ ] `DevTrace.getTrace(traceId)` 从真实 SDK span 流取回可还原父子关系的完整 span 集（端到端测试证明）
-- [ ] 无数据时 `unavailableReason` 契约成立且有测试
-- [ ] 无 in-scope live defect 被降级为 deferred/follow-up
-- [ ] owner doc 已同步（Phase 3）
-- [ ] `nop-ib check` 相关模块退出码 0；既有 recorder/observability 测试不回归
-- [ ] Anti-Hollow 检查（closure audit）：调用链 tracer→SDK onEnd→buffer→DevTrace.getTrace 连通
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
-- [ ] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-observability --severity high` 与 `--module nop-biz` 退出码 0
+- [x] Phase 1/2/3 Exit Criteria 全部勾选
+- [x] `DevTrace.getTrace(traceId)` 从真实 SDK span 流取回可还原父子关系的完整 span 集（端到端测试证明）
+- [x] 无数据时 `unavailableReason` 契约成立且有测试
+- [x] 无 in-scope live defect 被降级为 deferred/follow-up
+- [x] owner doc 已同步（Phase 3）
+- [x] `nop-ib check` 相关模块退出码 0；既有 recorder/observability 测试不回归
+- [x] Anti-Hollow 检查（closure audit）：调用链 tracer→SDK onEnd→buffer→DevTrace.getTrace 连通
+- [x] 独立子 agent closure audit 完成并记录证据
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
+- [x] `node ai-dev/tools/scan-hollow-implementations.mjs --module nop-observability --severity high` 与 `--module nop-biz` 退出码 0
 
 ## Deferred But Adjudicated
 
@@ -142,7 +142,19 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: 完成。getTrace(traceId) 查询面按 roadmap R1.3 完成判定交付并经真实 ERP HTTP 联调证明（证据 evidence:2026-12-29-r13-gettrace-erp-proof）；顺带修复两个 WI13 遗留 live defect（DevTrace bean 未注册、TestObservabilityE2E 结构性不可满足断言），未删除/放宽任何能力断言。
+Completed: 2026-12-29
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立子 agent closure auditor（fresh session，与本实现会话不同 task）
+- Audit Session: agent-2（本 harness 会话内独立子 agent）
+- Evidence:
+  - Exit Criteria 逐条 PASS：live code（SpanSummaryBuffer id 字段/findByTraceId、DevTraceBizModel.getTrace 契约、nopDevTraceBizModel 注册）、Anti-Hollow 端到端（TestDevTraceQuery 真实门面三层链 → buffer → getTrace，父链可还原 + bizObject/bizMethod 断言）、WI13 defect 修复未弱化（E2E 各断言重新指向真实能力：真实 nopJdbcTemplate SQL 的 jdbc.run、TraceRpcServiceOnGraphQLInterceptor 边界 span、no-op 门面路径）、证据包校验 exit 0 且 verdict/gettrace-response 与声明一致（found=true、10 span、SERVER/graphql/Biz/jdbc 全覆盖）、gates（checklist/hollow×2/doc-links）exit 0、roadmap R1.3 勾选与 owner doc 无矛盾残留。
+  - `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0（completed 后 0 unchecked）
+  - Anti-Hollow：tracer→SimpleSpanProcessor onEnd→SpanSummaryBuffer→findByTraceId→DevTrace.getTrace 调用链经代码追踪 + 端到端测试确认连通；scan-hollow-implementations（nop-observability、nop-biz）均 0 findings。
+  - Deferred 项分类检查：无 in-scope live defect 被降级；Quarkus global-OTel 形态下摘要缓冲需宿主 CDI exporter 桥接的边界已写入 owner doc 并在 proof provenance 中记录。
+  - F2/F3 Minor 观察已记录（manifest dirty 集合含无关并行 WIP，为共享 worktree 既有状态；bizObject/bizMethod 仅 Biz span 携带，符合设计的等价属性条款）。
 
 ## Optional Sections
 

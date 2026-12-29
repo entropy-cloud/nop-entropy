@@ -1,0 +1,29 @@
+{
+  "data": {
+    "id": "100100",
+    "code": "R13-PROOF-b712bba2c5e5",
+    "name": "R1.3 getTrace proof",
+    "partnerType": "CUSTOMER",
+    "partnerType_label": "CUSTOMER-客户",
+    "status": "ACTIVE",
+    "status_label": "ACTIVE-启用",
+    "receivableBalance": 0,
+    "payableBalance": 0,
+    "delVersion": 0,
+    "version": 0,
+    "createdBy": "nop",
+    "createTime": "2026-12-29 19:39:58",
+    "updatedBy": "nop",
+    "updateTime": "2026-12-29 19:39:58",
+    "contactPerson": null,
+    "phone": null,
+    "email": null,
+    "address": null,
+    "taxNo": null,
+    "creditLimit": null,
+    "creditPeriodDays": null,
+    "remark": null,
+    "customerGroup": null
+  },
+  "status": 0
+}

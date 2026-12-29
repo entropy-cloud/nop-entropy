@@ -1,0 +1,42 @@
+{
+  "data": {
+    "accessCode": null,
+    "accessToken": "eyJraWQiOiJhY2Nlc3MiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIiwiYXVkIjoibm9wIiwiaXNzIjoibm9wIiwidHlwIjoiYWNjZXNzIiwicHJlZmVycmVkX3VzZXJuYW1lIjoibm9wIiwiZXhwIjoxNzk4NTQ2MTk4LCJpYXQiOjE3OTg1NDQzOTgsImp0aSI6ImI4ZmRhY2Y1NjhmYjQ2OTNhYmRmMGEwZGVmNjY5MDk4In0.nzcs_mQJlw58DgoVglNZpMjlzY7P5UyA2ZthIGtj1Bo",
+    "attrs": null,
+    "expiresIn": 1800,
+    "mfaRestricted": null,
+    "refreshExpiresIn": 0,
+    "refreshToken": "eyJraWQiOiJyZWZyZXNoIiwiYWxnIjoiSFMyNTYifQ.eyJzdWIiOiJyIiwiYXVkIjoibm9wIiwiaXNzIjoibm9wIiwidHlwIjoicmVmcmVzaCIsInByZWZlcnJlZF91c2VybmFtZSI6Im5vcCIsImV4cCI6MTc5ODU2MjM5OCwiaWF0IjoxNzk4NTQ0Mzk4LCJqdGkiOiJiOGZkYWNmNTY4ZmI0NjkzYWJkZjBhMGRlZjY2OTA5OCJ9.vBAN3LsQgvl0gTuFdqnxZvW-7F_tBoBETZ4_9zN17V0",
+    "scope": null,
+    "sessionState": null,
+    "tokenType": "bearer",
+    "trustedDeviceRegistered": null,
+    "userInfo": {
+      "attrs": null,
+      "avatar": null,
+      "deptId": null,
+      "deptName": null,
+      "homePath": null,
+      "locale": "zh-CN",
+      "nickName": "Nopper",
+      "openId": "0",
+      "roleInfos": [
+        {
+          "primary": null,
+          "roleId": "admin",
+          "roleName": "平台管理员"
+        },
+        {
+          "primary": null,
+          "roleId": "user",
+          "roleName": "普通用户"
+        }
+      ],
+      "tenantId": "0",
+      "timeZone": null,
+      "userId": "1",
+      "userName": "nop"
+    }
+  },
+  "status": 0
+}
