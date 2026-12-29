@@ -32,23 +32,11 @@
       "additionalProperties": false,
       "required": ["backend", "frontend"],
       "properties": {
-        "backend": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["repo", "commit", "dirty", "dirtyPaths", "dirtyPathsComplete", "dirtyDiffSha256", "provenanceNote"],
-          "properties": {
-            "repo": { "type": "string", "minLength": 1 },
-            "commit": { "$ref": "#/$defs/commit" },
-            "dirty": { "type": "boolean" },
-            "dirtyPaths": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$" }, "uniqueItems": true },
-            "dirtyPathsComplete": { "type": "boolean" },
-            "dirtyDiffSha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
-            "provenanceNote": { "type": "string", "minLength": 1 }
-          }
-        },
+        "backend": { "$ref": "#/$defs/repoState" },
         "frontend": {
           "$ref": "#/$defs/frontendCapture"
-        }
+        },
+        "app": { "$ref": "#/$defs/repoState" }
       }
     },
     "environment": {
@@ -224,6 +212,20 @@
           }
         }
       ]
+    },
+    "repoState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo", "commit", "dirty", "dirtyPaths", "dirtyPathsComplete", "dirtyDiffSha256", "provenanceNote"],
+      "properties": {
+        "repo": { "type": "string", "minLength": 1 },
+        "commit": { "$ref": "#/$defs/commit" },
+        "dirty": { "type": "boolean" },
+        "dirtyPaths": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$" }, "uniqueItems": true },
+        "dirtyPathsComplete": { "type": "boolean" },
+        "dirtyDiffSha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+        "provenanceNote": { "type": "string", "minLength": 1 }
+      }
     },
     "repoArtifact": {
       "type": "object",

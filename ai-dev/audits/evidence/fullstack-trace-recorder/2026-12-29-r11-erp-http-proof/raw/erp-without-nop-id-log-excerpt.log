@@ -1,0 +1,1 @@
+16:48:08.687 [executor-thread-1] INFO io.nop.graphql.core.web.GraphQLWebService -- nop.graphql.end-rpc-request:usedTime=2,operationName=ErpMdPartner__get,errorCode=null,msg=null,traceId=8e2f3a4b5c6d7e8f9012345678abcde1,spanId=e18796e3fd48b879,requestId=null

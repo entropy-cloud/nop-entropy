@@ -36,15 +36,27 @@ public class TraceRpcServiceOnGraphQLInterceptor implements IRpcServiceIntercept
         put(attributes, TraceAttributes.ATTR_TENANT_ID, TraceAttributes.currentTenantId());
         put(attributes, TraceAttributes.ATTR_MODULE_ID,
                 TraceAttributes.moduleIdFromServiceMethod(serviceMethod));
+        put(attributes, TraceAttributes.ATTR_BIZ_OBJECT,
+                TraceAttributes.bizObjectFromServiceMethod(serviceMethod));
+        put(attributes, TraceAttributes.ATTR_METHOD,
+                TraceAttributes.methodFromServiceMethod(serviceMethod));
         put(attributes, TraceAttributes.ATTR_BIZ_METHOD, serviceMethod);
+        put(attributes, TraceAttributes.ATTR_OPERATION_NAME, serviceMethod);
         put(attributes, TraceAttributes.ATTR_RPC_SERVICE, inv.getServiceName());
         put(attributes, TraceAttributes.ATTR_RPC_METHOD, serviceMethod);
 
         TraceScope scope = TraceFacadeProvider.instance().startSpan(serviceMethod, attributes);
-        // plan 2646 T-1：调用线程同步段结束即 detach（恢复线程 trace 状态，span 保持
-        // open）；完成回调只 recordError+close（仅 end span），不跨线程操作线程状态
+        // proceedAsync 的同步段必须仍处于边界 span 下，下游同步建立的 child 才能拿到真实 parent。
+        CompletionStage<ApiResponse<?>> stage;
+        try {
+            stage = inv.proceedAsync();
+        } catch (RuntimeException | Error e) {
+            scope.getSpan().recordError(e);
+            scope.close();
+            throw e;
+        }
         scope.detach();
-        return inv.proceedAsync().whenComplete((ret, err) -> {
+        return stage.whenComplete((ret, err) -> {
             if (err != null)
                 scope.getSpan().recordError(err);
             scope.close();

@@ -42,7 +42,7 @@ public class DevToolsCorsFilter implements IHttpServerFilter {
 
     /** 暴露给前端的响应头：链路追踪与完成序。 */
     static final List<String> EXPOSED_RESPONSE_HEADERS = Arrays.asList(
-            ApiConstants.HEADER_TRACEPARENT, "nop-id", "nop-server-seq");
+            ApiConstants.HEADER_TRACEPARENT, "nop-server-seq");
 
     @Override
     public int order() {

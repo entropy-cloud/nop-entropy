@@ -8,12 +8,15 @@
 package io.nop.api.core.context;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import io.nop.api.core.ApiConstants;
 import io.nop.api.core.exceptions.NopException;
+import io.nop.api.core.trace.TraceFacade;
 import io.nop.api.core.trace.TraceFacadeProvider;
 import io.nop.api.core.trace.TraceScope;
 import io.nop.api.core.util.FutureHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -34,6 +37,7 @@ public class BaseContext implements IContext {
     private final long seq = s_seq.incrementAndGet();
 
     private String tenantId;
+    private String requestId;
     private String userId;
     private String userName;
     private String locale;
@@ -44,6 +48,7 @@ public class BaseContext implements IContext {
     private String dynAppId;
     private String callOperationName;
     private Map<String, Object> propagateHeaders;
+    private volatile TraceScope capturedTraceScope;
     private final Map<String, Object> attributes = new ConcurrentHashMap<>();
 
     protected final ContextTaskQueue taskQueue = new ContextTaskQueue();
@@ -96,6 +101,17 @@ public class BaseContext implements IContext {
     public void setTenantId(String tenantId) {
         checkClosed();
         this.tenantId = tenantId;
+    }
+
+    @Override
+    public String getRequestId() {
+        return requestId;
+    }
+
+    @Override
+    public void setRequestId(String requestId) {
+        checkClosed();
+        this.requestId = requestId;
     }
 
     @Override
@@ -228,13 +244,19 @@ public class BaseContext implements IContext {
     @Override
     public void runOnContext(Runnable task) {
         checkClosed();
-        // observability WI3（Plan 2621）：异步分发跨线程——捕获当前 traceId，
-        // worker 执行时 attachTraceId 恢复门面视图（TraceFacadeProvider 契约）
-        String traceId = TraceFacadeProvider.instance().currentTraceId();
-        if (traceId != null) {
+        // 跨线程交接必须捕获完整 trace Context（真实 parent），并同步恢复默认日志 MDC。
+        TraceFacade facade = TraceFacadeProvider.instance();
+        TraceScope currentScope = facade.captureScope();
+        TraceScope captured = currentScope.getTraceId() != null ? currentScope : capturedTraceScope;
+        String traceId = captured == null ? null : captured.getTraceId();
+        String spanId = captured != null && captured != currentScope && captured.getSpan() != null
+                ? captured.getSpan().getSpanId() : facade.currentSpanId();
+        String requestId = getRequestId();
+        if (traceId != null || spanId != null || requestId != null) {
             Runnable original = task;
             task = () -> {
-                try (TraceScope scope = TraceFacadeProvider.instance().attachTraceId(traceId)) {
+                try (TraceScope scope = facade.resumeScope(captured);
+                     MdcScope ignored = new MdcScope(traceId, spanId, requestId)) {
                     original.run();
                 }
             };
@@ -267,11 +289,19 @@ public class BaseContext implements IContext {
             LOG.warn("nop.warn.context.concurrent-execute-with-same-context:seq={}", seq);
         }
 
-        // observability WI3（Plan 2621）：跨线程执行——恢复门面 trace 视图
-        String traceId = TraceFacadeProvider.instance().currentTraceId();
-        TraceScope traceScope = traceId == null ? null
-                : TraceFacadeProvider.instance().attachTraceId(traceId);
-        try (TraceScope ts = traceScope == null ? null : traceScope) {
+        // 跨线程执行——恢复完整 OTel Context 与默认日志 MDC。
+        TraceFacade facade = TraceFacadeProvider.instance();
+        TraceScope currentScope = facade.captureScope();
+        TraceScope captured = currentScope.getTraceId() != null ? currentScope : capturedTraceScope;
+        String traceId = captured == null ? null : captured.getTraceId();
+        String spanId = captured != null && captured != currentScope && captured.getSpan() != null
+                ? captured.getSpan().getSpanId() : facade.currentSpanId();
+        String requestId = getRequestId();
+        TraceScope traceScope = traceId == null && spanId == null ? null : facade.resumeScope(captured);
+        MdcScope mdcScope = traceId == null && spanId == null && requestId == null
+                ? null : new MdcScope(traceId, spanId, requestId);
+        try (TraceScope ts = traceScope;
+             MdcScope ignored = mdcScope) {
             LOG.trace("nop.context-enter:seq={},createThread={}", seq, threadName);
             BaseContextProvider.contextHolder().set(this);
             return task.call();
@@ -282,6 +312,46 @@ public class BaseContext implements IContext {
             } else {
                 BaseContextProvider.contextHolder().remove();
             }
+        }
+    }
+
+    private static void putOrRemove(String key, String value) {
+        if (value == null)
+            MDC.remove(key);
+        else
+            MDC.put(key, value);
+    }
+
+    @Override
+    public void captureTraceContext() {
+        checkClosed();
+        capturedTraceScope = TraceFacadeProvider.instance().captureScope();
+    }
+
+    @Override
+    public TraceScope getCapturedTraceContext() {
+        return capturedTraceScope;
+    }
+
+    /**
+     * 保存/恢复三个标准 MDC 键；无值时清除，避免线程池残留上一请求值。
+     */
+    private static final class MdcScope implements AutoCloseable {
+        private final String prevTraceId = MDC.get(ApiConstants.MDC_TRACE_ID);
+        private final String prevSpanId = MDC.get(ApiConstants.MDC_SPAN_ID);
+        private final String prevRequestId = MDC.get(ApiConstants.MDC_REQUEST_ID);
+
+        MdcScope(String traceId, String spanId, String requestId) {
+            putOrRemove(ApiConstants.MDC_TRACE_ID, traceId);
+            putOrRemove(ApiConstants.MDC_SPAN_ID, spanId);
+            putOrRemove(ApiConstants.MDC_REQUEST_ID, requestId);
+        }
+
+        @Override
+        public void close() {
+            putOrRemove(ApiConstants.MDC_TRACE_ID, prevTraceId);
+            putOrRemove(ApiConstants.MDC_SPAN_ID, prevSpanId);
+            putOrRemove(ApiConstants.MDC_REQUEST_ID, prevRequestId);
         }
     }
 

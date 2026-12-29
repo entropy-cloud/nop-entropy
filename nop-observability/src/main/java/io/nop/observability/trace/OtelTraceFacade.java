@@ -267,16 +267,20 @@ public final class OtelTraceFacade implements TraceFacade {
             // 退化路径：局部生成器语义与 no-op 默认完全一致
             return NoopTraceFacade.INSTANCE.startSpan(name, attributes);
         }
+        Map<String, Object> effective = attributes == null ? new HashMap<>() : new HashMap<>(attributes);
+        String requestId = TraceAttributes.currentRequestId();
+        if (requestId != null && !effective.containsKey(TraceAttributes.ATTR_REQUEST_ID))
+            effective.put(TraceAttributes.ATTR_REQUEST_ID, requestId);
         SpanBuilder builder = tracer.spanBuilder(name).setSpanKind(SpanKind.INTERNAL);
-        if (attributes != null && !attributes.isEmpty()) {
-            for (Map.Entry<String, Object> entry : attributes.entrySet()) {
+        if (!effective.isEmpty()) {
+            for (Map.Entry<String, Object> entry : effective.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null)
                     builder.setAttribute(entry.getKey(), String.valueOf(entry.getValue()));
             }
         }
         Span span = builder.startSpan();
         Scope scope = span.makeCurrent();
-        return new OtelTraceScope(new OtelTraceSpan(name, span, attributes), scope);
+        return new OtelTraceScope(new OtelTraceSpan(name, span, effective), scope);
     }
 
     @Override
@@ -331,7 +335,31 @@ public final class OtelTraceFacade implements TraceFacade {
     }
 
     @Override
+    public TraceScope captureScope() {
+        if (degradedToNoop)
+            return NoopTraceFacade.INSTANCE.captureScope();
+        return new OtelContextSnapshot(Context.current());
+    }
+
+    @Override
+    public TraceScope resumeScope(TraceScope captured) {
+        if (!(captured instanceof OtelContextSnapshot) || otel() == null)
+            return attachTraceId(captured == null ? null : captured.getTraceId());
+        OtelContextSnapshot snapshot = (OtelContextSnapshot) captured;
+        Scope scope = snapshot.context.makeCurrent();
+        return new OtelResumedScope(snapshot, scope);
+    }
+
+    @Override
     public TraceScope extractFromHeaders(Map<String, Object> headers) {
+        Span hostSpan = Span.current();
+        if (hostSpan.getSpanContext().isValid()) {
+            // 复用宿主/上游当前 SERVER span；requestId 必须在 span 结束前写到该 span 上。
+            String requestId = TraceAttributes.currentRequestId();
+            if (requestId != null)
+                hostSpan.setAttribute(TraceAttributes.ATTR_REQUEST_ID, requestId);
+            return captureScope();
+        }
         if (headers == null)
             return NoopTraceFacade.INSTANCE.extractFromHeaders(null);
         OpenTelemetry otel = otel();
@@ -339,13 +367,18 @@ public final class OtelTraceFacade implements TraceFacade {
             return NoopTraceFacade.INSTANCE.extractFromHeaders(headers);
         Tracer tracer = otel.getTracer(INSTRUMENTATION_NAME);
         Context extracted = propagator().extract(Context.root(), headers, HeadersGetter.INSTANCE);
+        String requestId = TraceAttributes.currentRequestId();
         Span span = tracer.spanBuilder("trace-context")
                 .setParent(extracted)
                 .setSpanKind(SpanKind.INTERNAL)
                 .startSpan();
+        if (requestId != null)
+            span.setAttribute(TraceAttributes.ATTR_REQUEST_ID, requestId);
         // 入站 baggage（propagator 已并入 extracted）随 current context 存续
         Scope scope = extracted.with(span).makeCurrent();
-        return new OtelTraceScope(new OtelTraceSpan("trace-context", span, null), scope);
+        Map<String, Object> attrs = requestId == null ? null
+                : java.util.Collections.singletonMap(TraceAttributes.ATTR_REQUEST_ID, requestId);
+        return new OtelTraceScope(new OtelTraceSpan("trace-context", span, attrs), scope);
     }
 
     @Override
@@ -415,6 +448,76 @@ public final class OtelTraceFacade implements TraceFacade {
         BaggageBuilder builder = Baggage.builder();
         filtered.forEach(builder::put);
         return builder.build().storeInContext(current);
+    }
+
+    /**
+     * 完整 OTel Context 的快照句柄：close/detach 不改线程状态，也不能结束被捕获 span。
+     */
+    static final class OtelContextSnapshot implements TraceScope {
+        final Context context;
+        final ITraceSpan span;
+
+        OtelContextSnapshot(Context context) {
+            this.context = context;
+            Span current = Span.fromContext(context);
+            this.span = new OtelTraceSpan("captured-context", current, null, false);
+        }
+
+        @Override
+        public ITraceSpan getSpan() {
+            return span;
+        }
+
+        @Override
+        public String getTraceId() {
+            return span.getTraceId();
+        }
+
+        @Override
+        public void close() {
+            // 快照句柄不触碰任何线程状态，也不结束被捕获 span
+        }
+
+        @Override
+        public void detach() {
+            // 同名契约：无绑定可解除
+        }
+    }
+
+    /**
+     * 在目标线程恢复完整 Context 的作用域；close 只还原线程 current，不结束快照中的 span。
+     */
+    static final class OtelResumedScope implements TraceScope {
+        private final OtelContextSnapshot snapshot;
+        private Scope scope;
+
+        OtelResumedScope(OtelContextSnapshot snapshot, Scope scope) {
+            this.snapshot = snapshot;
+            this.scope = scope;
+        }
+
+        @Override
+        public ITraceSpan getSpan() {
+            return snapshot.getSpan();
+        }
+
+        @Override
+        public String getTraceId() {
+            return snapshot.getTraceId();
+        }
+
+        @Override
+        public void close() {
+            if (scope != null) {
+                scope.close();
+                scope = null;
+            }
+        }
+
+        @Override
+        public void detach() {
+            close();
+        }
     }
 
     /**

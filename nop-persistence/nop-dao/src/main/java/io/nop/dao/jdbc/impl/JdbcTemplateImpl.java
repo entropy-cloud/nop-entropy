@@ -173,6 +173,7 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
         // INFO 关闭时不再每条 SQL 固定付出 2 次 ThreadLocal 门面读取。
         String logTraceId = null;
         String logSpanId = null;
+        String logRequestId = null;
         boolean logTraceFields = JdbcHelper.SQL_LOG.isInfoEnabled();
 
         // observability WI5（Plan 2623）：SQL 边界 span（单一收口点；与 DaoMetrics 指标并存，
@@ -202,9 +203,11 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
                 io.nop.api.core.trace.TraceFacade traceFacade = io.nop.api.core.trace.TraceFacadeProvider.instance();
                 logTraceId = traceFacade.currentTraceId();
                 logSpanId = traceFacade.currentSpanId();
+                io.nop.api.core.context.IContext requestContext = io.nop.api.core.context.ContextProvider.currentContext();
+                logRequestId = requestContext == null ? null : requestContext.getRequestId();
             }
-            JdbcHelper.SQL_LOG.info("nop.jdbc.run:usedTime={},querySpace={},range={},name={},sql={},traceId={},spanId={}", diff, querySpace, range,
-                    sql == null ? null : sql.getName(), sql == null ? null : sql.getText(), logTraceId, logSpanId);
+            JdbcHelper.SQL_LOG.info("nop.jdbc.run:usedTime={},querySpace={},range={},name={},sql={},traceId={},spanId={},requestId={}", diff, querySpace, range,
+                    sql == null ? null : sql.getName(), sql == null ? null : sql.getText(), logTraceId, logSpanId, logRequestId);
             return ret;
         } catch (RuntimeException | Error e) {
             // P2 triage（F-ai-small-platform-02）：Error 也需 recordError（checked 异常无法自该

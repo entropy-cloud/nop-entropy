@@ -1,0 +1,449 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by org.jline.nativ.JLineNativeLoader in an unnamed module (file:/Users/abc/.m2/wrapper/dists/apache-maven-4.0.0-rc-5-bin/8e01789a/apache-maven-4.0.0-rc-5/lib/jline-native-3.30.6.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+[INFO] Scanning for projects...
+WARNING: Final field modelId in class org.apache.maven.api.model.InputSource has been mutated reflectively by class org.apache.maven.impl.model.DefaultModelBuilder$ModelBuilderSessionState in unnamed module @62524ae9 (file:/Users/abc/.m2/wrapper/dists/apache-maven-4.0.0-rc-5-bin/8e01789a/apache-maven-4.0.0-rc-5/lib/maven-impl-4.0.0-rc-5.jar)
+WARNING: Use --enable-final-field-mutation=ALL-UNNAMED to avoid a warning
+WARNING: Mutating final fields will be blocked in a future release unless final field mutation is enabled
+[INFO] Loaded 25102 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots-c1d4c55f9308e5ac18a4069bed41dca64d85c515.txt)
+[INFO] Loaded 50 auto-discovered prefixes for remote repository ow2-snapshot (prefixes-ow2-snapshot-40669f8efefaadb4c1705a2585cefc8851f735ac.txt)
+[WARNING] 13 problems were encountered while building the effective model for 'io.smallrye.config:smallrye-config:jar:4.0.0' during dependency collection step for plugin (use -X to see details)
+[WARNING] 13 problems were encountered while building the effective model for 'io.smallrye.config:smallrye-config-core:jar:4.0.0' during dependency collection step for plugin (use -X to see details)
+[WARNING] 13 problems were encountered while building the effective model for 'io.smallrye.config:smallrye-config-microprofile:jar:4.0.0' during dependency collection step for plugin (use -X to see details)
+[WARNING] 13 problems were encountered while building the effective model for 'io.smallrye.config:smallrye-config-common:jar:4.0.0' during dependency collection step for plugin (use -X to see details)
+[WARNING] 
+[WARNING] 471 problems were encountered while building the effective model for 'io.github.entropy-cloud:nop-dependencies:pom:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 1 problem was encountered while building the effective model for 'io.github.entropy-cloud:nop-antlr4-common:jar:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 24 problems were encountered while building the effective model for 'io.github.entropy-cloud:nop-observability:jar:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 1 problem was encountered while building the effective model for 'io.github.entropy-cloud:nop-rpc-server-demo:jar:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 133 problems were encountered while building the effective model for 'io.github.entropy-cloud:nop-stream-connector-debezium:jar:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 6 problems were encountered while building the effective model for 'io.github.entropy-cloud:nop-git-core:jar:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 6 problems were encountered while building the effective model for 'io.github.entropy-cloud:nop-git-cli:jar:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 6 problems were encountered while building the effective model for 'io.github.entropy-cloud:nop-git-server:jar:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 5 problems were encountered while building the effective model for 'io.github.entropy-cloud:nop-git-ioc:jar:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] 1 problem was encountered while building the effective model for 'io.github.entropy-cloud:nop-entropy:pom:2.0.0-SNAPSHOT' (use -e to see details)
+[WARNING] 
+[WARNING] Total model problems reported: 654
+[WARNING] 
+[WARNING] It is highly recommended to fix these problems because they threaten the stability of your build.
+[WARNING] 
+[WARNING] For this reason, future Maven versions might no longer support building such malformed projects.
+[WARNING] 
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] nop-api-core                                                       [jar]
+[INFO] nop-observability                                                  [jar]
+[INFO] nop-dao                                                            [jar]
+[INFO] nop-http-api                                                       [jar]
+[INFO] nop-graphql-core                                                   [jar]
+[INFO] nop-log-logback                                                    [jar]
+[INFO] nop-log-log4j2                                                     [jar]
+[INFO] 
+[INFO] Using the MultiThreadedBuilder implementation with a thread count of 16
+[INFO] 
+[INFO] ----------------< io.github.entropy-cloud:nop-api-core >----------------
+[INFO] Building nop-api-core 2.0.0-SNAPSHOT                           [470/476]
+[INFO]   from nop-kernel/nop-api-core/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] Version not locked for default bindings plugins [maven-jar-plugin, maven-install-plugin], you should define versions in pluginManagement section of your pom.xml or parent
+[INFO] 
+[INFO] --- enforcer:3.0.0-M2:enforce (enforce-no-duplicate-dependencies) @ nop-api-core ---
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ nop-api-core ---
+[INFO] Copying 3 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ nop-api-core ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ nop-api-core ---
+[INFO] Copying 1 resource from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ nop-api-core ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- surefire:3.2.2:test (default-test) @ nop-api-core ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ nop-api-core ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-kernel/nop-api-core/target/nop-api-core-2.0.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- source:3.3.0:jar-no-fork (attach-sources) @ nop-api-core ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-kernel/nop-api-core/target/nop-api-core-2.0.0-SNAPSHOT-sources.jar
+[INFO] 
+[INFO] --- install:3.1.3:install (default-install) @ nop-api-core ---
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-kernel/nop-api-core/target/nop-api-core-2.0.0-SNAPSHOT.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-api-core/2.0.0-SNAPSHOT/nop-api-core-2.0.0-SNAPSHOT.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-kernel/nop-api-core/target/nop-api-core-2.0.0-SNAPSHOT-sources.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-api-core/2.0.0-SNAPSHOT/nop-api-core-2.0.0-SNAPSHOT-sources.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-kernel/nop-api-core/pom.xml to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-api-core/2.0.0-SNAPSHOT/nop-api-core-2.0.0-SNAPSHOT-build.pom
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-kernel/nop-api-core/target/consumer-15586400131691669520.pom to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-api-core/2.0.0-SNAPSHOT/nop-api-core-2.0.0-SNAPSHOT.pom
+[INFO] Copying io.github.entropy-cloud:nop-api-core:pom:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-api-core:jar:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-api-core:pom:consumer:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-api-core:jar:sources:2.0.0-SNAPSHOT to project local repository
+[INFO] 
+[INFO] 
+[INFO] 
+[INFO] ---------------< io.github.entropy-cloud:nop-log-log4j2 >---------------
+[INFO] --------------< io.github.entropy-cloud:nop-log-logback >---------------
+[INFO] -------------< io.github.entropy-cloud:nop-observability >--------------
+[INFO] Building nop-log-log4j2 2.0.0-SNAPSHOT                         [471/476]
+[INFO]   from nop-core-framework/nop-log/nop-log-log4j2/pom.xml
+[INFO] Building nop-observability 2.0.0-SNAPSHOT                      [472/476]
+[INFO] Building nop-log-logback 2.0.0-SNAPSHOT                        [473/476]
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]   from nop-core-framework/nop-log/nop-log-logback/pom.xml
+[INFO]   from nop-observability/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] File 'nop-kernel/nop-core/target/classes/io/nop/core/CoreConstants.class' is more recent than the packaged artifact for 'nop-core', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-core/target/classes/io/nop/core/CoreConstants.class' is more recent than the packaged artifact for 'nop-core', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-core/target/classes/io/nop/core/CoreConstants.class' is more recent than the packaged artifact for 'nop-core', please run a full `mvn package` build
+[WARNING] File 'nop-core-framework/nop-log/nop-log-core/target/classes/io/nop/log/core/LogConstants.class' is more recent than the packaged artifact for 'nop-log-core', please run a full `mvn package` build
+[WARNING] File 'nop-core-framework/nop-log/nop-log-core/target/classes/io/nop/log/core/LogConstants.class' is more recent than the packaged artifact for 'nop-log-core', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-commons/target/classes/io/nop/commons/metrics/MeterPrinter.class' is more recent than the packaged artifact for 'nop-commons', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-commons/target/classes/io/nop/commons/metrics/MeterPrinter.class' is more recent than the packaged artifact for 'nop-commons', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-commons/target/classes/io/nop/commons/metrics/MeterPrinter.class' is more recent than the packaged artifact for 'nop-commons', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-dataset/target/classes/io/nop/dataset/IDataSet.class' is more recent than the packaged artifact for 'nop-dataset', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-dataset/target/classes/io/nop/dataset/IDataSet.class' is more recent than the packaged artifact for 'nop-dataset', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-dataset/target/classes/io/nop/dataset/IDataSet.class' is more recent than the packaged artifact for 'nop-dataset', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-javac/target/classes/io/nop/javac/JavaLibConfig.class' is more recent than the packaged artifact for 'nop-javac', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-javac/target/classes/io/nop/javac/JavaLibConfig.class' is more recent than the packaged artifact for 'nop-javac', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-javac/target/classes/io/nop/javac/JavaLibConfig.class' is more recent than the packaged artifact for 'nop-javac', please run a full `mvn package` build
+[INFO] 
+[INFO] 
+[INFO] --- enforcer:3.0.0-M2:enforce (enforce-no-duplicate-dependencies) @ nop-log-logback ---
+[INFO] --- enforcer:3.0.0-M2:enforce (enforce-no-duplicate-dependencies) @ nop-observability ---
+[INFO] 
+[INFO] --- enforcer:3.0.0-M2:enforce (enforce-no-duplicate-dependencies) @ nop-log-log4j2 ---
+[INFO] 
+[INFO] 
+[INFO] 
+[INFO] --- jacoco:0.8.14:prepare-agent (default-prepare-agent) @ nop-observability ---
+[INFO] --- jacoco:0.8.14:prepare-agent (default-prepare-agent) @ nop-log-log4j2 ---
+[INFO] --- jacoco:0.8.14:prepare-agent (default-prepare-agent) @ nop-log-logback ---
+[INFO] jacocoArgLine set to -javaagent:/Users/abc/.m2/repository/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar=destfile=/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-log4j2/target/jacoco.exec,excludes=**/_gen/**:**/_*.java:**/_*.xml:**/*Errors.*:**/*Configs.*:**/*Constants*:**/parse/antlr/**
+[INFO] jacocoArgLine set to -javaagent:/Users/abc/.m2/repository/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar=destfile=/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-observability/target/jacoco.exec,excludes=**/_gen/**:**/_*.java:**/_*.xml:**/*Errors.*:**/*Configs.*:**/*Constants*:**/parse/antlr/**
+[INFO] jacocoArgLine set to -javaagent:/Users/abc/.m2/repository/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar=destfile=/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-logback/target/jacoco.exec,excludes=**/_gen/**:**/_*.java:**/_*.xml:**/*Errors.*:**/*Configs.*:**/*Constants*:**/parse/antlr/**
+[INFO] 
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ nop-log-log4j2 ---
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ nop-log-logback ---
+[INFO] --- resources:3.3.1:resources (default-resources) @ nop-observability ---
+[INFO] Copying 2 resources from src/main/resources to target/classes
+[INFO] Copying 2 resources from src/main/resources to target/classes
+[INFO] Copying 3 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ nop-log-log4j2 ---
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ nop-observability ---
+[INFO] --- compiler:3.11.0:compile (default-compile) @ nop-log-logback ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 8 source files with javac [debug release 21] to target/classes
+[INFO] Compiling 2 source files with javac [debug release 21] to target/classes
+[INFO] Compiling 2 source files with javac [debug release 21] to target/classes
+[INFO] 
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ nop-log-log4j2 ---
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ nop-log-logback ---
+[INFO] skip non existing resourceDirectory /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-log4j2/src/test/resources
+[INFO] Copying 1 resource from src/test/resources to target/test-classes
+[INFO] 
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ nop-log-logback ---
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ nop-log-log4j2 ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 1 source file with javac [debug release 21] to target/test-classes
+[INFO] Compiling 3 source files with javac [debug release 21] to target/test-classes
+[INFO] 
+[INFO] --- surefire:3.2.2:test (default-test) @ nop-log-log4j2 ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.3.0:jar (default-jar) @ nop-log-log4j2 ---
+[INFO] 
+[INFO] --- surefire:3.2.2:test (default-test) @ nop-log-logback ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.3.0:jar (default-jar) @ nop-log-logback ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ nop-observability ---
+[INFO] skip non existing resourceDirectory /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-observability/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ nop-observability ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 5 source files with javac [debug release 21] to target/test-classes
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-log4j2/target/nop-log-log4j2-2.0.0-SNAPSHOT.jar
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-logback/target/nop-log-logback-2.0.0-SNAPSHOT.jar
+[INFO] 
+[INFO] 
+[INFO] --- source:3.3.0:jar-no-fork (attach-sources) @ nop-log-logback ---
+[INFO] --- source:3.3.0:jar-no-fork (attach-sources) @ nop-log-log4j2 ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-log4j2/target/nop-log-log4j2-2.0.0-SNAPSHOT-sources.jar
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-logback/target/nop-log-logback-2.0.0-SNAPSHOT-sources.jar
+[INFO] 
+[INFO] --- install:3.1.1:install (default-install) @ nop-log-log4j2 ---
+[INFO] 
+[INFO] --- install:3.1.1:install (default-install) @ nop-log-logback ---
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-log4j2/target/nop-log-log4j2-2.0.0-SNAPSHOT.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-log-log4j2/2.0.0-SNAPSHOT/nop-log-log4j2-2.0.0-SNAPSHOT.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-logback/target/nop-log-logback-2.0.0-SNAPSHOT.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-log-logback/2.0.0-SNAPSHOT/nop-log-logback-2.0.0-SNAPSHOT.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-log4j2/target/nop-log-log4j2-2.0.0-SNAPSHOT-sources.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-log-log4j2/2.0.0-SNAPSHOT/nop-log-log4j2-2.0.0-SNAPSHOT-sources.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-logback/target/nop-log-logback-2.0.0-SNAPSHOT-sources.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-log-logback/2.0.0-SNAPSHOT/nop-log-logback-2.0.0-SNAPSHOT-sources.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-logback/pom.xml to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-log-logback/2.0.0-SNAPSHOT/nop-log-logback-2.0.0-SNAPSHOT-build.pom
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-log4j2/pom.xml to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-log-log4j2/2.0.0-SNAPSHOT/nop-log-log4j2-2.0.0-SNAPSHOT-build.pom
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-logback/target/consumer-6417529165301818230.pom to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-log-logback/2.0.0-SNAPSHOT/nop-log-logback-2.0.0-SNAPSHOT.pom
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-core-framework/nop-log/nop-log-log4j2/target/consumer-3020835587501021786.pom to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-log-log4j2/2.0.0-SNAPSHOT/nop-log-log4j2-2.0.0-SNAPSHOT.pom
+[INFO] Copying io.github.entropy-cloud:nop-log-logback:pom:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-log-log4j2:pom:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-log-log4j2:jar:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-log-logback:jar:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-log-log4j2:pom:consumer:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-log-logback:pom:consumer:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-log-log4j2:jar:sources:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-log-logback:jar:sources:2.0.0-SNAPSHOT to project local repository
+[INFO] 
+[INFO] --- surefire:3.2.2:test (default-test) @ nop-observability ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.3.0:jar (default-jar) @ nop-observability ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-observability/target/nop-observability-2.0.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- source:3.3.0:jar-no-fork (attach-sources) @ nop-observability ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-observability/target/nop-observability-2.0.0-SNAPSHOT-sources.jar
+[INFO] 
+[INFO] --- install:3.1.1:install (default-install) @ nop-observability ---
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-observability/target/nop-observability-2.0.0-SNAPSHOT.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-observability/2.0.0-SNAPSHOT/nop-observability-2.0.0-SNAPSHOT.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-observability/target/nop-observability-2.0.0-SNAPSHOT-sources.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-observability/2.0.0-SNAPSHOT/nop-observability-2.0.0-SNAPSHOT-sources.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-observability/pom.xml to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-observability/2.0.0-SNAPSHOT/nop-observability-2.0.0-SNAPSHOT-build.pom
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-observability/target/consumer-5997932308345328774.pom to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-observability/2.0.0-SNAPSHOT/nop-observability-2.0.0-SNAPSHOT.pom
+[INFO] Copying io.github.entropy-cloud:nop-observability:pom:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-observability:jar:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-observability:pom:consumer:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-observability:jar:sources:2.0.0-SNAPSHOT to project local repository
+[INFO] 
+[INFO] 
+[INFO] 
+[INFO] ------------------< io.github.entropy-cloud:nop-dao >-------------------
+[INFO] ----------------< io.github.entropy-cloud:nop-http-api >----------------
+[INFO] --------------< io.github.entropy-cloud:nop-graphql-core >--------------
+[INFO] Building nop-dao 2.0.0-SNAPSHOT                                [474/476]
+[INFO] Building nop-http-api 2.0.0-SNAPSHOT                           [475/476]
+[INFO] Building nop-graphql-core 2.0.0-SNAPSHOT                       [476/476]
+[INFO]   from nop-persistence/nop-dao/pom.xml
+[INFO]   from nop-network/nop-http/nop-http-api/pom.xml
+[INFO]   from nop-service-framework/nop-graphql/nop-graphql-core/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] --------------------------------[ jar ]---------------------------------
+[WARNING] File 'nop-kernel/nop-core/target/classes/io/nop/core/CoreConstants.class' is more recent than the packaged artifact for 'nop-core', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-commons/target/classes/io/nop/commons/metrics/MeterPrinter.class' is more recent than the packaged artifact for 'nop-commons', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-dataset/target/classes/io/nop/dataset/IDataSet.class' is more recent than the packaged artifact for 'nop-dataset', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-javac/target/classes/io/nop/javac/JavaLibConfig.class' is more recent than the packaged artifact for 'nop-javac', please run a full `mvn package` build
+[INFO] 
+[INFO] --- enforcer:3.0.0-M2:enforce (enforce-no-duplicate-dependencies) @ nop-http-api ---
+[INFO] 
+[INFO] --- jacoco:0.8.14:prepare-agent (default-prepare-agent) @ nop-http-api ---
+[INFO] jacocoArgLine set to -javaagent:/Users/abc/.m2/repository/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar=destfile=/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/target/jacoco.exec,excludes=**/_gen/**:**/_*.java:**/_*.xml:**/*Errors.*:**/*Configs.*:**/*Constants*:**/parse/antlr/**
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ nop-http-api ---
+[INFO] Copying 2 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ nop-http-api ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 47 source files with javac [debug release 21] to target/classes
+[WARNING] File 'nop-kernel/nop-commons/target/classes/io/nop/commons/metrics/MeterPrinter.class' is more recent than the packaged artifact for 'nop-commons', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-core/target/classes/io/nop/core/CoreConstants.class' is more recent than the packaged artifact for 'nop-core', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-core/target/classes/io/nop/core/CoreConstants.class' is more recent than the packaged artifact for 'nop-core', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-xlang/target/classes/io/nop/xlang/xmeta/impl/ObjMetaRefResolver$1.class' is more recent than the packaged artifact for 'nop-xlang', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-xlang/target/classes/io/nop/xlang/xmeta/impl/ObjMetaRefResolver$1.class' is more recent than the packaged artifact for 'nop-xlang', please run a full `mvn package` build
+[WARNING] File 'nop-network/nop-rpc/nop-rpc-core/target/classes/io/nop/rpc/core/RpcErrors.class' is more recent than the packaged artifact for 'nop-rpc-core', please run a full `mvn package` build
+[WARNING] File 'nop-network/nop-rpc/nop-rpc-model/target/classes/io/nop/rpc/model/ApiMethodModel.class' is more recent than the packaged artifact for 'nop-rpc-model', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-codegen/target/classes/io/nop/codegen/CodeGenConfigs.class' is more recent than the packaged artifact for 'nop-codegen', please run a full `mvn package` build
+[WARNING] File 'nop-service-framework/nop-biz-auth-api/target/classes/io/nop/auth/api/messages/LogoutRequest.class' is more recent than the packaged artifact for 'nop-biz-auth-api', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-codegen/target/classes/io/nop/codegen/CodeGenConfigs.class' is more recent than the packaged artifact for 'nop-codegen', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-commons/target/classes/io/nop/commons/metrics/MeterPrinter.class' is more recent than the packaged artifact for 'nop-commons', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-dataset/target/classes/io/nop/dataset/IDataSet.class' is more recent than the packaged artifact for 'nop-dataset', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-javac/target/classes/io/nop/javac/JavaLibConfig.class' is more recent than the packaged artifact for 'nop-javac', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-dataset/target/classes/io/nop/dataset/IDataSet.class' is more recent than the packaged artifact for 'nop-dataset', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-javac/target/classes/io/nop/javac/JavaLibConfig.class' is more recent than the packaged artifact for 'nop-javac', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-antlr4/nop-antlr4-common/target/classes/io/nop/antlr4/common/ParseTreeResult.class' is more recent than the packaged artifact for 'nop-antlr4-common', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-antlr4/nop-antlr4-common/target/classes/io/nop/antlr4/common/ParseTreeResult.class' is more recent than the packaged artifact for 'nop-antlr4-common', please run a full `mvn package` build
+[WARNING] File 'nop-network/nop-rpc/nop-rpc-api/target/classes/io/nop/rpc/api/RpcErrors.class' is more recent than the packaged artifact for 'nop-rpc-api', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-antlr4/nop-antlr4-tool/target/classes/io/nop/antlr4/tool/AntlrToolConstants.class' is more recent than the packaged artifact for 'nop-antlr4-tool', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-antlr4/nop-antlr4-tool/target/classes/io/nop/antlr4/tool/AntlrToolConstants.class' is more recent than the packaged artifact for 'nop-antlr4-tool', please run a full `mvn package` build
+[INFO] 
+[INFO] --- enforcer:3.0.0-M2:enforce (enforce-no-duplicate-dependencies) @ nop-graphql-core ---
+[INFO] 
+[INFO] --- jacoco:0.8.14:prepare-agent (default-prepare-agent) @ nop-graphql-core ---
+[INFO] jacocoArgLine set to -javaagent:/Users/abc/.m2/repository/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar=destfile=/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/target/jacoco.exec,excludes=**/_gen/**:**/_*.java:**/_*.xml:**/*Errors.*:**/*Configs.*:**/*Constants*:**/parse/antlr/**
+[INFO] 
+[INFO] --- exec:3.0.0:java (precompile) @ nop-graphql-core ---
+[INFO] 
+[INFO] --- enforcer:3.0.0-M2:enforce (enforce-no-duplicate-dependencies) @ nop-dao ---
+[INFO] 
+[INFO] --- jacoco:0.8.14:prepare-agent (default-prepare-agent) @ nop-dao ---
+[INFO] jacocoArgLine set to -javaagent:/Users/abc/.m2/repository/org/jacoco/org.jacoco.agent/0.8.14/org.jacoco.agent-0.8.14-runtime.jar=destfile=/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/target/jacoco.exec,excludes=**/_gen/**:**/_*.java:**/_*.xml:**/*Errors.*:**/*Configs.*:**/*Constants*:**/parse/antlr/**
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ nop-dao ---
+[INFO] Copying 31 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ nop-dao ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 133 source files with javac [debug release 21] to target/classes
+[WARNING] File 'nop-kernel/nop-codegen/target/classes/io/nop/codegen/CodeGenConfigs.class' is more recent than the packaged artifact for 'nop-codegen', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-core/target/classes/io/nop/core/CoreConstants.class' is more recent than the packaged artifact for 'nop-core', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-xlang/target/classes/io/nop/xlang/xmeta/impl/ObjMetaRefResolver$1.class' is more recent than the packaged artifact for 'nop-xlang', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-antlr4/nop-antlr4-common/target/classes/io/nop/antlr4/common/ParseTreeResult.class' is more recent than the packaged artifact for 'nop-antlr4-common', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-antlr4/nop-antlr4-tool/target/classes/io/nop/antlr4/tool/AntlrToolConstants.class' is more recent than the packaged artifact for 'nop-antlr4-tool', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-commons/target/classes/io/nop/commons/metrics/MeterPrinter.class' is more recent than the packaged artifact for 'nop-commons', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-dataset/target/classes/io/nop/dataset/IDataSet.class' is more recent than the packaged artifact for 'nop-dataset', please run a full `mvn package` build
+[WARNING] File 'nop-kernel/nop-javac/target/classes/io/nop/javac/JavaLibConfig.class' is more recent than the packaged artifact for 'nop-javac', please run a full `mvn package` build
+[WARNING] [stderr] SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+[WARNING] [stderr] SLF4J: Defaulting to no-operation (NOP) logger implementation
+[WARNING] [stderr] SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[INFO] [stdout] projectDir=/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core,dryRun=false,tplRoot=precompile
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/src/main/java/io/nop/http/api/utils/GraphQLRequestBuilder.java: 某些输入文件使用了未经检查或不安全的操作。
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/src/main/java/io/nop/http/api/utils/GraphQLRequestBuilder.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ nop-http-api ---
+[INFO] skip non existing resourceDirectory /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ nop-http-api ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 16 source files with javac [debug release 21] to target/test-classes
+[INFO] 
+[INFO] --- surefire:3.2.2:test (default-test) @ nop-http-api ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.3.0:jar (default-jar) @ nop-http-api ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/target/nop-http-api-2.0.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- source:3.3.0:jar-no-fork (attach-sources) @ nop-http-api ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/target/nop-http-api-2.0.0-SNAPSHOT-sources.jar
+[INFO] 
+[INFO] --- install:3.1.1:install (default-install) @ nop-http-api ---
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/target/nop-http-api-2.0.0-SNAPSHOT.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-http-api/2.0.0-SNAPSHOT/nop-http-api-2.0.0-SNAPSHOT.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/target/nop-http-api-2.0.0-SNAPSHOT-sources.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-http-api/2.0.0-SNAPSHOT/nop-http-api-2.0.0-SNAPSHOT-sources.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/pom.xml to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-http-api/2.0.0-SNAPSHOT/nop-http-api-2.0.0-SNAPSHOT-build.pom
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-network/nop-http/nop-http-api/target/consumer-9682901312050479540.pom to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-http-api/2.0.0-SNAPSHOT/nop-http-api-2.0.0-SNAPSHOT.pom
+[INFO] Copying io.github.entropy-cloud:nop-http-api:pom:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-http-api:jar:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-http-api:pom:consumer:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-http-api:jar:sources:2.0.0-SNAPSHOT to project local repository
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/src/main/java/io/nop/dao/dialect/impl/DialectImpl.java: 某些输入文件使用了未经检查或不安全的操作。
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/src/main/java/io/nop/dao/dialect/impl/DialectImpl.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ nop-dao ---
+[INFO] Copying 6 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ nop-dao ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 68 source files with javac [debug release 21] to target/test-classes
+[INFO] [stdout] end
+[INFO] 
+[INFO] --- exec:3.0.0:java (precompile2) @ nop-graphql-core ---
+[WARNING] [stderr] SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+[WARNING] [stderr] SLF4J: Defaulting to no-operation (NOP) logger implementation
+[WARNING] [stderr] SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[INFO] [stdout] nop.skip-codegen-when-tpl-dir-is-empty:/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/precompile2
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ nop-graphql-core ---
+[INFO] Copying 4 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.11.0:compile (default-compile) @ nop-graphql-core ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 189 source files with javac [debug release 21] to target/classes
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestJdbcTemplate.java: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestJdbcTemplate.java使用了未经检查或不安全的操作。
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestJdbcTemplate.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+[INFO] 
+[INFO] --- surefire:3.2.2:test (default-test) @ nop-dao ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.3.0:jar (default-jar) @ nop-dao ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/target/nop-dao-2.0.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- source:3.3.0:jar-no-fork (attach-sources) @ nop-dao ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/target/nop-dao-2.0.0-SNAPSHOT-sources.jar
+[INFO] 
+[INFO] --- install:3.1.1:install (default-install) @ nop-dao ---
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/target/nop-dao-2.0.0-SNAPSHOT.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-dao/2.0.0-SNAPSHOT/nop-dao-2.0.0-SNAPSHOT.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/target/nop-dao-2.0.0-SNAPSHOT-sources.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-dao/2.0.0-SNAPSHOT/nop-dao-2.0.0-SNAPSHOT-sources.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/pom.xml to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-dao/2.0.0-SNAPSHOT/nop-dao-2.0.0-SNAPSHOT-build.pom
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-persistence/nop-dao/target/consumer-12299075824031550756.pom to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-dao/2.0.0-SNAPSHOT/nop-dao-2.0.0-SNAPSHOT.pom
+[INFO] Copying io.github.entropy-cloud:nop-dao:pom:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-dao:jar:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-dao:pom:consumer:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-dao:jar:sources:2.0.0-SNAPSHOT to project local repository
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/IDataFetchingEnvironment.java: 某些输入文件使用了未经检查或不安全的操作。
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/IDataFetchingEnvironment.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+[INFO] 
+[INFO] --- exec:3.0.0:java (aop) @ nop-graphql-core ---
+[WARNING] [stderr] SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+[WARNING] [stderr] SLF4J: Defaulting to no-operation (NOP) logger implementation
+[WARNING] [stderr] SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[INFO] [stdout] nop.gen-aop-proxy
+[INFO] 
+[INFO] --- exec:3.0.0:java (postcompile) @ nop-graphql-core ---
+[WARNING] [stderr] SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+[WARNING] [stderr] SLF4J: Defaulting to no-operation (NOP) logger implementation
+[WARNING] [stderr] SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[INFO] [stdout] nop.skip-codegen-when-tpl-dir-is-empty:/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/postcompile
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ nop-graphql-core ---
+[INFO] Copying 10 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.11.0:testCompile (default-testCompile) @ nop-graphql-core ---
+[INFO] Changes detected - recompiling the module! :dependency
+[INFO] Compiling 56 source files with javac [debug release 21] to target/test-classes
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/engine/TestDispatchAllSnapshot.java: 某些输入文件使用了未经检查或不安全的操作。
+[INFO] /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/engine/TestDispatchAllSnapshot.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。
+[INFO] 
+[INFO] --- surefire:3.2.2:test (default-test) @ nop-graphql-core ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.3.0:jar (default-jar) @ nop-graphql-core ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/target/nop-graphql-core-2.0.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- source:3.3.0:jar-no-fork (attach-sources) @ nop-graphql-core ---
+[INFO] Building jar: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/target/nop-graphql-core-2.0.0-SNAPSHOT-sources.jar
+[INFO] 
+[INFO] --- install:3.1.1:install (default-install) @ nop-graphql-core ---
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/target/nop-graphql-core-2.0.0-SNAPSHOT.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-graphql-core/2.0.0-SNAPSHOT/nop-graphql-core-2.0.0-SNAPSHOT.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/target/nop-graphql-core-2.0.0-SNAPSHOT-sources.jar to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-graphql-core/2.0.0-SNAPSHOT/nop-graphql-core-2.0.0-SNAPSHOT-sources.jar
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/pom.xml to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-graphql-core/2.0.0-SNAPSHOT/nop-graphql-core-2.0.0-SNAPSHOT-build.pom
+[INFO] Installing /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-service-framework/nop-graphql/nop-graphql-core/target/consumer-12441857492527916943.pom to /Users/abc/.m2/repository/io/github/entropy-cloud/nop-graphql-core/2.0.0-SNAPSHOT/nop-graphql-core-2.0.0-SNAPSHOT.pom
+[INFO] Copying io.github.entropy-cloud:nop-graphql-core:pom:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-graphql-core:jar:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-graphql-core:pom:consumer:2.0.0-SNAPSHOT to project local repository
+[INFO] Copying io.github.entropy-cloud:nop-graphql-core:jar:sources:2.0.0-SNAPSHOT to project local repository
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for nop-api-core 2.0.0-SNAPSHOT:
+[INFO] 
+[INFO] nop-api-core ....................................... SUCCESS [  0.662 s]
+[INFO] nop-observability .................................. SUCCESS [  0.722 s]
+[INFO] nop-dao ............................................ SUCCESS [  1.136 s]
+[INFO] nop-http-api ....................................... SUCCESS [  0.423 s]
+[INFO] nop-graphql-core ................................... SUCCESS [  1.709 s]
+[INFO] nop-log-logback .................................... SUCCESS [  0.633 s]
+[INFO] nop-log-log4j2 ..................................... SUCCESS [  0.633 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  6.291 s (Wall Clock)
+[INFO] Finished at: 2026-12-29T16:45:00+08:00
+[INFO] ------------------------------------------------------------------------

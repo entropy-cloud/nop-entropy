@@ -58,15 +58,13 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
             // 裁决在条目 append 前完成，intercepted 标记随本条目落账）
             String service = attrOrNull(context, GraphQLConstants.ATTR_RPC_SERVICE_NAME);
             String serviceMethod = attrOrNull(context, GraphQLConstants.ATTR_RPC_SERVICE_METHOD);
-            String requestId = recording.requestId() != null ? recording.requestId()
-                    : String.valueOf(serverSeq);
             Map<String, Object> afterPayload = RecordingServiceBoundaryCollector.afterPayloadSnapshot(
                     response == null ? null : response.getStatus(),
                     response == null ? null : response.getCode(),
                     response == null ? null : response.getData());
             InterceptFrameEngine.Outcome outcome = RecordingServiceBoundaryCollector.interceptBoundary(
                     recording, "after:handler", service, afterPayload, beginTime > 0
-                            ? System.currentTimeMillis() - beginTime : null, requestId);
+                            ? System.currentTimeMillis() - beginTime : null);
 
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("kind", "rpc-result");
@@ -85,12 +83,12 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
             appendRpcRequestBody(entry, context);
             recording.append(entry);
 
-            RecordingServiceBoundaryCollector.recordInterceptApplied(recording, service, outcome, requestId,
+            RecordingServiceBoundaryCollector.recordInterceptApplied(recording, service, outcome,
                     afterPayload);
 
             // FT1.1：服务边界 span 归集（service/method 取 plan 2598 写入的 ctx 属性）
             RecordingServiceBoundaryCollector.recordSpan(recording, service, serviceMethod, beginTime,
-                    errorMessage, serverSeq, String.valueOf(serverSeq));
+                    errorMessage, serverSeq);
         } catch (Throwable e) {
             // 防御性隔离
         }
@@ -116,15 +114,13 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
 
             // FT1.1 Phase 2：graphql 操作边界 after 帧拦截裁决
             String operationName = resolveOperationName(context);
-            String requestId = recording.requestId() != null ? recording.requestId()
-                    : String.valueOf(serverSeq);
             Map<String, Object> afterPayload = RecordingServiceBoundaryCollector.afterPayloadSnapshot(
                     response == null ? null : response.getStatus(),
                     null,
                     response == null ? null : response.getData());
             InterceptFrameEngine.Outcome outcome = RecordingServiceBoundaryCollector.interceptBoundary(
                     recording, "after:handler", "graphql", afterPayload, beginTime > 0
-                            ? System.currentTimeMillis() - beginTime : null, requestId);
+                            ? System.currentTimeMillis() - beginTime : null);
 
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("kind", "graphql-result");
@@ -141,12 +137,12 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
             appendPayloads(entry, context, response, null);
             recording.append(entry);
 
-            RecordingServiceBoundaryCollector.recordInterceptApplied(recording, "graphql", outcome, requestId,
+            RecordingServiceBoundaryCollector.recordInterceptApplied(recording, "graphql", outcome,
                     afterPayload);
 
             // FT1.1：graphql 操作级 span 归集
             RecordingServiceBoundaryCollector.recordSpan(recording, "graphql", operationName, beginTime,
-                    errorMessage, serverSeq, String.valueOf(serverSeq));
+                    errorMessage, serverSeq);
         } catch (Throwable e) {
             // 防御性隔离
         }

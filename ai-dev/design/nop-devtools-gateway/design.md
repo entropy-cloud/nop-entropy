@@ -78,8 +78,6 @@
 - `Access-Control-Allow-Headers` 放行 `traceparent,nop-id,nop-record-session,nop-interaction-id,nop-client-seq`；
   `Access-Control-Expose-Headers` 设为 `traceparent,nop-server-seq`；`nop-id` 由浏览器生成并已知，不以响应头回传。
 
-当前 `DevToolsCorsFilter` 的 expose 列表仍含 `nop-id`，属已知实现偏差，不得作为客户端依赖；修复与验收见 [R1.1](../../backlog/fullstack-trace-recorder-completion-roadmap.md)。
-
 ### 宿主端点
 
 `/ws/devtools-gateway` 由宿主模块提供薄壳，复用各自既有 jakarta WS 机制：

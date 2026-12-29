@@ -134,10 +134,11 @@ public abstract class GraphQLWebService {
             io.nop.api.core.trace.TraceFacade traceFacade = TraceFacadeProvider.instance();
             String logTraceId = traceFacade.currentTraceId();
             String logSpanId = traceFacade.currentSpanId();
+            String logRequestId = tenantCtx == null ? null : tenantCtx.getRequestId();
             CompletionStage<T> future = engine.executeGraphQLAsync(context).thenApply(res -> {
-                LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={},traceId={},spanId={}",
+                LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={},traceId={},spanId={},requestId={}",
                         CoreMetrics.currentTimeMillis() - beginTime, request.getQuery(), res.getErrorCode(),
-                        res.getMsg(), logTraceId, logSpanId);
+                        res.getMsg(), logTraceId, logSpanId, logRequestId);
                 logGraphQLResult(beginTime, res, null, ctx);
                 // 业务错误（res 含 errorCode/errors）不进 exceptionally：span 必须同样标注失败
                 if (spanHolder[0] != null && !StringHelper.isEmpty(res.getErrorCode()))
@@ -327,6 +328,7 @@ public abstract class GraphQLWebService {
 
         ContextBinder binder = new ContextBinder();
         IGraphQLExecutionContext context = null;
+        final TraceScope[] spanHolder = new TraceScope[1];
         try {
             context = newGraphQLContext(engine);
             ApiRequest<?> request = requestBuilder.get();
@@ -342,23 +344,51 @@ public abstract class GraphQLWebService {
             binder.init(request);
 
             IGraphQLExecutionContext ctx = context;
-            return engine.executeRpcAsync(context).thenApply(res -> {
-                LOG.info("nop.graphql.end-rpc-request:usedTime={},operationName={},errorCode={},msg={}",
-                        CoreMetrics.currentTimeMillis() - beginTime, operationName, res.getCode(), res.getMsg());
+            Map<String, Object> spanAttrs = new java.util.HashMap<>();
+            spanAttrs.put("operationName", operationName);
+            io.nop.api.core.context.IContext requestCtx = io.nop.api.core.context.ContextProvider.currentContext();
+            String requestId = requestCtx == null ? null : requestCtx.getRequestId();
+            if (requestCtx != null && requestCtx.getTenantId() != null)
+                spanAttrs.put("tenantId", requestCtx.getTenantId());
+            if (requestId != null)
+                spanAttrs.put("requestId", requestId);
+            spanHolder[0] = TraceFacadeProvider.instance().startSpan("graphql.operation", spanAttrs);
+            io.nop.api.core.trace.TraceFacade traceFacade = TraceFacadeProvider.instance();
+            String logTraceId = traceFacade.currentTraceId();
+            String logSpanId = traceFacade.currentSpanId();
+            CompletionStage<T> future = engine.executeRpcAsync(context).thenApply(res -> {
+                LOG.info("nop.graphql.end-rpc-request:usedTime={},operationName={},errorCode={},msg={},traceId={},spanId={},requestId={}",
+                        CoreMetrics.currentTimeMillis() - beginTime, operationName, res.getCode(), res.getMsg(),
+                        logTraceId, logSpanId, requestId);
                 logRpcResult(beginTime, res, null, ctx);
                 return responseBuilder.apply(res, ctx);
             }).exceptionally(e -> {
+                if (spanHolder[0] != null && e != null)
+                    spanHolder[0].getSpan().recordError(e);
                 if (e != null) {
                     logRpcResult(beginTime, null, e, ctx);
                 }
                 return responseBuilder.apply(engine.buildRpcResponse(null, e, ctx), ctx);
             }).whenComplete((r, e) -> {
+                if (spanHolder[0] != null) {
+                    if (e != null)
+                        spanHolder[0].getSpan().recordError(e);
+                    spanHolder[0].close();
+                }
                 binder.close();
             });
+            if (spanHolder[0] != null)
+                spanHolder[0].detach();
+            binder.detachTraceScope();
+            return future;
         } catch (Exception e) {
             // plan 2598：同步异常路径顺序统一修正（见 runProxy 注释）
             try {
                 logRpcResult(beginTime, null, e, context);
+                if (spanHolder[0] != null) {
+                    spanHolder[0].getSpan().recordError(e);
+                    spanHolder[0].close();
+                }
                 return FutureHelper.success(responseBuilder.apply(engine.buildRpcResponse(null, e, context), context));
             } finally {
                 binder.close();

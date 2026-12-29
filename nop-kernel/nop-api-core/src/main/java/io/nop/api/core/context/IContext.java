@@ -41,6 +41,31 @@ public interface IContext extends Executor, AutoCloseable {
     void setTenantId(String tenantId);
 
     /**
+     * 请求关联 ID，值只来自入站 {@code nop-id} 头。缺失时必须为 null；
+     * 禁止用 spanId、入口序号等生成替代值。
+     */
+    String getRequestId();
+
+    @NoReflection
+    void setRequestId(String requestId);
+
+    /**
+     * Captures the current trace context on this request context so a worker thread can
+     * later restore the same trace/parent/span via {@code executeWithContext}. Storage is
+     * request-scoped; the captured handle never owns or ends the active span.
+     */
+    default void captureTraceContext() {
+    }
+
+    /**
+     * Returns the snapshot captured on the request thread, or null when unavailable.
+     * Implementations that do not carry trace context may keep the default null.
+     */
+    default io.nop.api.core.trace.TraceScope getCapturedTraceContext() {
+        return null;
+    }
+
+    /**
      * 当前登录用户id
      */
     String getUserId();

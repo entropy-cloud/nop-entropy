@@ -77,7 +77,7 @@ class TestRecordingServiceBoundaryCollector {
     }
 
     @Test
-    void requestIdFallsBackToServerSeqWhenHeaderMissing() {
+    void missingRequestIdIsAbsentNotFabricated() {
         GraphQLStubs stubs = new GraphQLStubs();
         LiveRecordingSession session = manager.create("gw-1", "u1");
         stubs.installRecording(session, "it-2", null);
@@ -87,8 +87,26 @@ class TestRecordingServiceBoundaryCollector {
         logger.onRpcExecute(stubs.gqlContext, System.currentTimeMillis() - 1, new ApiResponse<>(), null);
 
         Map<String, Object> span = firstSpan("it-2");
-        // 无 nop-id 头时以入口序兜底，不凭空造 id
-        assertEquals(String.valueOf(span.get("serverSeq")), span.get("requestId"));
+        // 无 nop-id 头时保持缺失，禁止以入口序/spanId 生成伪因果关系
+        assertNull(span.get("requestId"));
+    }
+
+    @Test
+    void missingRequestIdSkipsInterceptFramesInsteadOfSynthesizing() throws Exception {
+        LiveRecordingSession session = manager.create("gw-1", "u1");
+        WsStub ws = attachWs("gw-1");
+        register("Svc");
+
+        GraphQLStubs stubs = new GraphQLStubs();
+        stubs.installRecording(session, "it-no-req", null);
+        stubs.installRpcMetadata("Svc", "m");
+
+        new RecordingGraphQLLogger(manager).onRpcExecute(stubs.gqlContext,
+                System.currentTimeMillis() - 1, new ApiResponse<>(), null);
+
+        assertTrue(ws.outbound.isEmpty(), "no requestId means no intercept frame with fake eventId");
+        assertNull(firstSpan("it-no-req").get("requestId"));
+        assertTrue(session.entriesSnapshot().stream().noneMatch(e -> e.get("requestId") != null));
     }
 
     @Test

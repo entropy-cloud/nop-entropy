@@ -1,0 +1,6 @@
+[out] {"ok":true,"fallback":{"required":false,"reason":null},"compile":{"compiledModules":["nop-devtools-gateway"],"deleted":[],"failedModule":null,"stats":{"nop-devtools-gateway":{"abiChanged":0,"files":32}},"success":true},"diagnostics":{"nop-devtools-gateway":["NOTE javac file:///Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-dev-tools/nop-devtools-gateway/src/test/java/io/nop/devtools/gateway/TestDevToolsGatewayEndToEnd.java: 某些输入文件使用了未经检查或不安全的操作。","NOTE javac file:///Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-dev-tools/nop-devtools-gateway/src/test/java/io/nop/devtools/gateway/TestDevToolsGatewayEndToEnd.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。"]}}
+[out] {"compiled":true}
+[out] [nop-ib] [nop-devtools-gateway] RUN   io.nop.devtools.gateway.cors.TestDevToolsCorsContract
+[out] [nop-ib] [nop-devtools-gateway] PASS  io.nop.devtools.gateway.cors.TestDevToolsCorsContract (tests=1, failures=0, skipped=0, 39ms)
+[out] {"ok":true,"module":"nop-devtools-gateway","kind":"junit-fork","cached":false,"selected":["io.nop.devtools.gateway.cors.TestDevToolsCorsContract"],"warnings":["slow: io.nop.devtools.gateway.cors.TestDevToolsCorsContract=39ms"],"run":1,"failed":0,"errors":0,"skipped":0}
+[out] [nop-ib] log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/_tmp/nop-ib/test-20261229-171920.log

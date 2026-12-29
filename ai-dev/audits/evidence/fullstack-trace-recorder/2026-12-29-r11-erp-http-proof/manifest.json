@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-29-r11-erp-http-proof",
+  "title": "R1.1 real ERP HTTP save: SERVER to GraphQL/Biz/transaction SQL trace with and without nop-id",
+  "profile": "backend-http-integration-proof",
+  "capturedAt": "2026-12-29T16:51:24+08:00",
+  "archivedAt": "2026-12-29T16:51:24+08:00",
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "38309de7f1cf800f8f5c2a8be90ed39067f71408",
+      "dirty": true,
+      "dirtyPaths": [
+        "ai-dev/audits/evidence/fullstack-trace-recorder/README.md",
+        "ai-dev/audits/evidence/fullstack-trace-recorder/manifest.schema.json",
+        "ai-dev/design/nop-api-core/trace-observability-design.md",
+        "ai-dev/tools/check-fullstack-evidence.mjs",
+        "ai-dev/tools/check-fullstack-evidence.test.mjs",
+        "docs-for-ai/02-core-guides/observability-defaults.md",
+        "docs-for-ai/03-modules/nop-devtools-recorder.md",
+        "nop-core-framework/nop-log/nop-log-log4j2/src/main/resources/log4j2.xml",
+        "nop-core-framework/nop-log/nop-log-log4j2/src/test/java/io/nop/log/log4j2/TestDefaultLog4j2Template.java",
+        "nop-core-framework/nop-log/nop-log-logback/src/main/resources/logback.xml",
+        "nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultLogbackTemplate.java",
+        "nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultPatternWorkerTraceLog.java",
+        "nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/cors/DevToolsCorsFilter.java",
+        "nop-dev-tools/nop-devtools-gateway/src/test/java/io/nop/devtools/gateway/cors/TestDevToolsCorsContract.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingContext.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingGraphQLLogger.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingHttpServerFilter.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingOperationInvoker.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingServiceBoundaryCollector.java",
+        "nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingHttpServerFilter.java",
+        "nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingServiceBoundaryCollector.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/BaseContext.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/DelegateContext.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/IContext.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/trace/TraceFacade.java",
+        "nop-network/nop-http/nop-http-api/src/main/java/io/nop/http/api/server/ContextHttpServerFilter.java",
+        "nop-network/nop-http/nop-http-api/src/test/java/io/nop/http/api/server/TestW3CTracePropagationFilter.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/OtelTraceFacade.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/OtelTraceSpan.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/TraceAttributes.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/TraceBizActionDecorator.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/TraceRpcServiceOnGraphQLInterceptor.java",
+        "nop-observability/src/test/java/io/nop/observability/trace/TestOtelTracePropagation.java",
+        "nop-observability/src/test/java/io/nop/observability/trace/TestTraceBizActionDecorator.java",
+        "nop-observability/src/test/java/io/nop/observability/trace/TestTraceRpcServiceOnGraphQLInterceptor.java",
+        "nop-persistence/nop-dao/src/main/java/io/nop/dao/jdbc/impl/JdbcTemplateImpl.java",
+        "nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestSqlLogTraceFields.java",
+        "nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java",
+        "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/web/TestGraphQLWebServiceTraceScope.java"
+      ],
+      "dirtyPathsComplete": false,
+      "dirtyDiffSha256": "72c8888bec551eea31beb5626ffefbeac6ca4615586291dddf4560416013684d",
+      "provenanceNote": "Shared worktree was dirty with concurrent unrelated work. dirtyPaths lists only the 40 proof-relevant tracked/new paths represented byte-for-byte by raw/backend-change.patch; dirtyDiffSha256 is the SHA-256 of that patch. It excludes other dirty paths, later plan/roadmap/log edits, and this evidence package. Thus the list is not the complete dirty set, but all runtime/test/contract source changes used for this proof are captured in the patch."
+    },
+    "app": {
+      "repo": "nop-app-erp",
+      "commit": "5cf9ba02fb2b992f57a75d317d690c0222215458",
+      "dirty": true,
+      "dirtyPaths": [
+        "app-erp-all/src/main/java/app/erp/all/LoggingSpanExporter.java"
+      ],
+      "dirtyPathsComplete": false,
+      "dirtyDiffSha256": "4ce1ef7e73fcb3379a535bc7fe70f2ce66b7a69b0e8e96e1511a5515454511ae",
+      "provenanceNote": "The ERP checkout was already heavily dirty from other work (including application configuration and POM state). Only the proof-relevant LoggingSpanExporter.java diff is archived in raw/app-exporter.patch; its SHA-256 is dirtyDiffSha256. Other dirty paths were not enumerated; the launch also used a copy-level bootstrap-runner compatibility substitution described in raw/erp-launch-provenance.md."
+    },
+    "frontend": {
+      "status": "notCaptured",
+      "reason": "Backend-only ERP HTTP proof; no frontend repository or browser session was executed.",
+      "repo": null,
+      "commit": null
+    }
+  },
+  "environment": {
+    "os": "macOS 27.0.1 (Darwin 27.0.0)",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26.0.1 (Zulu 26.0.1)",
+    "nopIbVersion": "0.1.0",
+    "nopIbJobId": null
+  },
+  "invocation": {
+    "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+    "command": "python3 _tmp/r11-erp-run/run_http_proof.py _tmp/r11-erp-run/final-proof-v2",
+    "shell": "bash",
+    "exitCode": 0,
+    "startedAt": "2026-12-29T16:48:08+08:00",
+    "finishedAt": "2026-12-29T16:48:08+08:00"
+  },
+  "testSummary": [
+    {
+      "module": "app-erp-all (two real ERP HTTP requests)",
+      "run": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "flux": {
+    "status": "notCaptured",
+    "reason": "Backend HTTP proof only; no flux run was started.",
+    "runId": null,
+    "testCaseId": null
+  },
+  "artifacts": [
+    {
+      "id": "app-exporter-patch",
+      "storage": "repo",
+      "path": "raw/app-exporter.patch",
+      "mediaType": "text/x-diff; charset=utf-8",
+      "bytes": 4422,
+      "sha256": "4ce1ef7e73fcb3379a535bc7fe70f2ce66b7a69b0e8e96e1511a5515454511ae"
+    },
+    {
+      "id": "backend-change-patch",
+      "storage": "repo",
+      "path": "raw/backend-change.patch",
+      "mediaType": "text/x-diff; charset=utf-8",
+      "bytes": 124021,
+      "sha256": "72c8888bec551eea31beb5626ffefbeac6ca4615586291dddf4560416013684d"
+    },
+    {
+      "id": "backend-proof-paths",
+      "storage": "repo",
+      "path": "raw/backend-proof-paths.txt",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 3515,
+      "sha256": "f7eb28924274317e97c9cef63d83e80e4f469b99ea946b37cbda1a455828469e"
+    },
+    {
+      "id": "erp-console-selection",
+      "storage": "repo",
+      "path": "raw/erp-console-selection.json",
+      "mediaType": "application/json",
+      "bytes": 1135,
+      "sha256": "52aa0c95df80491b0b8fc1e803de86746259266b8bbcf542096fd4a2bec865bd"
+    },
+    {
+      "id": "erp-install-log",
+      "storage": "repo",
+      "path": "raw/erp-install.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 441575,
+      "sha256": "0415f6be41b5cf752f91f3a4758d94cb6ce2f4ab2dfd0a5a3e06755f2c8a3caf"
+    },
+    {
+      "id": "erp-launch-provenance",
+      "storage": "repo",
+      "path": "raw/erp-launch-provenance.md",
+      "mediaType": "text/markdown; charset=utf-8",
+      "bytes": 2401,
+      "sha256": "04f881407b02c5e5c52cf2fd11dd062f5ae886f7908739db51ede2aae3de4555"
+    },
+    {
+      "id": "erp-spans",
+      "storage": "repo",
+      "path": "raw/erp-spans.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 5864,
+      "sha256": "1c554381e79be1274f6d8ec2b3e528b11ddf829efa85426223a99066408694da"
+    },
+    {
+      "id": "erp-with-log-excerpt",
+      "storage": "repo",
+      "path": "raw/erp-with-nop-id-log-excerpt.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 5313,
+      "sha256": "451ce0cc3424b87352bbbf3454b5b4995c8dc7d329d419576c814bb61dc5011e"
+    },
+    {
+      "id": "erp-without-log-excerpt",
+      "storage": "repo",
+      "path": "raw/erp-without-nop-id-log-excerpt.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 258,
+      "sha256": "f10c45217fdc37cd270dd78509e185d8c5ad52e7805dcecb7c9a284cfbe8f0f3"
+    },
+    {
+      "id": "with-http-status",
+      "storage": "repo",
+      "path": "raw/http-with-nop-id/http-status.txt",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 4,
+      "sha256": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f"
+    },
+    {
+      "id": "with-request-body",
+      "storage": "repo",
+      "path": "raw/http-with-nop-id/request-body.json",
+      "mediaType": "application/json",
+      "bytes": 161,
+      "sha256": "5825f1efac41f12e3dbdce3c0d55802105d4e316486841e2a325a0753d0b8473"
+    },
+    {
+      "id": "with-request-meta",
+      "storage": "repo",
+      "path": "raw/http-with-nop-id/request-meta.json",
+      "mediaType": "application/json",
+      "bytes": 376,
+      "sha256": "1256b7afeebedf46ad713f4352c4bb746c659997f532773d9d9b90221e22df19"
+    },
+    {
+      "id": "with-response-body",
+      "storage": "repo",
+      "path": "raw/http-with-nop-id/response-body.json",
+      "mediaType": "application/json",
+      "bytes": 549,
+      "sha256": "95dba6a160ab272435d551f38c330a615f8455c2fdb0e492bdce9d93f763ffb4"
+    },
+    {
+      "id": "with-response-headers",
+      "storage": "repo",
+      "path": "raw/http-with-nop-id/response-headers.txt",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 510,
+      "sha256": "4b69dc36cbc49bddcef4eae2b500f6d47e1ab4b7283d2473b48bfb80d1a236bc"
+    },
+    {
+      "id": "without-http-status",
+      "storage": "repo",
+      "path": "raw/http-without-nop-id/http-status.txt",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 4,
+      "sha256": "c11e3f4837efde2441e23a7b9da02131f53bf59fddeb7147c4ab81afe400460f"
+    },
+    {
+      "id": "without-request-body",
+      "storage": "repo",
+      "path": "raw/http-without-nop-id/request-body.json",
+      "mediaType": "application/json",
+      "bytes": 21,
+      "sha256": "7ff957092dd6ee3141c72ece023e844f78061f8d84d966a88f19de4eb9a1a861"
+    },
+    {
+      "id": "without-request-meta",
+      "storage": "repo",
+      "path": "raw/http-without-nop-id/request-meta.json",
+      "mediaType": "application/json",
+      "bytes": 330,
+      "sha256": "1a5517551dd1dc18b413aa10c1373cbc12d859f684073f1ee7b7e60c8e57908d"
+    },
+    {
+      "id": "without-response-body",
+      "storage": "repo",
+      "path": "raw/http-without-nop-id/response-body.json",
+      "mediaType": "application/json",
+      "bytes": 553,
+      "sha256": "c1a8afa0d1c4253e38bc246e5ced7d129764b302939c9e18eaf240f94730f4a5"
+    },
+    {
+      "id": "without-response-headers",
+      "storage": "repo",
+      "path": "raw/http-without-nop-id/response-headers.txt",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 510,
+      "sha256": "08e12d717338c34dd6a44b19d8de90d216098b4806bcb2c3a071b50cfdd1fe94"
+    },
+    {
+      "id": "platform-install-log",
+      "storage": "repo",
+      "path": "raw/platform-install.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 45024,
+      "sha256": "399d173c181fd8a65b6d19f9cce3ffcb89f95af2d7868fa72932aa6ecd9bf9de"
+    },
+    {
+      "id": "run-json",
+      "storage": "repo",
+      "path": "raw/run.json",
+      "mediaType": "application/json",
+      "bytes": 649,
+      "sha256": "d98a19045a625b4c5040cd656a0d037f103f1c7cc40be6a6c57ec6753381b254"
+    },
+    {
+      "id": "proof-driver",
+      "storage": "repo",
+      "path": "raw/run_http_proof.py",
+      "mediaType": "text/x-python; charset=utf-8",
+      "bytes": 3547,
+      "sha256": "7660b0de846003c733018fec6c5cd0c421080f5b2ee74eea86679a6d4459fcd2"
+    },
+    {
+      "id": "span-chain-verification",
+      "storage": "repo",
+      "path": "raw/span-chain-verification.json",
+      "mediaType": "application/json",
+      "bytes": 1581,
+      "sha256": "98912fcf8169a5e9bdb6b14e7f653b3e43ed45f0620846c9ac30d009ecb8a08a"
+    },
+    {
+      "id": "verification-script",
+      "storage": "repo",
+      "path": "raw/verify_span_chain.py",
+      "mediaType": "text/x-python; charset=utf-8",
+      "bytes": 5685,
+      "sha256": "c6c35b13648aea666602652836acb226a66f946741c88410cceef16b53943d08"
+    }
+  ],
+  "knownCaptureGaps": [
+    {
+      "id": "full-console-not-archived",
+      "kind": "missing-artifact",
+      "description": "The original 17,642,577-byte console is not archived because it contains DEBUG dumps with bearer tokens and login internals. Exact selected span/transaction/SQL/GraphQL lines and the source hash/selection map are archived; no secret-bearing lines were copied.",
+      "artifactIds": [
+        "erp-console-selection",
+        "erp-spans",
+        "erp-with-log-excerpt",
+        "erp-without-log-excerpt"
+      ]
+    },
+    {
+      "id": "incomplete-dirty-enumeration",
+      "kind": "other",
+      "description": "Both repositories pre-existed with concurrent dirty work. dirtyPaths/dirtyDiffSha256 intentionally cover the indicated proof-relevant subset, not all uncommitted paths; dirtyPathsComplete is false.",
+      "artifactIds": [
+        "backend-change-patch",
+        "app-exporter-patch",
+        "backend-proof-paths"
+      ]
+    },
+    {
+      "id": "launch-runner-compatibility",
+      "kind": "other",
+      "description": "The ERP build serialized classpath format 4 through quarkus:4.0.2 but bundled bootstrap-runner 4.0.0.Beta1. The application was run from a copy with only that boot jar replaced by the cached 4.0.2 artifact; the original build output and application sources were not edited for the workaround.",
+      "artifactIds": [
+        "erp-launch-provenance",
+        "erp-install-log"
+      ]
+    },
+    {
+      "id": "frontend-not-captured",
+      "kind": "not-captured",
+      "description": "No frontend repository commit or browser capture was collected.",
+      "artifactIds": []
+    },
+    {
+      "id": "flux-not-captured",
+      "kind": "not-captured",
+      "description": "No flux run or test case produced this HTTP proof.",
+      "artifactIds": []
+    }
+  ],
+  "notes": "Backend real-service integration proof. The script logged in, then issued POST /r/ErpMdPartner__save with nop-id r11-20261229-proof-http-003 and a known traceparent; it returned HTTP 200 and business status 0 with entity id 100002. Seven spans share trace 7d1e2f3a4b5c6d7e8f9012345678abcd: one SERVER span whose parent is the inbound span, graphql.operation, Biz save/defaultPrepareSave, and three SQL spans. Every span carries requestId; the structured SQL/GraphQL logs carry the same requestId. The transaction log shows txn 2379 begin/commit, ORM partner save, one-row INSERT into ERP_MD_PARTNER, batchExecute with the same trace/requestId, and after-commit/close. A following POST /r/ErpMdPartner__get intentionally omitted nop-id and returned HTTP 200/business status 0; its four spans retain the inbound trace but no span has a requestId attribute and the GraphQL completion log says requestId=null. raw/verify_span_chain.py exited 0 and its JSON records these checks. testSummary counts are these two HTTP interactions (failed=HTTP/business failure, errors=transport failure), not JUnit counts. No nop-ib job was used for this package: platform/app Maven install was final packaging per repository policy, and JVM unit/contract suites were run separately through nop-ib. The app launch required the disclosed bootstrap-runner copy workaround."
+}

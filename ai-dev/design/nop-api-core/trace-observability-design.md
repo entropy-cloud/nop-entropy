@@ -93,13 +93,20 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 
 ## 4. 传播与上下文映射（WI3）
 
-**传播与日志键**：线上传播协议对齐 W3C Trace Context 规范，仅使用标准 `traceparent`/`baggage` 头。MDC 键使用 micrometer-tracing 的标准键 **`traceId`/`spanId`**（默认日志模板的 `%X{traceId}`/`%X{spanId}` 与之配套），业务维度键 `nop-tenant`/`nop-user`/`nop-session` 保留现有 `nop-` 前缀。
+**传播与日志键**：线上传播协议对齐 W3C Trace Context 规范，仅使用标准 `traceparent`/`baggage` 头。MDC 键使用 trace 的 **`traceId`/`spanId`** 与请求关联键 **`requestId`**（默认日志模板的 `%X{traceId}`/`%X{spanId}`/`%X{requestId}` 与之配套），业务维度键 `nop-tenant`/`nop-user`/`nop-session` 保留现有 `nop-` 前缀。
 
 - **入站**：有 `traceparent` 则解析为远端 SpanContext（traceId+spanId+flags 齐全），入口 span 挂为其子 span；无则采样决定新建 root（IdGenerator 生成全新 traceId）。不存在第三分支。`ContextHttpServerFilter` 的响应回写改为 `traceparent`（W3C Trace Context Level 2 draft 语义，正式响应头为 `traceresponse`，规范转正后再切换）。
 - **出站**：HTTP 客户端 enhancer 仅注入 `traceparent`/`baggage`；RPC 出站通道经 `ClientContextRpcServiceInterceptor` 注入 `traceparent`。**baggage 治理**：出站 baggage 键采用白名单（仅平台键：tenant/user 等经显式允许的键），过滤第三方注入的任意键；设总长上限（对齐 W3C 建议的头部大小约束，默认 4KiB 内），多租户下 tenantId 不得经 baggage 外泄到白名单外域名。
 - **IContext 映射**：`IContext.traceId` 保持为只读便捷视图（getter 从当前 OTel Context 取 traceId），写入口删除，改为创建 span 隐式更新——避免双源冲突。RPC `ContextBinder` 改为绑定 OTel context。
-- **MDC**：适配模块注册 OTel Context 存储 → MDC 桥，键为 `traceId`/`spanId`（标准）+ `nop-tenant`/`nop-user`/`nop-session`（业务），logback pattern 即可消费。注意官方事实：OTel Java SDK/Javaagent 均不自动填充 SLF4J MDC（agent 长期已知缺口），官方路径是 micrometer `context-propagation` + `Context.currentContextStorage()`；Spring 侧由 Observation 自动接通，Quarkus/裸 SDK 侧依赖本设计的自建桥——**Javaagent 部署形态下 MDC 可能不被填充**，WI7 验收按运行时×部署方式矩阵覆盖。
+- **MDC**：适配模块注册 OTel Context 存储 → MDC 桥，键为 `traceId`/`spanId`（标准）+ `requestId`（请求关联）+ `nop-tenant`/`nop-user`/`nop-session`（业务），logback pattern 即可消费。注意官方事实：OTel Java SDK/Javaagent 均不自动填充 SLF4J MDC（agent 长期已知缺口），官方路径是 micrometer `context-propagation` + `Context.currentContextStorage()`；Spring 侧由 Observation 自动接通，Quarkus/裸 SDK 侧依赖本设计的自建桥——**Javaagent 部署形态下 MDC 可能不被填充**，WI7 验收按运行时×部署方式矩阵覆盖。
 - **响应式路径**：统一经 OTel `ContextPropagationOperators`/micrometer `context-propagation` 注册，确保 reactive 链路不断链（非 ThreadLocal 单通道）。
+
+### 4.1 单树复用、上下文交接与 requestId
+
+- **宿主 span 优先**：`OtelTraceFacade.extractFromHeaders` 仅当当前 OTel SpanContext 有效时复用该宿主（如容器的 SERVER span），不另起平行的 `trace-context` span；并把非空 `requestId` 写到宿主 span 上（宿主在请求结束前结束，因此必须在借用时写入）。没有有效当前 span 时按 W3C `traceparent` 提取并只建立一个 Nop 入口 span；头缺失或非法时建立单一 root，不产生第二条 trace。响应 `traceparent` 取同一当前上下文。
+- **捕获与恢复分离**：`TraceFacade.captureScope()` 返回线程无关的快照句柄（`OtelContextSnapshot`），其 `close`/`detach` 不结束、也不改变任何线程状态。`resumeScope(snapshot)` 在目标线程恢复完整 OTel Context（真实 parent 链），只拥有线程绑定，关闭时仅还原线程 current，不结束快照中的 span。`startSpan` 返回的 owned scope 才负责结束自己创建的 span。
+- **IContext 跨线程交接**：`runOnContext` 在发起线程捕获当前上下文；入口（如 `ContextHttpServerFilter`）在建立请求 scope 后调用 `IContext.captureTraceContext()`，使从 worker 调用的 `executeWithContext` 也能使用请求线程快照而非 worker 的当前上下文。两者恢复完整 OTel Context，并同步保存/绑定/还原 `traceId`、`spanId`、`requestId` 三个 MDC 键；无值时清除，不把上一请求的值留在复用线程。`DelegateContext` 转发快照读写，自定义实现可沿用默认 no-op/null 而不破坏兼容性。
+- **requestId 契约**：值只来自入站 `nop-id`（`ContextHttpServerFilter` 写入 `IContext`），缺失时为 null，禁止用入口序号、spanId、serverSeq 或新 UUID 兜底。`startSpan` 为所有 Nop span 自动附加当前 requestId；SQL `nop.jdbc.run` 与 GraphQL/HTTP 结构化日志也携带同一字段。recorder 的 `nop-id` 仅作请求输入，不回写响应；CORS 暴露头只为 `traceparent,nop-server-seq`，`nop-id` 允许作为入站请求头但不出现在响应暴露列表。
 
 ## 5. 埋点清单（WI4–6）
 

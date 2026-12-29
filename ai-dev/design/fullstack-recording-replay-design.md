@@ -146,8 +146,6 @@ flowchart TB
 - `Access-Control-Allow-Headers` 允许请求头：`traceparent`、`nop-id`、`nop-record-session`、`nop-interaction-id`、`nop-client-seq`；
 - `Access-Control-Expose-Headers` 暴露响应头：`traceparent`、`nop-server-seq`（否则浏览器 JS 无法读取后端生成的 trace 上下文与 `nop-server-seq` 完成因果对齐）。`nop-id` 由浏览器生成并已知，不以响应头回传。
 
-**已知实现偏差**：`DevToolsCorsFilter` 的 `Access-Control-Expose-Headers` 当前仍包含 `nop-id`，`RecordingHttpServerFilter` 也仍把入口序写成响应 `nop-id`；二者都不符合上述契约，不能作为客户端依赖，修复与验收见 [R1.1](../backlog/fullstack-trace-recorder-completion-roadmap.md)。
-
 ### 3.3 双时钟与因果保序规则
 
 禁止仅依据前后端 `System.currentTimeMillis()` / `Date.now()` 合并排序。合并排序规则如下：

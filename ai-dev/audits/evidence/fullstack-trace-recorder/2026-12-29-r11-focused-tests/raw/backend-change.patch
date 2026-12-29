@@ -1,0 +1,2066 @@
+diff --git a/ai-dev/audits/evidence/fullstack-trace-recorder/README.md b/ai-dev/audits/evidence/fullstack-trace-recorder/README.md
+index 42f2a979a1..f3f63a567b 100644
+--- a/ai-dev/audits/evidence/fullstack-trace-recorder/README.md
++++ b/ai-dev/audits/evidence/fullstack-trace-recorder/README.md
+@@ -32,6 +32,8 @@
+ 
+ `repositories.backend` 必填，含：`repo`（string，非空）、`commit`（40–64 位小写 hex）、`dirty`（boolean）、`dirtyPaths`（string 数组，仓库内相对 POSIX 路径，无绝对路径/`..`）、`dirtyPathsComplete`（boolean，历史未保存完整 dirty 集时必须是 `false`）、`dirtyDiffSha256`（64 位小写 hex 或 null）、`provenanceNote`（string，非空；说明 dirty 的来源限制）。
+ 
++`repositories.app` 可选，用于证据依赖独立应用仓库时记录应用侧 provenance；字段、类型与约束和 `repositories.backend` 完全相同（`repo`、`commit`、`dirty`、`dirtyPaths`、`dirtyPathsComplete`、`dirtyDiffSha256`、`provenanceNote`）。不得只把应用仓库 commit/dirty 写进 `notes`；需要保留应用仓库来源时必须新增结构化 `app` 条目。
++
+ `repositories.frontend` 与 `flux` 是采集状态对象，二者都必填 `status`、`reason`，以及：
+ 
+ - `repositories.frontend`：`repo`、`commit`（string 或 null）。`status=recorded` 时 `repo`/`commit` 非空、`reason=null`；`status=notCaptured` 或 `notApplicable` 时 `repo=commit=null` 且 `reason` 非空。
+diff --git a/ai-dev/audits/evidence/fullstack-trace-recorder/manifest.schema.json b/ai-dev/audits/evidence/fullstack-trace-recorder/manifest.schema.json
+index 17f884cfc9..e46af4d676 100644
+--- a/ai-dev/audits/evidence/fullstack-trace-recorder/manifest.schema.json
++++ b/ai-dev/audits/evidence/fullstack-trace-recorder/manifest.schema.json
+@@ -32,23 +32,11 @@
+       "additionalProperties": false,
+       "required": ["backend", "frontend"],
+       "properties": {
+-        "backend": {
+-          "type": "object",
+-          "additionalProperties": false,
+-          "required": ["repo", "commit", "dirty", "dirtyPaths", "dirtyPathsComplete", "dirtyDiffSha256", "provenanceNote"],
+-          "properties": {
+-            "repo": { "type": "string", "minLength": 1 },
+-            "commit": { "$ref": "#/$defs/commit" },
+-            "dirty": { "type": "boolean" },
+-            "dirtyPaths": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$" }, "uniqueItems": true },
+-            "dirtyPathsComplete": { "type": "boolean" },
+-            "dirtyDiffSha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
+-            "provenanceNote": { "type": "string", "minLength": 1 }
+-          }
+-        },
++        "backend": { "$ref": "#/$defs/repoState" },
+         "frontend": {
+           "$ref": "#/$defs/frontendCapture"
+-        }
++        },
++        "app": { "$ref": "#/$defs/repoState" }
+       }
+     },
+     "environment": {
+@@ -225,6 +213,20 @@
+         }
+       ]
+     },
++    "repoState": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["repo", "commit", "dirty", "dirtyPaths", "dirtyPathsComplete", "dirtyDiffSha256", "provenanceNote"],
++      "properties": {
++        "repo": { "type": "string", "minLength": 1 },
++        "commit": { "$ref": "#/$defs/commit" },
++        "dirty": { "type": "boolean" },
++        "dirtyPaths": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$" }, "uniqueItems": true },
++        "dirtyPathsComplete": { "type": "boolean" },
++        "dirtyDiffSha256": { "anyOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }] },
++        "provenanceNote": { "type": "string", "minLength": 1 }
++      }
++    },
+     "repoArtifact": {
+       "type": "object",
+       "additionalProperties": false,
+diff --git a/ai-dev/design/nop-api-core/trace-observability-design.md b/ai-dev/design/nop-api-core/trace-observability-design.md
+index f5b1768ce9..2f08c329af 100644
+--- a/ai-dev/design/nop-api-core/trace-observability-design.md
++++ b/ai-dev/design/nop-api-core/trace-observability-design.md
+@@ -93,7 +93,7 @@ nop-observability（已落地，Plan 2620）: OTel 适配
+ 
+ ## 4. 传播与上下文映射（WI3）
+ 
+-**传播与日志键**：线上传播协议对齐 W3C Trace Context 规范，仅使用标准 `traceparent`/`baggage` 头。MDC 键使用 micrometer-tracing 的标准键 **`traceId`/`spanId`**（默认日志模板的 `%X{traceId}`/`%X{spanId}` 与之配套），业务维度键 `nop-tenant`/`nop-user`/`nop-session` 保留现有 `nop-` 前缀。
++**传播与日志键**：线上传播协议对齐 W3C Trace Context 规范，仅使用标准 `traceparent`/`baggage` 头。MDC 键使用 trace 的 **`traceId`/`spanId`** 与请求关联键 **`requestId`**（默认日志模板的 `%X{traceId}`/`%X{spanId}`/`%X{requestId}` 与之配套），业务维度键 `nop-tenant`/`nop-user`/`nop-session` 保留现有 `nop-` 前缀。
+ 
+ - **入站**：有 `traceparent` 则解析为远端 SpanContext（traceId+spanId+flags 齐全），入口 span 挂为其子 span；无则采样决定新建 root（IdGenerator 生成全新 traceId）。不存在第三分支。`ContextHttpServerFilter` 的响应回写改为 `traceparent`（W3C Trace Context Level 2 draft 语义，正式响应头为 `traceresponse`，规范转正后再切换）。
+ - **出站**：HTTP 客户端 enhancer 仅注入 `traceparent`/`baggage`；RPC 出站通道经 `ClientContextRpcServiceInterceptor` 注入 `traceparent`。**baggage 治理**：出站 baggage 键采用白名单（仅平台键：tenant/user 等经显式允许的键），过滤第三方注入的任意键；设总长上限（对齐 W3C 建议的头部大小约束，默认 4KiB 内），多租户下 tenantId 不得经 baggage 外泄到白名单外域名。
+@@ -101,6 +101,13 @@ nop-observability（已落地，Plan 2620）: OTel 适配
+ - **MDC**：适配模块注册 OTel Context 存储 → MDC 桥，键为 `traceId`/`spanId`（标准）+ `nop-tenant`/`nop-user`/`nop-session`（业务），logback pattern 即可消费。注意官方事实：OTel Java SDK/Javaagent 均不自动填充 SLF4J MDC（agent 长期已知缺口），官方路径是 micrometer `context-propagation` + `Context.currentContextStorage()`；Spring 侧由 Observation 自动接通，Quarkus/裸 SDK 侧依赖本设计的自建桥——**Javaagent 部署形态下 MDC 可能不被填充**，WI7 验收按运行时×部署方式矩阵覆盖。
+ - **响应式路径**：统一经 OTel `ContextPropagationOperators`/micrometer `context-propagation` 注册，确保 reactive 链路不断链（非 ThreadLocal 单通道）。
+ 
++### 4.1 单树复用、上下文交接与 requestId
++
++- **宿主 span 优先**：`OtelTraceFacade.extractFromHeaders` 仅当当前 OTel SpanContext 有效时复用该宿主（如容器的 SERVER span），不另起平行的 `trace-context` span；并把非空 `requestId` 写到宿主 span 上（宿主在请求结束前结束，因此必须在借用时写入）。没有有效当前 span 时按 W3C `traceparent` 提取并只建立一个 Nop 入口 span；头缺失或非法时建立单一 root，不产生第二条 trace。响应 `traceparent` 取同一当前上下文。
++- **捕获与恢复分离**：`TraceFacade.captureScope()` 返回线程无关的快照句柄（`OtelContextSnapshot`），其 `close`/`detach` 不结束、也不改变任何线程状态。`resumeScope(snapshot)` 在目标线程恢复完整 OTel Context（真实 parent 链），只拥有线程绑定，关闭时仅还原线程 current，不结束快照中的 span。`startSpan` 返回的 owned scope 才负责结束自己创建的 span。
++- **IContext 跨线程交接**：`runOnContext` 在发起线程捕获当前上下文；入口（如 `ContextHttpServerFilter`）在建立请求 scope 后调用 `IContext.captureTraceContext()`，使从 worker 调用的 `executeWithContext` 也能使用请求线程快照而非 worker 的当前上下文。两者恢复完整 OTel Context，并同步保存/绑定/还原 `traceId`、`spanId`、`requestId` 三个 MDC 键；无值时清除，不把上一请求的值留在复用线程。`DelegateContext` 转发快照读写，自定义实现可沿用默认 no-op/null 而不破坏兼容性。
++- **requestId 契约**：值只来自入站 `nop-id`（`ContextHttpServerFilter` 写入 `IContext`），缺失时为 null，禁止用入口序号、spanId、serverSeq 或新 UUID 兜底。`startSpan` 为所有 Nop span 自动附加当前 requestId；SQL `nop.jdbc.run` 与 GraphQL/HTTP 结构化日志也携带同一字段。recorder 的 `nop-id` 仅作请求输入，不回写响应；CORS 暴露头只为 `traceparent,nop-server-seq`，`nop-id` 允许作为入站请求头但不出现在响应暴露列表。
++
+ ## 5. 埋点清单（WI4–6）
+ 
+ | 环节 | 方式 | span/属性 |
+diff --git a/ai-dev/tools/check-fullstack-evidence.mjs b/ai-dev/tools/check-fullstack-evidence.mjs
+index 65baf2bf8f..d91693f0a6 100644
+--- a/ai-dev/tools/check-fullstack-evidence.mjs
++++ b/ai-dev/tools/check-fullstack-evidence.mjs
+@@ -153,32 +153,36 @@ function validateCaptureStatus(errors, value, field, kind) {
+   }
+ }
+ 
+-function validateBackend(errors, backend) {
++function validateRepoState(errors, repo, field) {
+   const required = ['repo', 'commit', 'dirty', 'dirtyPaths', 'dirtyPathsComplete', 'dirtyDiffSha256', 'provenanceNote'];
+-  if (!checkKeyset(errors, backend, 'manifest.repositories.backend', { required, allowed: new Set(required) })) return;
+-  checkString(errors, backend.repo, 'manifest.repositories.backend.repo');
+-  checkString(errors, backend.commit, 'manifest.repositories.backend.commit', { pattern: COMMIT_RE });
+-  if (typeof backend.dirty !== 'boolean') errors.push('manifest.repositories.backend.dirty: must be a boolean');
+-  if (typeof backend.dirtyPathsComplete !== 'boolean') {
+-    errors.push('manifest.repositories.backend.dirtyPathsComplete: must be a boolean');
+-  }
+-  checkString(errors, backend.provenanceNote, 'manifest.repositories.backend.provenanceNote');
+-  if (backend.dirtyDiffSha256 !== null) {
+-    checkString(errors, backend.dirtyDiffSha256, 'manifest.repositories.backend.dirtyDiffSha256', { pattern: SHA256_RE });
+-  }
+-  if (!Array.isArray(backend.dirtyPaths)) {
+-    errors.push('manifest.repositories.backend.dirtyPaths: must be an array');
++  if (!checkKeyset(errors, repo, field, { required, allowed: new Set(required) })) return;
++  checkString(errors, repo.repo, `${field}.repo`);
++  checkString(errors, repo.commit, `${field}.commit`, { pattern: COMMIT_RE });
++  if (typeof repo.dirty !== 'boolean') errors.push(`${field}.dirty: must be a boolean`);
++  if (typeof repo.dirtyPathsComplete !== 'boolean') {
++    errors.push(`${field}.dirtyPathsComplete: must be a boolean`);
++  }
++  checkString(errors, repo.provenanceNote, `${field}.provenanceNote`);
++  if (repo.dirtyDiffSha256 !== null) {
++    checkString(errors, repo.dirtyDiffSha256, `${field}.dirtyDiffSha256`, { pattern: SHA256_RE });
++  }
++  if (!Array.isArray(repo.dirtyPaths)) {
++    errors.push(`${field}.dirtyPaths: must be an array`);
+   } else {
+     const seen = new Set();
+-    backend.dirtyPaths.forEach((p, i) => {
+-      const field = `manifest.repositories.backend.dirtyPaths[${i}]`;
+-      if (!checkRelativePathSyntax(errors, p, field)) return;
+-      if (seen.has(p)) errors.push(`${field}: duplicate path ${p}`);
++    repo.dirtyPaths.forEach((p, i) => {
++      const pathField = `${field}.dirtyPaths[${i}]`;
++      if (!checkRelativePathSyntax(errors, p, pathField)) return;
++      if (seen.has(p)) errors.push(`${pathField}: duplicate path ${p}`);
+       seen.add(p);
+     });
+   }
+ }
+ 
++function validateBackend(errors, backend) {
++  validateRepoState(errors, backend, 'manifest.repositories.backend');
++}
++
+ function validateEnvironment(errors, env) {
+   const required = ['os', 'arch', 'jdk', 'nopIbVersion', 'nopIbJobId'];
+   if (!checkKeyset(errors, env, 'manifest.environment', { required, allowed: new Set(required) })) return;
+@@ -469,8 +473,11 @@ export function validateEvidenceDir(evidenceDir) {
+   if (manifest.notes !== undefined && typeof manifest.notes !== 'string') errors.push('manifest.notes: must be a string');
+ 
+   if (checkObject(errors, manifest.repositories, 'manifest.repositories', ['backend', 'frontend'],
+-      new Set(['backend', 'frontend']))) {
++      new Set(['backend', 'frontend', 'app']))) {
+     validateBackend(errors, manifest.repositories.backend);
++    if (manifest.repositories.app !== undefined) {
++      validateRepoState(errors, manifest.repositories.app, 'manifest.repositories.app');
++    }
+     validateCaptureStatus(errors, manifest.repositories.frontend, 'manifest.repositories.frontend', 'frontend');
+   }
+   validateEnvironment(errors, manifest.environment);
+diff --git a/ai-dev/tools/check-fullstack-evidence.test.mjs b/ai-dev/tools/check-fullstack-evidence.test.mjs
+index a79866f339..ab83f336e6 100644
+--- a/ai-dev/tools/check-fullstack-evidence.test.mjs
++++ b/ai-dev/tools/check-fullstack-evidence.test.mjs
+@@ -130,6 +130,41 @@ test('a valid external artifact is metadata-only and does not fail local presenc
+   assert.match(result.stdout, /repoArtifacts=1 externalArtifacts=1 \(external metadata only; not locally verified\)/);
+ });
+ 
++test('optional app repository provenance uses the structured repo contract', () => {
++  const dir = writeCase('valid-app-repo', (m) => {
++    m.repositories.app = {
++      repo: 'erp-app',
++      commit: 'c'.repeat(40),
++      dirty: true,
++      dirtyPaths: ['src/main/java/app/Example.java'],
++      dirtyPathsComplete: true,
++      dirtyDiffSha256: 'd'.repeat(64),
++      provenanceNote: 'app proof runs against this explicit local snapshot'
++    };
++  });
++  const result = runValidator(dir);
++  assert.equal(result.status, 0, result.stderr);
++});
++
++test('invalid optional app repository fields are rejected with their path', () => {
++  const dir = writeCase('invalid-app-repo', (m) => {
++    m.repositories.app = {
++      repo: 'erp-app',
++      commit: 'not-a-commit',
++      dirty: 'yes',
++      dirtyPaths: ['../outside'],
++      dirtyPathsComplete: true,
++      dirtyDiffSha256: null
++    };
++    m.repositories.app.unexpected = true;
++  });
++  const result = runValidator(dir);
++  assertInvalid(result, /repositories\.app\.provenanceNote: missing required field/);
++  assert.match(result.stderr, /repositories\.app\.commit: invalid format/);
++  assert.match(result.stderr, /repositories\.app\.dirty: must be a boolean/);
++  assert.match(result.stderr, /repositories\.app\.unexpected: unexpected field/);
++});
++
+ test('missing required field is rejected with its field name', () => {
+   const dir = writeCase('missing-title', (m) => { delete m.title; });
+   assertInvalid(runValidator(dir), /manifest\.title: missing required field/);
+diff --git a/docs-for-ai/02-core-guides/observability-defaults.md b/docs-for-ai/02-core-guides/observability-defaults.md
+index 5f9af71c19..297f1a652b 100644
+--- a/docs-for-ai/02-core-guides/observability-defaults.md
++++ b/docs-for-ai/02-core-guides/observability-defaults.md
+@@ -20,17 +20,17 @@
+ 
+ ## OpenTelemetry：Q4 默认 + 不回钉政策
+ 
+-- **现状**：全仓无任何 opentelemetry 依赖（零消费方）；application 配置全面无 OTLP exporter/sampler 覆盖（实测 grep 零命中）。
+-- **采纳的默认（Decisions 已裁决，no pin-back）**：Q4 的 OTLP exporter `http/protobuf` / port **4318** 默认与 **10%** trace sampling 默认。未来引入 `quarkus-opentelemetry` 时（GA 后按需求驱动引入，非既定交付面），**不得**配置回 grpc/4317 或调整 sampling 以"还原旧行为"。
+-- 若某环境确需覆盖 endpoint，只允许覆盖 `quarkus.otel.exporter.otlp.*` 的 endpoint 值本身，协议与端口默认不动。
++- **平台适配层**：`nop-observability` 消费 OpenTelemetry API/SDK 并提供 `OtelTraceFacade`；`nop-api-core` 仍只依赖门面接口和 no-op 实现，无适配层时零 OTel 依赖。`nop-quarkus-core-starter` 的 `quarkus-opentelemetry` 是可选依赖；引入并启用扩展时门面复用容器的全局 OTel，不自建第二套 trace 后端。
++- **自建 SDK 默认**：无宿主全局 OTel 时，适配层自建 SDK；采样 `nop.trace.sampler` 默认 `parentbased_always_on`（可设 `parentbased_traceidratio` 与 `nop.trace.sampler.arg`），OTLP 导出默认关闭（`nop.trace.otlp.enabled=false`）；显式启用时默认 endpoint 为 `http://localhost:4317`，可用 `nop.trace.otlp.endpoint` / `nop.trace.otlp.export-timeout` 覆盖。默认日志模板与 SQL/GraphQL 结构化日志关联 `traceId`/`spanId`/`requestId`。
++- **Quarkus 运行时接入政策**：按 Q4 决策，接入 `quarkus-opentelemetry` 的部署采用 OTLP `http/protobuf` / port **4318** 与 **10%** trace sampling 作为目标默认，不得为“还原旧行为”配置回 grpc/4317 或关闭采样。若环境确需覆盖 endpoint，只允许覆盖 `quarkus.otel.exporter.otlp.*` 的 endpoint 值本身，协议与端口默认不动；这些 `quarkus.otel.*` 默认不适用于上面的 Nop 自建 SDK。
+ 
+ ## ORM/DAO 观测现状与缺口
+ 
+ - **指标**：`IOrmMetrics`（`nop.orm.sessions.*` / `nop.orm.entities.*`）、`IDaoMetrics`（连接/查询/更新/批处理）、`ITransactionMetrics`（事务 open/success/failure）、`GlobalStatManager` 的 `JdbcSqlStat`（JVM 级 per-SQL 统计：耗时/并发/直方图/行数）。
+ - **日志**：SQL logger `io.nop.dao.sql`（`nop.jdbc.run:usedTime=...`）。
+ - **其他统计面（各自 owner，不并入 ORM 指标）**：`IWithStats<T>`（`nop-commons` 通用 stats 接口）、`CacheStats`、`ThreadPoolStats`、`PoolStats`、`TaskQueueStats`（`nop-core`）、task-flow 的 `resetGlobalStats`（限流器/信号量统计重置，`nop-task`）。
+-- **缺口（未实现、无默认）**：N+1 检测、慢查询捕获（`JdbcSqlStat.lastSlowParameters` 无生产 setter）、SQL 审计、OTel tracing（全仓无 `opentelemetry` 依赖）。
+-- **补全约束**：不得新建第二套统计——优先扩展 `GlobalStatManager` / `IOrmMetrics` / `IDaoMetrics`，并复用 `GlobalMeterRegistry`；OTel 引入须遵守上文 Q4 默认（http/protobuf 4318、10% sampling）。
++- **缺口（未实现、无默认）**：N+1 检测、慢查询捕获（`JdbcSqlStat.lastSlowParameters` 无生产 setter）、SQL 审计；trace 采集由 `nop-observability` 门面提供，不是统计缺口。
++- **补全约束**：不得新建第二套统计——优先扩展 `GlobalStatManager` / `IOrmMetrics` / `IDaoMetrics`，并复用 `GlobalMeterRegistry`；新增 Quarkus OTel 接入仍遵守上文运行时政策（http/protobuf 4318、10% sampling）。
+ 
+ ## 变更纪律
+ 
+diff --git a/docs-for-ai/03-modules/nop-devtools-recorder.md b/docs-for-ai/03-modules/nop-devtools-recorder.md
+index ac6ed8c9df..990cae99bb 100644
+--- a/docs-for-ai/03-modules/nop-devtools-recorder.md
++++ b/docs-for-ai/03-modules/nop-devtools-recorder.md
+@@ -9,14 +9,14 @@
+ 
+ - **会话状态机**：`RecordingState`（ACTIVE/DRAINING/SEALED/EXPORTED/ABORTED/EXPIRED）+ `LiveRecordingSession`（会话内单调 `serverSeq`、内存/条目配额 80% 告警 / 100% 自动封存、drain 收敛、定时回收）
+ - **三层采集**（全部防御性隔离，录制故障绝不中断业务；`nop.devtools.recorder.enabled` 默认 false，关闭时零装配零开销）：
+-  - `RecordingHttpServerFilter`（`order()=NORMAL_PRIORITY-50`）：防伪造会话头（必须存在 + owner 归属核验）、`RecordingContext` 属性槽附着/清理、请求头脱敏；`nop-id` 只从请求读取，响应回写偏差见“已知边界”
++  - `RecordingHttpServerFilter`（`order()=NORMAL_PRIORITY-50`）：防伪造会话头（必须存在 + owner 归属核验）、`RecordingContext` 属性槽附着/清理、请求头脱敏；`nop-id` 只从请求读取，作为请求关联键进入录制上下文，从不回写响应
+   - `RecordingOperationInvoker`：经 `biz-defaults.beans.xml` `nopGraphQLOperationInvoker` 可选槽位织入的 GraphQL 语义操作帧
+   - `RecordingGraphQLLogger`：经 `GraphQLWebService` 多播 `IGraphQLLogger` 扇出自动调用；捕获 `requestQuery`（document.toSource()）/`requestVariables`/`responseBody`，完成序 `nop-server-seq` 回写
+ - **事务感知 ORM 收集**（`RecordingOrmCollector`，经 orm-defaults 既有 `ioc:collect-beans by-type=IOrmInterceptor` 自动注册）：Before-Image（非脏列 putIfAbsent，懒加载二次装载不被污染）+ After-Image 快照、COMMIT 晋升 / ROLLBACK 丢弃（条目携带 serverSeq + txnId） / `txn-before-commit-failed` 清理 / pending 无事务 `txn-missing` 丢弃、update→delete 净抵消、只读行 `orm-read` 条目（readSet 来源，按行去重）
+ - **事务边界分组回放（FT3.1）**：graphql/rpc 完成语条目携带写时绑定的 `txnId`；装配器对 txnId 命中 orm-change-discarded 的步骤标记 `txnRolledBack`，回放端跳过该类步骤并登记 `rollback-step-skipped` gap（回滚写入不属于确定性净效果路径）
+ - **封存期告警（FT3.4）**：装配器对会话内已修改行的 Before-Image 相对 After-Image 缺列（懒加载列未随首触装载）登记 `partial-before-image` gap（warn，含 entity/rowKey/missingColumn）
+ - **SQL 轨迹**（`RecordingDaoMetricsWrapper`，`ioc:allow-override` 覆盖 dao-defaults `nopDaoMetricsChain`）+ ORM vs JDBC 旁路盲区对账（`raw-jdbc-write/read` captureGap，gap 携带 `requestId`/`tableHint` 归属字段）+ `RecordingVarCollector`（委托全局 VarCollector 按上下文隔离）
+-- **服务边界织入（FT1.1，`RecordingServiceBoundaryCollector`）**：录制态请求携带 `nop-interaction-id`（交互级因果键）与 `nop-id`（请求级，前端 requestInstanceId）头时——①每个服务边界完成点（rpc/graphql）自动归集一条 span 进网关 `SpanCorrelator`（key = interactionId；service/serviceMethod/requestId（仅取请求 `nop-id`；当前缺省兜底属已知偏差，见下）/durationMs/errorSummary/serverSeq），供 `correlate.spansQuery` 消费；②拦截注册命中时经 `InterceptFrameEngine` 下发拦截帧——before:handler（graphql 操作起点，只读裁决，payload = request variables）由 `RecordingOperationInvoker` 触发，after:handler（payload = status/code/data 快照）由 logger 完成路径触发；裁决完成落条目 `intercepted` 标记，`MODIFIED`/`SHORT_CIRCUIT` 追加 `manual-intercept-applied` 条目（patch 落录制观测面载荷），超时/中断降级（`BoundaryVerdict.degraded`）不标 `intercepted`。零开销（无会话一次短路；无注册一次匹配即返回）与故障隔离（织入异常静默降级）纪律同全局
++- **服务边界织入（FT1.1，`RecordingServiceBoundaryCollector`）**：录制态请求携带 `nop-interaction-id`（交互级因果键）与 `nop-id`（请求级，前端 requestInstanceId）头时——①每个服务边界完成点（rpc/graphql）自动归集一条 span 进网关 `SpanCorrelator`（key = interactionId；service/serviceMethod/requestId（仅取请求 `nop-id`，缺失为 null，不以 serverSeq/entrySeq/spanId 兜底）/durationMs/errorSummary/serverSeq），供 `correlate.spansQuery` 消费；②拦截注册命中时经 `InterceptFrameEngine` 下发拦截帧——before:handler（graphql 操作起点，只读裁决，payload = request variables）由 `RecordingOperationInvoker` 触发，after:handler（payload = status/code/data 快照）由 logger 完成路径触发；裁决完成落条目 `intercepted` 标记，`MODIFIED`/`SHORT_CIRCUIT` 追加 `manual-intercept-applied` 条目（patch 落录制观测面载荷），超时/中断降级（`BoundaryVerdict.degraded`）不标 `intercepted`。零开销（无会话一次短路；无注册一次匹配即返回）与故障隔离（织入异常静默降级）纪律同全局
+ - **前端会话实时合并与断连宽限（FT4）**：`capture.upload(kind=session)` 上行条目（base64 JSON 数组）按发起 WS 会话合并进录制会话（`source=frontend` + 会话内单调 serverSeq，归属 fail-closed）；WS detach 后会话转 GRACE（`nop.devtools.recorder.detach-grace-ms` 默认 15s，0=关闭），宽限内 `record.resume` 恢复（条目连续 + 重绑 WS 会话），到期中止并反向通知 gateway 推送 forceDetach；导出时前端条目落 bundle `frontend/client-entries.json5`（不进 backend 净效果层）
+ - **离线血缘变量化**（`RecordingLineageResolver` 三步算法 + `LineageValueGuard` 泛值/歧义护栏）与因果 DAG（`CausalityDagBuilder`）
+ - **导出器**（`RecordingBundleExporter`，dir 形态 + bundle-zip-base64 形态（FT6.1：dir 产物原样 zip + 整体 SHA-256 + base64；超 WSS 帧预算 `nop.devtools.recorder.export-frame-budget-bytes` 显式 `export-frame-budget-exceeded` 失败，分块通道需上游协议支持，禁止静默截断））：manifest.json5（checksums/captureGaps/redactionProof）+ vars-lineage.json5 + causality.json + backend/steps + backend/expected/tables CSV + FixtureBundle 兼容夹具（`FixtureBundleSensitiveRules` fail-closed 脱敏）
+@@ -39,7 +39,7 @@
+ ## 已知边界（诚实登记）
+ 
+ - WS 网络传输、真实浏览器与前端 DevSession 整链：控制面协议由 `nop-devtools-gateway` 测试覆盖，e2e 经 `DevToolsGatewayHandler` 直驱同一 handler 代码路径；`record.export` zip-base64 形态与 `capture.upload(kind=session)` 载荷合并已有本模块测试，但不证明真实浏览器/WS 端到端；真实往返验证由仓库的全栈 trace recorder 完成路线图 R2.3 接续。
+-- `nop-id` 因果键契约偏差（待 R1.1 修复）：目标是浏览器生成的请求标识，只从请求 `nop-id` 读取，不从响应回传，也不以入口 `serverSeq` 充当 requestId。当前 `RecordingHttpServerFilter` 仍回写入口序响应 `nop-id`，`RecordingServiceBoundaryCollector` 在请求缺 `nop-id` 时仍以入口 `serverSeq` 兜底，`DevToolsCorsFilter` 仍 expose `nop-id`；这些不是契约，修复与验收见仓库的全栈 trace recorder 完成路线图 R1.1。
++- **`nop-id` 请求关联契约**：值是浏览器或调用方生成的请求标识，只从请求头 `nop-id` 读取并保存到请求上下文；缺头时上下文、录制 span 与日志关联字段均为 null，不以入口 `serverSeq`、entrySeq 或新生成值兜底。录制捕获器不向响应写 `nop-id`；`DevToolsCorsFilter` 的响应暴露头严格为 `traceparent,nop-server-seq`，`nop-id` 仅在入站请求允许头中列出。录制载荷、序号与导出格式继续保留。
+ - `http-raw` 协议步骤无法离线确定性回放（`kind=http-raw-step` + `severity=blocking-for-h2` captureGap，gap 含 `bodyCaptured` 标记）；非 JSON/二进制 body 不做结构化捕获（截断登记）。
+ - `/px/*` 代理请求体已捕获：runProxy 把原始 ApiRequest 写入 ctx 属性（`nop.rpc.request`），logger 脱敏（`RecordingPayloadMask` 敏感字段掩码）后入条目 `requestBody`，装配器合并为 rpc-proxy 步骤的 `request.data` 并从 `/px/{svc}/{op}` 路径解析 `serviceName/serviceMethod`，回放经 `IRpcServiceInvoker` 分派（本地分派 invoker 由应用装配——平台不预定义 `nopProxyRpcServiceInvoker`）。
+ - http-raw 请求体捕获：三态配置 `nop.devtools.recorder.http-raw-body-capture`=auto/on/off（默认 auto——按实现类名探测 Vert.x 等缓冲体容器；探测不命中**绝不读取**一次性流）+ 截断上限 `nop.devtools.recorder.http-raw-body-max-chars`（默认 64K，截断登记 `http-raw-body-truncated`）。捕获结果随入口条目落账：`requestBody`（JSON 体按字段脱敏）或 `requestBodyCaptureGap` 说明字段。
+diff --git a/nop-core-framework/nop-log/nop-log-log4j2/src/main/resources/log4j2.xml b/nop-core-framework/nop-log/nop-log-log4j2/src/main/resources/log4j2.xml
+index a12938a3ad..e112ee97af 100644
+--- a/nop-core-framework/nop-log/nop-log-log4j2/src/main/resources/log4j2.xml
++++ b/nop-core-framework/nop-log/nop-log-log4j2/src/main/resources/log4j2.xml
+@@ -2,13 +2,13 @@
+ <!--
+   nop-log 默认 log4j2 模板（observability WI7，Plan 2625）。
+   生效机制：log4j2 原生 classpath 探测（log4j2.xml）。应用自带配置时本文件不生效。
+-  pattern 含 micrometer-tracing 标准 MDC 键 traceId/spanId（nop 平台 WI3 写入，
++  pattern 含 trace/spans 与请求关联键 requestId（nop 平台写入，
+   log4j2 经 %X 读取 SLF4J MDC）与业务键 nop-tenant/nop-user。
+ -->
+ <Configuration status="WARN">
+     <Appenders>
+         <Console name="CONSOLE" target="SYSTEM_OUT">
+-            <PatternLayout pattern="%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %-5level [%X{traceId:-}/%X{spanId:-}] [module=%X{nop-module:-} tenant=%X{nop-tenant:-} user=%X{nop-user:-}] %logger{36} - %msg%n"/>
++            <PatternLayout pattern="%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %-5level [%X{traceId:-}/%X{spanId:-}/%X{requestId:-}] [module=%X{nop-module:-} tenant=%X{nop-tenant:-} user=%X{nop-user:-}] %logger{36} - %msg%n"/>
+         </Console>
+     </Appenders>
+     <Loggers>
+diff --git a/nop-core-framework/nop-log/nop-log-log4j2/src/test/java/io/nop/log/log4j2/TestDefaultLog4j2Template.java b/nop-core-framework/nop-log/nop-log-log4j2/src/test/java/io/nop/log/log4j2/TestDefaultLog4j2Template.java
+index 57cb8d8542..cef4126fe3 100644
+--- a/nop-core-framework/nop-log/nop-log-log4j2/src/test/java/io/nop/log/log4j2/TestDefaultLog4j2Template.java
++++ b/nop-core-framework/nop-log/nop-log-log4j2/src/test/java/io/nop/log/log4j2/TestDefaultLog4j2Template.java
+@@ -36,7 +36,7 @@ public class TestDefaultLog4j2Template {
+     public void testMainTemplateValidXmlConfiguration() throws Exception {
+         Path template = mainTemplate();
+         String text = Files.readString(template);
+-        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{nop-module", "%X{nop-tenant", "%X{nop-user"}) {
++        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{requestId", "%X{nop-module", "%X{nop-tenant", "%X{nop-user"}) {
+             assertTrue(text.contains(key), "模板文本必须含 " + key);
+         }
+         assertTrue(text.contains("应用自带配置时本文件不生效"), "必须声明遮蔽语义");
+diff --git a/nop-core-framework/nop-log/nop-log-logback/src/main/resources/logback.xml b/nop-core-framework/nop-log/nop-log-logback/src/main/resources/logback.xml
+index d77b24fcf4..b6fe84adc1 100644
+--- a/nop-core-framework/nop-log/nop-log-logback/src/main/resources/logback.xml
++++ b/nop-core-framework/nop-log/nop-log-logback/src/main/resources/logback.xml
+@@ -3,17 +3,17 @@
+   nop-log 默认 logback 模板（observability WI7，Plan 2625）。
+   生效机制：logback 原生 classpath 探测（logback-test.xml > logback.xml）。
+   应用自带 logback.xml / logback-test.xml 时本文件不生效（应用配置优先）。
+-  pattern 含 micrometer-tracing 标准 MDC 键 traceId/spanId（nop 平台 WI3 写入）
++  pattern 含 trace/spans 与请求关联键 requestId（nop 平台写入）
+   与业务键 nop-tenant/nop-user。
+   注意：若类路径同时存在 log4j2.xml（nop-log-log4j2），SLF4J provider 选择由
+   类路径顺序决定，二者不应同时作为生效后端。
+ -->
+ <configuration scan="true">
+ 
+-    <!-- 控制台输出：pattern 显式携带 traceId/spanId（WI3 MDC 标准键）与业务键 -->
++    <!-- 控制台输出：pattern 显式携带 traceId/spanId/requestId 与业务键 -->
+     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+         <encoder charset="UTF-8">
+-            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-}/%X{spanId:-}] [module=%X{nop-module:-} tenant=%X{nop-tenant:-} user=%X{nop-user:-}] %logger{36} - %msg%n</pattern>
++            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-}/%X{spanId:-}/%X{requestId:-}] [module=%X{nop-module:-} tenant=%X{nop-tenant:-} user=%X{nop-user:-}] %logger{36} - %msg%n</pattern>
+         </encoder>
+     </appender>
+ 
+diff --git a/nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultLogbackTemplate.java b/nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultLogbackTemplate.java
+index 644e23c080..d3e35c11ba 100644
+--- a/nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultLogbackTemplate.java
++++ b/nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultLogbackTemplate.java
+@@ -67,7 +67,7 @@ public class TestDefaultLogbackTemplate {
+     @Test
+     public void testTemplateTextContainsMdcKeysAndShadowNote() throws Exception {
+         String text = Files.readString(mainTemplate().toPath());
+-        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{nop-module", "%X{nop-tenant", "%X{nop-user"}) {
++        for (String key : new String[]{"%X{traceId", "%X{spanId", "%X{requestId", "%X{nop-module", "%X{nop-tenant", "%X{nop-user"}) {
+             assertTrue(text.contains(key), "模板文本必须含 " + key);
+         }
+         assertTrue(text.contains("应用自带 logback.xml"), "必须声明遮蔽语义");
+diff --git a/nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/cors/DevToolsCorsFilter.java b/nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/cors/DevToolsCorsFilter.java
+index 1db8d0a19c..b9fe7872b3 100644
+--- a/nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/cors/DevToolsCorsFilter.java
++++ b/nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/cors/DevToolsCorsFilter.java
+@@ -42,7 +42,7 @@ public class DevToolsCorsFilter implements IHttpServerFilter {
+ 
+     /** 暴露给前端的响应头：链路追踪与完成序。 */
+     static final List<String> EXPOSED_RESPONSE_HEADERS = Arrays.asList(
+-            ApiConstants.HEADER_TRACEPARENT, "nop-id", "nop-server-seq");
++            ApiConstants.HEADER_TRACEPARENT, "nop-server-seq");
+ 
+     @Override
+     public int order() {
+diff --git a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingContext.java b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingContext.java
+index 86a06da371..ad566f1f73 100644
+--- a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingContext.java
++++ b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingContext.java
+@@ -62,7 +62,7 @@ public final class RecordingContext {
+         return interactionId;
+     }
+ 
+-    /** 请求级因果键（nop-id 头值）；请求未携带时为 null（调用方以入口序兜底）。 */
++    /** 请求级因果键（nop-id 头值）；请求未携带时为 null，禁止调用方兜底生成。 */
+     public String requestId() {
+         return requestId;
+     }
+diff --git a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingGraphQLLogger.java b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingGraphQLLogger.java
+index 75af3e44cc..0f9ce1a91c 100644
+--- a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingGraphQLLogger.java
++++ b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingGraphQLLogger.java
+@@ -58,15 +58,13 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
+             // 裁决在条目 append 前完成，intercepted 标记随本条目落账）
+             String service = attrOrNull(context, GraphQLConstants.ATTR_RPC_SERVICE_NAME);
+             String serviceMethod = attrOrNull(context, GraphQLConstants.ATTR_RPC_SERVICE_METHOD);
+-            String requestId = recording.requestId() != null ? recording.requestId()
+-                    : String.valueOf(serverSeq);
+             Map<String, Object> afterPayload = RecordingServiceBoundaryCollector.afterPayloadSnapshot(
+                     response == null ? null : response.getStatus(),
+                     response == null ? null : response.getCode(),
+                     response == null ? null : response.getData());
+             InterceptFrameEngine.Outcome outcome = RecordingServiceBoundaryCollector.interceptBoundary(
+                     recording, "after:handler", service, afterPayload, beginTime > 0
+-                            ? System.currentTimeMillis() - beginTime : null, requestId);
++                            ? System.currentTimeMillis() - beginTime : null);
+ 
+             Map<String, Object> entry = new LinkedHashMap<>();
+             entry.put("kind", "rpc-result");
+@@ -85,12 +83,12 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
+             appendRpcRequestBody(entry, context);
+             recording.append(entry);
+ 
+-            RecordingServiceBoundaryCollector.recordInterceptApplied(recording, service, outcome, requestId,
++            RecordingServiceBoundaryCollector.recordInterceptApplied(recording, service, outcome,
+                     afterPayload);
+ 
+             // FT1.1：服务边界 span 归集（service/method 取 plan 2598 写入的 ctx 属性）
+             RecordingServiceBoundaryCollector.recordSpan(recording, service, serviceMethod, beginTime,
+-                    errorMessage, serverSeq, String.valueOf(serverSeq));
++                    errorMessage, serverSeq);
+         } catch (Throwable e) {
+             // 防御性隔离
+         }
+@@ -116,15 +114,13 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
+ 
+             // FT1.1 Phase 2：graphql 操作边界 after 帧拦截裁决
+             String operationName = resolveOperationName(context);
+-            String requestId = recording.requestId() != null ? recording.requestId()
+-                    : String.valueOf(serverSeq);
+             Map<String, Object> afterPayload = RecordingServiceBoundaryCollector.afterPayloadSnapshot(
+                     response == null ? null : response.getStatus(),
+                     null,
+                     response == null ? null : response.getData());
+             InterceptFrameEngine.Outcome outcome = RecordingServiceBoundaryCollector.interceptBoundary(
+                     recording, "after:handler", "graphql", afterPayload, beginTime > 0
+-                            ? System.currentTimeMillis() - beginTime : null, requestId);
++                            ? System.currentTimeMillis() - beginTime : null);
+ 
+             Map<String, Object> entry = new LinkedHashMap<>();
+             entry.put("kind", "graphql-result");
+@@ -141,12 +137,12 @@ public class RecordingGraphQLLogger implements IGraphQLLogger {
+             appendPayloads(entry, context, response, null);
+             recording.append(entry);
+ 
+-            RecordingServiceBoundaryCollector.recordInterceptApplied(recording, "graphql", outcome, requestId,
++            RecordingServiceBoundaryCollector.recordInterceptApplied(recording, "graphql", outcome,
+                     afterPayload);
+ 
+             // FT1.1：graphql 操作级 span 归集
+             RecordingServiceBoundaryCollector.recordSpan(recording, "graphql", operationName, beginTime,
+-                    errorMessage, serverSeq, String.valueOf(serverSeq));
++                    errorMessage, serverSeq);
+         } catch (Throwable e) {
+             // 防御性隔离
+         }
+diff --git a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingHttpServerFilter.java b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingHttpServerFilter.java
+index 55e6c258f0..ae63dc9f78 100644
+--- a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingHttpServerFilter.java
++++ b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingHttpServerFilter.java
+@@ -14,7 +14,6 @@ import java.util.concurrent.CompletionStage;
+ import java.util.function.Supplier;
+ 
+ import static io.nop.devtools.recorder.RecordingConstants.ATTR_RECORDING_CONTEXT;
+-import static io.nop.devtools.recorder.RecordingConstants.HEADER_NOP_ID;
+ import static io.nop.devtools.recorder.RecordingConstants.HEADER_RECORDING_SESSION;
+ import static io.nop.devtools.recorder.RecordingConstants.META_ALLOW_CROSS_USER;
+ import static io.nop.devtools.recorder.RecordingConstants.SENSITIVE_HEADERS;
+@@ -29,8 +28,8 @@ import static io.nop.devtools.recorder.RecordingState.DRAINING;
+  * {@link RecordingSessionManager} 且 ownerUserId 归属匹配（无
+  * {@code devtools:record:cross-user} 时只录自己的会话），否则静默忽略；
+  * 将 {@link RecordingContext} 写入 {@link IContext} 属性槽
+- * {@link RecordingConstants#ATTR_RECORDING_CONTEXT}；{@code next.get()} 前回写
+- * 入口序 {@code nop-id} 响应头并脱敏请求头归档。
++ * {@link RecordingConstants#ATTR_RECORDING_CONTEXT}；脱敏请求头归档。请求头
++ * {@code nop-id} 是 requestId 的唯一来源，录制层不回写/改写响应头。
+  */
+ public class RecordingHttpServerFilter implements IHttpServerFilter {
+     private final RecordingSessionManager sessionManager;
+@@ -88,13 +87,6 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
+             // 防御性隔离
+         }
+ 
+-        try {
+-            if (entrySeq > 0)
+-                httpContext.setResponseHeader(HEADER_NOP_ID, String.valueOf(entrySeq));
+-        } catch (Throwable e) {
+-            // 防御性隔离
+-        }
+-
+         try {
+             CompletionStage<Void> ret = next.get();
+             return ret.whenComplete((r, e) -> finish(ctx, session, recording, previous, e));
+@@ -146,7 +138,7 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
+         }
+     }
+ 
+-    /** 防御性读取请求头（注意：nop-id 从请求头读取，不读本 filter 回写的响应头）。 */
++    /** 防御性读取请求头。 */
+     private static String resolveHeader(IHttpServerContext httpContext, String name) {
+         try {
+             String value = httpContext.getRequestStringHeader(name);
+diff --git a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingOperationInvoker.java b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingOperationInvoker.java
+index 4ed2a00946..57d6520c9f 100644
+--- a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingOperationInvoker.java
++++ b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingOperationInvoker.java
+@@ -58,9 +58,8 @@ public class RecordingOperationInvoker implements IAsyncFunctionInvoker {
+             // modify/shortCircuit 对 before:handler 一律拒绝，CONTINUE 原样放行）。
+             // payload = 请求 args（ParsedGraphQLRequest.variables）。
+             Object args = resolveArgs(env);
+-            String requestId = recording.requestId() != null ? recording.requestId() : spanId;
+             InterceptFrameEngine.Outcome outcome = RecordingServiceBoundaryCollector.interceptBoundary(
+-                    recording, "before:handler", "graphql", args, null, requestId);
++                    recording, "before:handler", "graphql", args, null);
+             if (outcome != null)
+                 entry.put("intercepted", true);
+ 
+diff --git a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingServiceBoundaryCollector.java b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingServiceBoundaryCollector.java
+index e58f853da4..a1d5e4000b 100644
+--- a/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingServiceBoundaryCollector.java
++++ b/nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingServiceBoundaryCollector.java
+@@ -40,11 +40,9 @@ public final class RecordingServiceBoundaryCollector {
+      * @param beginTime         边界开始时间戳（durationMs = now - beginTime）
+      * @param errorSummary      异常摘要（无异常为 null）
+      * @param serverSeq         本边界完成序
+-     * @param fallbackRequestId 请求未携带 nop-id 头时 requestId 的兜底值（入口序字符串）
+      */
+     public static void recordSpan(RecordingContext recording, String service, String serviceMethod,
+-                                  long beginTime, String errorSummary, long serverSeq,
+-                                  String fallbackRequestId) {
++                                  long beginTime, String errorSummary, long serverSeq) {
+         if (recording == null)
+             return;
+         String interactionId = recording.interactionId();
+@@ -58,7 +56,8 @@ public final class RecordingServiceBoundaryCollector {
+             Map<String, Object> span = new LinkedHashMap<>();
+             span.put("service", service);
+             span.put("serviceMethod", serviceMethod);
+-            span.put("requestId", recording.requestId() != null ? recording.requestId() : fallbackRequestId);
++            if (recording.requestId() != null)
++                span.put("requestId", recording.requestId());
+             span.put("interactionId", interactionId);
+             span.put("durationMs", beginTime > 0 ? System.currentTimeMillis() - beginTime : null);
+             span.put("errorSummary", errorSummary);
+@@ -78,14 +77,16 @@ public final class RecordingServiceBoundaryCollector {
+      * @param service           拦截注册匹配键（rpc 为 service 名；graphql 操作边界为 "graphql"）
+      * @param payloadValue      before 帧为请求 args；after 帧为 result 载荷
+      * @param durationMs        after 帧耗时（before 传 null）
+-     * @param fallbackRequestId requestId 兜底（入口序字符串，与 span 同源）
+      * @return 引擎裁决；未触发（无会话/无注册/无 interactionId/故障降级）返回 null
+      */
+     public static InterceptFrameEngine.Outcome interceptBoundary(RecordingContext recording, String phase,
+                                                                  String service, Object payloadValue,
+-                                                                 Long durationMs, String fallbackRequestId) {
++                                                                 Long durationMs) {
+         if (recording == null || service == null || recording.interactionId() == null)
+             return null;
++        // eventId 以 requestId 为命名空间；缺失时不得用 serverSeq/spanId 伪造，直接不触发帧。
++        if (recording.requestId() == null)
++            return null;
+ 
+         try {
+             DevToolsGatewayRuntime runtime = DevToolsGatewayRuntime.instance();
+@@ -98,9 +99,8 @@ public final class RecordingServiceBoundaryCollector {
+                 return null;
+             if (!runtime.interceptEngine().hasRegistration(service))
+                 return null;
+-            String requestId = recording.requestId() != null ? recording.requestId() : fallbackRequestId;
+             InterceptFrameEngine.BoundaryVerdict verdict = runtime.interceptEngine().onServiceBoundaryDetailed(
+-                    wsSession, phase, service, requestId, recording.interactionId(), payloadValue, durationMs);
++                    wsSession, phase, service, recording.requestId(), recording.interactionId(), payloadValue, durationMs);
+             // 超时/中断降级的自动 continue 不算 intercepted（如实语义，plan 2603 Phase 2）
+             return verdict.degraded() ? null : verdict.outcome();
+         } catch (Throwable e) {
+@@ -114,7 +114,7 @@ public final class RecordingServiceBoundaryCollector {
+      * 条目（含 service/requestId 与裁决后的载荷快照），供导出与前端 Why 面板消费。
+      */
+     public static void recordInterceptApplied(RecordingContext recording, String service,
+-                                              InterceptFrameEngine.Outcome outcome, String requestId,
++                                              InterceptFrameEngine.Outcome outcome,
+                                               Map<String, Object> payloadSnapshot) {
+         if (recording == null || outcome == null
+                 || outcome == InterceptFrameEngine.Outcome.CONTINUE)
+@@ -125,8 +125,8 @@ public final class RecordingServiceBoundaryCollector {
+             entry.put("recordingSessionId", recording.recordingSessionId());
+             entry.put("service", service);
+             entry.put("outcome", outcome.name());
+-            if (requestId != null)
+-                entry.put("requestId", requestId);
++            if (recording.requestId() != null)
++                entry.put("requestId", recording.requestId());
+             if (payloadSnapshot != null)
+                 entry.put("payload", payloadSnapshot);
+             recording.append(entry);
+diff --git a/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingHttpServerFilter.java b/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingHttpServerFilter.java
+index 0d3e53f44d..4065954e98 100644
+--- a/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingHttpServerFilter.java
++++ b/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingHttpServerFilter.java
+@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
+ 
+ /**
+  * {@link RecordingHttpServerFilter} 采集语义（plan 2598 Phase 3）：零开销短路、防伪造
+- * 静默忽略、ownerUserId 归属核验、属性槽写入/恢复、入口序 nop-id 回写、多会话并发隔离、
++ * 静默忽略、ownerUserId 归属核验、属性槽写入/恢复、不回写 nop-id、多会话并发隔离、
+  * 请求头脱敏。
+  */
+ class TestRecordingHttpServerFilter {
+@@ -111,16 +111,22 @@ class TestRecordingHttpServerFilter {
+     }
+ 
+     @Test
+-    void activeRequestWritesSlotAndEntrySequenceHeader() {
++    void activeRequestWritesSlotButNeverOverwritesResponseNopId() {
+         LiveRecordingSession session = manager.create("gw-1", "u1");
+-        runFilter(session, newContext("u1"), session.recordingSessionId());
++        FakeHttpContext http = new FakeHttpContext();
++        http.context = newContext("u1");
++        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
++        new RecordingHttpServerFilter(manager)
++                .filterAsync(http, () -> CompletableFuture.completedFuture(null))
++                .toCompletableFuture().join();
+ 
+         assertEquals(0, session.activeRequestCount());
+         List<Map<String, Object>> entries = session.entriesSnapshot();
+         assertEquals("http-request-start", entries.get(0).get("kind"));
+         assertEquals("http-request-end", entries.get(entries.size() - 1).get("kind"));
+ 
+-        // 入口序 nop-id 在 next.get() 前已回写（FakeHttpContext 捕获到响应头）
++        // nop-id 是入站 requestId，不是响应头；录制层不得用入口序覆盖/回写。
++        assertFalse(http.responseHeaders.containsKey(HEADER_NOP_ID));
+         // 验证 serverSeq 单调
+         long first = (Long) entries.get(0).get("serverSeq");
+         long last = (Long) entries.get(entries.size() - 1).get("serverSeq");
+diff --git a/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingServiceBoundaryCollector.java b/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingServiceBoundaryCollector.java
+index 30b648ac2d..de50b382da 100644
+--- a/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingServiceBoundaryCollector.java
++++ b/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingServiceBoundaryCollector.java
+@@ -77,7 +77,7 @@ class TestRecordingServiceBoundaryCollector {
+     }
+ 
+     @Test
+-    void requestIdFallsBackToServerSeqWhenHeaderMissing() {
++    void missingRequestIdIsAbsentNotFabricated() {
+         GraphQLStubs stubs = new GraphQLStubs();
+         LiveRecordingSession session = manager.create("gw-1", "u1");
+         stubs.installRecording(session, "it-2", null);
+@@ -87,8 +87,26 @@ class TestRecordingServiceBoundaryCollector {
+         logger.onRpcExecute(stubs.gqlContext, System.currentTimeMillis() - 1, new ApiResponse<>(), null);
+ 
+         Map<String, Object> span = firstSpan("it-2");
+-        // 无 nop-id 头时以入口序兜底，不凭空造 id
+-        assertEquals(String.valueOf(span.get("serverSeq")), span.get("requestId"));
++        // 无 nop-id 头时保持缺失，禁止以入口序/spanId 生成伪因果关系
++        assertNull(span.get("requestId"));
++    }
++
++    @Test
++    void missingRequestIdSkipsInterceptFramesInsteadOfSynthesizing() throws Exception {
++        LiveRecordingSession session = manager.create("gw-1", "u1");
++        WsStub ws = attachWs("gw-1");
++        register("Svc");
++
++        GraphQLStubs stubs = new GraphQLStubs();
++        stubs.installRecording(session, "it-no-req", null);
++        stubs.installRpcMetadata("Svc", "m");
++
++        new RecordingGraphQLLogger(manager).onRpcExecute(stubs.gqlContext,
++                System.currentTimeMillis() - 1, new ApiResponse<>(), null);
++
++        assertTrue(ws.outbound.isEmpty(), "no requestId means no intercept frame with fake eventId");
++        assertNull(firstSpan("it-no-req").get("requestId"));
++        assertTrue(session.entriesSnapshot().stream().noneMatch(e -> e.get("requestId") != null));
+     }
+ 
+     @Test
+diff --git a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java
+index 05b561aac0..2a091fa3f8 100644
+--- a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java
++++ b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java
+@@ -302,6 +302,7 @@ public interface ApiConstants extends FilterBeanConstants {
+     // observability WI3（Plan 2621）：MDC 标准键（micrometer-tracing 约定），替代旧 MDC_NOP_TRACE
+     String MDC_TRACE_ID = "traceId";
+     String MDC_SPAN_ID = "spanId";
++    String MDC_REQUEST_ID = "requestId";
+     // observability WI9（Plan 2627）：biz 组件所属模块 MDC 键（BizObjectBuilder 动作入口写入）
+     String MDC_MODULE = "nop-module";
+ 
+@@ -328,4 +329,4 @@ public interface ApiConstants extends FilterBeanConstants {
+     String JOIN_TYPE_LEFT_JOIN = "leftJoin";
+     String JOIN_TYPE_RIGHT_JOIN = "rightJoin";
+     String JOIN_TYPE_INNER_JOIN = "innerJoin";
+-}
+\ No newline at end of file
++}
+diff --git a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/BaseContext.java b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/BaseContext.java
+index 65a8756388..1c65496a78 100644
+--- a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/BaseContext.java
++++ b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/BaseContext.java
+@@ -8,12 +8,15 @@
+ package io.nop.api.core.context;
+ 
+ import com.fasterxml.jackson.annotation.JsonAnyGetter;
++import io.nop.api.core.ApiConstants;
+ import io.nop.api.core.exceptions.NopException;
++import io.nop.api.core.trace.TraceFacade;
+ import io.nop.api.core.trace.TraceFacadeProvider;
+ import io.nop.api.core.trace.TraceScope;
+ import io.nop.api.core.util.FutureHelper;
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
++import org.slf4j.MDC;
+ 
+ import java.util.Map;
+ import java.util.concurrent.Callable;
+@@ -34,6 +37,7 @@ public class BaseContext implements IContext {
+     private final long seq = s_seq.incrementAndGet();
+ 
+     private String tenantId;
++    private String requestId;
+     private String userId;
+     private String userName;
+     private String locale;
+@@ -44,6 +48,7 @@ public class BaseContext implements IContext {
+     private String dynAppId;
+     private String callOperationName;
+     private Map<String, Object> propagateHeaders;
++    private volatile TraceScope capturedTraceScope;
+     private final Map<String, Object> attributes = new ConcurrentHashMap<>();
+ 
+     protected final ContextTaskQueue taskQueue = new ContextTaskQueue();
+@@ -98,6 +103,17 @@ public class BaseContext implements IContext {
+         this.tenantId = tenantId;
+     }
+ 
++    @Override
++    public String getRequestId() {
++        return requestId;
++    }
++
++    @Override
++    public void setRequestId(String requestId) {
++        checkClosed();
++        this.requestId = requestId;
++    }
++
+     @Override
+     public String getUserName() {
+         return userName;
+@@ -228,13 +244,19 @@ public class BaseContext implements IContext {
+     @Override
+     public void runOnContext(Runnable task) {
+         checkClosed();
+-        // observability WI3（Plan 2621）：异步分发跨线程——捕获当前 traceId，
+-        // worker 执行时 attachTraceId 恢复门面视图（TraceFacadeProvider 契约）
+-        String traceId = TraceFacadeProvider.instance().currentTraceId();
+-        if (traceId != null) {
++        // 跨线程交接必须捕获完整 trace Context（真实 parent），并同步恢复默认日志 MDC。
++        TraceFacade facade = TraceFacadeProvider.instance();
++        TraceScope currentScope = facade.captureScope();
++        TraceScope captured = currentScope.getTraceId() != null ? currentScope : capturedTraceScope;
++        String traceId = captured == null ? null : captured.getTraceId();
++        String spanId = captured != null && captured != currentScope && captured.getSpan() != null
++                ? captured.getSpan().getSpanId() : facade.currentSpanId();
++        String requestId = getRequestId();
++        if (traceId != null || spanId != null || requestId != null) {
+             Runnable original = task;
+             task = () -> {
+-                try (TraceScope scope = TraceFacadeProvider.instance().attachTraceId(traceId)) {
++                try (TraceScope scope = facade.resumeScope(captured);
++                     MdcScope ignored = new MdcScope(traceId, spanId, requestId)) {
+                     original.run();
+                 }
+             };
+@@ -267,11 +289,19 @@ public class BaseContext implements IContext {
+             LOG.warn("nop.warn.context.concurrent-execute-with-same-context:seq={}", seq);
+         }
+ 
+-        // observability WI3（Plan 2621）：跨线程执行——恢复门面 trace 视图
+-        String traceId = TraceFacadeProvider.instance().currentTraceId();
+-        TraceScope traceScope = traceId == null ? null
+-                : TraceFacadeProvider.instance().attachTraceId(traceId);
+-        try (TraceScope ts = traceScope == null ? null : traceScope) {
++        // 跨线程执行——恢复完整 OTel Context 与默认日志 MDC。
++        TraceFacade facade = TraceFacadeProvider.instance();
++        TraceScope currentScope = facade.captureScope();
++        TraceScope captured = currentScope.getTraceId() != null ? currentScope : capturedTraceScope;
++        String traceId = captured == null ? null : captured.getTraceId();
++        String spanId = captured != null && captured != currentScope && captured.getSpan() != null
++                ? captured.getSpan().getSpanId() : facade.currentSpanId();
++        String requestId = getRequestId();
++        TraceScope traceScope = traceId == null && spanId == null ? null : facade.resumeScope(captured);
++        MdcScope mdcScope = traceId == null && spanId == null && requestId == null
++                ? null : new MdcScope(traceId, spanId, requestId);
++        try (TraceScope ts = traceScope;
++             MdcScope ignored = mdcScope) {
+             LOG.trace("nop.context-enter:seq={},createThread={}", seq, threadName);
+             BaseContextProvider.contextHolder().set(this);
+             return task.call();
+@@ -285,6 +315,46 @@ public class BaseContext implements IContext {
+         }
+     }
+ 
++    private static void putOrRemove(String key, String value) {
++        if (value == null)
++            MDC.remove(key);
++        else
++            MDC.put(key, value);
++    }
++
++    @Override
++    public void captureTraceContext() {
++        checkClosed();
++        capturedTraceScope = TraceFacadeProvider.instance().captureScope();
++    }
++
++    @Override
++    public TraceScope getCapturedTraceContext() {
++        return capturedTraceScope;
++    }
++
++    /**
++     * 保存/恢复三个标准 MDC 键；无值时清除，避免线程池残留上一请求值。
++     */
++    private static final class MdcScope implements AutoCloseable {
++        private final String prevTraceId = MDC.get(ApiConstants.MDC_TRACE_ID);
++        private final String prevSpanId = MDC.get(ApiConstants.MDC_SPAN_ID);
++        private final String prevRequestId = MDC.get(ApiConstants.MDC_REQUEST_ID);
++
++        MdcScope(String traceId, String spanId, String requestId) {
++            putOrRemove(ApiConstants.MDC_TRACE_ID, traceId);
++            putOrRemove(ApiConstants.MDC_SPAN_ID, spanId);
++            putOrRemove(ApiConstants.MDC_REQUEST_ID, requestId);
++        }
++
++        @Override
++        public void close() {
++            putOrRemove(ApiConstants.MDC_TRACE_ID, prevTraceId);
++            putOrRemove(ApiConstants.MDC_SPAN_ID, prevSpanId);
++            putOrRemove(ApiConstants.MDC_REQUEST_ID, prevRequestId);
++        }
++    }
++
+     @Override
+     public void execute(Runnable task) {
+         checkClosed();
+diff --git a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/DelegateContext.java b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/DelegateContext.java
+index b9a35b5a70..4e91dc0763 100644
+--- a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/DelegateContext.java
++++ b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/DelegateContext.java
+@@ -27,6 +27,26 @@ public class DelegateContext implements IContext {
+         context.setTenantId(tenantId);
+     }
+ 
++    @Override
++    public String getRequestId() {
++        return context.getRequestId();
++    }
++
++    @Override
++    public void setRequestId(String requestId) {
++        context.setRequestId(requestId);
++    }
++
++    @Override
++    public void captureTraceContext() {
++        context.captureTraceContext();
++    }
++
++    @Override
++    public io.nop.api.core.trace.TraceScope getCapturedTraceContext() {
++        return context.getCapturedTraceContext();
++    }
++
+     @Override
+     public String getDynAppId() {
+         return context.getDynAppId();
+diff --git a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/IContext.java b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/IContext.java
+index 6c32f03788..3f0ee66144 100644
+--- a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/IContext.java
++++ b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/IContext.java
+@@ -40,6 +40,31 @@ public interface IContext extends Executor, AutoCloseable {
+     @NoReflection
+     void setTenantId(String tenantId);
+ 
++    /**
++     * 请求关联 ID，值只来自入站 {@code nop-id} 头。缺失时必须为 null；
++     * 禁止用 spanId、入口序号等生成替代值。
++     */
++    String getRequestId();
++
++    @NoReflection
++    void setRequestId(String requestId);
++
++    /**
++     * Captures the current trace context on this request context so a worker thread can
++     * later restore the same trace/parent/span via {@code executeWithContext}. Storage is
++     * request-scoped; the captured handle never owns or ends the active span.
++     */
++    default void captureTraceContext() {
++    }
++
++    /**
++     * Returns the snapshot captured on the request thread, or null when unavailable.
++     * Implementations that do not carry trace context may keep the default null.
++     */
++    default io.nop.api.core.trace.TraceScope getCapturedTraceContext() {
++        return null;
++    }
++
+     /**
+      * 当前登录用户id
+      */
+@@ -173,4 +198,4 @@ public interface IContext extends Executor, AutoCloseable {
+      * 等待future返回。如果在此过程中有异步回调需要执行，则执行回调。等待过程不会阻塞回调函数的执行
+      */
+     <T> T syncGet(CompletionStage<T> future);
+-}
+\ No newline at end of file
++}
+diff --git a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/trace/TraceFacade.java b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/trace/TraceFacade.java
+index 337cadf103..ecc1076d70 100644
+--- a/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/trace/TraceFacade.java
++++ b/nop-kernel/nop-api-core/src/main/java/io/nop/api/core/trace/TraceFacade.java
+@@ -93,6 +93,15 @@ public interface TraceFacade {
+         return attachTraceId(traceId);
+     }
+ 
++    /**
++     * 恢复由 {@link #captureScope()} 捕获的上下文（开启侧，在目标线程调用）。
++     * 返回的 scope close/detach 只解除本线程绑定，不得结束被捕获的 span 或改写其它线程。
++     * OTel 实现恢复完整 Context（真实 parent/spanId）；默认实现仅按 traceId 做局部视图恢复。
++     */
++    default TraceScope resumeScope(TraceScope captured) {
++        return attachTraceId(captured == null ? null : captured.getTraceId());
++    }
++
+     /**
+      * 以给定 traceId 建立本线程 trace 作用域（跨线程视图恢复的开启侧）。恢复场景
+      * 无原始 spanId——实现允许以合成 spanId 建立远端 parent 形态上下文（traceId
+diff --git a/nop-network/nop-http/nop-http-api/src/main/java/io/nop/http/api/server/ContextHttpServerFilter.java b/nop-network/nop-http/nop-http-api/src/main/java/io/nop/http/api/server/ContextHttpServerFilter.java
+index 043622a623..7d2e072cea 100644
+--- a/nop-network/nop-http/nop-http-api/src/main/java/io/nop/http/api/server/ContextHttpServerFilter.java
++++ b/nop-network/nop-http/nop-http-api/src/main/java/io/nop/http/api/server/ContextHttpServerFilter.java
+@@ -50,6 +50,7 @@ public class ContextHttpServerFilter implements IHttpServerFilter {
+         //（no-op 门面回落为局部生成器 traceId，不低于现状：进程内关联保留）
+         TraceFacade facade = TraceFacadeProvider.instance();
+         TraceScope traceScope = facade.extractFromHeaders(context.getRequestHeaders());
++        ctx.captureTraceContext();
+ 
+         // plan 2598 语义保留：traceId 在 next.get() 之前回写响应头（协议换为 W3C traceparent；
+         // no-op 路径无 OTel span，不回写——不跨进程传播为有意语义）
+@@ -57,27 +58,42 @@ public class ContextHttpServerFilter implements IHttpServerFilter {
+         if (traceparent != null)
+             context.setResponseHeader(ApiConstants.HEADER_TRACEPARENT, traceparent);
+ 
+-        // plan 2598：同步阶段保存/恢复原线程 MDC 值，防线程池复用串扰；
+-        // MDC 键为 micrometer-tracing 标准键 traceId（WI3 迁移，旧 MDC_NOP_TRACE 删除）
++        // 默认日志 pattern 需要 traceId/spanId/requestId 三键；异步 worker 由 IContext 交接恢复。
+         String prevTraceMdc = MDC.get(ApiConstants.MDC_TRACE_ID);
+-        MDC.put(ApiConstants.MDC_TRACE_ID, ctx.getTraceId());
++        String prevSpanMdc = MDC.get(ApiConstants.MDC_SPAN_ID);
++        String prevRequestMdc = MDC.get(ApiConstants.MDC_REQUEST_ID);
++        putMdc(ApiConstants.MDC_TRACE_ID, ctx.getTraceId());
++        putMdc(ApiConstants.MDC_SPAN_ID, facade.currentSpanId());
++        putMdc(ApiConstants.MDC_REQUEST_ID, ctx.getRequestId());
++        CompletionStage<Void> ret;
+         try {
+-            CompletionStage<Void> ret = next.get();
+-            return ret.whenComplete((r, e) -> {
+-                ctx.close();
+-                traceScope.close();
+-            });
++            ret = next.get();
+         } catch (Exception e) {
+             // next.get() 同步抛出时 whenComplete 不会挂上，必须显式关闭 context
+-            ctx.close();
+-            traceScope.close();
++            try {
++                traceScope.close();
++            } finally {
++                ctx.close();
++            }
+             throw e;
+         } finally {
+-            if (prevTraceMdc == null)
+-                MDC.remove(ApiConstants.MDC_TRACE_ID);
+-            else
+-                MDC.put(ApiConstants.MDC_TRACE_ID, prevTraceMdc);
++            putMdc(ApiConstants.MDC_TRACE_ID, prevTraceMdc);
++            putMdc(ApiConstants.MDC_SPAN_ID, prevSpanMdc);
++            putMdc(ApiConstants.MDC_REQUEST_ID, prevRequestMdc);
+         }
++        // 链挂载前在开启线程解除 binding；span 生命周期仍由完成回调 close 收口。
++        traceScope.detach();
++        return ret.whenComplete((r, e) -> {
++            ctx.close();
++            traceScope.close();
++        });
++    }
++
++    private static void putMdc(String key, String value) {
++        if (value == null)
++            MDC.remove(key);
++        else
++            MDC.put(key, value);
+     }
+ 
+     protected void initContext(IContext ctx, IHttpServerContext context) {
+@@ -93,6 +109,7 @@ public class ContextHttpServerFilter implements IHttpServerFilter {
+         ctx.setTimezone(timezone);
+         ctx.setLocale(locale);
+         ctx.setTenantId(tenantId);
++        ctx.setRequestId(context.getRequestStringHeader(ApiConstants.HEADER_ID));
+ 
+         ctx.setPropagateRpcHeaders(getPropagateHeaders(context));
+ 
+@@ -105,4 +122,4 @@ public class ContextHttpServerFilter implements IHttpServerFilter {
+         Collection<String> headers = ConvertHelper.toCsvSet(CFG_RPC_PROPAGATE_HEADERS.get());
+         return ApiHeaders.getHeaders(context.getRequestHeaders(), headers);
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/nop-network/nop-http/nop-http-api/src/test/java/io/nop/http/api/server/TestW3CTracePropagationFilter.java b/nop-network/nop-http/nop-http-api/src/test/java/io/nop/http/api/server/TestW3CTracePropagationFilter.java
+index a1ffaef35e..08b376cc24 100644
+--- a/nop-network/nop-http/nop-http-api/src/test/java/io/nop/http/api/server/TestW3CTracePropagationFilter.java
++++ b/nop-network/nop-http/nop-http-api/src/test/java/io/nop/http/api/server/TestW3CTracePropagationFilter.java
+@@ -10,15 +10,26 @@ import io.nop.api.core.trace.NoopTraceFacade;
+ import io.nop.api.core.trace.TraceFacadeProvider;
+ import io.nop.api.core.trace.TraceScope;
+ import io.nop.observability.trace.OtelTraceFacade;
++import io.opentelemetry.sdk.OpenTelemetrySdk;
++import io.opentelemetry.sdk.common.CompletableResultCode;
++import io.opentelemetry.sdk.trace.SdkTracerProvider;
++import io.opentelemetry.sdk.trace.data.SpanData;
++import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
++import io.opentelemetry.sdk.trace.export.SpanExporter;
+ import org.junit.jupiter.api.AfterEach;
+ import org.junit.jupiter.api.Test;
+ import org.slf4j.MDC;
+ 
++import java.util.ArrayList;
++import java.util.Collection;
++import java.util.Collections;
+ import java.util.LinkedHashMap;
++import java.util.List;
+ import java.util.Map;
+ import java.util.concurrent.CompletableFuture;
+ import java.util.concurrent.TimeUnit;
+ 
++import static io.opentelemetry.api.common.AttributeKey.stringKey;
+ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertNull;
+ import static org.junit.jupiter.api.Assertions.assertSame;
+@@ -33,6 +44,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
+  */
+ public class TestW3CTracePropagationFilter {
+ 
++    static final class InMemoryExporter implements SpanExporter {
++        final List<SpanData> spans = Collections.synchronizedList(new ArrayList<>());
++
++        @Override
++        public CompletableResultCode export(Collection<SpanData> batch) {
++            spans.addAll(batch);
++            return CompletableResultCode.ofSuccess();
++        }
++
++        @Override
++        public CompletableResultCode flush() {
++            return CompletableResultCode.ofSuccess();
++        }
++
++        @Override
++        public CompletableResultCode shutdown() {
++            return CompletableResultCode.ofSuccess();
++        }
++    }
++
+     /** 带响应头捕获的 fake（setResponseHeader 记录而非丢弃）。 */
+     static class RecordingFakeContext extends TestContextHttpServerFilterFix.FakeContext {
+         final Map<String, Object> responseHeaders = new LinkedHashMap<>();
+@@ -47,6 +78,8 @@ public class TestW3CTracePropagationFilter {
+     void resetProviderAndMdc() {
+         TraceFacadeProvider.registerInstance(null);
+         MDC.remove(ApiConstants.MDC_TRACE_ID);
++        MDC.remove(ApiConstants.MDC_SPAN_ID);
++        MDC.remove(ApiConstants.MDC_REQUEST_ID);
+     }
+ 
+     /**
+@@ -132,13 +165,23 @@ public class TestW3CTracePropagationFilter {
+         CompletableFuture<IContext> ctxFuture = new CompletableFuture<>();
+         CompletableFuture<String> workerTraceId = new CompletableFuture<>();
+ 
++        httpContext.headers.put("nop-id", "req-cross");
++        String[] workerMdc = new String[3];
++        String[] requestTrace = new String[2];
+         new ContextHttpServerFilter().filterAsync(httpContext, () -> {
+             IContext ctx = ContextProvider.currentContext();
+             ctxFuture.complete(ctx);
++            requestTrace[0] = ctx.getTraceId();
++            requestTrace[1] = facade.currentSpanId();
+             // 工作线程经 executeWithContext 读取（阻塞直至完成，保证仍在 scope 内）
+             CompletableFuture.runAsync(() -> {
+                 try {
+-                    workerTraceId.complete(ctx.executeWithContext(() -> ctx.getTraceId()));
++                    workerTraceId.complete(ctx.executeWithContext(() -> {
++                        workerMdc[0] = MDC.get(ApiConstants.MDC_TRACE_ID);
++                        workerMdc[1] = MDC.get(ApiConstants.MDC_SPAN_ID);
++                        workerMdc[2] = MDC.get(ApiConstants.MDC_REQUEST_ID);
++                        return ctx.getTraceId();
++                    }));
+                 } catch (Exception e) {
+                     workerTraceId.completeExceptionally(e);
+                 }
+@@ -152,8 +195,87 @@ public class TestW3CTracePropagationFilter {
+         }).whenComplete((r, e) -> {
+         });
+ 
+-        assertEquals(ctxFuture.get(2, TimeUnit.SECONDS).getTraceId(),
+-                workerTraceId.get(5, TimeUnit.SECONDS));
++        assertEquals(requestTrace[0],
++                ctxFuture.get(2, TimeUnit.SECONDS).getCapturedTraceContext().getTraceId(),
++                "request context must retain the captured thread-independent trace snapshot");
++        assertTrue(requestTrace[0] != null, "request traceId must exist");
++        assertTrue(requestTrace[1] != null, "request spanId must exist");
++        assertEquals(requestTrace[0], workerTraceId.get(5, TimeUnit.SECONDS));
++        assertEquals(workerTraceId.get(), workerMdc[0], "worker default-pattern traceId MDC");
++        assertEquals(requestTrace[1], workerMdc[1], "worker spanId MDC");
++        assertEquals("req-cross", workerMdc[2], "worker requestId MDC");
++        assertNull(MDC.get(ApiConstants.MDC_REQUEST_ID), "worker MDC must not leak to caller");
++    }
++
++    /**
++     * 既有宿主 SERVER span 必须被复用而不是另起平级 trace；requestId 要写进该宿主 span；
++     * 请求 filter 的 close/detach 是借用的，不能结束宿主 span。
++     */
++    @Test
++    public void testBorrowedServerSpanReusedWithRequestId() throws Exception {
++        InMemoryExporter exporter = new InMemoryExporter();
++        SdkTracerProvider provider = SdkTracerProvider.builder()
++                .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build();
++        OtelTraceFacade facade = OtelTraceFacade.forTesting(
++                OpenTelemetrySdk.builder().setTracerProvider(provider).build());
++        TraceFacadeProvider.registerInstance(null);
++        TraceFacadeProvider.registerInstance(facade);
++
++        RecordingFakeContext httpContext = new RecordingFakeContext();
++        httpContext.headers.put("nop-id", "req-host");
++        try (TraceScope host = facade.startSpan("GET /real")) {
++            String hostTraceId = host.getTraceId();
++            String hostSpanId = host.getSpan().getSpanId();
++            httpContext.headers.put("traceparent", facade.currentTraceparent());
++
++            CompletableFuture<Void> done = new CompletableFuture<>();
++            new ContextHttpServerFilter().filterAsync(httpContext, () -> {
++                assertEquals(hostTraceId, ContextProvider.currentContext().getTraceId());
++                assertEquals(hostSpanId, facade.currentSpanId());
++                assertEquals(hostSpanId, MDC.get(ApiConstants.MDC_SPAN_ID));
++                assertEquals("req-host", MDC.get(ApiConstants.MDC_REQUEST_ID));
++                return CompletableFuture.completedFuture(null);
++            }).whenComplete((r, e) -> done.complete(null));
++            done.get(5, TimeUnit.SECONDS);
++
++            assertTrue(exporter.spans.isEmpty(), "borrowed SERVER span must stay open after filter");
++            assertEquals(hostSpanId, facade.currentSpanId(), "host span remains current after filter");
++        }
++
++        assertEquals(1, exporter.spans.size(), "no parallel trace-context span may be created");
++        SpanData only = exporter.spans.get(0);
++        assertEquals("GET /real", only.getName());
++        assertEquals("req-host", only.getAttributes().get(stringKey("requestId")));
++    }
++
++    /**
++     * 异步返回的 future 完成后请求线程不能残留 trace/MDC scope；worker 完成也不得污染调用线程。
++     */
++    @Test
++    public void testAsyncFilterDetachesAndClearsMdc() throws Exception {
++        TraceFacadeProvider.registerInstance(null);
++        RecordingFakeContext httpContext = new RecordingFakeContext();
++        httpContext.headers.put("nop-id", "req-async");
++        CompletableFuture<Void> upstream = new CompletableFuture<>();
++        String[] inside = new String[3];
++
++        CompletableFuture<Void> stage = new ContextHttpServerFilter().filterAsync(httpContext, () -> {
++            inside[0] = NoopTraceFacade.peekTraceId();
++            inside[1] = MDC.get(ApiConstants.MDC_TRACE_ID);
++            inside[2] = MDC.get(ApiConstants.MDC_REQUEST_ID);
++            return upstream;
++        }).toCompletableFuture();
++
++        assertTrue(inside[0] != null && inside[1] != null);
++        assertEquals("req-async", inside[2]);
++        assertNull(NoopTraceFacade.peekTraceId(), "filter must detach before returning pending future");
++        assertNull(MDC.get(ApiConstants.MDC_TRACE_ID));
++        assertNull(MDC.get(ApiConstants.MDC_REQUEST_ID));
++
++        upstream.completeAsync(() -> null);
++        stage.get(5, TimeUnit.SECONDS);
++        assertNull(NoopTraceFacade.peekTraceId());
++        assertNull(MDC.get(ApiConstants.MDC_REQUEST_ID));
+     }
+ 
+     private String runFilterAndGetTraceId(RecordingFakeContext httpContext) throws Exception {
+diff --git a/nop-observability/src/main/java/io/nop/observability/trace/OtelTraceFacade.java b/nop-observability/src/main/java/io/nop/observability/trace/OtelTraceFacade.java
+index 64d8265109..8ada7a06e2 100644
+--- a/nop-observability/src/main/java/io/nop/observability/trace/OtelTraceFacade.java
++++ b/nop-observability/src/main/java/io/nop/observability/trace/OtelTraceFacade.java
+@@ -267,16 +267,20 @@ public final class OtelTraceFacade implements TraceFacade {
+             // 退化路径：局部生成器语义与 no-op 默认完全一致
+             return NoopTraceFacade.INSTANCE.startSpan(name, attributes);
+         }
++        Map<String, Object> effective = attributes == null ? new HashMap<>() : new HashMap<>(attributes);
++        String requestId = TraceAttributes.currentRequestId();
++        if (requestId != null && !effective.containsKey(TraceAttributes.ATTR_REQUEST_ID))
++            effective.put(TraceAttributes.ATTR_REQUEST_ID, requestId);
+         SpanBuilder builder = tracer.spanBuilder(name).setSpanKind(SpanKind.INTERNAL);
+-        if (attributes != null && !attributes.isEmpty()) {
+-            for (Map.Entry<String, Object> entry : attributes.entrySet()) {
++        if (!effective.isEmpty()) {
++            for (Map.Entry<String, Object> entry : effective.entrySet()) {
+                 if (entry.getKey() != null && entry.getValue() != null)
+                     builder.setAttribute(entry.getKey(), String.valueOf(entry.getValue()));
+             }
+         }
+         Span span = builder.startSpan();
+         Scope scope = span.makeCurrent();
+-        return new OtelTraceScope(new OtelTraceSpan(name, span, attributes), scope);
++        return new OtelTraceScope(new OtelTraceSpan(name, span, effective), scope);
+     }
+ 
+     @Override
+@@ -330,8 +334,32 @@ public final class OtelTraceFacade implements TraceFacade {
+         return NoopTraceFacade.peekSpanId();
+     }
+ 
++    @Override
++    public TraceScope captureScope() {
++        if (degradedToNoop)
++            return NoopTraceFacade.INSTANCE.captureScope();
++        return new OtelContextSnapshot(Context.current());
++    }
++
++    @Override
++    public TraceScope resumeScope(TraceScope captured) {
++        if (!(captured instanceof OtelContextSnapshot) || otel() == null)
++            return attachTraceId(captured == null ? null : captured.getTraceId());
++        OtelContextSnapshot snapshot = (OtelContextSnapshot) captured;
++        Scope scope = snapshot.context.makeCurrent();
++        return new OtelResumedScope(snapshot, scope);
++    }
++
+     @Override
+     public TraceScope extractFromHeaders(Map<String, Object> headers) {
++        Span hostSpan = Span.current();
++        if (hostSpan.getSpanContext().isValid()) {
++            // 复用宿主/上游当前 SERVER span；requestId 必须在 span 结束前写到该 span 上。
++            String requestId = TraceAttributes.currentRequestId();
++            if (requestId != null)
++                hostSpan.setAttribute(TraceAttributes.ATTR_REQUEST_ID, requestId);
++            return captureScope();
++        }
+         if (headers == null)
+             return NoopTraceFacade.INSTANCE.extractFromHeaders(null);
+         OpenTelemetry otel = otel();
+@@ -339,13 +367,18 @@ public final class OtelTraceFacade implements TraceFacade {
+             return NoopTraceFacade.INSTANCE.extractFromHeaders(headers);
+         Tracer tracer = otel.getTracer(INSTRUMENTATION_NAME);
+         Context extracted = propagator().extract(Context.root(), headers, HeadersGetter.INSTANCE);
++        String requestId = TraceAttributes.currentRequestId();
+         Span span = tracer.spanBuilder("trace-context")
+                 .setParent(extracted)
+                 .setSpanKind(SpanKind.INTERNAL)
+                 .startSpan();
++        if (requestId != null)
++            span.setAttribute(TraceAttributes.ATTR_REQUEST_ID, requestId);
+         // 入站 baggage（propagator 已并入 extracted）随 current context 存续
+         Scope scope = extracted.with(span).makeCurrent();
+-        return new OtelTraceScope(new OtelTraceSpan("trace-context", span, null), scope);
++        Map<String, Object> attrs = requestId == null ? null
++                : java.util.Collections.singletonMap(TraceAttributes.ATTR_REQUEST_ID, requestId);
++        return new OtelTraceScope(new OtelTraceSpan("trace-context", span, attrs), scope);
+     }
+ 
+     @Override
+@@ -417,6 +450,76 @@ public final class OtelTraceFacade implements TraceFacade {
+         return builder.build().storeInContext(current);
+     }
+ 
++    /**
++     * 完整 OTel Context 的快照句柄：close/detach 不改线程状态，也不能结束被捕获 span。
++     */
++    static final class OtelContextSnapshot implements TraceScope {
++        final Context context;
++        final ITraceSpan span;
++
++        OtelContextSnapshot(Context context) {
++            this.context = context;
++            Span current = Span.fromContext(context);
++            this.span = new OtelTraceSpan("captured-context", current, null, false);
++        }
++
++        @Override
++        public ITraceSpan getSpan() {
++            return span;
++        }
++
++        @Override
++        public String getTraceId() {
++            return span.getTraceId();
++        }
++
++        @Override
++        public void close() {
++            // 快照句柄不触碰任何线程状态，也不结束被捕获 span
++        }
++
++        @Override
++        public void detach() {
++            // 同名契约：无绑定可解除
++        }
++    }
++
++    /**
++     * 在目标线程恢复完整 Context 的作用域；close 只还原线程 current，不结束快照中的 span。
++     */
++    static final class OtelResumedScope implements TraceScope {
++        private final OtelContextSnapshot snapshot;
++        private Scope scope;
++
++        OtelResumedScope(OtelContextSnapshot snapshot, Scope scope) {
++            this.snapshot = snapshot;
++            this.scope = scope;
++        }
++
++        @Override
++        public ITraceSpan getSpan() {
++            return snapshot.getSpan();
++        }
++
++        @Override
++        public String getTraceId() {
++            return snapshot.getTraceId();
++        }
++
++        @Override
++        public void close() {
++            if (scope != null) {
++                scope.close();
++                scope = null;
++            }
++        }
++
++        @Override
++        public void detach() {
++            close();
++        }
++    }
++
+     /**
+      * {@code Map<String,Object>} 载体访问器：key 大小写不敏感（统一 lower-case 归一），
+      * List 值取第一个；多个 traceparent 值的场景由 OTel propagator 按 W3C 规则判非法。
+diff --git a/nop-observability/src/main/java/io/nop/observability/trace/OtelTraceSpan.java b/nop-observability/src/main/java/io/nop/observability/trace/OtelTraceSpan.java
+index b2d95a45b8..b8d60fd36f 100644
+--- a/nop-observability/src/main/java/io/nop/observability/trace/OtelTraceSpan.java
++++ b/nop-observability/src/main/java/io/nop/observability/trace/OtelTraceSpan.java
+@@ -19,12 +19,18 @@ final class OtelTraceSpan implements ITraceSpan {
+     private final String name;
+     private final Span span;
+     private final Map<String, Object> attributes;
++    private final boolean endable;
+ 
+     OtelTraceSpan(String name, Span span, Map<String, Object> attributes) {
++        this(name, span, attributes, true);
++    }
++
++    OtelTraceSpan(String name, Span span, Map<String, Object> attributes, boolean endable) {
+         this.name = name;
+         this.span = span;
+         this.attributes = attributes == null ? Collections.emptyMap()
+                 : Collections.unmodifiableMap(new HashMap<>(attributes));
++        this.endable = endable;
+     }
+ 
+     @Override
+@@ -64,6 +70,7 @@ final class OtelTraceSpan implements ITraceSpan {
+ 
+     @Override
+     public void end() {
+-        span.end();
++        if (endable)
++            span.end();
+     }
+ }
+diff --git a/nop-observability/src/main/java/io/nop/observability/trace/TraceAttributes.java b/nop-observability/src/main/java/io/nop/observability/trace/TraceAttributes.java
+index 00dab41bdb..9ad325524a 100644
+--- a/nop-observability/src/main/java/io/nop/observability/trace/TraceAttributes.java
++++ b/nop-observability/src/main/java/io/nop/observability/trace/TraceAttributes.java
+@@ -17,6 +17,10 @@ import io.nop.api.core.context.IContext;
+ public final class TraceAttributes {
+     public static final String ATTR_TENANT_ID = "tenantId";
+     public static final String ATTR_MODULE_ID = "moduleId";
++    public static final String ATTR_REQUEST_ID = "requestId";
++    public static final String ATTR_OPERATION_NAME = "operationName";
++    public static final String ATTR_BIZ_OBJECT = "bizObject";
++    public static final String ATTR_METHOD = "method";
+     public static final String ATTR_BIZ_METHOD = "bizMethod";
+     public static final String ATTR_RPC_SERVICE = "rpc.service";
+     public static final String ATTR_RPC_METHOD = "rpc.method";
+@@ -34,6 +38,26 @@ public final class TraceAttributes {
+         return pos <= 0 ? serviceMethod : serviceMethod.substring(0, pos);
+     }
+ 
++    /**
++     * 从 serviceMethod 解析 bizObject：最后一个 {@code __} 前段（bizObj 自身可含 __）。
++     */
++    public static String bizObjectFromServiceMethod(String serviceMethod) {
++        if (serviceMethod == null || serviceMethod.isEmpty())
++            return serviceMethod;
++        int pos = serviceMethod.lastIndexOf("__");
++        return pos <= 0 ? serviceMethod : serviceMethod.substring(0, pos);
++    }
++
++    /**
++     * 从 serviceMethod 解析 method：最后一个 {@code __} 后段；无分隔符时返回空串。
++     */
++    public static String methodFromServiceMethod(String serviceMethod) {
++        if (serviceMethod == null || serviceMethod.isEmpty())
++            return serviceMethod;
++        int pos = serviceMethod.lastIndexOf("__");
++        return pos < 0 ? "" : serviceMethod.substring(pos + 2);
++    }
++
+     /**
+      * 当前请求 tenantId（IContext 视图，无 context 返回 null——非 fail-fast 属性面）。
+      */
+@@ -41,4 +65,12 @@ public final class TraceAttributes {
+         IContext ctx = ContextProvider.currentContext();
+         return ctx == null ? null : ctx.getTenantId();
+     }
++
++    /**
++     * 当前请求 nop-id（IContext 视图）；缺失返回 null，不做任何兜底。
++     */
++    public static String currentRequestId() {
++        IContext ctx = ContextProvider.currentContext();
++        return ctx == null ? null : ctx.getRequestId();
++    }
+ }
+diff --git a/nop-observability/src/main/java/io/nop/observability/trace/TraceBizActionDecorator.java b/nop-observability/src/main/java/io/nop/observability/trace/TraceBizActionDecorator.java
+index 08a3d7bb75..9a88a5c76a 100644
+--- a/nop-observability/src/main/java/io/nop/observability/trace/TraceBizActionDecorator.java
++++ b/nop-observability/src/main/java/io/nop/observability/trace/TraceBizActionDecorator.java
+@@ -6,7 +6,6 @@ package io.nop.observability.trace;
+ import io.nop.api.core.trace.NoopTraceFacade;
+ import io.nop.api.core.trace.TraceFacadeProvider;
+ import io.nop.api.core.trace.TraceScope;
+-import io.nop.api.core.trace.TraceScope;
+ import io.nop.core.context.action.IServiceAction;
+ import io.nop.core.context.action.IServiceActionDecorator;
+ 
+@@ -26,7 +25,7 @@ import java.util.concurrent.CompletionStage;
+  * （{@link TraceRpcServiceOnGraphQLInterceptor}）不覆盖的本地调用触达假阴性缺口。</p>
+  *
+  * <p>span 名为 {@code {bizObj}__{action}}；属性沿用 {@link TraceAttributes} 约定
+- * （bizMethod/moduleId/tenantId），异常路 {@code recordError}；async action 在
++ * （bizObject/method/bizMethod/operationName/moduleId/tenantId/requestId），异常路 {@code recordError}；async action 在
+  * {@code whenComplete} 回调中 end，不阻塞调用线程。与入站边界 span 属父子嵌套
+  * （本装饰器在 action 层），一次调用一个 action span，不重复包装。</p>
+  */
+@@ -35,9 +34,13 @@ public class TraceBizActionDecorator implements IServiceActionDecorator {
+ 
+     private final String bizMethod;
+     private final String moduleId;
++    private final String bizObject;
++    private final String method;
+ 
+     public TraceBizActionDecorator(String bizObjName, String actionName) {
+         this.bizMethod = bizObjName + "__" + actionName;
++        this.bizObject = bizObjName;
++        this.method = actionName;
+         this.moduleId = TraceAttributes.moduleIdFromServiceMethod(bizMethod);
+     }
+ 
+@@ -51,7 +54,10 @@ public class TraceBizActionDecorator implements IServiceActionDecorator {
+             TraceScope scope;
+             try {
+                 Map<String, Object> attributes = new HashMap<>();
++                put(attributes, TraceAttributes.ATTR_BIZ_OBJECT, bizObject);
++                put(attributes, TraceAttributes.ATTR_METHOD, method);
+                 put(attributes, TraceAttributes.ATTR_BIZ_METHOD, bizMethod);
++                put(attributes, TraceAttributes.ATTR_OPERATION_NAME, bizMethod);
+                 put(attributes, TraceAttributes.ATTR_MODULE_ID, moduleId);
+                 put(attributes, TraceAttributes.ATTR_TENANT_ID, TraceAttributes.currentTenantId());
+                 scope = TraceFacadeProvider.instance().startSpan(bizMethod, attributes);
+diff --git a/nop-observability/src/main/java/io/nop/observability/trace/TraceRpcServiceOnGraphQLInterceptor.java b/nop-observability/src/main/java/io/nop/observability/trace/TraceRpcServiceOnGraphQLInterceptor.java
+index fcb25d1c33..5099a25387 100644
+--- a/nop-observability/src/main/java/io/nop/observability/trace/TraceRpcServiceOnGraphQLInterceptor.java
++++ b/nop-observability/src/main/java/io/nop/observability/trace/TraceRpcServiceOnGraphQLInterceptor.java
+@@ -36,15 +36,27 @@ public class TraceRpcServiceOnGraphQLInterceptor implements IRpcServiceIntercept
+         put(attributes, TraceAttributes.ATTR_TENANT_ID, TraceAttributes.currentTenantId());
+         put(attributes, TraceAttributes.ATTR_MODULE_ID,
+                 TraceAttributes.moduleIdFromServiceMethod(serviceMethod));
++        put(attributes, TraceAttributes.ATTR_BIZ_OBJECT,
++                TraceAttributes.bizObjectFromServiceMethod(serviceMethod));
++        put(attributes, TraceAttributes.ATTR_METHOD,
++                TraceAttributes.methodFromServiceMethod(serviceMethod));
+         put(attributes, TraceAttributes.ATTR_BIZ_METHOD, serviceMethod);
++        put(attributes, TraceAttributes.ATTR_OPERATION_NAME, serviceMethod);
+         put(attributes, TraceAttributes.ATTR_RPC_SERVICE, inv.getServiceName());
+         put(attributes, TraceAttributes.ATTR_RPC_METHOD, serviceMethod);
+ 
+         TraceScope scope = TraceFacadeProvider.instance().startSpan(serviceMethod, attributes);
+-        // plan 2646 T-1：调用线程同步段结束即 detach（恢复线程 trace 状态，span 保持
+-        // open）；完成回调只 recordError+close（仅 end span），不跨线程操作线程状态
++        // proceedAsync 的同步段必须仍处于边界 span 下，下游同步建立的 child 才能拿到真实 parent。
++        CompletionStage<ApiResponse<?>> stage;
++        try {
++            stage = inv.proceedAsync();
++        } catch (RuntimeException | Error e) {
++            scope.getSpan().recordError(e);
++            scope.close();
++            throw e;
++        }
+         scope.detach();
+-        return inv.proceedAsync().whenComplete((ret, err) -> {
++        return stage.whenComplete((ret, err) -> {
+             if (err != null)
+                 scope.getSpan().recordError(err);
+             scope.close();
+diff --git a/nop-observability/src/test/java/io/nop/observability/trace/TestOtelTracePropagation.java b/nop-observability/src/test/java/io/nop/observability/trace/TestOtelTracePropagation.java
+index f2f431fa53..23b7716d8f 100644
+--- a/nop-observability/src/test/java/io/nop/observability/trace/TestOtelTracePropagation.java
++++ b/nop-observability/src/test/java/io/nop/observability/trace/TestOtelTracePropagation.java
+@@ -24,6 +24,9 @@ import java.util.Collections;
+ import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.TimeUnit;
+ 
+ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertFalse;
+@@ -74,6 +77,41 @@ public class TestOtelTracePropagation {
+         assertNull(NoopTraceFacade.peekTraceId());
+     }
+ 
++    /**
++     * 全量 OTel Context 捕获/恢复：worker 的 child 必须挂在被捕获的真实 span 上，
++     * 不能以随机 spanId 伪装 parent。
++     */
++    @Test
++    public void testCaptureAndResumeKeepsRealParent() throws Exception {
++        InMemoryExporter exporter = new InMemoryExporter();
++        OtelTraceFacade facade = newFacade(exporter);
++        ExecutorService worker = Executors.newSingleThreadExecutor();
++        try {
++            String childParent;
++            try (TraceScope parent = facade.startSpan("real-parent")) {
++                String parentSpanId = parent.getSpan().getSpanId();
++                TraceScope captured = facade.captureScope();
++                parent.detach();
++
++                childParent = worker.submit(() -> {
++                    try (TraceScope resumed = facade.resumeScope(captured)) {
++                        try (TraceScope child = facade.startSpan("real-child")) {
++                            return child.getSpan().getSpanId();
++                        }
++                    }
++                }).get(5, TimeUnit.SECONDS);
++
++                assertEquals(parentSpanId, exporter.spans.stream()
++                        .filter(s -> "real-child".equals(s.getName()))
++                        .findFirst().orElseThrow().getParentSpanId());
++                assertNotEquals(childParent, parentSpanId);
++            }
++        } finally {
++            worker.shutdownNow();
++            worker.awaitTermination(5, TimeUnit.SECONDS);
++        }
++    }
++
+     /**
+      * Roundtrip：父 scope 产出 traceparent → extractFromHeaders 建立 child →
+      * child 与父同 traceId、parentSpanId 指向父；child span 进入 exporter。
+diff --git a/nop-observability/src/test/java/io/nop/observability/trace/TestTraceBizActionDecorator.java b/nop-observability/src/test/java/io/nop/observability/trace/TestTraceBizActionDecorator.java
+index 9252cbcac9..c931a42216 100644
+--- a/nop-observability/src/test/java/io/nop/observability/trace/TestTraceBizActionDecorator.java
++++ b/nop-observability/src/test/java/io/nop/observability/trace/TestTraceBizActionDecorator.java
+@@ -86,6 +86,9 @@ public class TestTraceBizActionDecorator {
+         SpanData span = exporter.spans.get(0);
+         assertEquals("MyObject__get", span.getName());
+         assertEquals("MyObject__get", span.getAttributes().get(stringAttr("bizMethod")));
++        assertEquals("MyObject", span.getAttributes().get(stringAttr("bizObject")));
++        assertEquals("get", span.getAttributes().get(stringAttr("method")));
++        assertEquals("MyObject__get", span.getAttributes().get(stringAttr("operationName")));
+         assertEquals("MyObject", span.getAttributes().get(stringAttr("moduleId")));
+         // 无 IContext 时 tenantId 为 null，属性缺省不写入
+         assertNull(span.getAttributes().get(stringAttr("tenantId")));
+diff --git a/nop-observability/src/test/java/io/nop/observability/trace/TestTraceRpcServiceOnGraphQLInterceptor.java b/nop-observability/src/test/java/io/nop/observability/trace/TestTraceRpcServiceOnGraphQLInterceptor.java
+index 39294c6e4a..d55304e019 100644
+--- a/nop-observability/src/test/java/io/nop/observability/trace/TestTraceRpcServiceOnGraphQLInterceptor.java
++++ b/nop-observability/src/test/java/io/nop/observability/trace/TestTraceRpcServiceOnGraphQLInterceptor.java
+@@ -99,6 +99,62 @@ public class TestTraceRpcServiceOnGraphQLInterceptor {
+         };
+     }
+ 
++    /**
++     * 下游同步构建的 span 必须挂在边界 span 下，不能因提前 detach 而丢失 parent。
++     */
++    @Test
++    public void testDownstreamSpanParentedToBoundary() throws Exception {
++        InMemoryExporter exporter = new InMemoryExporter();
++        OtelTraceFacade facade = newFacade(exporter);
++        TraceFacadeProvider.registerInstance(null);
++        TraceFacadeProvider.registerInstance(facade);
++        try {
++            IRpcServiceInvocation inv = new IRpcServiceInvocation() {
++                @Override
++                public String getServiceName() {
++                    return "ROOT";
++                }
++
++                @Override
++                public String getServiceMethod() {
++                    return "MyObject__get";
++                }
++
++                @Override
++                public ApiRequest<?> getRequest() {
++                    return new ApiRequest<>();
++                }
++
++                @Override
++                public io.nop.api.core.util.ICancelToken getCancelToken() {
++                    return null;
++                }
++
++                @Override
++                public CompletionStage<ApiResponse<?>> proceedAsync() {
++                    try (io.nop.api.core.trace.TraceScope child = facade.startSpan("biz-child")) {
++                        // child ends before proceedAsync returns
++                    }
++                    return CompletableFuture.completedFuture(ApiResponse.success("ok"));
++                }
++
++                @Override
++                public boolean isInbound() {
++                    return true;
++                }
++            };
++
++            TraceRpcServiceOnGraphQLInterceptor.INSTANCE.interceptAsync(inv).toCompletableFuture().get();
++            SpanData boundary = exporter.spans.stream()
++                    .filter(s -> "MyObject__get".equals(s.getName())).findFirst().orElseThrow();
++            SpanData child = exporter.spans.stream()
++                    .filter(s -> "biz-child".equals(s.getName())).findFirst().orElseThrow();
++            assertEquals(boundary.getSpanId(), child.getParentSpanId());
++        } finally {
++            TraceFacadeProvider.registerInstance(null);
++        }
++    }
++
+     /**
+      * plan 2646 T-1 红测试：异步在另一线程完成时，调用线程（请求线程）的 trace 状态必须
+      * 恢复到进入前状态——close 不得跨线程改写 ThreadLocal（Noop 门面 ThreadLocal 语义）。
+diff --git a/nop-persistence/nop-dao/src/main/java/io/nop/dao/jdbc/impl/JdbcTemplateImpl.java b/nop-persistence/nop-dao/src/main/java/io/nop/dao/jdbc/impl/JdbcTemplateImpl.java
+index 4711b64aa4..7f7e07b526 100644
+--- a/nop-persistence/nop-dao/src/main/java/io/nop/dao/jdbc/impl/JdbcTemplateImpl.java
++++ b/nop-persistence/nop-dao/src/main/java/io/nop/dao/jdbc/impl/JdbcTemplateImpl.java
+@@ -173,6 +173,7 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
+         // INFO 关闭时不再每条 SQL 固定付出 2 次 ThreadLocal 门面读取。
+         String logTraceId = null;
+         String logSpanId = null;
++        String logRequestId = null;
+         boolean logTraceFields = JdbcHelper.SQL_LOG.isInfoEnabled();
+ 
+         // observability WI5（Plan 2623）：SQL 边界 span（单一收口点；与 DaoMetrics 指标并存，
+@@ -202,9 +203,11 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
+                 io.nop.api.core.trace.TraceFacade traceFacade = io.nop.api.core.trace.TraceFacadeProvider.instance();
+                 logTraceId = traceFacade.currentTraceId();
+                 logSpanId = traceFacade.currentSpanId();
++                io.nop.api.core.context.IContext requestContext = io.nop.api.core.context.ContextProvider.currentContext();
++                logRequestId = requestContext == null ? null : requestContext.getRequestId();
+             }
+-            JdbcHelper.SQL_LOG.info("nop.jdbc.run:usedTime={},querySpace={},range={},name={},sql={},traceId={},spanId={}", diff, querySpace, range,
+-                    sql == null ? null : sql.getName(), sql == null ? null : sql.getText(), logTraceId, logSpanId);
++            JdbcHelper.SQL_LOG.info("nop.jdbc.run:usedTime={},querySpace={},range={},name={},sql={},traceId={},spanId={},requestId={}", diff, querySpace, range,
++                    sql == null ? null : sql.getName(), sql == null ? null : sql.getText(), logTraceId, logSpanId, logRequestId);
+             return ret;
+         } catch (RuntimeException | Error e) {
+             // P2 triage（F-ai-small-platform-02）：Error 也需 recordError（checked 异常无法自该
+@@ -1009,4 +1012,4 @@ public class JdbcTemplateImpl extends AbstractSqlExecutor implements IJdbcTempla
+                 .sql(dialect.escapeSQLName(tableName)).where().alwaysFalse().end();
+         return executeQuery(sql, IDataSet::getMeta);
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestSqlLogTraceFields.java b/nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestSqlLogTraceFields.java
+index d1fc8ca829..7c780c6225 100644
+--- a/nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestSqlLogTraceFields.java
++++ b/nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestSqlLogTraceFields.java
+@@ -7,10 +7,14 @@ import ch.qos.logback.classic.Level;
+ import ch.qos.logback.classic.Logger;
+ import ch.qos.logback.classic.spi.ILoggingEvent;
+ import ch.qos.logback.core.read.ListAppender;
++import io.nop.api.core.context.ContextProvider;
++import io.nop.api.core.context.IContext;
++import io.nop.api.core.config.AppConfig;
+ import io.nop.api.core.trace.NoopTraceFacade;
+ import io.nop.api.core.trace.TraceFacadeProvider;
+ import io.nop.api.core.trace.TraceScope;
+ import io.nop.core.lang.sql.SQL;
++import io.nop.dao.DaoConfigs;
+ import io.nop.observability.trace.OtelTraceFacade;
+ import io.opentelemetry.sdk.OpenTelemetrySdk;
+ import io.opentelemetry.sdk.trace.SdkTracerProvider;
+@@ -57,6 +61,7 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
+ 
+     @AfterEach
+     void resetProvider() {
++        AppConfig.getConfigProvider().updateConfigValue(DaoConfigs.CFG_TRACE_SQL_SPAN_ENABLED, null);
+         TraceFacadeProvider.registerInstance(null);
+     }
+ 
+@@ -71,6 +76,7 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
+         TraceFacadeProvider.registerInstance(null);
+         TraceFacadeProvider.registerInstance(facade);
+ 
++        AppConfig.getConfigProvider().updateConfigValue(DaoConfigs.CFG_TRACE_SQL_SPAN_ENABLED, false);
+         attach();
+         try (TraceScope ignored = facade.startSpan("request")) {
+             String expectedTraceId = facade.currentTraceId();
+@@ -79,8 +85,10 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
+             List<ILoggingEvent> logs = runSqlCaptureLog("create table test_trace_fields_tmp(id int)");
+             assertTrue(!logs.isEmpty(), "nop.jdbc.run 日志必须存在");
+             String formatted = logs.get(0).getFormattedMessage();
+-            assertTrue(formatted.contains("traceId=" + expectedTraceId), formatted);
+-            assertTrue(formatted.contains("spanId=" + expectedSpanId), formatted);
++            assertTrue(formatted.contains("traceId=" + expectedTraceId),
++                    "expectedTraceId=" + expectedTraceId + ", message=" + formatted);
++            assertTrue(formatted.contains("spanId=" + expectedSpanId),
++                    "expectedSpanId=" + expectedSpanId + ", message=" + formatted);
+         }
+     }
+ 
+@@ -92,6 +100,7 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
+         TraceFacadeProvider.registerInstance(null);
+         assertSame(NoopTraceFacade.INSTANCE, TraceFacadeProvider.instance());
+ 
++        AppConfig.getConfigProvider().updateConfigValue(DaoConfigs.CFG_TRACE_SQL_SPAN_ENABLED, false);
+         attach();
+         try (TraceScope ignored = NoopTraceFacade.INSTANCE.startSpan("probe")) {
+             String expectedTraceId = NoopTraceFacade.INSTANCE.currentTraceId();
+@@ -100,8 +109,32 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
+             List<ILoggingEvent> logs = runSqlCaptureLog("create table test_trace_fields_tmp2(id int)");
+             assertTrue(!logs.isEmpty());
+             String formatted = logs.get(0).getFormattedMessage();
+-            assertTrue(formatted.contains("traceId=" + expectedTraceId), formatted);
+-            assertTrue(formatted.contains("spanId=" + expectedSpanId), formatted);
++            assertTrue(formatted.contains("traceId=" + expectedTraceId),
++                    "expectedTraceId=" + expectedTraceId + ", message=" + formatted);
++            assertTrue(formatted.contains("spanId=" + expectedSpanId),
++                    "expectedSpanId=" + expectedSpanId + ", message=" + formatted);
++        }
++    }
++
++    @Test
++    public void testRequestIdFromCurrentContext() {
++        SdkTracerProvider provider = SdkTracerProvider.builder().build();
++        OtelTraceFacade facade = OtelTraceFacade.forTesting(
++                OpenTelemetrySdk.builder().setTracerProvider(provider).build());
++        TraceFacadeProvider.registerInstance(null);
++        TraceFacadeProvider.registerInstance(facade);
++
++        IContext ctx = ContextProvider.newContext();
++        ctx.setRequestId("req-sql");
++        attach();
++        try (TraceScope ignored = facade.startSpan("request")) {
++            List<ILoggingEvent> logs = runSqlCaptureLog("create table test_request_id_sql_tmp(id int)");
++            assertTrue(!logs.isEmpty());
++            String formatted = logs.get(0).getFormattedMessage();
++            assertTrue(formatted.contains("requestId=req-sql"), formatted);
++        } finally {
++            ctx.close();
++            ContextProvider.instance().detachContext();
+         }
+     }
+ 
+diff --git a/nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java b/nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java
+index d1abbb30ee..5eab5085e6 100644
+--- a/nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java
++++ b/nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java
+@@ -134,10 +134,11 @@ public abstract class GraphQLWebService {
+             io.nop.api.core.trace.TraceFacade traceFacade = TraceFacadeProvider.instance();
+             String logTraceId = traceFacade.currentTraceId();
+             String logSpanId = traceFacade.currentSpanId();
++            String logRequestId = tenantCtx == null ? null : tenantCtx.getRequestId();
+             CompletionStage<T> future = engine.executeGraphQLAsync(context).thenApply(res -> {
+-                LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={},traceId={},spanId={}",
++                LOG.info("nop.graphql.end-graphql-request:usedTime={},query={},errorCode={},msg={},traceId={},spanId={},requestId={}",
+                         CoreMetrics.currentTimeMillis() - beginTime, request.getQuery(), res.getErrorCode(),
+-                        res.getMsg(), logTraceId, logSpanId);
++                        res.getMsg(), logTraceId, logSpanId, logRequestId);
+                 logGraphQLResult(beginTime, res, null, ctx);
+                 // 业务错误（res 含 errorCode/errors）不进 exceptionally：span 必须同样标注失败
+                 if (spanHolder[0] != null && !StringHelper.isEmpty(res.getErrorCode()))
+@@ -327,6 +328,7 @@ public abstract class GraphQLWebService {
+ 
+         ContextBinder binder = new ContextBinder();
+         IGraphQLExecutionContext context = null;
++        final TraceScope[] spanHolder = new TraceScope[1];
+         try {
+             context = newGraphQLContext(engine);
+             ApiRequest<?> request = requestBuilder.get();
+@@ -342,23 +344,51 @@ public abstract class GraphQLWebService {
+             binder.init(request);
+ 
+             IGraphQLExecutionContext ctx = context;
+-            return engine.executeRpcAsync(context).thenApply(res -> {
+-                LOG.info("nop.graphql.end-rpc-request:usedTime={},operationName={},errorCode={},msg={}",
+-                        CoreMetrics.currentTimeMillis() - beginTime, operationName, res.getCode(), res.getMsg());
++            Map<String, Object> spanAttrs = new java.util.HashMap<>();
++            spanAttrs.put("operationName", operationName);
++            io.nop.api.core.context.IContext requestCtx = io.nop.api.core.context.ContextProvider.currentContext();
++            String requestId = requestCtx == null ? null : requestCtx.getRequestId();
++            if (requestCtx != null && requestCtx.getTenantId() != null)
++                spanAttrs.put("tenantId", requestCtx.getTenantId());
++            if (requestId != null)
++                spanAttrs.put("requestId", requestId);
++            spanHolder[0] = TraceFacadeProvider.instance().startSpan("graphql.operation", spanAttrs);
++            io.nop.api.core.trace.TraceFacade traceFacade = TraceFacadeProvider.instance();
++            String logTraceId = traceFacade.currentTraceId();
++            String logSpanId = traceFacade.currentSpanId();
++            CompletionStage<T> future = engine.executeRpcAsync(context).thenApply(res -> {
++                LOG.info("nop.graphql.end-rpc-request:usedTime={},operationName={},errorCode={},msg={},traceId={},spanId={},requestId={}",
++                        CoreMetrics.currentTimeMillis() - beginTime, operationName, res.getCode(), res.getMsg(),
++                        logTraceId, logSpanId, requestId);
+                 logRpcResult(beginTime, res, null, ctx);
+                 return responseBuilder.apply(res, ctx);
+             }).exceptionally(e -> {
++                if (spanHolder[0] != null && e != null)
++                    spanHolder[0].getSpan().recordError(e);
+                 if (e != null) {
+                     logRpcResult(beginTime, null, e, ctx);
+                 }
+                 return responseBuilder.apply(engine.buildRpcResponse(null, e, ctx), ctx);
+             }).whenComplete((r, e) -> {
++                if (spanHolder[0] != null) {
++                    if (e != null)
++                        spanHolder[0].getSpan().recordError(e);
++                    spanHolder[0].close();
++                }
+                 binder.close();
+             });
++            if (spanHolder[0] != null)
++                spanHolder[0].detach();
++            binder.detachTraceScope();
++            return future;
+         } catch (Exception e) {
+             // plan 2598：同步异常路径顺序统一修正（见 runProxy 注释）
+             try {
+                 logRpcResult(beginTime, null, e, context);
++                if (spanHolder[0] != null) {
++                    spanHolder[0].getSpan().recordError(e);
++                    spanHolder[0].close();
++                }
+                 return FutureHelper.success(responseBuilder.apply(engine.buildRpcResponse(null, e, context), context));
+             } finally {
+                 binder.close();
+diff --git a/nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/web/TestGraphQLWebServiceTraceScope.java b/nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/web/TestGraphQLWebServiceTraceScope.java
+index 7ecf2e606b..6cdde97bf5 100644
+--- a/nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/web/TestGraphQLWebServiceTraceScope.java
++++ b/nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/web/TestGraphQLWebServiceTraceScope.java
+@@ -27,8 +27,10 @@ import org.junit.jupiter.api.AfterEach;
+ import org.junit.jupiter.api.Test;
+ 
+ import java.lang.annotation.Annotation;
++import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.HashMap;
++import java.util.List;
+ import java.util.Map;
+ import java.util.concurrent.CompletableFuture;
+ import java.util.concurrent.CompletionStage;
+@@ -71,11 +73,50 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
+ 
+     @AfterEach
+     void resetProviders() {
++        syncException = null;
+         TraceFacadeProvider.registerInstance(null);
+         BeanContainer.registerInstance(null);
+         StubEngine.PENDING.set(null); // 静态共享 state，防跨测试泄漏
+     }
+ 
++    /**
++     * runRest 是独立于 runGraphQL 的真实 /r 入口，必须有 operation span 且属性能定位 operation。
++     */
++    @Test
++    public void testRunRestCreatesOperationSpan() throws Exception {
++        RecordingTraceFacade recording = new RecordingTraceFacade();
++        TraceFacadeProvider.registerInstance(null);
++        TraceFacadeProvider.registerInstance(recording);
++        BeanContainer.registerInstance(new StubContainer());
++
++        String ret = runRest(io.nop.graphql.core.ast.GraphQLOperationType.mutation, "MyObject__save",
++                () -> new io.nop.api.core.beans.ApiRequest<>(),
++                (res, ctx) -> "ok").toCompletableFuture().get(5, TimeUnit.SECONDS);
++        assertEquals("ok", ret);
++        int index = recording.names.indexOf("graphql.operation");
++        assertTrue(index >= 0, "runRest must create graphql.operation span: " + recording.names);
++        assertEquals("MyObject__save", recording.attributes.get(index).get("operationName"));
++    }
++
++    static final class RecordingTraceFacade implements io.nop.api.core.trace.TraceFacade {
++        final List<String> names = new ArrayList<>();
++        final List<Map<String, Object>> attributes = new ArrayList<>();
++        private final io.nop.api.core.trace.TraceFacade delegate =
++                io.nop.api.core.trace.NoopTraceFacade.INSTANCE;
++
++        @Override
++        public TraceScope startSpan(String name, Map<String, Object> attrs) {
++            names.add(name);
++            attributes.add(attrs == null ? Collections.emptyMap() : new HashMap<>(attrs));
++            return delegate.startSpan(name, attrs);
++        }
++
++        @Override
++        public String currentTraceId() {
++            return delegate.currentTraceId();
++        }
++    }
++
+     /**
+      * 红测试（修复前失败）：runGraphQL 返回的 future 在另一线程完成后，
+      * 请求线程的 ThreadLocal trace 状态必须恢复到进入前（null）。
+@@ -457,7 +498,7 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
+ 
+         @Override
+         public IGraphQLExecutionContext newGraphQLContextFromContext(IServiceContext context) {
+-            throw unsupported();
++            return new StubContext();
+         }
+ 
+         @Override
+@@ -478,7 +519,7 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
+ 
+         @Override
+         public CompletionStage<ApiResponse<?>> executeRpcAsync(IGraphQLExecutionContext context) {
+-            throw unsupported();
++            return CompletableFuture.completedFuture(ApiResponse.success("ok"));
+         }
+ 
+         @Override
+@@ -489,7 +530,7 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
+         @Override
+         public void initRpcContext(IGraphQLExecutionContext context, io.nop.graphql.core.ast.GraphQLOperationType opType,
+                                    String operationName, io.nop.api.core.beans.ApiRequest<?> request) {
+-            throw unsupported();
++            // no-op stub
+         }
+ 
+         private static UnsupportedOperationException unsupported() {
+diff --git a/nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultPatternWorkerTraceLog.java b/nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultPatternWorkerTraceLog.java
+new file mode 100644
+index 0000000000..0d079e4746
+--- /dev/null
++++ b/nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultPatternWorkerTraceLog.java
+@@ -0,0 +1,84 @@
++/*
++ * Copyright (c) 2017-2026 Nop Platform. All rights reserved.
++ */
++package io.nop.log.logback;
++
++import ch.qos.logback.classic.Level;
++import ch.qos.logback.classic.Logger;
++import ch.qos.logback.classic.LoggerContext;
++import ch.qos.logback.classic.encoder.PatternLayoutEncoder;
++import ch.qos.logback.classic.joran.JoranConfigurator;
++import ch.qos.logback.classic.spi.ILoggingEvent;
++import ch.qos.logback.core.AppenderBase;
++import ch.qos.logback.core.ConsoleAppender;
++import org.junit.jupiter.api.Test;
++import org.slf4j.MDC;
++import org.slf4j.LoggerFactory;
++
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++/**
++ * The shipped default logback template must render traceId/spanId/requestId from MDC
++ * on a real worker thread, not only contain the tokens in static text.
++ */
++class TestDefaultPatternWorkerTraceLog {
++    static final class CapturingAppender extends AppenderBase<ILoggingEvent> {
++        final PatternLayoutEncoder encoder;
++        final StringBuilder output = new StringBuilder();
++
++        CapturingAppender(PatternLayoutEncoder encoder) {
++            this.encoder = encoder;
++        }
++
++        @Override
++        protected void append(ILoggingEvent event) {
++            output.append(encoder.getLayout().doLayout(event));
++        }
++    }
++
++    @Test
++    void workerLogUsesDefaultPatternTraceAndRequestKeys() throws Exception {
++        LoggerContext templateContext = new LoggerContext();
++        JoranConfigurator configurator = new JoranConfigurator();
++        configurator.setContext(templateContext);
++        configurator.doConfigure("src/main/resources/logback.xml");
++
++        Logger root = templateContext.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
++        ConsoleAppender<ILoggingEvent> console = (ConsoleAppender<ILoggingEvent>) root.getAppender("CONSOLE");
++        String pattern = ((PatternLayoutEncoder) console.getEncoder()).getPattern();
++
++        LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
++        PatternLayoutEncoder encoder = new PatternLayoutEncoder();
++        encoder.setContext(context);
++        encoder.setPattern(pattern);
++        encoder.start();
++        CapturingAppender capture = new CapturingAppender(encoder);
++        capture.setContext(context);
++        capture.start();
++
++        Logger logger = context.getLogger("io.nop.default-pattern.worker." + System.nanoTime());
++        logger.setLevel(Level.INFO);
++        logger.setAdditive(false);
++        logger.addAppender(capture);
++
++        Thread worker = new Thread(() -> {
++            MDC.put("traceId", "trace-worker");
++            MDC.put("spanId", "span-worker");
++            MDC.put("requestId", "req-worker");
++            try {
++                logger.info("worker-line");
++            } finally {
++                MDC.clear();
++            }
++        }, "trace-worker-test");
++        worker.start();
++        worker.join(5_000);
++        logger.detachAppender(capture);
++        capture.stop();
++        encoder.stop();
++
++        String rendered = capture.output.toString();
++        assertTrue(!rendered.isEmpty(), "worker log event must be captured");
++        assertTrue(rendered.contains("trace-worker/span-worker/req-worker"), rendered);
++    }
++}
+diff --git a/nop-dev-tools/nop-devtools-gateway/src/test/java/io/nop/devtools/gateway/cors/TestDevToolsCorsContract.java b/nop-dev-tools/nop-devtools-gateway/src/test/java/io/nop/devtools/gateway/cors/TestDevToolsCorsContract.java
+new file mode 100644
+index 0000000000..09e8ff0caa
+--- /dev/null
++++ b/nop-dev-tools/nop-devtools-gateway/src/test/java/io/nop/devtools/gateway/cors/TestDevToolsCorsContract.java
+@@ -0,0 +1,28 @@
++/*
++ * Copyright (c) 2017-2026 Nop Platform. All rights reserved.
++ */
++package io.nop.devtools.gateway.cors;
++
++import org.junit.jupiter.api.Test;
++
++import java.util.Arrays;
++import java.util.List;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++/**
++ * nop-id 只允许作为入站请求关联键，不得暴露为响应头；响应暴露面仅为 traceparent/nop-server-seq。
++ */
++class TestDevToolsCorsContract {
++    @Test
++    void exposeListDoesNotAdvertiseRequestCausalKey() {
++        assertEquals(Arrays.asList("traceparent", "nop-server-seq"),
++                DevToolsCorsFilter.EXPOSED_RESPONSE_HEADERS);
++        assertFalse(DevToolsCorsFilter.EXPOSED_RESPONSE_HEADERS.contains("nop-id"));
++        assertTrue(DevToolsCorsFilter.ALLOWED_REQUEST_HEADERS.contains("nop-id"));
++        List<String> copy = DevToolsCorsFilter.EXPOSED_RESPONSE_HEADERS;
++        assertEquals(2, copy.size());
++    }
++}

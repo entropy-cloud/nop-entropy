@@ -1,0 +1,6 @@
+[out] {"ok":true,"fallback":{"required":false,"reason":null},"compile":{"compiledModules":["nop-log-logback"],"deleted":[],"failedModule":null,"stats":{"nop-log-logback":{"abiChanged":0,"files":5}},"success":true},"diagnostics":{"nop-log-logback":[]}}
+[out] {"compiled":true}
+[out] [nop-ib] [nop-log-logback] RUN   io.nop.log.logback.TestDefaultLogbackTemplate
+[out] [nop-ib] [nop-log-logback] PASS  io.nop.log.logback.TestDefaultLogbackTemplate (tests=2, failures=0, skipped=0, 99ms)
+[out] {"ok":true,"module":"nop-log-logback","kind":"junit-fork","cached":false,"selected":["io.nop.log.logback.TestDefaultLogbackTemplate"],"warnings":["slow: io.nop.log.logback.TestDefaultLogbackTemplate=99ms"],"run":2,"failed":0,"errors":0,"skipped":0}
+[out] [nop-ib] log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/_tmp/nop-ib/test-20261229-165748.log

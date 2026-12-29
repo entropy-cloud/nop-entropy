@@ -1,0 +1,10 @@
+{
+  "method": "POST",
+  "url": "http://127.0.0.1:18111/r/ErpMdPartner__get",
+  "headers": {
+    "Content-Type": "application/json",
+    "traceparent": "00-8e2f3a4b5c6d7e8f9012345678abcde1-1122334455667788-01"
+  },
+  "authorization": "Bearer token from POST /r/LoginApi__login (not persisted)",
+  "bodyFile": "request-body.json"
+}

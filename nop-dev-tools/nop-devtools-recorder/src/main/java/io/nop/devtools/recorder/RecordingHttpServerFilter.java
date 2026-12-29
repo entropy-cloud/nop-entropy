@@ -14,7 +14,6 @@ import java.util.concurrent.CompletionStage;
 import java.util.function.Supplier;
 
 import static io.nop.devtools.recorder.RecordingConstants.ATTR_RECORDING_CONTEXT;
-import static io.nop.devtools.recorder.RecordingConstants.HEADER_NOP_ID;
 import static io.nop.devtools.recorder.RecordingConstants.HEADER_RECORDING_SESSION;
 import static io.nop.devtools.recorder.RecordingConstants.META_ALLOW_CROSS_USER;
 import static io.nop.devtools.recorder.RecordingConstants.SENSITIVE_HEADERS;
@@ -29,8 +28,8 @@ import static io.nop.devtools.recorder.RecordingState.DRAINING;
  * {@link RecordingSessionManager} 且 ownerUserId 归属匹配（无
  * {@code devtools:record:cross-user} 时只录自己的会话），否则静默忽略；
  * 将 {@link RecordingContext} 写入 {@link IContext} 属性槽
- * {@link RecordingConstants#ATTR_RECORDING_CONTEXT}；{@code next.get()} 前回写
- * 入口序 {@code nop-id} 响应头并脱敏请求头归档。
+ * {@link RecordingConstants#ATTR_RECORDING_CONTEXT}；脱敏请求头归档。请求头
+ * {@code nop-id} 是 requestId 的唯一来源，录制层不回写/改写响应头。
  */
 public class RecordingHttpServerFilter implements IHttpServerFilter {
     private final RecordingSessionManager sessionManager;
@@ -89,13 +88,6 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         }
 
         try {
-            if (entrySeq > 0)
-                httpContext.setResponseHeader(HEADER_NOP_ID, String.valueOf(entrySeq));
-        } catch (Throwable e) {
-            // 防御性隔离
-        }
-
-        try {
             CompletionStage<Void> ret = next.get();
             return ret.whenComplete((r, e) -> finish(ctx, session, recording, previous, e));
         } catch (Throwable e) {
@@ -146,7 +138,7 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         }
     }
 
-    /** 防御性读取请求头（注意：nop-id 从请求头读取，不读本 filter 回写的响应头）。 */
+    /** 防御性读取请求头。 */
     private static String resolveHeader(IHttpServerContext httpContext, String name) {
         try {
             String value = httpContext.getRequestStringHeader(name);

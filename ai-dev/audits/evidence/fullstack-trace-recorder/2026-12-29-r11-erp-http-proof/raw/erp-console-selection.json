@@ -1,0 +1,22 @@
+{
+  "source": "_tmp/r11-erp-run/erp-console.log",
+  "sourceBytes": 17642577,
+  "sourceLines": 148690,
+  "sourceSha256": "1575a2b976f4f053e9c5e7bc51016c57e55a105d64ca37aec0b9ac4104160d79",
+  "sourceFrozenAfterEvidenceServerStopped": true,
+  "selection": "Text lines were copied as exact bytes from the original log; no line was edited. Span records were selected by OTEL-TRACE and the two proof trace IDs. The with-header structured-log excerpt is original 1-based inclusive line ranges [[146559,146601],[146609,146615]]. The missing-header excerpt is original line 146647. Other original lines, including incoming-request/response DEBUG dumps containing credentials, were intentionally not archived.",
+  "withLogLines": [
+    [
+      146559,
+      146601
+    ],
+    [
+      146609,
+      146615
+    ]
+  ],
+  "withoutLogLines": [
+    146647
+  ],
+  "notArchivedReason": "The 17 MB console contains DEBUG dumps of incoming request headers/response bodies with bearer tokens and login internals. Only non-secret correlation, transaction, SQL, and span lines were copied; the full original remains temporary and is not a proof artifact."
+}

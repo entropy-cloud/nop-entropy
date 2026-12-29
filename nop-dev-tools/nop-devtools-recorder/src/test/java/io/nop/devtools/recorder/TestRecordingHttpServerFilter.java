@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link RecordingHttpServerFilter} 采集语义（plan 2598 Phase 3）：零开销短路、防伪造
- * 静默忽略、ownerUserId 归属核验、属性槽写入/恢复、入口序 nop-id 回写、多会话并发隔离、
+ * 静默忽略、ownerUserId 归属核验、属性槽写入/恢复、不回写 nop-id、多会话并发隔离、
  * 请求头脱敏。
  */
 class TestRecordingHttpServerFilter {
@@ -111,16 +111,22 @@ class TestRecordingHttpServerFilter {
     }
 
     @Test
-    void activeRequestWritesSlotAndEntrySequenceHeader() {
+    void activeRequestWritesSlotButNeverOverwritesResponseNopId() {
         LiveRecordingSession session = manager.create("gw-1", "u1");
-        runFilter(session, newContext("u1"), session.recordingSessionId());
+        FakeHttpContext http = new FakeHttpContext();
+        http.context = newContext("u1");
+        http.headers.put(HEADER_RECORDING_SESSION, session.recordingSessionId());
+        new RecordingHttpServerFilter(manager)
+                .filterAsync(http, () -> CompletableFuture.completedFuture(null))
+                .toCompletableFuture().join();
 
         assertEquals(0, session.activeRequestCount());
         List<Map<String, Object>> entries = session.entriesSnapshot();
         assertEquals("http-request-start", entries.get(0).get("kind"));
         assertEquals("http-request-end", entries.get(entries.size() - 1).get("kind"));
 
-        // 入口序 nop-id 在 next.get() 前已回写（FakeHttpContext 捕获到响应头）
+        // nop-id 是入站 requestId，不是响应头；录制层不得用入口序覆盖/回写。
+        assertFalse(http.responseHeaders.containsKey(HEADER_NOP_ID));
         // 验证 serverSeq 单调
         long first = (Long) entries.get(0).get("serverSeq");
         long last = (Long) entries.get(entries.size() - 1).get("serverSeq");

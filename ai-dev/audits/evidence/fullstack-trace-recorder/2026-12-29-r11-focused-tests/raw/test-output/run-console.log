@@ -1,0 +1,30 @@
+RUN context-binder-closed-residue
+EXIT context-binder-closed-residue 0
+RUN context-binder-sync-throw
+EXIT context-binder-sync-throw 0
+RUN biz-runtime
+EXIT biz-runtime 0
+RUN jdbc-span
+EXIT jdbc-span 0
+RUN sql-log-fields
+EXIT sql-log-fields 0
+RUN otel-propagation
+EXIT otel-propagation 0
+RUN biz-decorator
+EXIT biz-decorator 0
+RUN rpc-interceptor
+EXIT rpc-interceptor 0
+RUN http-filter
+EXIT http-filter 0
+RUN graphql-scope
+EXIT graphql-scope 0
+RUN recorder-module
+EXIT recorder-module 0
+RUN cors-contract
+EXIT cors-contract 0
+RUN logback-template
+EXIT logback-template 0
+RUN logback-worker
+EXIT logback-worker 0
+RUN log4j2-template
+EXIT log4j2-template 0

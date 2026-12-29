@@ -40,11 +40,9 @@ public final class RecordingServiceBoundaryCollector {
      * @param beginTime         边界开始时间戳（durationMs = now - beginTime）
      * @param errorSummary      异常摘要（无异常为 null）
      * @param serverSeq         本边界完成序
-     * @param fallbackRequestId 请求未携带 nop-id 头时 requestId 的兜底值（入口序字符串）
      */
     public static void recordSpan(RecordingContext recording, String service, String serviceMethod,
-                                  long beginTime, String errorSummary, long serverSeq,
-                                  String fallbackRequestId) {
+                                  long beginTime, String errorSummary, long serverSeq) {
         if (recording == null)
             return;
         String interactionId = recording.interactionId();
@@ -58,7 +56,8 @@ public final class RecordingServiceBoundaryCollector {
             Map<String, Object> span = new LinkedHashMap<>();
             span.put("service", service);
             span.put("serviceMethod", serviceMethod);
-            span.put("requestId", recording.requestId() != null ? recording.requestId() : fallbackRequestId);
+            if (recording.requestId() != null)
+                span.put("requestId", recording.requestId());
             span.put("interactionId", interactionId);
             span.put("durationMs", beginTime > 0 ? System.currentTimeMillis() - beginTime : null);
             span.put("errorSummary", errorSummary);
@@ -78,13 +77,15 @@ public final class RecordingServiceBoundaryCollector {
      * @param service           拦截注册匹配键（rpc 为 service 名；graphql 操作边界为 "graphql"）
      * @param payloadValue      before 帧为请求 args；after 帧为 result 载荷
      * @param durationMs        after 帧耗时（before 传 null）
-     * @param fallbackRequestId requestId 兜底（入口序字符串，与 span 同源）
      * @return 引擎裁决；未触发（无会话/无注册/无 interactionId/故障降级）返回 null
      */
     public static InterceptFrameEngine.Outcome interceptBoundary(RecordingContext recording, String phase,
                                                                  String service, Object payloadValue,
-                                                                 Long durationMs, String fallbackRequestId) {
+                                                                 Long durationMs) {
         if (recording == null || service == null || recording.interactionId() == null)
+            return null;
+        // eventId 以 requestId 为命名空间；缺失时不得用 serverSeq/spanId 伪造，直接不触发帧。
+        if (recording.requestId() == null)
             return null;
 
         try {
@@ -98,9 +99,8 @@ public final class RecordingServiceBoundaryCollector {
                 return null;
             if (!runtime.interceptEngine().hasRegistration(service))
                 return null;
-            String requestId = recording.requestId() != null ? recording.requestId() : fallbackRequestId;
             InterceptFrameEngine.BoundaryVerdict verdict = runtime.interceptEngine().onServiceBoundaryDetailed(
-                    wsSession, phase, service, requestId, recording.interactionId(), payloadValue, durationMs);
+                    wsSession, phase, service, recording.requestId(), recording.interactionId(), payloadValue, durationMs);
             // 超时/中断降级的自动 continue 不算 intercepted（如实语义，plan 2603 Phase 2）
             return verdict.degraded() ? null : verdict.outcome();
         } catch (Throwable e) {
@@ -114,7 +114,7 @@ public final class RecordingServiceBoundaryCollector {
      * 条目（含 service/requestId 与裁决后的载荷快照），供导出与前端 Why 面板消费。
      */
     public static void recordInterceptApplied(RecordingContext recording, String service,
-                                              InterceptFrameEngine.Outcome outcome, String requestId,
+                                              InterceptFrameEngine.Outcome outcome,
                                               Map<String, Object> payloadSnapshot) {
         if (recording == null || outcome == null
                 || outcome == InterceptFrameEngine.Outcome.CONTINUE)
@@ -125,8 +125,8 @@ public final class RecordingServiceBoundaryCollector {
             entry.put("recordingSessionId", recording.recordingSessionId());
             entry.put("service", service);
             entry.put("outcome", outcome.name());
-            if (requestId != null)
-                entry.put("requestId", requestId);
+            if (recording.requestId() != null)
+                entry.put("requestId", recording.requestId());
             if (payloadSnapshot != null)
                 entry.put("payload", payloadSnapshot);
             recording.append(entry);

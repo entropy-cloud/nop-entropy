@@ -1,0 +1,389 @@
+[
+  {
+    "suite": "biz-decorator",
+    "jobId": "job-my8b0mnw-147",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-observability",
+        "kind": "junit-fork",
+        "run": 8,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.observability.trace.TestTraceBizActionDecorator"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-147.log"
+  },
+  {
+    "suite": "biz-runtime",
+    "jobId": "job-my8b0mnw-143",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-biz",
+        "kind": "junit-fork",
+        "run": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.biz.impl.TestBizTouchSpanRuntime"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-143.log"
+  },
+  {
+    "suite": "context-binder-closed-residue",
+    "jobId": "job-my8b0mnw-141",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-rpc-api",
+        "kind": "junit-fork",
+        "run": 4,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.rpc.api.TestContextBinderClosedResidue_C3_007_43"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-141.log"
+  },
+  {
+    "suite": "context-binder-sync-throw",
+    "jobId": "job-my8b0mnw-142",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-rpc-api",
+        "kind": "junit-fork",
+        "run": 3,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.rpc.api.TestApiContextInterceptorSyncThrow"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-142.log"
+  },
+  {
+    "suite": "cors-contract",
+    "jobId": "job-my8b0mnw-152",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-devtools-gateway",
+        "kind": "junit-fork",
+        "run": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.devtools.gateway.cors.TestDevToolsCorsContract"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-152.log"
+  },
+  {
+    "suite": "graphql-scope",
+    "jobId": "job-my8b0mnw-150",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-graphql-core",
+        "kind": "junit-fork",
+        "run": 5,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.graphql.core.web.TestGraphQLWebServiceTraceScope"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-150.log"
+  },
+  {
+    "suite": "http-filter",
+    "jobId": "job-my8b0mnw-149",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-http-api",
+        "kind": "junit-fork",
+        "run": 6,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.http.api.server.TestW3CTracePropagationFilter"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-149.log"
+  },
+  {
+    "suite": "jdbc-span",
+    "jobId": "job-my8b0mnw-144",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-dao",
+        "kind": "junit-fork",
+        "run": 5,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.dao.jdbc.TestJdbcSqlSpan"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-144.log"
+  },
+  {
+    "suite": "log4j2-template",
+    "jobId": "job-my8b0mnw-155",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-log-log4j2",
+        "kind": "junit-fork",
+        "run": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.log.log4j2.TestDefaultLog4j2Template"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-155.log"
+  },
+  {
+    "suite": "logback-template",
+    "jobId": "job-my8b0mnw-153",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-log-logback",
+        "kind": "junit-fork",
+        "run": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.log.logback.TestDefaultLogbackTemplate"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-153.log"
+  },
+  {
+    "suite": "logback-worker",
+    "jobId": "job-my8b0mnw-154",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-log-logback",
+        "kind": "junit-fork",
+        "run": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.log.logback.TestDefaultPatternWorkerTraceLog"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-154.log"
+  },
+  {
+    "suite": "otel-propagation",
+    "jobId": "job-my8b0mnw-146",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-observability",
+        "kind": "junit-fork",
+        "run": 10,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.observability.trace.TestOtelTracePropagation"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-146.log"
+  },
+  {
+    "suite": "recorder-module",
+    "jobId": "job-my8b0mnw-151",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-devtools-recorder",
+        "kind": "junit-fork",
+        "run": 186,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.devtools.recorder.TestCausalityDagBuilder",
+          "io.nop.devtools.recorder.TestH2ReplaySequenceManager",
+          "io.nop.devtools.recorder.TestLineageValueGuard",
+          "io.nop.devtools.recorder.TestLiveRecordingSessionBudget",
+          "io.nop.devtools.recorder.TestPreservePkFixtureLoader",
+          "io.nop.devtools.recorder.TestRecordingBundleExporter",
+          "io.nop.devtools.recorder.TestRecordingBundlePlayer",
+          "io.nop.devtools.recorder.TestRecordingBundlePlayerGuardRails",
+          "io.nop.devtools.recorder.TestRecordingFullChainE2E",
+          "io.nop.devtools.recorder.TestRecordingGatewaySpi",
+          "io.nop.devtools.recorder.TestRecordingGatewaySpiExport",
+          "io.nop.devtools.recorder.TestRecordingGraphQLLogger",
+          "io.nop.devtools.recorder.TestRecordingHttpServerFilter",
+          "io.nop.devtools.recorder.TestRecordingLineageResolver",
+          "io.nop.devtools.recorder.TestRecordingOperationInvoker",
+          "io.nop.devtools.recorder.TestRecordingOrmCollector",
+          "io.nop.devtools.recorder.TestRecordingPayloadMask",
+          "io.nop.devtools.recorder.TestRecordingServiceBoundaryCollector",
+          "io.nop.devtools.recorder.TestRecordingSessionManager",
+          "io.nop.devtools.recorder.TestRecordingVarCollector",
+          "io.nop.devtools.recorder.TestReplayVarExtractor",
+          "io.nop.devtools.recorder.ledger.TestRecordingModelLoadListener",
+          "io.nop.devtools.recorder.ledger.TestTouchLedger",
+          "io.nop.devtools.recorder.ledger.TestTouchLedgerActionDecoratorCollector",
+          "io.nop.devtools.recorder.ledger.TestTouchLedgerBatchAndPathGuard",
+          "io.nop.devtools.recorder.ledger.TestTouchLedgerCollectorCfgInjectValueWiring",
+          "io.nop.devtools.recorder.ledger.TestTouchLedgerEndToEnd",
+          "io.nop.devtools.recorder.ledger.TestTouchLedgerQueryBizModel",
+          "io.nop.devtools.recorder.ledger.TestTouchLedgerQueryEndToEnd",
+          "io.nop.devtools.recorder.ledger.TestTouchLedgerQueryWiring"
+        ]
+      },
+      {
+        "module": "nop-code-service",
+        "kind": "junit-fork",
+        "run": 47,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.code.service.TestCodeIndexService",
+          "io.nop.code.service.TestExternalStoreImport",
+          "io.nop.code.service.TestExternalStoreImportAuth",
+          "io.nop.code.service.TestExternalStoreImportGraphE2E",
+          "io.nop.code.service.TestExternalStoreImportValidation",
+          "io.nop.code.service.TestLanguageAdapterWiring",
+          "io.nop.code.service.TestSymbolIdentityDeterminism",
+          "io.nop.code.service.identity.TestSymbolIdentityReconcile",
+          "io.nop.code.service.identity.TestSymbolIdentityRegistry"
+        ]
+      },
+      {
+        "module": "nop-code-web",
+        "kind": "junit-fork",
+        "run": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.code.web.NopCodeWebPagesTest",
+          "io.nop.code.web.TestGraphWorkbenchResource"
+        ]
+      },
+      {
+        "module": "nop-quarkus-demo",
+        "kind": "junit-fork",
+        "run": 2,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.demo.TestFluxYamlPages",
+          "io.nop.demo.biz.TestDemoBizModel"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-151.log"
+  },
+  {
+    "suite": "rpc-interceptor",
+    "jobId": "job-my8b0mnw-148",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-observability",
+        "kind": "junit-fork",
+        "run": 7,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.observability.trace.TestTraceRpcServiceOnGraphQLInterceptor"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-148.log"
+  },
+  {
+    "suite": "sql-log-fields",
+    "jobId": "job-my8b0mnw-145",
+    "exit": 0,
+    "state": "done",
+    "commandKind": "test",
+    "results": [
+      {
+        "module": "nop-dao",
+        "kind": "junit-fork",
+        "run": 3,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "selected": [
+          "io.nop.dao.jdbc.TestSqlLogTraceFields"
+        ]
+      }
+    ],
+    "jobLog": "jobs/job-my8b0mnw-145.log"
+  }
+]

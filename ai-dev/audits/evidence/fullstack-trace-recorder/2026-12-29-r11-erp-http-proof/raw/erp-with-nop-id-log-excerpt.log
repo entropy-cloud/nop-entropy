@@ -1,0 +1,50 @@
+16:48:08.679 [executor-thread-1] INFO io.nop.dao.txn.impl.AbstractTransaction -- nop.dao.txn.open:txn=JdbcTransaction[seq=2379,txnGroup=default,txnId=2379]
+16:48:08.679 [executor-thread-1] DEBUG io.nop.core.resource.component.ResourceComponentManager -- nop.core.component.load:resource=/dict/erp-md/partner-type.dict.yaml,usedTime=0
+16:48:08.679 [executor-thread-1] DEBUG io.nop.core.resource.component.ResourceComponentManager -- nop.core.component.load:resource=/dict/erp-md/active-status.dict.yaml,usedTime=0
+16:48:08.679 [executor-thread-1] INFO io.nop.dao.sql -- title=jdbc.executeQuery,querySpace=default,name=findByExample:app.erp.md.dao.entity.ErpMdPartner,sql=
+ select o.ID,o.CODE,o.NAME,o.PARTNER_TYPE,o.STATUS,o.CONTACT_PERSON,o.PHONE,o.EMAIL,o.ADDRESS,o.TAX_NO,o.CREDIT_LIMIT,o.CREDIT_PERIOD_DAYS,o.RECEIVABLE_BALANCE,o.PAYABLE_BALANCE,o.DEL_VERSION,o.VERSION,o.CREATED_BY,o.CREATE_TIME,o.UPDATED_BY,o.UPDATE_TIME,o.REMARK,o.CUSTOMER_GROUP from ERP_MD_PARTNER as o  where  1=1  and o.CODE=/*?*/'R11-PROOF-20261229-1651'  and o.DEL_VERSION=/*?*/0 
+16:48:08.680 [executor-thread-1] INFO io.nop.dao.sql -- nop.jdbc.run:usedTime=1,querySpace=default,range=0,1,name=findByExample:app.erp.md.dao.entity.ErpMdPartner,sql= select o.ID,o.CODE,o.NAME,o.PARTNER_TYPE,o.STATUS,o.CONTACT_PERSON,o.PHONE,o.EMAIL,o.ADDRESS,o.TAX_NO,o.CREDIT_LIMIT,o.CREDIT_PERIOD_DAYS,o.RECEIVABLE_BALANCE,o.PAYABLE_BALANCE,o.DEL_VERSION,o.VERSION,o.CREATED_BY,o.CREATE_TIME,o.UPDATED_BY,o.UPDATE_TIME,o.REMARK,o.CUSTOMER_GROUP from ERP_MD_PARTNER as o  where  1=1  and o.CODE=?  and o.DEL_VERSION=? ,traceId=7d1e2f3a4b5c6d7e8f9012345678abcd,spanId=121104d1e9e72165,requestId=r11-20261229-proof-http-003
+16:48:08.680 [executor-thread-1] DEBUG io.nop.orm.session.OrmSessionImpl -- session.internalSave:ErpMdPartner[entityName=app.erp.md.dao.entity.ErpMdPartner,id=null,status=TRANSIENT,dirty]
+16:48:08.680 [executor-thread-1] INFO io.nop.dao.txn.impl.AbstractTransaction -- nop.dao.txn.begin-commit-async:txn=JdbcTransaction[seq=2379,txnGroup=default,txnId=2379]
+16:48:08.680 [executor-thread-1] DEBUG io.nop.orm.session.OrmSessionImpl -- orm.begin-flush
+16:48:08.680 [executor-thread-1] DEBUG io.nop.orm.driver.jdbc.JdbcEntityPersistDriver -- orm.driver_execute_save_update:app.erp.md.dao.entity.ErpMdPartner
+16:48:08.680 [executor-thread-1] INFO io.nop.dao.sql -- title=jdbc.runWithConnection,querySpace=default,name=batchExecute,sql=
+
+16:48:08.680 [executor-thread-1] INFO io.nop.dao.sql -- title=jdbcBatcher.executeOne,querySpace=default,name=insert:app.erp.md.dao.entity.ErpMdPartner,sql=
+insert into ERP_MD_PARTNER(
+ID,CODE,NAME,PARTNER_TYPE,STATUS
+,CONTACT_PERSON,PHONE,EMAIL,ADDRESS,TAX_NO
+,CREDIT_LIMIT,CREDIT_PERIOD_DAYS,RECEIVABLE_BALANCE,PAYABLE_BALANCE,DEL_VERSION
+,VERSION,CREATED_BY,CREATE_TIME,UPDATED_BY,UPDATE_TIME
+,REMARK,CUSTOMER_GROUP
+) values (
+/*?*/'100002',/*?*/'R11-PROOF-20261229-1651',/*?*/'R1.1 real HTTP trace proof final',/*?*/'CUSTOMER',/*?*/'ACTIVE'
+,/*?*/ null ,/*?*/ null ,/*?*/ null ,/*?*/ null ,/*?*/ null 
+,/*?*/ null ,/*?*/ null ,/*?*/0,/*?*/0,/*?*/0
+,/*?*/0,/*?*/'nop',/*?*/TIMESTAMP '2026-12-29 16:48:08.68',/*?*/'nop',/*?*/TIMESTAMP '2026-12-29 16:48:08.68'
+,/*?*/ null ,/*?*/ null 
+)
+16:48:08.680 [executor-thread-1] INFO io.nop.dao.sql -- nop.jdbc.flush-execute-update-result:count=1,usedTime=0,sql=insert into ERP_MD_PARTNER(
+ID,CODE,NAME,PARTNER_TYPE,STATUS
+,CONTACT_PERSON,PHONE,EMAIL,ADDRESS,TAX_NO
+,CREDIT_LIMIT,CREDIT_PERIOD_DAYS,RECEIVABLE_BALANCE,PAYABLE_BALANCE,DEL_VERSION
+,VERSION,CREATED_BY,CREATE_TIME,UPDATED_BY,UPDATE_TIME
+,REMARK,CUSTOMER_GROUP
+) values (
+?,?,?,?,?
+,?,?,?,?,?
+,?,?,?,?,?
+,?,?,?,?,?
+,?,?
+)
+16:48:08.680 [executor-thread-1] INFO io.nop.dao.sql -- nop.jdbc.run:usedTime=0,querySpace=default,range=null,name=batchExecute,sql=,traceId=7d1e2f3a4b5c6d7e8f9012345678abcd,spanId=5686781dbbe266da,requestId=r11-20261229-proof-http-003
+16:48:08.681 [executor-thread-1] DEBUG io.nop.orm.session.OrmSessionImpl -- orm.end-flush
+16:48:08.681 [executor-thread-1] INFO io.nop.dao.txn.impl.AbstractTransaction -- nop.dao.txn.after-commit-async:txn=JdbcTransaction[seq=2379,txnGroup=default,txnId=2379]
+16:48:08.681 [executor-thread-1] INFO io.nop.dao.txn.impl.AbstractTransaction -- nop.dao.txn.close:txn=JdbcTransaction[seq=2379,txnGroup=default,txnId=2379]
+16:48:08.681 [executor-thread-1] INFO io.nop.dao.sql -- nop.jdbc.run:usedTime=0,querySpace=default,range=null,name=load:app.erp.md.dao.entity.ErpMdPartner,sql= select ID,VERSION,CONTACT_PERSON,PHONE,EMAIL,ADDRESS,TAX_NO,CREDIT_LIMIT,CREDIT_PERIOD_DAYS,REMARK,CUSTOMER_GROUP
+ from ERP_MD_PARTNER
+ where ID=? ,traceId=7d1e2f3a4b5c6d7e8f9012345678abcd,spanId=e8b9c794864c648c,requestId=r11-20261229-proof-http-003
+16:48:08.681 [executor-thread-1] DEBUG io.nop.orm.session.OrmSessionImpl -- orm.begin-flush
+16:48:08.681 [executor-thread-1] DEBUG io.nop.orm.session.OrmSessionImpl -- orm.exit-flush-when-session-is-not-dirty
+16:48:08.681 [executor-thread-1] DEBUG io.nop.orm.session.OrmSessionImpl -- orm.session_close:OrmSession[seq=37]
+16:48:08.681 [executor-thread-1] INFO io.nop.graphql.core.web.GraphQLWebService -- nop.graphql.end-rpc-request:usedTime=2,operationName=ErpMdPartner__save,errorCode=null,msg=null,traceId=7d1e2f3a4b5c6d7e8f9012345678abcd,spanId=f2194b28656013f3,requestId=r11-20261229-proof-http-003

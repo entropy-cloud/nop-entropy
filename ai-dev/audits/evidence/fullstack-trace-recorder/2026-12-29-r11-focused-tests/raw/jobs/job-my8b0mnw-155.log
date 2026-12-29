@@ -1,0 +1,6 @@
+[out] {"ok":true,"fallback":{"required":false,"reason":null},"compile":{"compiledModules":["nop-log-log4j2"],"deleted":[],"failedModule":null,"stats":{"nop-log-log4j2":{"abiChanged":0,"files":3}},"success":true},"diagnostics":{"nop-log-log4j2":[]}}
+[out] {"compiled":true}
+[out] [nop-ib] [nop-log-log4j2] RUN   io.nop.log.log4j2.TestDefaultLog4j2Template
+[out] [nop-ib] [nop-log-log4j2] PASS  io.nop.log.log4j2.TestDefaultLog4j2Template (tests=1, failures=0, skipped=0, 170ms)
+[out] {"ok":true,"module":"nop-log-log4j2","kind":"junit-fork","cached":false,"selected":["io.nop.log.log4j2.TestDefaultLog4j2Template"],"warnings":["slow: io.nop.log.log4j2.TestDefaultLog4j2Template=170ms"],"run":1,"failed":0,"errors":0,"skipped":0}
+[out] [nop-ib] log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/_tmp/nop-ib/test-20261229-165751.log

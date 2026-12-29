@@ -19,12 +19,18 @@ final class OtelTraceSpan implements ITraceSpan {
     private final String name;
     private final Span span;
     private final Map<String, Object> attributes;
+    private final boolean endable;
 
     OtelTraceSpan(String name, Span span, Map<String, Object> attributes) {
+        this(name, span, attributes, true);
+    }
+
+    OtelTraceSpan(String name, Span span, Map<String, Object> attributes, boolean endable) {
         this.name = name;
         this.span = span;
         this.attributes = attributes == null ? Collections.emptyMap()
                 : Collections.unmodifiableMap(new HashMap<>(attributes));
+        this.endable = endable;
     }
 
     @Override
@@ -64,6 +70,7 @@ final class OtelTraceSpan implements ITraceSpan {
 
     @Override
     public void end() {
-        span.end();
+        if (endable)
+            span.end();
     }
 }

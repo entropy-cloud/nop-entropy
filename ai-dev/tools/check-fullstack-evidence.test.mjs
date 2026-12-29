@@ -130,6 +130,41 @@ test('a valid external artifact is metadata-only and does not fail local presenc
   assert.match(result.stdout, /repoArtifacts=1 externalArtifacts=1 \(external metadata only; not locally verified\)/);
 });
 
+test('optional app repository provenance uses the structured repo contract', () => {
+  const dir = writeCase('valid-app-repo', (m) => {
+    m.repositories.app = {
+      repo: 'erp-app',
+      commit: 'c'.repeat(40),
+      dirty: true,
+      dirtyPaths: ['src/main/java/app/Example.java'],
+      dirtyPathsComplete: true,
+      dirtyDiffSha256: 'd'.repeat(64),
+      provenanceNote: 'app proof runs against this explicit local snapshot'
+    };
+  });
+  const result = runValidator(dir);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test('invalid optional app repository fields are rejected with their path', () => {
+  const dir = writeCase('invalid-app-repo', (m) => {
+    m.repositories.app = {
+      repo: 'erp-app',
+      commit: 'not-a-commit',
+      dirty: 'yes',
+      dirtyPaths: ['../outside'],
+      dirtyPathsComplete: true,
+      dirtyDiffSha256: null
+    };
+    m.repositories.app.unexpected = true;
+  });
+  const result = runValidator(dir);
+  assertInvalid(result, /repositories\.app\.provenanceNote: missing required field/);
+  assert.match(result.stderr, /repositories\.app\.commit: invalid format/);
+  assert.match(result.stderr, /repositories\.app\.dirty: must be a boolean/);
+  assert.match(result.stderr, /repositories\.app\.unexpected: unexpected field/);
+});
+
 test('missing required field is rejected with its field name', () => {
   const dir = writeCase('missing-title', (m) => { delete m.title; });
   assertInvalid(runValidator(dir), /manifest\.title: missing required field/);

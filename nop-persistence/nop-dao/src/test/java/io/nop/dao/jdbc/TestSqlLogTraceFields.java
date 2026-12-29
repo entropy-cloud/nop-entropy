@@ -7,10 +7,14 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.nop.api.core.context.ContextProvider;
+import io.nop.api.core.context.IContext;
+import io.nop.api.core.config.AppConfig;
 import io.nop.api.core.trace.NoopTraceFacade;
 import io.nop.api.core.trace.TraceFacadeProvider;
 import io.nop.api.core.trace.TraceScope;
 import io.nop.core.lang.sql.SQL;
+import io.nop.dao.DaoConfigs;
 import io.nop.observability.trace.OtelTraceFacade;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
@@ -57,6 +61,7 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
 
     @AfterEach
     void resetProvider() {
+        AppConfig.getConfigProvider().updateConfigValue(DaoConfigs.CFG_TRACE_SQL_SPAN_ENABLED, null);
         TraceFacadeProvider.registerInstance(null);
     }
 
@@ -71,6 +76,7 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
         TraceFacadeProvider.registerInstance(null);
         TraceFacadeProvider.registerInstance(facade);
 
+        AppConfig.getConfigProvider().updateConfigValue(DaoConfigs.CFG_TRACE_SQL_SPAN_ENABLED, false);
         attach();
         try (TraceScope ignored = facade.startSpan("request")) {
             String expectedTraceId = facade.currentTraceId();
@@ -79,8 +85,10 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
             List<ILoggingEvent> logs = runSqlCaptureLog("create table test_trace_fields_tmp(id int)");
             assertTrue(!logs.isEmpty(), "nop.jdbc.run 日志必须存在");
             String formatted = logs.get(0).getFormattedMessage();
-            assertTrue(formatted.contains("traceId=" + expectedTraceId), formatted);
-            assertTrue(formatted.contains("spanId=" + expectedSpanId), formatted);
+            assertTrue(formatted.contains("traceId=" + expectedTraceId),
+                    "expectedTraceId=" + expectedTraceId + ", message=" + formatted);
+            assertTrue(formatted.contains("spanId=" + expectedSpanId),
+                    "expectedSpanId=" + expectedSpanId + ", message=" + formatted);
         }
     }
 
@@ -92,6 +100,7 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
         TraceFacadeProvider.registerInstance(null);
         assertSame(NoopTraceFacade.INSTANCE, TraceFacadeProvider.instance());
 
+        AppConfig.getConfigProvider().updateConfigValue(DaoConfigs.CFG_TRACE_SQL_SPAN_ENABLED, false);
         attach();
         try (TraceScope ignored = NoopTraceFacade.INSTANCE.startSpan("probe")) {
             String expectedTraceId = NoopTraceFacade.INSTANCE.currentTraceId();
@@ -100,8 +109,32 @@ public class TestSqlLogTraceFields extends JdbcTestCase {
             List<ILoggingEvent> logs = runSqlCaptureLog("create table test_trace_fields_tmp2(id int)");
             assertTrue(!logs.isEmpty());
             String formatted = logs.get(0).getFormattedMessage();
-            assertTrue(formatted.contains("traceId=" + expectedTraceId), formatted);
-            assertTrue(formatted.contains("spanId=" + expectedSpanId), formatted);
+            assertTrue(formatted.contains("traceId=" + expectedTraceId),
+                    "expectedTraceId=" + expectedTraceId + ", message=" + formatted);
+            assertTrue(formatted.contains("spanId=" + expectedSpanId),
+                    "expectedSpanId=" + expectedSpanId + ", message=" + formatted);
+        }
+    }
+
+    @Test
+    public void testRequestIdFromCurrentContext() {
+        SdkTracerProvider provider = SdkTracerProvider.builder().build();
+        OtelTraceFacade facade = OtelTraceFacade.forTesting(
+                OpenTelemetrySdk.builder().setTracerProvider(provider).build());
+        TraceFacadeProvider.registerInstance(null);
+        TraceFacadeProvider.registerInstance(facade);
+
+        IContext ctx = ContextProvider.newContext();
+        ctx.setRequestId("req-sql");
+        attach();
+        try (TraceScope ignored = facade.startSpan("request")) {
+            List<ILoggingEvent> logs = runSqlCaptureLog("create table test_request_id_sql_tmp(id int)");
+            assertTrue(!logs.isEmpty());
+            String formatted = logs.get(0).getFormattedMessage();
+            assertTrue(formatted.contains("requestId=req-sql"), formatted);
+        } finally {
+            ctx.close();
+            ContextProvider.instance().detachContext();
         }
     }
 

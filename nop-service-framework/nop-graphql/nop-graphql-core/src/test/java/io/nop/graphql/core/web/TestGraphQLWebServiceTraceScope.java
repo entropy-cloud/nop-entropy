@@ -27,8 +27,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.annotation.Annotation;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -71,9 +73,48 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
 
     @AfterEach
     void resetProviders() {
+        syncException = null;
         TraceFacadeProvider.registerInstance(null);
         BeanContainer.registerInstance(null);
         StubEngine.PENDING.set(null); // 静态共享 state，防跨测试泄漏
+    }
+
+    /**
+     * runRest 是独立于 runGraphQL 的真实 /r 入口，必须有 operation span 且属性能定位 operation。
+     */
+    @Test
+    public void testRunRestCreatesOperationSpan() throws Exception {
+        RecordingTraceFacade recording = new RecordingTraceFacade();
+        TraceFacadeProvider.registerInstance(null);
+        TraceFacadeProvider.registerInstance(recording);
+        BeanContainer.registerInstance(new StubContainer());
+
+        String ret = runRest(io.nop.graphql.core.ast.GraphQLOperationType.mutation, "MyObject__save",
+                () -> new io.nop.api.core.beans.ApiRequest<>(),
+                (res, ctx) -> "ok").toCompletableFuture().get(5, TimeUnit.SECONDS);
+        assertEquals("ok", ret);
+        int index = recording.names.indexOf("graphql.operation");
+        assertTrue(index >= 0, "runRest must create graphql.operation span: " + recording.names);
+        assertEquals("MyObject__save", recording.attributes.get(index).get("operationName"));
+    }
+
+    static final class RecordingTraceFacade implements io.nop.api.core.trace.TraceFacade {
+        final List<String> names = new ArrayList<>();
+        final List<Map<String, Object>> attributes = new ArrayList<>();
+        private final io.nop.api.core.trace.TraceFacade delegate =
+                io.nop.api.core.trace.NoopTraceFacade.INSTANCE;
+
+        @Override
+        public TraceScope startSpan(String name, Map<String, Object> attrs) {
+            names.add(name);
+            attributes.add(attrs == null ? Collections.emptyMap() : new HashMap<>(attrs));
+            return delegate.startSpan(name, attrs);
+        }
+
+        @Override
+        public String currentTraceId() {
+            return delegate.currentTraceId();
+        }
     }
 
     /**
@@ -457,7 +498,7 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
 
         @Override
         public IGraphQLExecutionContext newGraphQLContextFromContext(IServiceContext context) {
-            throw unsupported();
+            return new StubContext();
         }
 
         @Override
@@ -478,7 +519,7 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
 
         @Override
         public CompletionStage<ApiResponse<?>> executeRpcAsync(IGraphQLExecutionContext context) {
-            throw unsupported();
+            return CompletableFuture.completedFuture(ApiResponse.success("ok"));
         }
 
         @Override
@@ -489,7 +530,7 @@ public class TestGraphQLWebServiceTraceScope extends GraphQLWebService {
         @Override
         public void initRpcContext(IGraphQLExecutionContext context, io.nop.graphql.core.ast.GraphQLOperationType opType,
                                    String operationName, io.nop.api.core.beans.ApiRequest<?> request) {
-            throw unsupported();
+            // no-op stub
         }
 
         private static UnsupportedOperationException unsupported() {

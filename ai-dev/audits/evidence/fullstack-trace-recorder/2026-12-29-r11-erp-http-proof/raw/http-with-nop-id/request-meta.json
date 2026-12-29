@@ -1,0 +1,11 @@
+{
+  "method": "POST",
+  "url": "http://127.0.0.1:18111/r/ErpMdPartner__save",
+  "headers": {
+    "Content-Type": "application/json",
+    "nop-id": "r11-20261229-proof-http-003",
+    "traceparent": "00-7d1e2f3a4b5c6d7e8f9012345678abcd-0fedcba987654321-01"
+  },
+  "authorization": "Bearer token from POST /r/LoginApi__login (not persisted)",
+  "bodyFile": "request-body.json"
+}

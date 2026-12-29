@@ -100,6 +100,62 @@ public class TestTraceRpcServiceOnGraphQLInterceptor {
     }
 
     /**
+     * 下游同步构建的 span 必须挂在边界 span 下，不能因提前 detach 而丢失 parent。
+     */
+    @Test
+    public void testDownstreamSpanParentedToBoundary() throws Exception {
+        InMemoryExporter exporter = new InMemoryExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+        TraceFacadeProvider.registerInstance(null);
+        TraceFacadeProvider.registerInstance(facade);
+        try {
+            IRpcServiceInvocation inv = new IRpcServiceInvocation() {
+                @Override
+                public String getServiceName() {
+                    return "ROOT";
+                }
+
+                @Override
+                public String getServiceMethod() {
+                    return "MyObject__get";
+                }
+
+                @Override
+                public ApiRequest<?> getRequest() {
+                    return new ApiRequest<>();
+                }
+
+                @Override
+                public io.nop.api.core.util.ICancelToken getCancelToken() {
+                    return null;
+                }
+
+                @Override
+                public CompletionStage<ApiResponse<?>> proceedAsync() {
+                    try (io.nop.api.core.trace.TraceScope child = facade.startSpan("biz-child")) {
+                        // child ends before proceedAsync returns
+                    }
+                    return CompletableFuture.completedFuture(ApiResponse.success("ok"));
+                }
+
+                @Override
+                public boolean isInbound() {
+                    return true;
+                }
+            };
+
+            TraceRpcServiceOnGraphQLInterceptor.INSTANCE.interceptAsync(inv).toCompletableFuture().get();
+            SpanData boundary = exporter.spans.stream()
+                    .filter(s -> "MyObject__get".equals(s.getName())).findFirst().orElseThrow();
+            SpanData child = exporter.spans.stream()
+                    .filter(s -> "biz-child".equals(s.getName())).findFirst().orElseThrow();
+            assertEquals(boundary.getSpanId(), child.getParentSpanId());
+        } finally {
+            TraceFacadeProvider.registerInstance(null);
+        }
+    }
+
+    /**
      * plan 2646 T-1 红测试：异步在另一线程完成时，调用线程（请求线程）的 trace 状态必须
      * 恢复到进入前状态——close 不得跨线程改写 ThreadLocal（Noop 门面 ThreadLocal 语义）。
      */

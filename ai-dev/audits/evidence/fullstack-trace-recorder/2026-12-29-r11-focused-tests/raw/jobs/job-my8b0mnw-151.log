@@ -1,0 +1,93 @@
+[out] {"ok":true,"fallback":{"required":false,"reason":null},"compile":{"compiledModules":["nop-devtools-recorder"],"deleted":[],"failedModule":null,"stats":{"nop-devtools-recorder":{"abiChanged":0,"files":1}},"success":true},"diagnostics":{"nop-devtools-recorder":["NOTE javac file:///Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingFullChainE2E.java: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingFullChainE2E.java使用了未经检查或不安全的操作。","NOTE javac file:///Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingFullChainE2E.java: 有关详细信息, 请使用 -Xlint:unchecked 重新编译。"]}}
+[out] {"compiled":true}
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestCausalityDagBuilder
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestH2ReplaySequenceManager
+[out] [nop-ib] [nop-code-web] RUN   io.nop.code.web.NopCodeWebPagesTest
+[out] [nop-ib] [nop-code-web] RUN   io.nop.code.web.TestGraphWorkbenchResource
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.TestCodeIndexService
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.TestExternalStoreImport
+[out] [nop-ib] [nop-quarkus-demo] RUN   io.nop.demo.TestFluxYamlPages
+[out] [nop-ib] [nop-quarkus-demo] RUN   io.nop.demo.biz.TestDemoBizModel
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.TestCodeIndexService (tests=10, failures=0, skipped=0, 1532ms)
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.TestExternalStoreImportAuth
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestH2ReplaySequenceManager (tests=3, failures=0, skipped=0, 142ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestLineageValueGuard
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestLineageValueGuard (tests=6, failures=0, skipped=0, 13ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestLiveRecordingSessionBudget
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestLiveRecordingSessionBudget (tests=4, failures=0, skipped=0, 6ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestPreservePkFixtureLoader
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestPreservePkFixtureLoader (tests=3, failures=0, skipped=0, 72ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingBundleExporter
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestCausalityDagBuilder (tests=4, failures=0, skipped=0, 113ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingBundlePlayer
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingBundleExporter (tests=9, failures=0, skipped=0, 111ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingBundlePlayerGuardRails
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingBundlePlayerGuardRails (tests=3, failures=0, skipped=0, 17ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingFullChainE2E
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingBundlePlayer (tests=5, failures=0, skipped=0, 138ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingGatewaySpi
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingGatewaySpi (tests=7, failures=0, skipped=0, 22ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingGatewaySpiExport
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingGatewaySpiExport (tests=12, failures=0, skipped=0, 48ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingGraphQLLogger
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingGraphQLLogger (tests=4, failures=0, skipped=0, 9ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingHttpServerFilter
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingHttpServerFilter (tests=15, failures=0, skipped=0, 154ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingLineageResolver
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingLineageResolver (tests=8, failures=0, skipped=0, 7ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingOperationInvoker
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingOperationInvoker (tests=6, failures=0, skipped=0, 26ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingOrmCollector
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingOrmCollector (tests=11, failures=0, skipped=0, 21ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingPayloadMask
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingPayloadMask (tests=4, failures=0, skipped=0, 2ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingServiceBoundaryCollector
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingServiceBoundaryCollector (tests=19, failures=0, skipped=0, 225ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingSessionManager
+[out] [nop-ib] [nop-code-web] PASS  io.nop.code.web.TestGraphWorkbenchResource (tests=1, failures=0, skipped=0, 3950ms)
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingSessionManager (tests=18, failures=0, skipped=0, 401ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestRecordingVarCollector
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingVarCollector (tests=6, failures=0, skipped=0, 7ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.TestReplayVarExtractor
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestReplayVarExtractor (tests=4, failures=0, skipped=0, 2ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestRecordingModelLoadListener
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestRecordingModelLoadListener (tests=1, failures=0, skipped=0, 4ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestTouchLedger
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestTouchLedger (tests=3, failures=0, skipped=0, 7ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestTouchLedgerActionDecoratorCollector
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestTouchLedgerActionDecoratorCollector (tests=5, failures=0, skipped=0, 12ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestTouchLedgerBatchAndPathGuard
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestTouchLedgerBatchAndPathGuard (tests=4, failures=0, skipped=0, 23ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestTouchLedgerCollectorCfgInjectValueWiring
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestTouchLedgerCollectorCfgInjectValueWiring (tests=2, failures=0, skipped=0, 34ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestTouchLedgerEndToEnd
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestTouchLedgerEndToEnd (tests=4, failures=0, skipped=0, 33ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestTouchLedgerQueryBizModel
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.TestRecordingFullChainE2E (tests=8, failures=0, skipped=0, 1612ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestTouchLedgerQueryEndToEnd
+[out] [nop-ib] [nop-code-web] PASS  io.nop.code.web.NopCodeWebPagesTest (tests=1, failures=0, skipped=0, 5048ms)
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestTouchLedgerQueryBizModel (tests=5, failures=0, skipped=0, 10ms)
+[out] [nop-ib] [nop-devtools-recorder] RUN   io.nop.devtools.recorder.ledger.TestTouchLedgerQueryWiring
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestTouchLedgerQueryWiring (tests=1, failures=0, skipped=0, 2ms)
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.TestExternalStoreImportAuth (tests=2, failures=0, skipped=0, 3558ms)
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.TestExternalStoreImportGraphE2E
+[out] [nop-ib] [nop-devtools-recorder] PASS  io.nop.devtools.recorder.ledger.TestTouchLedgerQueryEndToEnd (tests=2, failures=0, skipped=0, 54ms)
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.TestExternalStoreImport (tests=10, failures=0, skipped=0, 5249ms)
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.TestExternalStoreImportValidation
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.TestExternalStoreImportValidation (tests=7, failures=0, skipped=0, 897ms)
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.TestLanguageAdapterWiring
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.TestExternalStoreImportGraphE2E (tests=6, failures=0, skipped=0, 1144ms)
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.TestSymbolIdentityDeterminism
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.TestSymbolIdentityDeterminism (tests=3, failures=0, skipped=0, 99ms)
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.identity.TestSymbolIdentityReconcile
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.TestLanguageAdapterWiring (tests=2, failures=0, skipped=0, 276ms)
+[out] [nop-ib] [nop-code-service] RUN   io.nop.code.service.identity.TestSymbolIdentityRegistry
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.identity.TestSymbolIdentityReconcile (tests=1, failures=0, skipped=0, 252ms)
+[out] [nop-ib] [nop-code-service] PASS  io.nop.code.service.identity.TestSymbolIdentityRegistry (tests=6, failures=0, skipped=0, 397ms)
+[out] [nop-ib] [nop-quarkus-demo] PASS  io.nop.demo.TestFluxYamlPages (tests=1, failures=0, skipped=0, 7930ms)
+[out] [nop-ib] [nop-quarkus-demo] PASS  io.nop.demo.biz.TestDemoBizModel (tests=1, failures=0, skipped=0, 8045ms)
+[out] {"ok":true,"module":"nop-devtools-recorder","kind":"junit-fork","cached":false,"selected":["io.nop.devtools.recorder.TestCausalityDagBuilder","io.nop.devtools.recorder.TestH2ReplaySequenceManager","io.nop.devtools.recorder.TestLineageValueGuard","io.nop.devtools.recorder.TestLiveRecordingSessionBudget","io.nop.devtools.recorder.TestPreservePkFixtureLoader","io.nop.devtools.recorder.TestRecordingBundleExporter","io.nop.devtools.recorder.TestRecordingBundlePlayer","io.nop.devtools.recorder.TestRecordingBundlePlayerGuardRails","io.nop.devtools.recorder.TestRecordingFullChainE2E","io.nop.devtools.recorder.TestRecordingGatewaySpi","io.nop.devtools.recorder.TestRecordingGatewaySpiExport","io.nop.devtools.recorder.TestRecordingGraphQLLogger","io.nop.devtools.recorder.TestRecordingHttpServerFilter","io.nop.devtools.recorder.TestRecordingLineageResolver","io.nop.devtools.recorder.TestRecordingOperationInvoker","io.nop.devtools.recorder.TestRecordingOrmCollector","io.nop.devtools.recorder.TestRecordingPayloadMask","io.nop.devtools.recorder.TestRecordingServiceBoundaryCollector","io.nop.devtools.recorder.TestRecordingSessionManager","io.nop.devtools.recorder.TestRecordingVarCollector","io.nop.devtools.recorder.TestReplayVarExtractor","io.nop.devtools.recorder.ledger.TestRecordingModelLoadListener","io.nop.devtools.recorder.ledger.TestTouchLedger","io.nop.devtools.recorder.ledger.TestTouchLedgerActionDecoratorCollector","io.nop.devtools.recorder.ledger.TestTouchLedgerBatchAndPathGuard","io.nop.devtools.recorder.ledger.TestTouchLedgerCollectorCfgInjectValueWiring","io.nop.devtools.recorder.ledger.TestTouchLedgerEndToEnd","io.nop.devtools.recorder.ledger.TestTouchLedgerQueryBizModel","io.nop.devtools.recorder.ledger.TestTouchLedgerQueryEndToEnd","io.nop.devtools.recorder.ledger.TestTouchLedgerQueryWiring"],"warnings":["reuse not profitable: reset cost exceeds fork startup (102ms) — differential rerun remains the pollution guard","reuse not profitable: reset cost exceeds fork startup (102ms) — differential rerun remains the pollution guard","slow: io.nop.devtools.recorder.TestRecordingFullChainE2E=1612ms","slow: io.nop.devtools.recorder.TestRecordingSessionManager=401ms","slow: io.nop.devtools.recorder.TestRecordingServiceBoundaryCollector=225ms","slow: io.nop.devtools.recorder.TestRecordingHttpServerFilter=154ms","slow: io.nop.devtools.recorder.TestH2ReplaySequenceManager=142ms"],"run":186,"failed":0,"errors":0,"skipped":0}
+[out] {"ok":true,"module":"nop-code-service","kind":"junit-fork","cached":false,"selected":["io.nop.code.service.TestCodeIndexService","io.nop.code.service.TestExternalStoreImport","io.nop.code.service.TestExternalStoreImportAuth","io.nop.code.service.TestExternalStoreImportGraphE2E","io.nop.code.service.TestExternalStoreImportValidation","io.nop.code.service.TestLanguageAdapterWiring","io.nop.code.service.TestSymbolIdentityDeterminism","io.nop.code.service.identity.TestSymbolIdentityReconcile","io.nop.code.service.identity.TestSymbolIdentityRegistry"],"warnings":["slow: io.nop.code.service.TestExternalStoreImport=5249ms","slow: io.nop.code.service.TestExternalStoreImportAuth=3558ms","slow: io.nop.code.service.TestCodeIndexService=1532ms","slow: io.nop.code.service.TestExternalStoreImportGraphE2E=1144ms","slow: io.nop.code.service.TestExternalStoreImportValidation=897ms"],"run":47,"failed":0,"errors":0,"skipped":0}
+[out] {"ok":true,"module":"nop-code-web","kind":"junit-fork","cached":false,"selected":["io.nop.code.web.NopCodeWebPagesTest","io.nop.code.web.TestGraphWorkbenchResource"],"warnings":["slow: io.nop.code.web.NopCodeWebPagesTest=5048ms","slow: io.nop.code.web.TestGraphWorkbenchResource=3950ms"],"run":2,"failed":0,"errors":0,"skipped":0}
+[out] {"ok":true,"module":"nop-quarkus-demo","kind":"junit-fork","cached":false,"selected":["io.nop.demo.TestFluxYamlPages","io.nop.demo.biz.TestDemoBizModel"],"warnings":["slow: io.nop.demo.biz.TestDemoBizModel=8045ms","slow: io.nop.demo.TestFluxYamlPages=7930ms"],"run":2,"failed":0,"errors":0,"skipped":0}
+[out] [nop-ib] log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/_tmp/nop-ib/test-20261229-165735.log

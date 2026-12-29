@@ -78,11 +78,13 @@ public interface TraceFacade {
     }
 
     /**
-     * 捕获当前线程 trace 上下文只读快照（observability WI3）：返回的 scope 是快照句柄——
+     * 捕获当前线程 trace 上下文（observability WI3）：Noop/OTel 实现返回只读快照句柄——
      * close/detach 均不改变任何线程的 trace 状态，{@link TraceScope#getTraceId()} 返回
-     * 捕获时刻的 traceId。跨线程恢复视图必须走 {@link #attachTraceId(String)}（开启侧，
-     * 在目标线程 open、close）。供 {@code IContext.runOnContext / executeWithContext}
-     * 等跨线程分发点读取捕获值（设计 §9.6 跨线程可见性契约）。
+     * 捕获时刻的 traceId；跨线程恢复调用 {@link #resumeScope(TraceScope)}。默认实现只
+     * 委托 {@link #attachTraceId(String)} 建立当前线程的局部视图（会改变调用线程状态），
+     * 自定义门面若承诺线程无关快照须覆盖本方法。供
+     * {@code IContext.runOnContext / executeWithContext} 等跨线程分发点读取捕获值
+     * （设计 §9.6 跨线程可见性契约）。
      *
      * <p>无活动 trace 时返回空 scope（getTraceId 为 null，close/detach 均无效果）。</p>
      */
@@ -91,6 +93,15 @@ public interface TraceFacade {
         if (traceId == null)
             return NoopTraceFacade.INSTANCE.captureScope();
         return attachTraceId(traceId);
+    }
+
+    /**
+     * 恢复由 {@link #captureScope()} 捕获的上下文（开启侧，在目标线程调用）。
+     * 返回的 scope close/detach 只解除本线程绑定，不得结束被捕获的 span 或改写其它线程。
+     * OTel 实现恢复完整 Context（真实 parent/spanId）；默认实现仅按 traceId 做局部视图恢复。
+     */
+    default TraceScope resumeScope(TraceScope captured) {
+        return attachTraceId(captured == null ? null : captured.getTraceId());
     }
 
     /**

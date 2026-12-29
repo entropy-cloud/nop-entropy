@@ -1,0 +1,6 @@
+[out] {"ok":true,"tasks":[{"name":"orm-render","kind":"executed"},{"name":"meta-precompile","kind":"executed"},{"name":"meta-crud-api","kind":"executed"},{"name":"nop-precompile","kind":"executed"}],"fallback":{"required":false,"reason":null},"compile":{"compiledModules":["nop-rpc-api","nop-code-dao","nop-code-api"],"deleted":[],"failedModule":null,"stats":{"nop-code-api":{"abiChanged":0,"files":93},"nop-code-dao":{"abiChanged":0,"files":51},"nop-rpc-api":{"abiChanged":0,"files":21}},"success":true},"diagnostics":{"nop-code-api":[],"nop-code-dao":[],"nop-rpc-api":[]}}
+[out] {"compiled":true}
+[out] [nop-ib] [nop-rpc-api] RUN   io.nop.rpc.api.TestContextBinderClosedResidue_C3_007_43
+[out] [nop-ib] [nop-rpc-api] PASS  io.nop.rpc.api.TestContextBinderClosedResidue_C3_007_43 (tests=4, failures=0, skipped=0, 62ms)
+[out] {"ok":true,"module":"nop-rpc-api","kind":"junit-fork","cached":false,"selected":["io.nop.rpc.api.TestContextBinderClosedResidue_C3_007_43"],"warnings":["slow: io.nop.rpc.api.TestContextBinderClosedResidue_C3_007_43=62ms"],"run":4,"failed":0,"errors":0,"skipped":0}
+[out] [nop-ib] log: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/_tmp/nop-ib/test-20261229-171804.log

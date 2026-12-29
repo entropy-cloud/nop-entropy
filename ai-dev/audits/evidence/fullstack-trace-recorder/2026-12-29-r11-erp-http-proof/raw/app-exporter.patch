@@ -1,0 +1,104 @@
+diff --git a/app-erp-all/src/main/java/app/erp/all/LoggingSpanExporter.java b/app-erp-all/src/main/java/app/erp/all/LoggingSpanExporter.java
+index fcfcd3804..763fddc13 100644
+--- a/app-erp-all/src/main/java/app/erp/all/LoggingSpanExporter.java
++++ b/app-erp-all/src/main/java/app/erp/all/LoggingSpanExporter.java
+@@ -1,6 +1,8 @@
+ package app.erp.all;
+ 
+ import io.opentelemetry.context.Context;
++import io.opentelemetry.api.common.AttributeKey;
++import io.opentelemetry.api.common.Attributes;
+ import io.opentelemetry.sdk.common.CompletableResultCode;
+ import io.opentelemetry.sdk.trace.data.SpanData;
+ import io.opentelemetry.sdk.trace.export.SpanExporter;
+@@ -8,7 +10,11 @@ import jakarta.enterprise.context.ApplicationScoped;
+ import jakarta.inject.Named;
+ import org.jboss.logging.Logger;
+ 
++import java.lang.reflect.Array;
++import java.util.ArrayList;
+ import java.util.Collection;
++import java.util.Comparator;
++import java.util.List;
+ 
+ /**
+  * WI20 trace 试点：Quarkus 4 的 quarkus-opentelemetry 不再内置 logging exporter，
+@@ -22,13 +28,76 @@ public class LoggingSpanExporter implements SpanExporter {
+     @Override
+     public CompletableResultCode export(Collection<SpanData> spans) {
+         for (SpanData span : spans) {
+-            LOG.infof("OTEL-TRACE traceId=%s spanId=%s parentSpanId=%s name=%s kind=%s durationMs=%s",
++            LOG.infof("OTEL-TRACE traceId=%s spanId=%s parentSpanId=%s name=%s kind=%s durationMs=%s attributes=%s",
+                     span.getTraceId(), span.getSpanId(), span.getParentSpanId(), span.getName(),
+-                    span.getKind(), (span.getEndEpochNanos() - span.getStartEpochNanos()) / 1_000_000);
++                    span.getKind(), (span.getEndEpochNanos() - span.getStartEpochNanos()) / 1_000_000,
++                    formatAttributes(span.getAttributes()));
+         }
+         return CompletableResultCode.ofSuccess();
+     }
+ 
++    /**
++     * Diagnostic evidence only: sorted, JSON-compatible scalar rendering, including arrays.
++     * Escaping keeps one span per log line so attributes can be verified without redaction.
++     */
++    static String formatAttributes(Attributes attributes) {
++        List<AttributeKey<?>> keys = new ArrayList<>();
++        attributes.forEach((key, value) -> keys.add(key));
++        keys.sort(Comparator.comparing(AttributeKey::getKey));
++        StringBuilder out = new StringBuilder("{");
++        for (int i = 0; i < keys.size(); i++) {
++            AttributeKey<?> key = keys.get(i);
++            if (i > 0)
++                out.append(',');
++            appendString(out, key.getKey());
++            out.append(':');
++            appendValue(out, attributes.get(key));
++        }
++        return out.append('}').toString();
++    }
++
++    private static void appendValue(StringBuilder out, Object value) {
++        if (value == null) {
++            out.append("null");
++        } else if (value instanceof String || value instanceof Character) {
++            appendString(out, String.valueOf(value));
++        } else if (value instanceof Number || value instanceof Boolean) {
++            out.append(value);
++        } else if (value.getClass().isArray()) {
++            out.append('[');
++            int length = Array.getLength(value);
++            for (int i = 0; i < length; i++) {
++                if (i > 0)
++                    out.append(',');
++                appendValue(out, Array.get(value, i));
++            }
++            out.append(']');
++        } else {
++            appendString(out, String.valueOf(value));
++        }
++    }
++
++    private static void appendString(StringBuilder out, String value) {
++        out.append('"');
++        for (int i = 0; i < value.length(); i++) {
++            char c = value.charAt(i);
++            switch (c) {
++                case '"' -> out.append("\\\"");
++                case '\\' -> out.append("\\\\");
++                case '\n' -> out.append("\\n");
++                case '\r' -> out.append("\\r");
++                case '\t' -> out.append("\\t");
++                default -> {
++                    if (c < 0x20)
++                        out.append(String.format("\\u%04x", (int) c));
++                    else
++                        out.append(c);
++                }
++            }
++        }
++        out.append('"');
++    }
++
+     @Override
+     public CompletableResultCode flush() {
+         return CompletableResultCode.ofSuccess();

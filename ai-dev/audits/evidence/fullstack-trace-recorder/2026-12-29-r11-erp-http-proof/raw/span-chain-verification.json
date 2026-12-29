@@ -1,0 +1,52 @@
+{
+  "verified": true,
+  "withNopId": {
+    "traceId": "7d1e2f3a4b5c6d7e8f9012345678abcd",
+    "spanCount": 7,
+    "serverSpanId": "810da6b83b4022d7",
+    "serverParentSpanId": "0fedcba987654321",
+    "inboundParentSpanId": "0fedcba987654321",
+    "responseServerSpanMatches": true,
+    "allSpansConnectedToSingleServer": true,
+    "requestIdOnEverySpan": "r11-20261229-proof-http-003",
+    "names": [
+      "ErpMdPartner__defaultPrepareSave",
+      "ErpMdPartner__save",
+      "POST /r/{operationName}",
+      "graphql.operation",
+      "jdbc.executeQuery",
+      "jdbc.executeQuery",
+      "jdbc.runWithConnection"
+    ],
+    "businessStatus": 0,
+    "savedEntityId": "100002",
+    "transactionSql": {
+      "txnId": 2379,
+      "commitObserved": true,
+      "insertObserved": true,
+      "insertCount": 1,
+      "sqlLogTraceId": "7d1e2f3a4b5c6d7e8f9012345678abcd",
+      "sqlLogRequestId": "r11-20261229-proof-http-003"
+    }
+  },
+  "withoutNopId": {
+    "traceId": "8e2f3a4b5c6d7e8f9012345678abcde1",
+    "spanCount": 4,
+    "serverSpanId": "261271d05a92d888",
+    "serverParentSpanId": "1122334455667788",
+    "inboundParentSpanId": "1122334455667788",
+    "responseServerSpanMatches": true,
+    "allSpansConnectedToSingleServer": true,
+    "requestIdOnEverySpan": "attribute absent on every span",
+    "names": [
+      "ErpMdPartner__get",
+      "POST /r/{operationName}",
+      "graphql.operation",
+      "jdbc.executeQuery"
+    ],
+    "businessStatus": 0,
+    "readEntityId": "100000",
+    "graphqlLogRequestId": null,
+    "requestIdAttributeAbsentFromAllSpans": true
+  }
+}

@@ -153,30 +153,34 @@ function validateCaptureStatus(errors, value, field, kind) {
   }
 }
 
-function validateBackend(errors, backend) {
+function validateRepoState(errors, repo, field) {
   const required = ['repo', 'commit', 'dirty', 'dirtyPaths', 'dirtyPathsComplete', 'dirtyDiffSha256', 'provenanceNote'];
-  if (!checkKeyset(errors, backend, 'manifest.repositories.backend', { required, allowed: new Set(required) })) return;
-  checkString(errors, backend.repo, 'manifest.repositories.backend.repo');
-  checkString(errors, backend.commit, 'manifest.repositories.backend.commit', { pattern: COMMIT_RE });
-  if (typeof backend.dirty !== 'boolean') errors.push('manifest.repositories.backend.dirty: must be a boolean');
-  if (typeof backend.dirtyPathsComplete !== 'boolean') {
-    errors.push('manifest.repositories.backend.dirtyPathsComplete: must be a boolean');
+  if (!checkKeyset(errors, repo, field, { required, allowed: new Set(required) })) return;
+  checkString(errors, repo.repo, `${field}.repo`);
+  checkString(errors, repo.commit, `${field}.commit`, { pattern: COMMIT_RE });
+  if (typeof repo.dirty !== 'boolean') errors.push(`${field}.dirty: must be a boolean`);
+  if (typeof repo.dirtyPathsComplete !== 'boolean') {
+    errors.push(`${field}.dirtyPathsComplete: must be a boolean`);
   }
-  checkString(errors, backend.provenanceNote, 'manifest.repositories.backend.provenanceNote');
-  if (backend.dirtyDiffSha256 !== null) {
-    checkString(errors, backend.dirtyDiffSha256, 'manifest.repositories.backend.dirtyDiffSha256', { pattern: SHA256_RE });
+  checkString(errors, repo.provenanceNote, `${field}.provenanceNote`);
+  if (repo.dirtyDiffSha256 !== null) {
+    checkString(errors, repo.dirtyDiffSha256, `${field}.dirtyDiffSha256`, { pattern: SHA256_RE });
   }
-  if (!Array.isArray(backend.dirtyPaths)) {
-    errors.push('manifest.repositories.backend.dirtyPaths: must be an array');
+  if (!Array.isArray(repo.dirtyPaths)) {
+    errors.push(`${field}.dirtyPaths: must be an array`);
   } else {
     const seen = new Set();
-    backend.dirtyPaths.forEach((p, i) => {
-      const field = `manifest.repositories.backend.dirtyPaths[${i}]`;
-      if (!checkRelativePathSyntax(errors, p, field)) return;
-      if (seen.has(p)) errors.push(`${field}: duplicate path ${p}`);
+    repo.dirtyPaths.forEach((p, i) => {
+      const pathField = `${field}.dirtyPaths[${i}]`;
+      if (!checkRelativePathSyntax(errors, p, pathField)) return;
+      if (seen.has(p)) errors.push(`${pathField}: duplicate path ${p}`);
       seen.add(p);
     });
   }
+}
+
+function validateBackend(errors, backend) {
+  validateRepoState(errors, backend, 'manifest.repositories.backend');
 }
 
 function validateEnvironment(errors, env) {
@@ -469,8 +473,11 @@ export function validateEvidenceDir(evidenceDir) {
   if (manifest.notes !== undefined && typeof manifest.notes !== 'string') errors.push('manifest.notes: must be a string');
 
   if (checkObject(errors, manifest.repositories, 'manifest.repositories', ['backend', 'frontend'],
-      new Set(['backend', 'frontend']))) {
+      new Set(['backend', 'frontend', 'app']))) {
     validateBackend(errors, manifest.repositories.backend);
+    if (manifest.repositories.app !== undefined) {
+      validateRepoState(errors, manifest.repositories.app, 'manifest.repositories.app');
+    }
     validateCaptureStatus(errors, manifest.repositories.frontend, 'manifest.repositories.frontend', 'frontend');
   }
   validateEnvironment(errors, manifest.environment);

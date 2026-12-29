@@ -6,7 +6,6 @@ package io.nop.observability.trace;
 import io.nop.api.core.trace.NoopTraceFacade;
 import io.nop.api.core.trace.TraceFacadeProvider;
 import io.nop.api.core.trace.TraceScope;
-import io.nop.api.core.trace.TraceScope;
 import io.nop.core.context.action.IServiceAction;
 import io.nop.core.context.action.IServiceActionDecorator;
 
@@ -26,7 +25,7 @@ import java.util.concurrent.CompletionStage;
  * （{@link TraceRpcServiceOnGraphQLInterceptor}）不覆盖的本地调用触达假阴性缺口。</p>
  *
  * <p>span 名为 {@code {bizObj}__{action}}；属性沿用 {@link TraceAttributes} 约定
- * （bizMethod/moduleId/tenantId），异常路 {@code recordError}；async action 在
+ * （bizObject/method/bizMethod/operationName/moduleId/tenantId/requestId），异常路 {@code recordError}；async action 在
  * {@code whenComplete} 回调中 end，不阻塞调用线程。与入站边界 span 属父子嵌套
  * （本装饰器在 action 层），一次调用一个 action span，不重复包装。</p>
  */
@@ -35,9 +34,13 @@ public class TraceBizActionDecorator implements IServiceActionDecorator {
 
     private final String bizMethod;
     private final String moduleId;
+    private final String bizObject;
+    private final String method;
 
     public TraceBizActionDecorator(String bizObjName, String actionName) {
         this.bizMethod = bizObjName + "__" + actionName;
+        this.bizObject = bizObjName;
+        this.method = actionName;
         this.moduleId = TraceAttributes.moduleIdFromServiceMethod(bizMethod);
     }
 
@@ -51,7 +54,10 @@ public class TraceBizActionDecorator implements IServiceActionDecorator {
             TraceScope scope;
             try {
                 Map<String, Object> attributes = new HashMap<>();
+                put(attributes, TraceAttributes.ATTR_BIZ_OBJECT, bizObject);
+                put(attributes, TraceAttributes.ATTR_METHOD, method);
                 put(attributes, TraceAttributes.ATTR_BIZ_METHOD, bizMethod);
+                put(attributes, TraceAttributes.ATTR_OPERATION_NAME, bizMethod);
                 put(attributes, TraceAttributes.ATTR_MODULE_ID, moduleId);
                 put(attributes, TraceAttributes.ATTR_TENANT_ID, TraceAttributes.currentTenantId());
                 scope = TraceFacadeProvider.instance().startSpan(bizMethod, attributes);

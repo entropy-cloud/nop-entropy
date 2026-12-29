@@ -24,6 +24,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -72,6 +75,41 @@ public class TestOtelTracePropagation {
             // 清理线程局部状态
         }
         assertNull(NoopTraceFacade.peekTraceId());
+    }
+
+    /**
+     * 全量 OTel Context 捕获/恢复：worker 的 child 必须挂在被捕获的真实 span 上，
+     * 不能以随机 spanId 伪装 parent。
+     */
+    @Test
+    public void testCaptureAndResumeKeepsRealParent() throws Exception {
+        InMemoryExporter exporter = new InMemoryExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            String childParent;
+            try (TraceScope parent = facade.startSpan("real-parent")) {
+                String parentSpanId = parent.getSpan().getSpanId();
+                TraceScope captured = facade.captureScope();
+                parent.detach();
+
+                childParent = worker.submit(() -> {
+                    try (TraceScope resumed = facade.resumeScope(captured)) {
+                        try (TraceScope child = facade.startSpan("real-child")) {
+                            return child.getSpan().getSpanId();
+                        }
+                    }
+                }).get(5, TimeUnit.SECONDS);
+
+                assertEquals(parentSpanId, exporter.spans.stream()
+                        .filter(s -> "real-child".equals(s.getName()))
+                        .findFirst().orElseThrow().getParentSpanId());
+                assertNotEquals(childParent, parentSpanId);
+            }
+        } finally {
+            worker.shutdownNow();
+            worker.awaitTermination(5, TimeUnit.SECONDS);
+        }
     }
 
     /**
@@ -138,6 +176,27 @@ public class TestOtelTracePropagation {
         try (TraceScope child = facade.extractFromHeaders(headers)) {
             assertNotEquals(parentTraceparent.split("-")[1], child.getTraceId());
         }
+    }
+
+    /**
+     * 单个畸形 traceparent 与缺失入站头同样只新建一个 root，不能留下半解析的父上下文。
+     */
+    @Test
+    public void testMalformedTraceparentCreatesSingleRoot() {
+        InMemoryExporter exporter = new InMemoryExporter();
+        OtelTraceFacade facade = newFacade(exporter);
+        Map<String, Object> headers = new HashMap<>();
+        headers.put("traceparent", "00-not-a-valid-traceparent");
+        String traceId;
+        try (TraceScope root = facade.extractFromHeaders(headers)) {
+            traceId = root.getTraceId();
+            assertNotNull(traceId);
+            assertEquals(traceId, facade.currentTraceId());
+        }
+        assertEquals(1, exporter.spans.size());
+        SpanData span = exporter.spans.get(0);
+        assertEquals(traceId, span.getTraceId());
+        assertFalse(span.getParentSpanContext().isValid(), "malformed header must not create a parent");
     }
 
     /**

@@ -28,6 +28,26 @@ public class DelegateContext implements IContext {
     }
 
     @Override
+    public String getRequestId() {
+        return context.getRequestId();
+    }
+
+    @Override
+    public void setRequestId(String requestId) {
+        context.setRequestId(requestId);
+    }
+
+    @Override
+    public void captureTraceContext() {
+        context.captureTraceContext();
+    }
+
+    @Override
+    public io.nop.api.core.trace.TraceScope getCapturedTraceContext() {
+        return context.getCapturedTraceContext();
+    }
+
+    @Override
     public String getDynAppId() {
         return context.getDynAppId();
     }

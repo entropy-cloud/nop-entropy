@@ -86,6 +86,9 @@ public class TestTraceBizActionDecorator {
         SpanData span = exporter.spans.get(0);
         assertEquals("MyObject__get", span.getName());
         assertEquals("MyObject__get", span.getAttributes().get(stringAttr("bizMethod")));
+        assertEquals("MyObject", span.getAttributes().get(stringAttr("bizObject")));
+        assertEquals("get", span.getAttributes().get(stringAttr("method")));
+        assertEquals("MyObject__get", span.getAttributes().get(stringAttr("operationName")));
         assertEquals("MyObject", span.getAttributes().get(stringAttr("moduleId")));
         // 无 IContext 时 tenantId 为 null，属性缺省不写入
         assertNull(span.getAttributes().get(stringAttr("tenantId")));

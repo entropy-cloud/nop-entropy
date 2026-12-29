@@ -62,7 +62,7 @@ public final class RecordingContext {
         return interactionId;
     }
 
-    /** 请求级因果键（nop-id 头值）；请求未携带时为 null（调用方以入口序兜底）。 */
+    /** 请求级因果键（nop-id 头值）；请求未携带时为 null，禁止调用方兜底生成。 */
     public String requestId() {
         return requestId;
     }

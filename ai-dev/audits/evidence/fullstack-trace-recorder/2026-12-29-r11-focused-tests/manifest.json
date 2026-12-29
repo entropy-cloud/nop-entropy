@@ -1,0 +1,734 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-29-r11-focused-tests",
+  "title": "R1.1 fresh focused regressions through nop-ib: 297 tests, 0 failed/errors/skipped (246 directly focused cases)",
+  "profile": "backend-module-test",
+  "capturedAt": "2026-12-29T16:58:50+08:00",
+  "archivedAt": "2026-12-29T16:58:50+08:00",
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "38309de7f1cf800f8f5c2a8be90ed39067f71408",
+      "dirty": true,
+      "dirtyPaths": [
+        "ai-dev/audits/evidence/fullstack-trace-recorder/README.md",
+        "ai-dev/audits/evidence/fullstack-trace-recorder/manifest.schema.json",
+        "ai-dev/design/nop-api-core/trace-observability-design.md",
+        "ai-dev/tools/check-fullstack-evidence.mjs",
+        "ai-dev/tools/check-fullstack-evidence.test.mjs",
+        "docs-for-ai/02-core-guides/observability-defaults.md",
+        "docs-for-ai/03-modules/nop-devtools-recorder.md",
+        "nop-core-framework/nop-log/nop-log-log4j2/src/main/resources/log4j2.xml",
+        "nop-core-framework/nop-log/nop-log-log4j2/src/test/java/io/nop/log/log4j2/TestDefaultLog4j2Template.java",
+        "nop-core-framework/nop-log/nop-log-logback/src/main/resources/logback.xml",
+        "nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultLogbackTemplate.java",
+        "nop-core-framework/nop-log/nop-log-logback/src/test/java/io/nop/log/logback/TestDefaultPatternWorkerTraceLog.java",
+        "nop-dev-tools/nop-devtools-gateway/src/main/java/io/nop/devtools/gateway/cors/DevToolsCorsFilter.java",
+        "nop-dev-tools/nop-devtools-gateway/src/test/java/io/nop/devtools/gateway/cors/TestDevToolsCorsContract.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingContext.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingGraphQLLogger.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingHttpServerFilter.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingOperationInvoker.java",
+        "nop-dev-tools/nop-devtools-recorder/src/main/java/io/nop/devtools/recorder/RecordingServiceBoundaryCollector.java",
+        "nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingHttpServerFilter.java",
+        "nop-dev-tools/nop-devtools-recorder/src/test/java/io/nop/devtools/recorder/TestRecordingServiceBoundaryCollector.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/BaseContext.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/DelegateContext.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/IContext.java",
+        "nop-kernel/nop-api-core/src/main/java/io/nop/api/core/trace/TraceFacade.java",
+        "nop-network/nop-http/nop-http-api/src/main/java/io/nop/http/api/server/ContextHttpServerFilter.java",
+        "nop-network/nop-http/nop-http-api/src/test/java/io/nop/http/api/server/TestW3CTracePropagationFilter.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/OtelTraceFacade.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/OtelTraceSpan.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/TraceAttributes.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/TraceBizActionDecorator.java",
+        "nop-observability/src/main/java/io/nop/observability/trace/TraceRpcServiceOnGraphQLInterceptor.java",
+        "nop-observability/src/test/java/io/nop/observability/trace/TestOtelTracePropagation.java",
+        "nop-observability/src/test/java/io/nop/observability/trace/TestTraceBizActionDecorator.java",
+        "nop-observability/src/test/java/io/nop/observability/trace/TestTraceRpcServiceOnGraphQLInterceptor.java",
+        "nop-persistence/nop-dao/src/main/java/io/nop/dao/jdbc/impl/JdbcTemplateImpl.java",
+        "nop-persistence/nop-dao/src/test/java/io/nop/dao/jdbc/TestSqlLogTraceFields.java",
+        "nop-service-framework/nop-graphql/nop-graphql-core/src/main/java/io/nop/graphql/core/web/GraphQLWebService.java",
+        "nop-service-framework/nop-graphql/nop-graphql-core/src/test/java/io/nop/graphql/core/web/TestGraphQLWebServiceTraceScope.java"
+      ],
+      "dirtyPathsComplete": false,
+      "dirtyDiffSha256": "72c8888bec551eea31beb5626ffefbeac6ca4615586291dddf4560416013684d",
+      "provenanceNote": "Shared worktree contained concurrent unrelated changes. dirtyPaths and dirtyDiffSha256 cover only the 40 proof-relevant tracked/new paths in raw/backend-change.patch; other dirty files, later plan/roadmap/log edits, and evidence files are not in this capture-time subset, so dirtyPathsComplete is false."
+    },
+    "frontend": {
+      "status": "notCaptured",
+      "reason": "Backend JUnit regression run only; no frontend repository or browser session was executed.",
+      "repo": null,
+      "commit": null
+    }
+  },
+  "environment": {
+    "os": "macOS 27.0.1 (Darwin 27.0.0)",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26.0.1 (Zulu 26.0.1)",
+    "nopIbVersion": "0.1.0",
+    "nopIbJobId": "job-my8b0mnw-147"
+  },
+  "invocation": {
+    "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+    "command": "OUT=_tmp/r11-final-tests-v3 bash _tmp/r11-final-tests.sh",
+    "shell": "bash",
+    "exitCode": 0,
+    "startedAt": "2026-12-29T16:56:23.968+08:00",
+    "finishedAt": "2026-12-29T16:57:52.829+08:00"
+  },
+  "testSummary": [
+    {
+      "module": "nop-biz",
+      "run": 4,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-code-service",
+      "run": 47,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-code-web",
+      "run": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-dao",
+      "run": 8,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-devtools-gateway",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-devtools-recorder",
+      "run": 186,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-graphql-core",
+      "run": 5,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-http-api",
+      "run": 6,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-log-log4j2",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-log-logback",
+      "run": 3,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-observability",
+      "run": 25,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-quarkus-demo",
+      "run": 2,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "nop-rpc-api",
+      "run": 7,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "flux": {
+    "status": "notCaptured",
+    "reason": "Backend-only nop-ib test execution; no flux run was started.",
+    "runId": null,
+    "testCaseId": null
+  },
+  "artifacts": [
+    {
+      "id": "raw-backend-change-patch",
+      "storage": "repo",
+      "path": "raw/backend-change.patch",
+      "mediaType": "text/x-diff; charset=utf-8",
+      "bytes": 124021,
+      "sha256": "72c8888bec551eea31beb5626ffefbeac6ca4615586291dddf4560416013684d"
+    },
+    {
+      "id": "raw-backend-proof-paths-txt",
+      "storage": "repo",
+      "path": "raw/backend-proof-paths.txt",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 3515,
+      "sha256": "f7eb28924274317e97c9cef63d83e80e4f469b99ea946b37cbda1a455828469e"
+    },
+    {
+      "id": "raw-job-index-json",
+      "storage": "repo",
+      "path": "raw/job-index.json",
+      "mediaType": "application/json",
+      "bytes": 10266,
+      "sha256": "813d1874c533198d2286b5e78a64d29be388f61ec89f2f9b2727deb6755a6b3a"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-141-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-141.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 1201,
+      "sha256": "8f11d9c85121f48ff9ec5811569f21b92c118e8aa6ee3cbff09c1c2372a30917"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-142-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-142.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 1177,
+      "sha256": "a6f2245664da8fa4c39473b727273474117f90debb5b5c77f55bd791aa6d306c"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-143-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-143.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2478,
+      "sha256": "f1739ec8b7959c6666e0b1f0666001df583285667472dcd774d134411756e4d6"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-144-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-144.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 3064,
+      "sha256": "76d41c32fb214be1330dc9c11de4dbf9b93154259f94c6defc6a1fa69e1fe498"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-145-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-145.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 3088,
+      "sha256": "ae3927942e6de0cd1de598c3dd1a031e7cc4f4783356884ae2e5f97948bac9d0"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-146-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-146.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2290,
+      "sha256": "17cf6ac2279fe0959a17934fb44e6d77db31398ab841ac8b0c131034f29cd396"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-147-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-147.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2300,
+      "sha256": "98273845c59125b426acdc4255082eb9f4af8c258202a10c8822d4f193feeb8d"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-148-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-148.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2350,
+      "sha256": "ca4c6bc4dcc08207ed29094e8cd19ec8178b491b2593c07296476616a08fbba5"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-149-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-149.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2026,
+      "sha256": "515cd879a74195aae9cc15aeed18f136f59cae7273601239b44f5a4045b96262"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-150-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-150.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2265,
+      "sha256": "fca27a7d5fe90c805c9751ddd7d56b805a294a2097cff8f66a56cf1dfe89aa3a"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-151-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-151.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 15021,
+      "sha256": "a0d52d54cf240b08cdc87c7aaee19c4e0cccaa8c14f5658e5101074369e200cf"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-152-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-152.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 1399,
+      "sha256": "ed90f30280a1eaa92550e8a97c442f73c7d3bf9967e36b177dd898483857edf0"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-153-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-153.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 850,
+      "sha256": "3d38f9a9ff2c68b11e909a661fec97e1d395590d2a67a59169373b19ccf4d478"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-154-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-154.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 876,
+      "sha256": "27deb774afc7ce9d2393e7f8179fef687c62198a4e9b46698399e7f5cfcc3a6c"
+    },
+    {
+      "id": "raw-jobs-job-my8b0mnw-155-log",
+      "storage": "repo",
+      "path": "raw/jobs/job-my8b0mnw-155.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 838,
+      "sha256": "167bb4f25a370dcec90d1d65597eec4073db54c42c01b056c809b987fbfe3802"
+    },
+    {
+      "id": "raw-run-focused-tests-sh",
+      "storage": "repo",
+      "path": "raw/run-focused-tests.sh",
+      "mediaType": "text/x-shellscript; charset=utf-8",
+      "bytes": 2380,
+      "sha256": "4b98cd3c06b948b6a26ec9b094e8d51ed8c3f148de47038523854c5dc7ebcf14"
+    },
+    {
+      "id": "raw-test-output-biz-decorator-err",
+      "storage": "repo",
+      "path": "raw/test-output/biz-decorator.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "84bc5f5c4a6e3b3c71aaf84da10e196dd48edb3dcc4a66a77274335f1dc13da1"
+    },
+    {
+      "id": "raw-test-output-biz-decorator-exit",
+      "storage": "repo",
+      "path": "raw/test-output/biz-decorator.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-biz-decorator-json",
+      "storage": "repo",
+      "path": "raw/test-output/biz-decorator.json",
+      "mediaType": "application/json",
+      "bytes": 2261,
+      "sha256": "09dba68fb0598b615a4f387a6aa3955640919043a58b6c36ed7fc723c308b0b0"
+    },
+    {
+      "id": "raw-test-output-biz-runtime-err",
+      "storage": "repo",
+      "path": "raw/test-output/biz-runtime.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "7c3b6a39882c8666bc9541ad1298e6f05f3131347672fe4f12dbde96395ef26f"
+    },
+    {
+      "id": "raw-test-output-biz-runtime-exit",
+      "storage": "repo",
+      "path": "raw/test-output/biz-runtime.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-biz-runtime-json",
+      "storage": "repo",
+      "path": "raw/test-output/biz-runtime.json",
+      "mediaType": "application/json",
+      "bytes": 2489,
+      "sha256": "db39aa73669d5930e3a737ecc28ea9c079bf5ed564bc0059b5ee17f6048f6aa9"
+    },
+    {
+      "id": "raw-test-output-context-binder-closed-residue-err",
+      "storage": "repo",
+      "path": "raw/test-output/context-binder-closed-residue.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "f38366d28b028633fe2a58e3015fef98dae117b70e085800828abb8af064d73a"
+    },
+    {
+      "id": "raw-test-output-context-binder-closed-residue-exit",
+      "storage": "repo",
+      "path": "raw/test-output/context-binder-closed-residue.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-context-binder-closed-residue-json",
+      "storage": "repo",
+      "path": "raw/test-output/context-binder-closed-residue.json",
+      "mediaType": "application/json",
+      "bytes": 1172,
+      "sha256": "789e24ff537ab94e275cc6dae1470f1285da310a9eeae30895155dc78c14235e"
+    },
+    {
+      "id": "raw-test-output-context-binder-sync-throw-err",
+      "storage": "repo",
+      "path": "raw/test-output/context-binder-sync-throw.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "8b8293cb5d38ad9ee9e7ea1b1dbe4452053cc4866d6b8301d7eee56499ef40d4"
+    },
+    {
+      "id": "raw-test-output-context-binder-sync-throw-exit",
+      "storage": "repo",
+      "path": "raw/test-output/context-binder-sync-throw.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-context-binder-sync-throw-json",
+      "storage": "repo",
+      "path": "raw/test-output/context-binder-sync-throw.json",
+      "mediaType": "application/json",
+      "bytes": 1160,
+      "sha256": "0b9a57fe01376791ce2cbc2e26447158266a716b67116908ee6a11f04190f31b"
+    },
+    {
+      "id": "raw-test-output-cors-contract-err",
+      "storage": "repo",
+      "path": "raw/test-output/cors-contract.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "0c0311c8462794a1a73d544ea05669ef808871ac00aaae338b915bb362f85fea"
+    },
+    {
+      "id": "raw-test-output-cors-contract-exit",
+      "storage": "repo",
+      "path": "raw/test-output/cors-contract.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-cors-contract-json",
+      "storage": "repo",
+      "path": "raw/test-output/cors-contract.json",
+      "mediaType": "application/json",
+      "bytes": 1356,
+      "sha256": "c2bc39bfc755f6f55e429f6c26b01d3b0be1f003b79c52b97fdb185343d02aba"
+    },
+    {
+      "id": "raw-test-output-graphql-scope-err",
+      "storage": "repo",
+      "path": "raw/test-output/graphql-scope.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "bce9b97166d341ebe51f4e976e6b1915ae23b552a593dc33870ca7af72884220"
+    },
+    {
+      "id": "raw-test-output-graphql-scope-exit",
+      "storage": "repo",
+      "path": "raw/test-output/graphql-scope.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-graphql-scope-json",
+      "storage": "repo",
+      "path": "raw/test-output/graphql-scope.json",
+      "mediaType": "application/json",
+      "bytes": 2225,
+      "sha256": "64007ab7703ba647b42647447fa43485d701e2deee8ea83632892a768666120f"
+    },
+    {
+      "id": "raw-test-output-http-filter-err",
+      "storage": "repo",
+      "path": "raw/test-output/http-filter.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "241f4e84e4c301148a0cf44d374cddc0981b26707ee3bfa12759c8c3d3a7848e"
+    },
+    {
+      "id": "raw-test-output-http-filter-exit",
+      "storage": "repo",
+      "path": "raw/test-output/http-filter.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-http-filter-json",
+      "storage": "repo",
+      "path": "raw/test-output/http-filter.json",
+      "mediaType": "application/json",
+      "bytes": 2000,
+      "sha256": "816a925bb56fdabde656c498113ea44926bee24ad4bef8f83c97ec0c1e1622f0"
+    },
+    {
+      "id": "raw-test-output-jdbc-span-err",
+      "storage": "repo",
+      "path": "raw/test-output/jdbc-span.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "7452248f886dd1528f6b4c2f2bc04d5bc4c368cfe04fdd1d8e38071b4d6952c1"
+    },
+    {
+      "id": "raw-test-output-jdbc-span-exit",
+      "storage": "repo",
+      "path": "raw/test-output/jdbc-span.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-jdbc-span-json",
+      "storage": "repo",
+      "path": "raw/test-output/jdbc-span.json",
+      "mediaType": "application/json",
+      "bytes": 3090,
+      "sha256": "237c756682326f6f6a3d19040369aa49757779591f0128af5e2b43fd8b4747f7"
+    },
+    {
+      "id": "raw-test-output-log4j2-template-err",
+      "storage": "repo",
+      "path": "raw/test-output/log4j2-template.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "a0ad3d0e0823567bee1428da1d7a0665c11b10e7a7e02d6244cf6579e729be08"
+    },
+    {
+      "id": "raw-test-output-log4j2-template-exit",
+      "storage": "repo",
+      "path": "raw/test-output/log4j2-template.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-log4j2-template-json",
+      "storage": "repo",
+      "path": "raw/test-output/log4j2-template.json",
+      "mediaType": "application/json",
+      "bytes": 826,
+      "sha256": "77013aab8ef553945b3d009f7c665c0324bd4d4adb4fc8f5d71eb3ae7ef41b71"
+    },
+    {
+      "id": "raw-test-output-logback-template-err",
+      "storage": "repo",
+      "path": "raw/test-output/logback-template.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "a382b005d0472911bbb564e59a486f5e98e8218e03bd1e6136c06319e669fb8e"
+    },
+    {
+      "id": "raw-test-output-logback-template-exit",
+      "storage": "repo",
+      "path": "raw/test-output/logback-template.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-logback-template-json",
+      "storage": "repo",
+      "path": "raw/test-output/logback-template.json",
+      "mediaType": "application/json",
+      "bytes": 833,
+      "sha256": "1fe81e54d8f34767966fe2e79857111352c7cc121b45dd55e8ad328aa57deaa7"
+    },
+    {
+      "id": "raw-test-output-logback-worker-err",
+      "storage": "repo",
+      "path": "raw/test-output/logback-worker.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "a94900bb6af3de2e469e3a76ae6036600c910e54ebe1d0176e8e17d3e98eec0d"
+    },
+    {
+      "id": "raw-test-output-logback-worker-exit",
+      "storage": "repo",
+      "path": "raw/test-output/logback-worker.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-logback-worker-json",
+      "storage": "repo",
+      "path": "raw/test-output/logback-worker.json",
+      "mediaType": "application/json",
+      "bytes": 846,
+      "sha256": "80e959992a5072026cc4a5cbd518bb5e5c11ffdb000b17b35891aa903baf8078"
+    },
+    {
+      "id": "raw-test-output-otel-propagation-err",
+      "storage": "repo",
+      "path": "raw/test-output/otel-propagation.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "404faf52ce3346729b7588792905ffc60ce2b020c40c9b8c1e6ba2bf70dc995f"
+    },
+    {
+      "id": "raw-test-output-otel-propagation-exit",
+      "storage": "repo",
+      "path": "raw/test-output/otel-propagation.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-otel-propagation-json",
+      "storage": "repo",
+      "path": "raw/test-output/otel-propagation.json",
+      "mediaType": "application/json",
+      "bytes": 2256,
+      "sha256": "5e40eb207a87e124eece78c12f57cc3eba35d7e78ceec189320b41049f6b060b"
+    },
+    {
+      "id": "raw-test-output-recorder-module-err",
+      "storage": "repo",
+      "path": "raw/test-output/recorder-module.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "452e118483fde93af0d1e3ca2ae8de64dcac99f6702b9fe3fdfd20f5ba6e400c"
+    },
+    {
+      "id": "raw-test-output-recorder-module-exit",
+      "storage": "repo",
+      "path": "raw/test-output/recorder-module.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-recorder-module-json",
+      "storage": "repo",
+      "path": "raw/test-output/recorder-module.json",
+      "mediaType": "application/json",
+      "bytes": 5243,
+      "sha256": "d7ad42ee8e4c8a964939c012ee9676023538d5dfa092ba4c8939c71143920117"
+    },
+    {
+      "id": "raw-test-output-rpc-interceptor-err",
+      "storage": "repo",
+      "path": "raw/test-output/rpc-interceptor.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "26c391553561802e923cea1f22d24592921fe6c8a86f59cf0abfbbc9fd690c38"
+    },
+    {
+      "id": "raw-test-output-rpc-interceptor-exit",
+      "storage": "repo",
+      "path": "raw/test-output/rpc-interceptor.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-rpc-interceptor-json",
+      "storage": "repo",
+      "path": "raw/test-output/rpc-interceptor.json",
+      "mediaType": "application/json",
+      "bytes": 2286,
+      "sha256": "6df4b71146a527112f7743c4bab2327f3ae9b97315e03bd3d0c3ab89354674db"
+    },
+    {
+      "id": "raw-test-output-run-console-log",
+      "storage": "repo",
+      "path": "raw/test-output/run-console.log",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 653,
+      "sha256": "f884f6bf1cdd9c33c00c519e34d0b5bed0ed304716db77cdacc92b8f3bf073f5"
+    },
+    {
+      "id": "raw-test-output-sql-log-fields-err",
+      "storage": "repo",
+      "path": "raw/test-output/sql-log-fields.err",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 478,
+      "sha256": "522c178b4d22ac01dd1c97c4bc09a7dcb3839c9e8957225878707f5a4ed4b9a2"
+    },
+    {
+      "id": "raw-test-output-sql-log-fields-exit",
+      "storage": "repo",
+      "path": "raw/test-output/sql-log-fields.exit",
+      "mediaType": "text/plain; charset=utf-8",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "id": "raw-test-output-sql-log-fields-json",
+      "storage": "repo",
+      "path": "raw/test-output/sql-log-fields.json",
+      "mediaType": "application/json",
+      "bytes": 3102,
+      "sha256": "448ebc9ae40a7ff6dba3019e00fe191b332b9a8f52f60de32a60499238906c99"
+    }
+  ],
+  "knownCaptureGaps": [
+    {
+      "id": "frontend-not-captured",
+      "kind": "not-captured",
+      "description": "No frontend commit or browser capture was collected.",
+      "artifactIds": []
+    },
+    {
+      "id": "flux-not-captured",
+      "kind": "not-captured",
+      "description": "No flux run/test case produced these JUnit results.",
+      "artifactIds": []
+    },
+    {
+      "id": "incomplete-dirty-enumeration",
+      "kind": "other",
+      "description": "Both repositories were shared and dirty. The dirty list/digest covers the proof-relevant backend source/test/contract subset, not every concurrent dirty path; dirtyPathsComplete is false for that reason (the separate ERP HTTP evidence records app provenance).",
+      "artifactIds": [
+        "raw-backend-change-patch",
+        "raw-backend-proof-paths-txt"
+      ]
+    },
+    {
+      "id": "per-case-xml-not-archived",
+      "kind": "other",
+      "description": "Raw ib-run JSON, the command console, wrapper stderr/exit files and the 15 job logs are archived. Generated per-case surefire XML/HTML reports were not separately copied; counts are visible in the raw job JSON and job logs.",
+      "artifactIds": [
+        "raw-test-output-run-console-log"
+      ]
+    }
+  ],
+  "notes": "Fresh execution with --no-cache for every suite through the nop-ib service; no result is cached-up-to-date. The shell wrapper ran 15 separate ib-run jobs 141..155 (all exit 0); environment.nopIbJobId names the first job and raw/job-index.json maps every suite to its job, selected classes/modules and raw counts. Directly focused suites account for 246 tests; the recorder module path invocation also runs 51 incidental tests in nop-code-service (47), nop-code-web (2) and nop-quarkus-demo (2), included in testSummary for a 297 total, all 0 failed/errors/skipped. Suites cover HTTP W3C/boundary/async, HTTP recorder filter, RPC context residue/sync throw, OTel propagation, RPC/Biz decorators, GraphQL scope, JDBC SQL spans/log fields, recorder full module (186), CORS contract, and logback/log4j2 default patterns including a real worker thread. One earlier exploratory selection targeted a legacy unbuilt source directory under nop-network/nop-rpc-api and failed during JUnit discovery with ClassNotFoundException (0 tests run); it is not a code failure or part of the final counts. The valid built module tests were then run and are jobs 141 and 142."
+}

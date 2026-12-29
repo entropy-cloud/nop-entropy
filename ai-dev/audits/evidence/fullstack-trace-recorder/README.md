@@ -32,6 +32,8 @@
 
 `repositories.backend` 必填，含：`repo`（string，非空）、`commit`（40–64 位小写 hex）、`dirty`（boolean）、`dirtyPaths`（string 数组，仓库内相对 POSIX 路径，无绝对路径/`..`）、`dirtyPathsComplete`（boolean，历史未保存完整 dirty 集时必须是 `false`）、`dirtyDiffSha256`（64 位小写 hex 或 null）、`provenanceNote`（string，非空；说明 dirty 的来源限制）。
 
+`repositories.app` 可选，用于证据依赖独立应用仓库时记录应用侧 provenance；字段、类型与约束和 `repositories.backend` 完全相同（`repo`、`commit`、`dirty`、`dirtyPaths`、`dirtyPathsComplete`、`dirtyDiffSha256`、`provenanceNote`）。不得只把应用仓库 commit/dirty 写进 `notes`；需要保留应用仓库来源时必须新增结构化 `app` 条目。
+
 `repositories.frontend` 与 `flux` 是采集状态对象，二者都必填 `status`、`reason`，以及：
 
 - `repositories.frontend`：`repo`、`commit`（string 或 null）。`status=recorded` 时 `repo`/`commit` 非空、`reason=null`；`status=notCaptured` 或 `notApplicable` 时 `repo=commit=null` 且 `reason` 非空。
@@ -76,3 +78,6 @@ node --test ai-dev/tools/check-fullstack-evidence.test.mjs
 ## 当前证据包
 
 - `2026-12-29-r01-baseline/`：R0.1 记录的后端 recorder 基线重跑，183 tests / 9 failed；原始 JSON、stderr、逐模块测试日志、job 日志已归档。该包是后续 R0.1/R0.2 的基线证据，不代表 recorder 已经修绿。
+- `2026-12-29-r11-focused-tests/`：R1.1 审计前已执行聚焦回归的原始快照，15 个 job、297 tests / 0 failed / 0 errors / 0 skipped（直接聚焦 246 条；含 recorder 模块全量 186 条及附带模块 51 条）；保留不重写，已被后列 v2 包 supersede。
+- `2026-12-29-r11-focused-tests-v2/`：closure audit 修正后的最终聚焦回归，15 个 job、299 tests / 0 failed / 0 errors / 0 skipped（直接聚焦 248 条；含 recorder 模块全量 186 条及附带模块 51 条）；新增 `runOnContext` 真 parent/MDC 恢复与畸形 `traceparent` 单 root 回归；归档每 job JSON、job log、stderr/exit 与索引，supersedes 前一包。
+- `2026-12-29-r11-erp-http-proof/`：独立 ERP 服务的真实 HTTP 证明。带 `nop-id` 的 `ErpMdPartner__save` 返回业务成功并产生一条含 SERVER → GraphQL → Biz → 事务 SQL 的 7-span 单树；每个 span 与 SQL/GraphQL 日志同 traceId/requestId，日志显示事务 2379 的单行 INSERT 与 after-commit。无 `nop-id` 的读请求为 4-span 单树且不产生 requestId 属性。包内归档请求/响应、真实 span 原行、事务与 SQL 日志节选、校验脚本结果、双仓 commit/dirty 和构建/启动来源。

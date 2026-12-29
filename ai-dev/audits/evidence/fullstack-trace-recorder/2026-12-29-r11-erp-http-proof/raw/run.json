@@ -1,0 +1,23 @@
+{
+  "startedAt": "2026-12-29T16:48:08+0800",
+  "finishedAt": "2026-12-29T16:48:08+0800",
+  "baseUrl": "http://127.0.0.1:18111",
+  "requests": [
+    {
+      "name": "with-nop-id",
+      "operation": "ErpMdPartner__save",
+      "httpStatus": 200,
+      "elapsedMs": 7,
+      "responseBodyBytes": 549,
+      "responseTraceparent": "00-7d1e2f3a4b5c6d7e8f9012345678abcd-810da6b83b4022d7-01"
+    },
+    {
+      "name": "without-nop-id",
+      "operation": "ErpMdPartner__get",
+      "httpStatus": 200,
+      "elapsedMs": 6,
+      "responseBodyBytes": 553,
+      "responseTraceparent": "00-8e2f3a4b5c6d7e8f9012345678abcde1-261271d05a92d888-01"
+    }
+  ]
+}

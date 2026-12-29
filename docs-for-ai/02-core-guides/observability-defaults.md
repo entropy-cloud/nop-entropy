@@ -20,17 +20,17 @@
 
 ## OpenTelemetry：Q4 默认 + 不回钉政策
 
-- **现状**：全仓无任何 opentelemetry 依赖（零消费方）；application 配置全面无 OTLP exporter/sampler 覆盖（实测 grep 零命中）。
-- **采纳的默认（Decisions 已裁决，no pin-back）**：Q4 的 OTLP exporter `http/protobuf` / port **4318** 默认与 **10%** trace sampling 默认。未来引入 `quarkus-opentelemetry` 时（GA 后按需求驱动引入，非既定交付面），**不得**配置回 grpc/4317 或调整 sampling 以"还原旧行为"。
-- 若某环境确需覆盖 endpoint，只允许覆盖 `quarkus.otel.exporter.otlp.*` 的 endpoint 值本身，协议与端口默认不动。
+- **平台适配层**：`nop-observability` 消费 OpenTelemetry API/SDK 并提供 `OtelTraceFacade`；`nop-api-core` 仍只依赖门面接口和 no-op 实现，无适配层时零 OTel 依赖。`nop-quarkus-core-starter` 的 `quarkus-opentelemetry` 是可选依赖；引入并启用扩展时门面复用容器的全局 OTel，不自建第二套 trace 后端。
+- **自建 SDK 默认**：无宿主全局 OTel 时，适配层自建 SDK；采样 `nop.trace.sampler` 默认 `parentbased_always_on`（可设 `parentbased_traceidratio` 与 `nop.trace.sampler.arg`），OTLP 导出默认关闭（`nop.trace.otlp.enabled=false`）；显式启用时默认 endpoint 为 `http://localhost:4317`，可用 `nop.trace.otlp.endpoint` / `nop.trace.otlp.export-timeout` 覆盖。默认日志模板与 SQL/GraphQL 结构化日志关联 `traceId`/`spanId`/`requestId`。
+- **Quarkus 运行时接入政策**：按 Q4 决策，接入 `quarkus-opentelemetry` 的部署采用 OTLP `http/protobuf` / port **4318** 与 **10%** trace sampling 作为目标默认，不得为“还原旧行为”配置回 grpc/4317 或关闭采样。若环境确需覆盖 endpoint，只允许覆盖 `quarkus.otel.exporter.otlp.*` 的 endpoint 值本身，协议与端口默认不动；这些 `quarkus.otel.*` 默认不适用于上面的 Nop 自建 SDK。
 
 ## ORM/DAO 观测现状与缺口
 
 - **指标**：`IOrmMetrics`（`nop.orm.sessions.*` / `nop.orm.entities.*`）、`IDaoMetrics`（连接/查询/更新/批处理）、`ITransactionMetrics`（事务 open/success/failure）、`GlobalStatManager` 的 `JdbcSqlStat`（JVM 级 per-SQL 统计：耗时/并发/直方图/行数）。
 - **日志**：SQL logger `io.nop.dao.sql`（`nop.jdbc.run:usedTime=...`）。
 - **其他统计面（各自 owner，不并入 ORM 指标）**：`IWithStats<T>`（`nop-commons` 通用 stats 接口）、`CacheStats`、`ThreadPoolStats`、`PoolStats`、`TaskQueueStats`（`nop-core`）、task-flow 的 `resetGlobalStats`（限流器/信号量统计重置，`nop-task`）。
-- **缺口（未实现、无默认）**：N+1 检测、慢查询捕获（`JdbcSqlStat.lastSlowParameters` 无生产 setter）、SQL 审计、OTel tracing（全仓无 `opentelemetry` 依赖）。
-- **补全约束**：不得新建第二套统计——优先扩展 `GlobalStatManager` / `IOrmMetrics` / `IDaoMetrics`，并复用 `GlobalMeterRegistry`；OTel 引入须遵守上文 Q4 默认（http/protobuf 4318、10% sampling）。
+- **缺口（未实现、无默认）**：N+1 检测、慢查询捕获（`JdbcSqlStat.lastSlowParameters` 无生产 setter）、SQL 审计；trace 采集由 `nop-observability` 门面提供，不是统计缺口。
+- **补全约束**：不得新建第二套统计——优先扩展 `GlobalStatManager` / `IOrmMetrics` / `IDaoMetrics`，并复用 `GlobalMeterRegistry`；新增 Quarkus OTel 接入仍遵守上文运行时政策（http/protobuf 4318、10% sampling）。
 
 ## 变更纪律
 

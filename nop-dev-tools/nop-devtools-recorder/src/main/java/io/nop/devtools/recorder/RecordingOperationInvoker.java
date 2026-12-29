@@ -58,9 +58,8 @@ public class RecordingOperationInvoker implements IAsyncFunctionInvoker {
             // modify/shortCircuit 对 before:handler 一律拒绝，CONTINUE 原样放行）。
             // payload = 请求 args（ParsedGraphQLRequest.variables）。
             Object args = resolveArgs(env);
-            String requestId = recording.requestId() != null ? recording.requestId() : spanId;
             InterceptFrameEngine.Outcome outcome = RecordingServiceBoundaryCollector.interceptBoundary(
-                    recording, "before:handler", "graphql", args, null, requestId);
+                    recording, "before:handler", "graphql", args, null);
             if (outcome != null)
                 entry.put("intercepted", true);
 
