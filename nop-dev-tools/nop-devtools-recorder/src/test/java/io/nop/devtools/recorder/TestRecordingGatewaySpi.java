@@ -115,4 +115,14 @@ class TestRecordingGatewaySpi {
         assertThrows(io.nop.api.core.exceptions.NopException.class,
                 () -> spi.appendClientEntries("gw-e", "u1", java.util.List.of()));
     }
+    @Test
+    void resumeOnNonGraceStateFailsExplicitly() {
+        // R2.2（plan 2716 / 真宿主演练发现）：ACTIVE→ACTIVE 静默重绑 = 会话劫持面；
+        // resume 必须仅接受 GRACE（FT4.4 契约）。
+        LiveRecordingSession session = manager.create("gw-resume-neg", "u1");
+        io.nop.devtools.gateway.spi.IRecordingGatewaySpi spi = new RecordingGatewaySpi(manager);
+        assertThrows(io.nop.api.core.exceptions.NopException.class,
+                () -> spi.resume(session.recordingSessionId(), "other-gw"));
+    }
+
 }

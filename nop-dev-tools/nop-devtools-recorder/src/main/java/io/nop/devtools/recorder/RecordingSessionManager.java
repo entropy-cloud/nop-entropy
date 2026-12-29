@@ -21,6 +21,7 @@ import static io.nop.devtools.recorder.NopRecorderConfigs.CFG_RECORDER_MAX_ACTIV
 import static io.nop.devtools.recorder.NopRecorderConfigs.CFG_RECORDER_MAX_ENTRIES;
 import static io.nop.devtools.recorder.NopRecorderConfigs.CFG_RECORDER_MEMORY_BUDGET_BYTES;
 import static io.nop.devtools.recorder.NopRecorderConfigs.CFG_RECORDER_SEALED_RETENTION_MS;
+import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_INVALID_STATE;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_SESSION_NOT_FOUND;
 import static io.nop.devtools.recorder.NopRecorderErrors.ERR_DEVTOOLS_RECORDER_TOO_MANY_SESSIONS;
 
@@ -154,6 +155,14 @@ public class RecordingSessionManager {
     /** FT4.4：宽限内恢复（GRACE → ACTIVE，条目连续；重绑发起 WS 会话；非 GRACE 显式失败）。 */
     public LiveRecordingSession resume(String recordingSessionId, String newGatewaySessionId) {
         LiveRecordingSession session = require(recordingSessionId);
+        // R2.2（plan 2716 / 真宿主演练发现）：resume 是 GRACE 专属路径。原实现
+        // transitionTo(ACTIVE) 对 ACTIVE→ACTIVE 静默 no-op 并重绑 WS 会话——持有
+        // recordingSessionId 的任意连接可中途劫持录制会话，且违反"非 GRACE 显式失败"
+        // 的 FT4.4 契约。
+        if (session.state() != RecordingState.GRACE)
+            throw new NopException(ERR_DEVTOOLS_RECORDER_INVALID_STATE)
+                    .param("recordingSessionId", recordingSessionId)
+                    .param("state", session.state().name());
         session.transitionTo(RecordingState.ACTIVE);
         session.rebindGateway(newGatewaySessionId);
         return session;
