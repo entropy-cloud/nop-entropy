@@ -1,7 +1,7 @@
 # 全栈语义级录制与分层回放测试包设计
 
 **范围**：新增桥接模块 `nop-devtools-recorder`（落位 `nop-dev-tools` 子目录）、`nop-dev-tools/nop-devtools-gateway`、`nop-autotest/nop-autotest-core`、`nop-network/nop-http/nop-http-api`、`nop-network/nop-rpc/nop-rpc-api`、`nop-service-framework/nop-graphql/nop-graphql-core`、`nop-service-framework/nop-biz`、`nop-persistence/nop-orm`、`nop-persistence/nop-dao`；以及跨仓协同面 `nop-chaos-flux`（`packages/nop-debugger`、`packages/flux-test-server`）
-**状态**：active（2026-12-04，plan 2598 Phase 5 端到端全链路闭环绿测达成，契约与实现一致）
+**状态**：active。当前实现与验证状态见 `ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md`；本文件只描述目标架构与契约，不声明端到端闭环已完成。
 
 > 本档为规范性文档：只描述当前有效目标架构与使用契约；变更历史见 git 与 AI 开发记录区的时效性文档。既有子系统契约以各自 canonical owner 为准，本档只链接不复制。
 
@@ -21,7 +21,7 @@
 2. **一次录制，产出三层解耦、同一因果图关联的测试包**：测试包内层直接复用 `DevSession`（前端）、`FixtureBundle` + `AutoTest` 匹配规范（后端）与统一 `causality.json`（因果图），支持纯前端回放、纯后端 H2 确定性回放、全栈 E2E 联调与 AI 诊断四模消费，拒绝“只能黑盒全栈重放”的紧耦合包。
 3. **保持 `nop-devtools-gateway` 零 ORM / 零 DB 红线**：录制引擎不合入 `nop-devtools-gateway`，而是落位独立模块 `nop-devtools-recorder`（归属 `nop-dev-tools` 模块组），经可选 SPI 向网关注册 `record.*` 能力；未装配录制模块时网关仍保持轻量纯协议形态。
 4. **严格按 `IContext` 隔离多会话录制**：后端录制以请求携带的 `nop-record-session` 路由至独立 `LiveRecordingSession` 实例，放弃 JVM 全局单会话锁与静态 `AutoTestVars`，确保同进程内正常业务、定时任务与其他录制会话互不串扰且零额外开销。
-5. **以「四级因果键 + 双单调逻辑序 + 血缘 DAG」建模因果，不依赖物理时间戳排序**：通过 `recordingSessionId` → `interactionId` → `requestId`（`nop-id`） → `traceId`（`nop-trace`）/`spanId` 与前后端单调序号（`clientSeq`/`serverSeq`）精确对齐异步、并发与跨服务调用。
+5. **以「四级因果键 + 双单调逻辑序 + 血缘 DAG」建模因果，不依赖物理时间戳排序**：通过 `recordingSessionId` → `interactionId` → `requestId`（`nop-id`） → `traceId`（W3C `traceparent`）/`spanId` 与前后端单调序号（`clientSeq`/`serverSeq`）精确对齐异步、并发与跨服务调用。
 6. **事务提交感知录制 + 诚实盲区声明**：ORM 写集按有效 `querySpace` 绑定具体 `ITransaction` 监听器（含 `onAfterCompletion` 与 `onClose` 兜底清理），仅在提交后晋升为期望落库变更，回滚或提交前置失败不污染期望表；绕过 ORM 的裸 JDBC/`sql-lib` 与外部 IO 通过 `IDaoMetrics` 等旁路记录并显式写入 `captureGaps`，绝不静默产出假绿测试包。
 7. **录制期全保真原始值，导出期离线血缘变量化，回放期私有作用域动态提取**：放弃运行时按值反查全局 `HashMap` 的替换机制；导出阶段基于列元数据与因果先后关系做有向血缘替换，回放阶段经会话私有提取器与 `IEvalScope` 动态回填，覆盖字符串与数字主键并防泛值误替。
 
@@ -135,16 +135,18 @@ flowchart TB
 
 | Header 名 | 方向 | 归属 | 写回时机与语义 |
 |---|---|---|---|
-| `nop-trace` | 请求 & 响应 | 既有 `ApiConstants.HEADER_TRACE` | 分布式链路 `traceId`；请求缺失时后端于 `ContextHttpServerFilter` 入口补全，并**必须在调用 `next.get()` 之前**写入响应头 |
-| `nop-id` | 请求 & 响应 | 既有 `ApiConstants.HEADER_ID` | 前端 `requestInstanceId`（请求级 `requestId`）；后端于 `RecordingHttpServerFilter` **调用 `next.get()` 之前**原样回写响应头 |
+| `traceparent` | 请求 & 响应 | `ApiConstants.HEADER_TRACEPARENT`（W3C Trace Context） | 分布式链路 `traceId`/`spanId`；请求缺失时由 trace 门面生成，`ContextHttpServerFilter` **必须在调用 `next.get()` 之前**把当前 `traceparent` 写入响应头 |
+| `nop-id` | 仅请求 | 既有 `ApiConstants.HEADER_ID` | 浏览器为每次请求生成的 `requestInstanceId`（请求级 `requestId`）；后端读取并记入 span/日志。它是请求标识的唯一权威来源，不靠响应回传；不得用 `nop-server-seq`/入口序号代替 requestId |
 | `nop-record-session` | 仅录制态请求 | 新增 | 当前活跃 `recordingSessionId`；仅当浏览器处于录制激活态且网关会话已验证后由前端注入 |
 | `nop-interaction-id` | 仅录制态请求 | 新增 | 当前前端 `interactionId` |
 | `nop-client-seq` | 仅录制态请求 | 新增 | 前端单调递增逻辑序号（正整数，随 `recordingSessionId` 从 1 递增） |
 | `nop-server-seq` | 仅录制态响应 | 新增 | 后端单调序号：**严禁在 `IHttpServerFilter` 异步完成回调中写入**（Servlet `filterChain.doFilter` 返回与 Vert.x `addEndHandler` 触发时响应已提交，写入将被丢弃或报错）。对 `/graphql` 在 `RecordingGraphQLLogger.onGraphQLExecute` 中经 `context.getServiceContext().setResponseHeader("nop-server-seq", ...)` 写入；对 `/r/*`、`/p/*`、`/px/*` 在 `RecordingGraphQLLogger.onRpcExecute` 中于 `result != null` 时写入 `result.setHeader("nop-server-seq", ...)`，于异常分支（`result == null`）在 `engine.buildRpcResponse` 拷贝上下文响应头前写入 `context.getServiceContext().setResponseHeader("nop-server-seq", ...)`；对 `http-raw` 端点在 `RecordingHttpServerFilter` 调用 `next.get()` 之前写入入口序 `enterServerSeq` |
 
 **跨域（CORS）契约**：在浏览器与 Nop 后端跨域部署（如前端开发服务器对接独立后端端口）时，后端 CORS 配置必须同时满足：
-- `Access-Control-Allow-Headers` 允许请求头：`nop-trace`、`nop-id`、`nop-record-session`、`nop-interaction-id`、`nop-client-seq`；
-- `Access-Control-Expose-Headers` 暴露响应头：`nop-trace`、`nop-id`、`nop-server-seq`（否则浏览器 JS 无法读取后端生成的 `nop-trace` 与 `nop-server-seq` 完成因果对齐）。
+- `Access-Control-Allow-Headers` 允许请求头：`traceparent`、`nop-id`、`nop-record-session`、`nop-interaction-id`、`nop-client-seq`；
+- `Access-Control-Expose-Headers` 暴露响应头：`traceparent`、`nop-server-seq`（否则浏览器 JS 无法读取后端生成的 trace 上下文与 `nop-server-seq` 完成因果对齐）。`nop-id` 由浏览器生成并已知，不以响应头回传。
+
+**已知实现偏差**：`DevToolsCorsFilter` 的 `Access-Control-Expose-Headers` 当前仍包含 `nop-id`，`RecordingHttpServerFilter` 也仍把入口序写成响应 `nop-id`；二者都不符合上述契约，不能作为客户端依赖，修复与验收见 [R1.1](../backlog/fullstack-trace-recorder-completion-roadmap.md)。
 
 ### 3.3 双时钟与因果保序规则
 
@@ -163,16 +165,16 @@ flowchart TB
 实现全栈录制前，必须修补以下已识别的既有上下文传播断层（以代码实际行为为准）：
 
 1. **`ContextHttpServerFilter`（`nop-network/nop-http/nop-http-api/.../ContextHttpServerFilter.java`）**：
-   - 将解析或生成的 `traceId` 在调用 `next.get()` **之前**回写至响应头 `nop-trace`；
+   - 将解析或生成的 trace 上下文在调用 `next.get()` **之前**通过响应头 `traceparent` 写回；
    - 修复异步请求下 MDC 在同步 `finally` 过早清除的问题，改为在异步上下文边界恢复/清理，避免异步日志与录制轨迹丢失 `traceId`。
 2. **`ContextBinder`（`nop-network/nop-rpc/nop-rpc-api/.../ContextBinder.java`）**：
    - `initContext` 补齐 `ApiHeaders.getTrace(request)` → `context.setTraceId(...)` 复制（与 `ClientContextRpcServiceInterceptor` 出站行为对称），并修正 `ApiHeaders.getTrace(ApiMessage, String)` 冗余参数问题。
 3. **`nop-http` 客户端与 RPC 传播白名单**：
-   - 启用录制模块时，将 `nop-record-session`、`nop-interaction-id` 纳入 `IContext.propagateRpcHeaders` 传播集合（当且仅当请求来自有效活跃会话），并在 `nop-http` 客户端出站拦截点透传 `nop-trace` 与上述录制头。
+   - 启用录制模块时，将 `nop-record-session`、`nop-interaction-id` 纳入 `IContext.propagateRpcHeaders` 传播集合（当且仅当请求来自有效活跃会话），并在 `nop-http` 客户端出站拦截点透传 W3C `traceparent` 与上述录制头。
 4. **线程与异步延续传播**：
    - `ContextProvider.propagateContext(target, source, copyRpcHeaders)` 必须显式传递录制属性槽（`recordingSessionId`、`interactionId`、`requestId`、`parentSpanId`）；任何在后端新开线程执行业务的代码须经 `ContextProvider.thenOnContext` / `IContext.executeWithContext` 延续上下文；未继承上下文的孤立后台线程天然不落入录制范围。
 5. **CORS 头放行与暴露**：
-   - 当 `nop.devtools.recorder.enabled=true` 时，开发态 CORS 过滤器须放行并暴露 §3.2 约定的全部 6 个 `nop-*` 请求/响应头，避免预检失败或前端读不到 `nop-server-seq`。
+   - 当 `nop.devtools.recorder.enabled=true` 时，开发态 CORS 过滤器须按 §3.2 放行请求头并暴露响应头（含 W3C `traceparent`），避免预检失败或前端读不到 trace 上下文与 `nop-server-seq`。
 
 ---
 
@@ -221,9 +223,9 @@ sequenceDiagram
 
     loop 业务操作
         U->>DBG: 表单输入 / 点击提交 (interactionId, clientSeq)
-        DBG->>API: POST /r/Order__save [nop-record-session, nop-id, nop-trace, nop-interaction-id, nop-client-seq]
+        DBG->>API: POST /r/Order__save [nop-record-session, nop-id, traceparent, nop-interaction-id, nop-client-seq]
         API->>REC: 记录 API 帧 + Read-Set + 事务缓冲 Write-Set
-        API-->>DBG: ApiResponse [nop-trace, nop-id, nop-server-seq]
+        API-->>DBG: ApiResponse [traceparent, nop-server-seq]
         DBG->>DBG: 记录有序 envFrame + Checkpoint
     end
 
@@ -275,7 +277,7 @@ stateDiagram-v2
 1. **HTTP 边界层（`RecordingHttpServerFilter`，实现 `IHttpServerFilter`）**：
    - 执行序位于 `ContextHttpServerFilter` 之后、`AuthHttpServerFilter` 之后（确保已解析真实 `userId`/`tenantId`）。
    - 解析 `nop-record-session`、`nop-interaction-id`、`nop-id`、`nop-client-seq`，完成会话活跃性与归属校验后写入 `IContext` 录制槽位（`RecordingContextSlot`）。
-   - 在调用 `next.get()` **之前**将 `nop-id`（以及 `http-raw` 场景的入口 `nop-server-seq`）写入响应头，避免响应提交后无法设置响应头。
+   - 在调用 `next.get()` **之前**将 `http-raw` 场景的入口 `nop-server-seq` 写入响应头，避免响应提交后无法设置响应头；`nop-id` 只从请求读取为 requestId，不把入口序号写成 `nop-id` 响应头。
    - 记录请求入口 `enterServerSeq`、HTTP Method/Path/Query、经脱敏的请求头、认证用户身份摘要（`userId`/`tenantId`/`locale`/`timezone`）；对非 GraphQL 端点留存基础 HTTP 帧并在 `causality.json` 标记 `protocol: "http-raw"`。
 2. **GraphQL / REST 语义操作层（`RecordingOperationInvoker`，织入 `nopGraphQLOperationInvoker`）**：
    - 挂载于 `biz-defaults.beans.xml` 的 `nopGraphQLOperationInvoker`（`ChainedAsyncFunctionInvoker`）链中，**位于 `nopGraphQLAuditOperationInvoker` 之后、`nopGraphQLTransactionOperationInvoker` 之前**。
@@ -606,7 +608,7 @@ Step 3: 歧义与泛值安全护栏（Anti-Misbinding Guard）
 | `nop.devtools.recorder.disconnect-grace-ms` | `15000` | WS 异常断连后保留活跃录制会话等待重连的宽限时长 |
 | `nop.devtools.recorder.sealed-retention-ms` | `600000`（10 分钟） | 封存后待导出会话的驻留时间，超时自动回收内存 |
 | `nop.devtools.recorder.skip-action-cache` | `true` | 录制请求作用域内在 `CacheActionDecorator` 默认跳过方法级 `@Cache`/xbiz `<cache>` 读缓存以确保读集可观测 |
-| `nop.devtools.recorder.touch-ledger.max-entries` | `10000` | 单会话触达账本条目上限，超限拒绝新键并累计 droppedCount（Plan 2636） |
+| `nop.devtools.recorder.touch-ledger.max-entries` | `10000` | 单会话触达账本条目上限，超限拒绝新键并累计 droppedCount |
 
 ### 8.4 故障隔离红线
 
@@ -615,14 +617,14 @@ Step 3: 歧义与泛值安全护栏（Anti-Misbinding Guard）
 
 ---
 
-### 8.5 触达账本（observability-analysis-fusion WI3，Plan 2636）
+### 8.5 触达账本（observability-analysis-fusion）
 
 录制会话内**绕过采样器**全量记录 biz action / 模型资源触达的 union 账本（不含方法内粒度）：
 
 - **采集机制**：第二个 `IActionDecoratorCollector`（`TouchLedgerActionDecoratorCollector`）复用 biz-defaults by-type collect 面进入 biz action 装饰链；在 invoke 启动时刻、调用方线程记账（同步与 async action 均确定性落账，触达 ≠ 成功——异常路径同样计入）。模型资源触达经 nop-core `IResourceModelLoadListener` SPI（touch 语义：缓存命中与首次加载同视——模型加载后永久缓存，load-only 会使账本预热后近乎恒空），recorder 侧 `RecordingModelLoadListener` 随首个会话账本创建注册、会话全清后反注册。
 - **门控语义**：生产常态（无录制上下文）一次属性槽查找短路，零分配零记账；数据来源声明为 `full`，区别于经采样器的 trace——「从未触达」类结论只出自本账本（roadmap 语义纪律）。
 - **存储**：内存 `TouchLedgerStore` 按会话路由（有界 `nop.devtools.recorder.touch-ledger.max-entries`，超限如实 droppedCount）；`record.stop`（SEALED）时序列化为 JSON blob（含 kind/touchKey/count/firstSeen/lastSeen/sourceSessions/captureWindow/droppedCount 诚实信封字段），`sha256(content)` 为 ledgerId，经 gateway `DevToolsVfsStore.putContent` 落 `/nop/devtools/touch-ledger/<ledgerId>.json`（同内容去重复用）；`stop` payload 增 `touchLedgerId`。`TouchLedgerBlobWriter.merge(ledgerIds...)` union 合并产出新 blob（保留 per-key 来源会话集，供查询面按会话过滤）。
-- **查询面落地态（WI4，Plan 2637）**：`TouchLedgerQueryBizModel`（`@BizModel("DevTouchLedger")`，recorder `ledger/` 包，`nop.devtools.recorder.enabled` 门控装配）三动作均 `@Auth(roles="admin")`：`getLedger(ledgerId)`（信封 dataSource=full/captureWindow/droppedCount/sourceSessions + entries[] 全量）、`aggregate(ledgerId, kind?, sessionId?)`（bizAction/modelResource 维度汇总 + sourceSessions 包含过滤）、`merge(ledgerIds)`（委托 `TouchLedgerBlobWriter.merge` 产出新内容寻址 blob）。blob 读经 `DevToolsVfsStore.getContent`（与写同一目录，单一访问点；store 注入优先、缺省 runtime → override 目录惰性解析）；ledgerId 缺失/解析失败/merge 空参均显式错误码。查询面不做方法级粒度，不处理 join 失配（WI5 边界）。
+- **查询面落地态**：`TouchLedgerQueryBizModel`（`@BizModel("DevTouchLedger")`，recorder `ledger/` 包，`nop.devtools.recorder.enabled` 门控装配）三动作均 `@Auth(roles="admin")`：`getLedger(ledgerId)`（信封 dataSource=full/captureWindow/droppedCount/sourceSessions + entries[] 全量）、`aggregate(ledgerId, kind?, sessionId?)`（bizAction/modelResource 维度汇总 + sourceSessions 包含过滤）、`merge(ledgerIds)`（委托 `TouchLedgerBlobWriter.merge` 产出新内容寻址 blob）。blob 读经 `DevToolsVfsStore.getContent`（与写同一目录，单一访问点；store 注入优先、缺省 runtime → override 目录惰性解析）；ledgerId 缺失/解析失败/merge 空参均显式错误码。查询面不做方法级粒度，不处理 join 失配（边界）。
 - **边界**：不经 `RecordingHttpServerFilter` 的调用（纯后台任务）不进账本——如实盲区，随 captureWindow 声明，不做全局 thread-local 追踪。
 
 ## 九、拒绝了什么

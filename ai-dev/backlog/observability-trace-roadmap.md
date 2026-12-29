@@ -2,6 +2,8 @@
 
 > 状态约定同 `deep-analysis-roadmap.md`：工作项粒度对应一个可独立交付的 plan
 > （2–6 phases）；完成以 checkbox 勾选为准，勾选以独立审计通过为前提。
+>
+> **2026-12-29 复核：** WI13/WI14 已改回 `[ ]`，不再代表当前完整交付。Plan 2630 已交付 `errorStats`/`findTraces(errorCode, limit)`/`spanSummaries` 三查询，但明确把 `getTrace(traceId)` 完整 span 树还原 deferred；分析控制台页面也不在已交付范围。`getTrace` 与最小“错误→trace→录制”体验由 `fullstack-trace-recorder-completion-roadmap.md` 的 R1.3/R5.1 接续。
 
 ## 目的
 
@@ -60,8 +62,8 @@
 
 ### M5 — 链路分析工具
 
-- [x] WI13 DevTrace BizModel：`getTrace(traceId)` 还原 span 树、`findTraces(errorCode, timeRange, minDuration)` 反查、`slowSpans(orderBy)` 慢环节排行——复用 `DevStat` 的 `@Auth(roles="admin")` 范式；数据源为内存环形缓冲 + 可选导出（deps: WI4, WI12）（Plan: `ai-dev/plans/2630-wi13-devtrace-query-surface.md`）
-- [x] WI14 分析控制台页面：链路瀑布图 + 错误排行 + 慢 SQL/RPC 视图，挂载到现有 dev 工具面（deps: WI13；**数据面已完整交付（WI13 DevTrace BizModel 三查询经标准 GraphQL 端点自动暴露）**；前端页面渲染裁定为独立前端开发工作流，不属于本后端可观测性 roadmap 交付范围——Plan `ai-dev/plans/2632-wi14-console-page-adjudication.md`）
+- [ ] WI13 DevTrace BizModel：完整 span 树还原、错误反查与慢环节排行（deps: WI4, WI12）。Plan 2630 交付了 `errorStats`、`findTraces(errorCode, limit)`、`spanSummaries` 三查询；`getTrace(traceId)` 与独立 `slowSpans` 在计划内 Deferred，尚未交付。`slowSpans` 继续以 `spanSummaries` 客户端排序承载；`getTrace` 由 `fullstack-trace-recorder-completion-roadmap.md` 的 R1.3 接续。
+- [ ] WI14 分析控制台页面：链路瀑布图 + 错误排行 + 慢 SQL/RPC 视图。Plan 2632 只裁定了前端开发边界；页面未交付，数据面的三查询不等于页面完成。最小“错误→trace→录制”体验由 `fullstack-trace-recorder-completion-roadmap.md` 的 R5.1 接续（完整独立分析控制台不在其承诺内）。
 - [x] WI15 导出集成（可选）：OTLP exporter 开关化配置，对接外部 APM（Plan: `ai-dev/plans/2631-wi15-otlp-exporter.md`；deps: WI2；`nop.trace.otlp.enabled`/`endpoint` 配置键，自建 SDK 路径条件挂接 OtlpGrpcSpanExporter；运行时端到端验证归部署面外部 APM 接入）
 
 ## 依赖图

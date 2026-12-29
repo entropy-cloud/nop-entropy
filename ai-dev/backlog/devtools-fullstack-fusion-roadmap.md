@@ -1,6 +1,8 @@
 # 全栈 DevTools 融合路线图：录制-回放-时间轴闭环（plan 2598 后继）
 
 > 最后更新：2026-12-05（v2 — 终态：FT1–FT6 全部 done/显式裁定，MR1/MR2/MR3 达成、MR4 的 FT6 部分达成（B1 留 flux 轨道自管）；六份执行 plan（2603–2608）全部 approved-closure + 整体收口审计 approved（2026-12-05，watch-only ×2 见文末）。v1：2026-12-04 承接 plan 2598 completed 后的全部显式 deferred）
+>
+> **2026-12-29 复核：下文 `done` 与“整体收口”是 2026-12-05 的历史记录，不再作为当前可用性证据。** 当日重跑 recorder 为 183 测试 / 9 失败（`TestRecordingFullChainE2E` 8/8 在 IoC 装配阶段失败）；flux 控制面尚无 `record.*` 调用；没有真实 ERP E2E 录到 Bundle 的证据。剩余工作、当前基线与完成门由 `fullstack-trace-recorder-completion-roadmap.md` 接管；本文件保留历史记录，不删除原文。
 > 上游：plan `ai-dev/plans/2598-fullstack-semantic-recording-replay.md`（completed，独立 closure audit approved-closure）· 设计 `ai-dev/design/fullstack-recording-replay-design.md` · 网关 owner doc `ai-dev/design/nop-devtools-gateway/design.md`
 > 前端对应物：nop-chaos-flux 仓库 `nop-chaos-flux/packages/nop-debugger`（M0 协议 canonical，已含 record.* 17 方法）· flux debugger roadmap `nop-chaos-flux/docs/research/2026-11-17-flux-debugger-roadmap.md`（M4–M7 与 B1 未竟）
 > 协议红线：`record.*`/`intercept.*` 协议变更必须先改上游 `nop-chaos-flux/packages/nop-debugger/protocol/methods.schema.json` 并两端逐字节同步（cmp 验证），再动实现。

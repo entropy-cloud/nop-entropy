@@ -9,14 +9,14 @@
 
 - **会话状态机**：`RecordingState`（ACTIVE/DRAINING/SEALED/EXPORTED/ABORTED/EXPIRED）+ `LiveRecordingSession`（会话内单调 `serverSeq`、内存/条目配额 80% 告警 / 100% 自动封存、drain 收敛、定时回收）
 - **三层采集**（全部防御性隔离，录制故障绝不中断业务；`nop.devtools.recorder.enabled` 默认 false，关闭时零装配零开销）：
-  - `RecordingHttpServerFilter`（`order()=NORMAL_PRIORITY-50`）：防伪造会话头（必须存在 + owner 归属核验）、`RecordingContext` 属性槽附着/清理、入口序 `nop-id` 回写、请求头脱敏
+  - `RecordingHttpServerFilter`（`order()=NORMAL_PRIORITY-50`）：防伪造会话头（必须存在 + owner 归属核验）、`RecordingContext` 属性槽附着/清理、请求头脱敏；`nop-id` 只从请求读取，响应回写偏差见“已知边界”
   - `RecordingOperationInvoker`：经 `biz-defaults.beans.xml` `nopGraphQLOperationInvoker` 可选槽位织入的 GraphQL 语义操作帧
   - `RecordingGraphQLLogger`：经 `GraphQLWebService` 多播 `IGraphQLLogger` 扇出自动调用；捕获 `requestQuery`（document.toSource()）/`requestVariables`/`responseBody`，完成序 `nop-server-seq` 回写
 - **事务感知 ORM 收集**（`RecordingOrmCollector`，经 orm-defaults 既有 `ioc:collect-beans by-type=IOrmInterceptor` 自动注册）：Before-Image（非脏列 putIfAbsent，懒加载二次装载不被污染）+ After-Image 快照、COMMIT 晋升 / ROLLBACK 丢弃（条目携带 serverSeq + txnId） / `txn-before-commit-failed` 清理 / pending 无事务 `txn-missing` 丢弃、update→delete 净抵消、只读行 `orm-read` 条目（readSet 来源，按行去重）
 - **事务边界分组回放（FT3.1）**：graphql/rpc 完成语条目携带写时绑定的 `txnId`；装配器对 txnId 命中 orm-change-discarded 的步骤标记 `txnRolledBack`，回放端跳过该类步骤并登记 `rollback-step-skipped` gap（回滚写入不属于确定性净效果路径）
 - **封存期告警（FT3.4）**：装配器对会话内已修改行的 Before-Image 相对 After-Image 缺列（懒加载列未随首触装载）登记 `partial-before-image` gap（warn，含 entity/rowKey/missingColumn）
 - **SQL 轨迹**（`RecordingDaoMetricsWrapper`，`ioc:allow-override` 覆盖 dao-defaults `nopDaoMetricsChain`）+ ORM vs JDBC 旁路盲区对账（`raw-jdbc-write/read` captureGap，gap 携带 `requestId`/`tableHint` 归属字段）+ `RecordingVarCollector`（委托全局 VarCollector 按上下文隔离）
-- **服务边界织入（FT1.1，`RecordingServiceBoundaryCollector`）**：录制态请求携带 `nop-interaction-id`（交互级因果键）与 `nop-id`（请求级，前端 requestInstanceId）头时——①每个服务边界完成点（rpc/graphql）自动归集一条 span 进网关 `SpanCorrelator`（key = interactionId；service/serviceMethod/requestId（无头时以入口 serverSeq 兜底）/durationMs/errorSummary/serverSeq），供 `correlate.spansQuery` 消费；②拦截注册命中时经 `InterceptFrameEngine` 下发拦截帧——before:handler（graphql 操作起点，只读裁决，payload = request variables）由 `RecordingOperationInvoker` 触发，after:handler（payload = status/code/data 快照）由 logger 完成路径触发；裁决完成落条目 `intercepted` 标记，`MODIFIED`/`SHORT_CIRCUIT` 追加 `manual-intercept-applied` 条目（patch 落录制观测面载荷），超时/中断降级（`BoundaryVerdict.degraded`）不标 `intercepted`。零开销（无会话一次短路；无注册一次匹配即返回）与故障隔离（织入异常静默降级）纪律同全局
+- **服务边界织入（FT1.1，`RecordingServiceBoundaryCollector`）**：录制态请求携带 `nop-interaction-id`（交互级因果键）与 `nop-id`（请求级，前端 requestInstanceId）头时——①每个服务边界完成点（rpc/graphql）自动归集一条 span 进网关 `SpanCorrelator`（key = interactionId；service/serviceMethod/requestId（仅取请求 `nop-id`；当前缺省兜底属已知偏差，见下）/durationMs/errorSummary/serverSeq），供 `correlate.spansQuery` 消费；②拦截注册命中时经 `InterceptFrameEngine` 下发拦截帧——before:handler（graphql 操作起点，只读裁决，payload = request variables）由 `RecordingOperationInvoker` 触发，after:handler（payload = status/code/data 快照）由 logger 完成路径触发；裁决完成落条目 `intercepted` 标记，`MODIFIED`/`SHORT_CIRCUIT` 追加 `manual-intercept-applied` 条目（patch 落录制观测面载荷），超时/中断降级（`BoundaryVerdict.degraded`）不标 `intercepted`。零开销（无会话一次短路；无注册一次匹配即返回）与故障隔离（织入异常静默降级）纪律同全局
 - **前端会话实时合并与断连宽限（FT4）**：`capture.upload(kind=session)` 上行条目（base64 JSON 数组）按发起 WS 会话合并进录制会话（`source=frontend` + 会话内单调 serverSeq，归属 fail-closed）；WS detach 后会话转 GRACE（`nop.devtools.recorder.detach-grace-ms` 默认 15s，0=关闭），宽限内 `record.resume` 恢复（条目连续 + 重绑 WS 会话），到期中止并反向通知 gateway 推送 forceDetach；导出时前端条目落 bundle `frontend/client-entries.json5`（不进 backend 净效果层）
 - **离线血缘变量化**（`RecordingLineageResolver` 三步算法 + `LineageValueGuard` 泛值/歧义护栏）与因果 DAG（`CausalityDagBuilder`）
 - **导出器**（`RecordingBundleExporter`，dir 形态 + bundle-zip-base64 形态（FT6.1：dir 产物原样 zip + 整体 SHA-256 + base64；超 WSS 帧预算 `nop.devtools.recorder.export-frame-budget-bytes` 显式 `export-frame-budget-exceeded` 失败，分块通道需上游协议支持，禁止静默截断））：manifest.json5（checksums/captureGaps/redactionProof）+ vars-lineage.json5 + causality.json + backend/steps + backend/expected/tables CSV + FixtureBundle 兼容夹具（`FixtureBundleSensitiveRules` fail-closed 脱敏）
@@ -28,15 +28,18 @@
 - 控制面：`nop.devtools.gateway.enabled=true` 时 `DevToolsGatewayConfig` 初始化从 IoC 按类型发现 `IRecordingGatewaySpi`/`ICaptureMediaStoreSpi`（Phase 5 补缺接线）并挂接 `record.*` 六方法。
 - 装配环注意：`nopRecordingOrmCollector` 对 `nopTransactionTemplate` 使用 `ioc:lazy-property`（orm-defaults collect-beans 在 session factory 装配期收集拦截器，构造期 ref 会形成自等待环，与 `nopDefaultTransactionListener` 同款处理）。
 - 配置项见 `NopRecorderConfigs`（`nop.devtools.recorder.*`：内存预算、条目上限、会话数上限、drain/sealed 超时、http-raw body 捕获模式与截断上限等）。
-- 导出目录白名单（T-4c，plan 2646）：`record.export` 的 `bundleDir` 归一化后必须位于 `nop.devtools.recorder.export-root-dir`（默认 target 下的 recording-bundles 目录，相对进程 cwd）之下，`..`/绝对路径/符号链接逃逸一律 `nop.err.devtools.recorder.export-dir-outside-root` fail-closed 拒绝。会话配额（T-4d）：所有终态（SEALED/ABORTED/EXPORTED/EXPIRED）路径回收 `activeSessionCount` 并按需移除会话表条目；EXPORTED/ABORTED 立即回收，SEALED 由 reaper 按 `sealed-retention-ms` 回收。
+- 导出目录白名单（T-4c）：`record.export` 的 `bundleDir` 归一化后必须位于 `nop.devtools.recorder.export-root-dir`（默认 target 下的 recording-bundles 目录，相对进程 cwd）之下，`..`/绝对路径/符号链接逃逸一律 `nop.err.devtools.recorder.export-dir-outside-root` fail-closed 拒绝。会话配额（T-4d）：所有终态（SEALED/ABORTED/EXPORTED/EXPIRED）路径回收 `activeSessionCount` 并按需移除会话表条目；EXPORTED/ABORTED 立即回收，SEALED 由 reaper 按 `sealed-retention-ms` 回收。
 
-## 端到端闭环测试（回归锚点）
+## 后端 E2E 测试（回归锚点）
+
+以下测试在真实 IoC/H2 内通过 `DevToolsGatewayHandler` 直驱网关控制面并执行录制/导出/回放；不经过浏览器、真实 WS 网络或前端 DevSession，不能作为这些链路的验证证据。
 
 `src/test/java/io/nop/devtools/recorder/TestRecordingFullChainE2E`（`@NopTestConfig` 真实 IoC + H2）：IoC 装配面断言 → WS `session.attach(capabilities)`/`record.start` → 经真实 `RecordingHttpServerFilter` + `GraphQLWebService` 管道（多播 logger）执行预置行读取 + 主表序列 PK 插入 + 子表外键插入 + 查询 + 更新五步 → 条目断言（载荷/前后镜像/SQL 轨迹/serverSeq 单调）→ `record.stop`/`record.export`（bundle 结构 + checksums + 血缘变量化）→ 清空业务表 + 序列游标回拨后 `IRecordingBundlePlayer.replay` 零手改通过（预置行 preserve-pk、回放再生主键与子表外键动态对齐、序列游标越过预置 PK）。
 
 ## 已知边界（诚实登记）
 
-- WS 网络传输层与前端 DevSession 合并：控制面协议由 `nop-devtools-gateway` 测试覆盖，e2e 经 `DevToolsGatewayHandler` 直驱同一 handler 代码路径；`record.export` 的 zip-base64 形态与 `capture.upload(kind="session")` 前端载荷合并未实现（显式 fail-fast / deferred）。
+- WS 网络传输、真实浏览器与前端 DevSession 整链：控制面协议由 `nop-devtools-gateway` 测试覆盖，e2e 经 `DevToolsGatewayHandler` 直驱同一 handler 代码路径；`record.export` zip-base64 形态与 `capture.upload(kind=session)` 载荷合并已有本模块测试，但不证明真实浏览器/WS 端到端；真实往返验证由仓库的全栈 trace recorder 完成路线图 R2.3 接续。
+- `nop-id` 因果键契约偏差（待 R1.1 修复）：目标是浏览器生成的请求标识，只从请求 `nop-id` 读取，不从响应回传，也不以入口 `serverSeq` 充当 requestId。当前 `RecordingHttpServerFilter` 仍回写入口序响应 `nop-id`，`RecordingServiceBoundaryCollector` 在请求缺 `nop-id` 时仍以入口 `serverSeq` 兜底，`DevToolsCorsFilter` 仍 expose `nop-id`；这些不是契约，修复与验收见仓库的全栈 trace recorder 完成路线图 R1.1。
 - `http-raw` 协议步骤无法离线确定性回放（`kind=http-raw-step` + `severity=blocking-for-h2` captureGap，gap 含 `bodyCaptured` 标记）；非 JSON/二进制 body 不做结构化捕获（截断登记）。
 - `/px/*` 代理请求体已捕获：runProxy 把原始 ApiRequest 写入 ctx 属性（`nop.rpc.request`），logger 脱敏（`RecordingPayloadMask` 敏感字段掩码）后入条目 `requestBody`，装配器合并为 rpc-proxy 步骤的 `request.data` 并从 `/px/{svc}/{op}` 路径解析 `serviceName/serviceMethod`，回放经 `IRpcServiceInvoker` 分派（本地分派 invoker 由应用装配——平台不预定义 `nopProxyRpcServiceInvoker`）。
 - http-raw 请求体捕获：三态配置 `nop.devtools.recorder.http-raw-body-capture`=auto/on/off（默认 auto——按实现类名探测 Vert.x 等缓冲体容器；探测不命中**绝不读取**一次性流）+ 截断上限 `nop.devtools.recorder.http-raw-body-max-chars`（默认 64K，截断登记 `http-raw-body-truncated`）。捕获结果随入口条目落账：`requestBody`（JSON 体按字段脱敏）或 `requestBodyCaptureGap` 说明字段。

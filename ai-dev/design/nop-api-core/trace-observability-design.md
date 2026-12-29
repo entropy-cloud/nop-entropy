@@ -2,7 +2,7 @@
 
 Status: draft
 Roadmap: `ai-dev/backlog/observability-trace-roadmap.md`
-Related: `nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java`（HEADER_TRACE/MDC 常量）、
+Related: `nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.java`（HEADER_TRACEPARENT 与 MDC 常量）、
 `nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/IContext.java`（traceId）、
 `nop-dev-tools/nop-devtools-recorder/`（现有边界 span 采集）
 
@@ -28,7 +28,7 @@ Related: `nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.jav
 
 | 已有 | 位置 |
 |---|---|
-| `nop-trace` 头生成/透传（HTTP 入口 UUID、异常路径回写） | `nop-http-api/.../ContextHttpServerFilter.java` |
+| W3C `traceparent` 生成/透传（HTTP 入口与异常路径回写） | `nop-http-api/.../ContextHttpServerFilter.java` |
 | RPC 入口复制 traceId 到 IContext | `nop-rpc-api/.../ContextBinder.java` |
 | 出站 HTTP 透传 | `nop-http-api/.../TraceContextHttpClientEnhancer.java` |
 | MDC 常量与绑定（tenant/session/user/trace） | `ApiConstants.java:301-304`、`AuthMDCHelper`、`ContextHttpServerFilter` |
@@ -41,8 +41,8 @@ Related: `nop-kernel/nop-api-core/src/main/java/io/nop/api/core/ApiConstants.jav
 | 缺失 | 后果 |
 |---|---|
 | spanId/parentSpan 树 | 只能按单级 traceId 标记，无法还原调用链 |
-| 标准传播协议 | `nop-trace` 私有头，外部系统无法接续 |
-| 默认日志 pattern 未携带 traceId MDC 值（历史基线为旧键 `%X{nop-trace}`，本设计规范为目标键 `%X{traceId}`；仓库无 logback/log4j2 模板） | traceId 采集了但默认不落盘 |
+| 标准传播协议 | 须使用 W3C `traceparent`/`baggage`，否则外部系统无法接续 |
+| 默认日志 pattern 须携带 `traceId`/`spanId` MDC 值（规范键 `%X{traceId}`/`%X{spanId}`；仓库无 logback/log4j2 模板） | 否则 traceId 采集了但默认不落盘 |
 | biz 方法、XDSL 加载统一埋点 | 框架核心路径不可观测 |
 | errorCode 聚合去重、构建期重复码校验 | 重复异常不可识别，码冲突靠 review |
 | 按 traceId 的链路还原查询 | DevStat 只有全局聚合 |
@@ -93,10 +93,10 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 
 ## 4. 传播与上下文映射（WI3）
 
-**命名规范化**：线上传播协议完全对齐 W3C Trace Context 规范——仅使用标准 `traceparent`/`baggage` 头。旧私有头 `nop-trace`（`ApiConstants.HEADER_TRACE`）**直接移除，不做任何兼容期**：调用方全部为平台可控的内部系统，随本版本同步升级；`ApiHeaders.setTrace/getTrace` 一并删除。MDC 键直接规范化为 micrometer-tracing 的标准键 **`traceId`/`spanId`**（默认日志模板的 `%X{traceId}` 与之配套），业务维度键 `nop-tenant`/`nop-user`/`nop-session` 保留现有 `nop-` 前缀不变；`MDC_NOP_TRACE` 常量删除，`AuthMDCHelper` 等写入点同步迁移。
+**传播与日志键**：线上传播协议对齐 W3C Trace Context 规范，仅使用标准 `traceparent`/`baggage` 头。MDC 键使用 micrometer-tracing 的标准键 **`traceId`/`spanId`**（默认日志模板的 `%X{traceId}`/`%X{spanId}` 与之配套），业务维度键 `nop-tenant`/`nop-user`/`nop-session` 保留现有 `nop-` 前缀。
 
 - **入站**：有 `traceparent` 则解析为远端 SpanContext（traceId+spanId+flags 齐全），入口 span 挂为其子 span；无则采样决定新建 root（IdGenerator 生成全新 traceId）。不存在第三分支。`ContextHttpServerFilter` 的响应回写改为 `traceparent`（W3C Trace Context Level 2 draft 语义，正式响应头为 `traceresponse`，规范转正后再切换）。
-- **出站**：HTTP 客户端 enhancer 仅注入 `traceparent`/`baggage`；RPC 出站通道同样改造——`ClientContextRpcServiceInterceptor` 原注入 `nop-trace` 的点（该文件 L131）改为注入 `traceparent`。**baggage 治理**：出站 baggage 键采用白名单（仅平台键：tenant/user 等经显式允许的键），过滤第三方注入的任意键；设总长上限（对齐 W3C 建议的头部大小约束，默认 4KiB 内），多租户下 tenantId 不得经 baggage 外泄到白名单外域名。
+- **出站**：HTTP 客户端 enhancer 仅注入 `traceparent`/`baggage`；RPC 出站通道经 `ClientContextRpcServiceInterceptor` 注入 `traceparent`。**baggage 治理**：出站 baggage 键采用白名单（仅平台键：tenant/user 等经显式允许的键），过滤第三方注入的任意键；设总长上限（对齐 W3C 建议的头部大小约束，默认 4KiB 内），多租户下 tenantId 不得经 baggage 外泄到白名单外域名。
 - **IContext 映射**：`IContext.traceId` 保持为只读便捷视图（getter 从当前 OTel Context 取 traceId），写入口删除，改为创建 span 隐式更新——避免双源冲突。RPC `ContextBinder` 改为绑定 OTel context。
 - **MDC**：适配模块注册 OTel Context 存储 → MDC 桥，键为 `traceId`/`spanId`（标准）+ `nop-tenant`/`nop-user`/`nop-session`（业务），logback pattern 即可消费。注意官方事实：OTel Java SDK/Javaagent 均不自动填充 SLF4J MDC（agent 长期已知缺口），官方路径是 micrometer `context-propagation` + `Context.currentContextStorage()`；Spring 侧由 Observation 自动接通，Quarkus/裸 SDK 侧依赖本设计的自建桥——**Javaagent 部署形态下 MDC 可能不被填充**，WI7 验收按运行时×部署方式矩阵覆盖。
 - **响应式路径**：统一经 OTel `ContextPropagationOperators`/micrometer `context-propagation` 注册，确保 reactive 链路不断链（非 ThreadLocal 单通道）。
@@ -129,16 +129,16 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 
 ## 8. 分析工具（WI13–14）
 
-`DevTraceBizModel`（沿用 DevStat 的 admin `@Auth` 范式，纯诊断只读）**已落地（Plan 2630）**：
+`DevTraceBizModel`（沿用 DevStat 的 admin `@Auth` 范式，纯诊断只读）**已交付 `errorStats`/`findTraces`/`spanSummaries` 三查询**；完整 `getTrace(traceId)` span 树与分析控制台页面未交付（见下）。
 
 - `errorStats()` → WI11 聚合快照
 - `findTraces(errorCode, limit)` → WI12 环形索引反查（最新优先）
 - `spanSummaries(limit)` → WI4/WI5 span 摘要缓冲（SimpleSpanProcessor onEnd 抽取，自建 SDK 路径）
-- **`getTrace` 完整 span 树归 WI15 部署面**（依赖 OTel SpanProcessor 完整 span 数据通道——global 复用路径归 OTLP/部署面裁定）；`slowSpans` 独立排序由 spanSummaries 客户端等价承载
+- **`getTrace` 完整 span 树未交付**：由 `fullstack-trace-recorder-completion-roadmap.md` R1.3 接续（依赖 OTel SpanProcessor 完整 span 数据通道——global 复用路径归 OTLP/部署面裁定）；`slowSpans` 独立排序由 spanSummaries 客户端等价承载
 
-数据源与缓冲边界：自建一个 **`SpanProcessor.onEnd` 实现**挂到同一 SDK `TracerProvider`——span 结束时仅抽取索引/摘要（traceId/spanId/名称/耗时/errorCode/属性子集）进有界环形缓冲；**全量 span 仍交给 OTel `BatchProcessor`/OTLP 导出，自建缓冲不复制完整 span 对象**（内存双重占用上界 = 摘要条目 × 容量，与 §9.4 风险同层管控）。由此本地 `getTrace` 与 WI15 导出读的是同一 span 流，互不旁路。无适配模块（no-op）时缓冲不存在，查询面如实返回空。WI15 开启 OTLP 后，长期分析由外部后端承担，平台查询面只保证"最近窗口"。
+数据源与缓冲边界：自建一个 **`SpanProcessor.onEnd` 实现**挂到同一 SDK `TracerProvider`——span 结束时仅抽取索引/摘要（traceId/spanId/名称/耗时/errorCode/属性子集）进有界环形缓冲；**全量 span 仍交给 OTel `BatchProcessor`/OTLP 导出，自建缓冲不复制完整 span 对象**（内存双重占用上界 = 摘要条目 × 容量，与 §9.4 风险同层管控）。由此本地摘要缓冲与 WI15 导出读的是同一 span 流，互不旁路。无适配模块（no-op）时缓冲不存在，查询面如实返回空。WI15 开启 OTLP 后，长期分析由外部后端承担，平台查询面只保证"最近窗口"。
 
-前端页面挂载现有 dev 工具面：链路瀑布图（时长条 + error 高亮）、错误排行表、慢环节表；数据全部来自上述 BizModel 查询。
+分析控制台页面（链路瀑布图、错误排行表、慢环节表）**未交付**：最小“错误→trace→录制”体验由 `fullstack-trace-recorder-completion-roadmap.md` R5.1 接续，完整独立分析控制台不在其承诺内；页面数据面只按上述三查询读取。
 
 ## 9. 风险与开放问题
 
@@ -148,7 +148,6 @@ nop-observability（已落地，Plan 2620）: OTel 适配
 4. **内存占用**：环形缓冲只存摘要不存全量 span（§8）；no-op 路径零分配作为 CI 可测目标。
 5. **降级路径不得劣于现状**：现状为"UUID traceId 生成 + MDC 可落盘"。无适配模块（no-op）时，门面内部保留本地 traceId 生成路径作为后备（仅供本进程日志关联，不再跨进程传播）：`IContext.traceId` 视图的取值顺序 = OTel Context 有效值 → 无 OTel 时直接读门面本地生成器的当前值（只读视图，无需写方法，与 §9.6 的"写入口删除"不冲突）。验收拆分（Plan 2616 裁定）：WI1 验收含生成器与读取顺序的单测证明；运行时 parity（MDC 可落盘、入口路径接线）归 WI3 验收。
 6. **traceId 双源**：IContext.traceId 改为视图后，存量 `setTraceId` 调用方需迁移（grep 实证清单：BatchTask、ContextProvider、DelegateContext、ContextHttpServerFilter、ContextBinder）——作为 WI3 迁移 checklist；写方法直接删除，调用点编译期即暴露。`BaseContext.traceId` 普通字段废弃后，其序列化/toString 行为变化需随版本说明。
-7. **破坏性变更（有意为之）**：本版本移除 `nop-trace` 请求头/响应头与 `MDC_NOP_TRACE` 键，不做兼容期——旧调用方的 traceId 在升级后不跨进程传递，存量自建日志 pattern 中的 `%X{nop-trace}` 取值为空。调用方全部为平台可控内部系统，随本版本同步升级；发布说明列明此变更及迁移点（HEADER_TRACE/MDC_NOP_TRACE 删除、ApiHeaders.setTrace/getTrace 删除、AuthMDCHelper 改写标准键、RPC 出站 `ClientContextRpcServiceInterceptor` 改注入 traceparent、`DevToolsCorsFilter` 的 CORS allowed/exposed headers 列表移除 `nop-trace`——dev 前端若读取该响应头需同步）。
 
 ### 10.1 与触达账本的数据来源区分（observability-analysis-fusion WI3 落地）
 

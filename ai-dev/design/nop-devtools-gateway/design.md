@@ -1,6 +1,6 @@
 # nop-devtools-gateway 设计（Flux DevTools 网关）
 
-> Owner doc：本文件为该模块的架构决策与使用契约唯一 owner（plan 2594 落地终态）。
+> Owner doc：本文件为该模块的架构决策与使用契约唯一 owner（落地终态）。
 
 ## 定位
 
@@ -18,30 +18,30 @@
 |---|---|
 | `devtools:debug` | session.attach、log.emit、intercept.register |
 | `devtools:intercept-write` | intercept.resolve 的 modify / shortCircuit |
-| `devtools:replay-others` | WI1 仅随会话登记（replay/capture 方法族后续 WI 挂接） |
+| `devtools:replay-others` | 仅随会话登记（replay/capture 方法族后续 WI 挂接） |
 
-## 拦截帧语义（WI1 裁决 + FT1.1 织入终态）
+## 拦截帧语义（裁决 + FT1.1 织入终态）
 
 - `before:handler` 帧只读：resolve 仅接受 continue；modify/shortCircuit 显式拒绝（`nop.err.devtools.intercept-before-readonly`）。before 改参的会话级确认 + 审计随织入 successor WI（flux 设计 §9.3）。
 - `timeoutMs` 超时未 resolve → 自动 continue + 出站 `intercept.degraded`（不阻塞业务）。
-- **引擎触发面已织入（plan 2603 终态）**：`onServiceBoundary` 由 recorder 织入层在真实流量下调用——`before:handler` 帧由 `RecordingOperationInvoker`（graphql 操作起点，payload = 请求 variables）触发；`after:handler` 帧由 `RecordingGraphQLLogger` 两条完成路径（rpc/graphql）触发（payload = status/code/data 快照 Map，modify patch 落录制观测面）。裁决落录制条目 `intercepted` 标记；`MODIFIED`/`SHORT_CIRCUIT` 追加 `manual-intercept-applied` 条目。rpc 边界的 before:handler（带真实 args 的起点 hook）需 nop-graphql-core 加性起点 hook，不在 2603 范围内。
-- **并发语义**：`pendingByEventId` 为 `ConcurrentHashMap`（并发服务边界触发/resolve 不串帧不丢失，plan 2603 Fix）；加性 `onServiceBoundaryDetailed` 返回 `BoundaryVerdict(outcome, degraded)`——超时/中断自动 continue 时 `degraded=true`，织入层据此不写 `intercepted`（如实语义）。
+- **引擎触发面已织入（终态）**：`onServiceBoundary` 由 recorder 织入层在真实流量下调用——`before:handler` 帧由 `RecordingOperationInvoker`（graphql 操作起点，payload = 请求 variables）触发；`after:handler` 帧由 `RecordingGraphQLLogger` 两条完成路径（rpc/graphql）触发（payload = status/code/data 快照 Map，modify patch 落录制观测面）。裁决落录制条目 `intercepted` 标记；`MODIFIED`/`SHORT_CIRCUIT` 追加 `manual-intercept-applied` 条目。rpc 边界的 before:handler（带真实 args 的起点 hook）需 nop-graphql-core 加性起点 hook，不在 2603 范围内。
+- **并发语义**：`pendingByEventId` 为 `ConcurrentHashMap`（并发服务边界触发/resolve 不串帧不丢失，Fix）；加性 `onServiceBoundaryDetailed` 返回 `BoundaryVerdict(outcome, degraded)`——超时/中断自动 continue 时 `degraded=true`，织入层据此不写 `intercepted`（如实语义）。
 - JSON Patch 支持 replace/add/remove 最小子集；其余 op 显式 `nop.err.devtools.intercept-patch-invalid`。
 
 ## 方法承载现状（2026-12-04 更新：11/11 全部实现）
 
 | 方法 | 状态 | 说明 |
 |---|---|---|
-| session.attach / detach / heartbeat | 已实现 | WI1 |
-| log.emit | 已实现 | WI1（环形缓冲 + 丢弃计数） |
-| intercept.register / resolve | 已实现 | WI1（拦截帧引擎） |
-| capture.upload | **已实现** | WI2：base64 解码后落 VFS，mediaId = 内容 SHA-256（天然去重） |
-| baseline.get / put | **已实现** | WI2：经 VFS 读写，写入落 `nop.core.resource.dir-override-vfs` |
-| correlate.spansQuery | **已实现** | WI3：后端 span 关联表（按 interactionId 有界保留 + droppedSpanCount） |
-| intercept.auditQuery | **已实现** | WI3：拦截判定审计日志（有界环形 + droppedAuditCount） |
-| record.resume | **已实现** | FT4.4（plan 2606，协议 v1.1，上游 schema 已扩展 17→18 方法）：断连宽限内录制恢复（GRACE→ACTIVE，条目连续，重绑发起 WS 会话） |
+| session.attach / detach / heartbeat | 已实现 | |
+| log.emit | 已实现 | （环形缓冲 + 丢弃计数） |
+| intercept.register / resolve | 已实现 | （拦截帧引擎） |
+| capture.upload | **已实现** | base64 解码后落 VFS，mediaId = 内容 SHA-256（天然去重） |
+| baseline.get / put | **已实现** | 经 VFS 读写，写入落 `nop.core.resource.dir-override-vfs` |
+| correlate.spansQuery | **已实现** | 后端 span 关联表（按 interactionId 有界保留 + droppedSpanCount） |
+| intercept.auditQuery | **已实现** | 拦截判定审计日志（有界环形 + droppedAuditCount） |
+| record.resume | **已实现** | FT4.4（协议 v1.1，上游 schema 已扩展 17→18 方法）：断连宽限内录制恢复（GRACE→ACTIVE，条目连续，重绑发起 WS 会话） |
 
-### VFS 承载纪律（WI2）
+### VFS 承载纪律
 
 所有模型与媒体文件一律经 VFS 解析，不落 classpath 源码树：
 
@@ -59,7 +59,7 @@
 ### 窄 SPI 与能力协商（Phase 2 补齐）
 
 - `IRecordingGatewaySpi`：`start`/`mark`/`status`/`stop`/`resume`（FT4.4）/`export`/`abort`/`appendClientEntries`（FT4.2/4.3：capture.upload kind=session 前端条目上行合并，bytes=base64(JSON entries)，按发起 WS 会话解析活跃录制会话，条目 `source=frontend` + 会话内单调 serverSeq，归属 fail-closed）/`onSessionEnded`。
-- **断连宽限（FT4.4，plan 2606 落地）**：detach 后录制会话经 recorder 侧宽限（`nop.devtools.recorder.detach-grace-ms`，默认 15s，0=关闭保持既有立即中止）转 GRACE；宽限内 `record.resume` 恢复（条目连续 + 重绑 WS 会话）；到期 recorder 定时器经 `DevToolsGatewayRuntime.expireDetachedSession` 反向通知——摘除 WS 会话并推送 `session.forceDetach(grace-expired)`。
+- **断连宽限（FT4.4，落地）**：detach 后录制会话经 recorder 侧宽限（`nop.devtools.recorder.detach-grace-ms`，默认 15s，0=关闭保持既有立即中止）转 GRACE；宽限内 `record.resume` 恢复（条目连续 + 重绑 WS 会话）；到期 recorder 定时器经 `DevToolsGatewayRuntime.expireDetachedSession` 反向通知——摘除 WS 会话并推送 `session.forceDetach(grace-expired)`。
   未装配时 `record.*` 一律 `nop.err.devtools.method-not-implemented`——禁止静默成功。
 - `ICaptureMediaStoreSpi`：录制侧媒体归档（`kind="session"` 等），未装配时显式失败。
 - **能力协商**：`session.attach` 响应含 `capabilities`；仅在装配录制 SPI **且**会话实际持有
@@ -75,10 +75,12 @@
 - 双开关：`nop.devtools.cors.enabled`（默认 false）+ `nop.devtools.cors.allowed-origins`（逗号分隔白名单）。
 - `order()` = `NORMAL_PRIORITY - 50`，紧跟 `AuthHttpServerFilter`（`NORMAL_PRIORITY - 100`）。
 - Origin 精确命中白名单才回显，**不支持 `*`**，永不与 credentials 组合放开；`OPTIONS` 预检直接 204。
-- `Access-Control-Allow-Headers` 放行 `nop-trace,nop-id,nop-record-session,nop-interaction-id,nop-client-seq`；
-  `Access-Control-Expose-Headers` 设为 `nop-trace,nop-id,nop-server-seq`。
+- `Access-Control-Allow-Headers` 放行 `traceparent,nop-id,nop-record-session,nop-interaction-id,nop-client-seq`；
+  `Access-Control-Expose-Headers` 设为 `traceparent,nop-server-seq`；`nop-id` 由浏览器生成并已知，不以响应头回传。
 
-### 宿主端点（WI4）
+当前 `DevToolsCorsFilter` 的 expose 列表仍含 `nop-id`，属已知实现偏差，不得作为客户端依赖；修复与验收见 [R1.1](../../backlog/fullstack-trace-recorder-completion-roadmap.md)。
+
+### 宿主端点
 
 `/ws/devtools-gateway` 由宿主模块提供薄壳，复用各自既有 jakarta WS 机制：
 
