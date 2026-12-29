@@ -85,7 +85,7 @@
   - 处理 `TestRecordingFullChainE2E` 的 IoC 装配失败、`TestLiveRecordingSessionBudget` 失败，以及修好装配后仍会碰到的导出根校验冲突（测试 `bundleDir=target/recording-e2e/...` 与允许的 export root 不一致）。这些必须一起修，不能把路径冲突留成第二轮阻断。
   - 不得删除/跳过用例或放宽断言。合法导出的测试应使用注入的临时合法 export root；`bundleDir` 越出根目录、符号链接逃逸等拒绝断言必须保留并有反例。
   - 完成判定：干净 checkout 上按文档命令重跑 recorder 模块，退出码 0；`TestRecordingFullChainE2E` 8/8 通过并真实走到 export/replay 断言；导出安全与预算回归都钉住。
-- [ ] **R0.2 钉住证据合同和长期证据**（`Decision`；deps: —）
+- [x] **R0.2 钉住证据合同和长期证据**（`Decision`；deps: —）
   - 在 `ai-dev/audits/evidence` 下建立 `fullstack-trace-recorder` 证据目录，规定按阶段/计划归档的 evidence 目录与 manifest；manifest 至少含：时间、前后端仓库 commit、运行环境、命令、退出码、测试计数、flux runId/TC、产物路径与 SHA-256、已知 capture gap。每个 Proof 的工作项只能引用此合同下的证据，不能只引用聊天、终端或 `_tmp/`。
   - 本次重跑的 `183/9` 原始输出要按合同转存；以后 `_tmp` 被清理不能影响基线追溯。大文件可放外部制品，但 manifest 必须给出可验证的地址与摘要。
   - 已归档基线：[manifest](../audits/evidence/fullstack-trace-recorder/2026-12-29-r01-baseline/manifest.json)（`evidence:2026-12-29-r01-baseline#raw-json`）；合同见 [README](../audits/evidence/fullstack-trace-recorder/README.md)。合同校验与独立闭合见 `ai-dev/plans/2709-r02-recorder-evidence-contract.md`。

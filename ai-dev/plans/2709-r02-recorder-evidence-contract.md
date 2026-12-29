@@ -1,6 +1,6 @@
 # 2709 R0.2 建立全栈录制证据合同并归档基线
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-29
 > Source: `ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md` R0.2
 > Related: `ai-dev/plans/2708-r01-recorder-test-baseline.md`、`ai-dev/audits/README.md`
@@ -45,7 +45,7 @@
 
 ### Phase 1 - 写合同、校验器和基线证据包
 
-Status: in progress
+Status: completed
 Targets: `ai-dev/audits/evidence/fullstack-trace-recorder/`、`ai-dev/tools/check-fullstack-evidence.mjs`、`ai-dev/tools/check-fullstack-evidence.test.mjs`
 
 - Item Types: `Decision`、`Proof`
@@ -62,28 +62,28 @@ Targets: `ai-dev/audits/evidence/fullstack-trace-recorder/`、`ai-dev/tools/chec
 
 Exit Criteria:
 
-- [ ] 合同文件、manifest schema、校验器和基线 manifest 均已入库；目录/JSON/id 规则可由另一读者直接执行，不依赖口头解释。
-- [ ] manifest 字段表规定的必填字段全部存在且类型/枚举正确；`capturedAt` 与原始 job 时间一致；`testSummary` 与原始 JSON 的各模块 run/failed/errors/skipped 一致。
-- [ ] `storage=repo` 的每个 artifact 在 manifest 中给出相对路径、字节数和 SHA-256，校验器实算一致且不逃出证据目录；基线没有未经验证的外部 artifact。
-- [ ] manifest 中的后端 commit 是 `b735923c6c…`（完整 SHA），`dirty=true` 且 `dirtyPathsComplete=false` 的前提下明确说明历史 dirty diff 不可恢复；前端与 flux 均为 `notCaptured` 且 reason 明确，不出现虚构 commit/runId。
-- [ ] `knownCaptureGaps` 至少列 `fork-log-missing` 与 `raw-absolute-paths`，并且归档保留了原始 JSON 的原始字节（未重写路径）。
-- [ ] 校验器 self-test 全部通过，每个负例均非零退出并与对应非法字段关联；没有只跑有效样本就宣布校验器可用。
-- [ ] 路线图/日志/plan 的 Proof 引用使用合同文法并可解析；不再把 `_tmp` 当作长期 Proof。
-- [ ] 独立审阅者仅从 manifest 能定位原始命令/结果与 artifact，并确认已归档文件未被改写、外部规则与基线条款自洽。
-- [ ] 未改产品代码；`No owner-doc update required`（这是 `ai-dev` 证据治理，不改 `docs-for-ai` 契约）。
+- [x] 合同文件、manifest schema、校验器和基线 manifest 均已入库；目录/JSON/id 规则可由另一读者直接执行，不依赖口头解释。
+- [x] manifest 字段表规定的必填字段全部存在且类型/枚举正确；`capturedAt` 与原始 job 时间一致；`testSummary` 与原始 JSON 的各模块 run/failed/errors/skipped 一致。
+- [x] `storage=repo` 的每个 artifact 在 manifest 中给出相对路径、字节数和 SHA-256，校验器实算一致且不逃出证据目录；基线没有未经验证的外部 artifact。
+- [x] manifest 中的后端 commit 是 `b735923c6c…`（完整 SHA），`dirty=true` 且 `dirtyPathsComplete=false` 的前提下明确说明历史 dirty diff 不可恢复；前端与 flux 均为 `notCaptured` 且 reason 明确，不出现虚构 commit/runId。
+- [x] `knownCaptureGaps` 至少列 `fork-log-missing` 与 `raw-absolute-paths`，并且归档保留了原始 JSON 的原始字节（未重写路径）。
+- [x] 校验器 self-test 全部通过，每个负例均非零退出并与对应非法字段关联；没有只跑有效样本就宣布校验器可用。
+- [x] 路线图/日志/plan 的 Proof 引用使用合同文法并可解析；不再把 `_tmp` 当作长期 Proof。
+- [x] 独立审阅者仅从 manifest 能定位原始命令/结果与 artifact，并确认已归档文件未被改写、外部规则与基线条款自洽。
+- [x] 未改产品代码；`No owner-doc update required`（这是 `ai-dev` 证据治理，不改 `docs-for-ai` 契约）。
 
 ## Closure Gates
 
-- [ ] 合同已落地并覆盖 R0.2 规定的全部 manifest 字段、引用文法及外部大制品规则。
-- [ ] 本次 183/9 基线按合同归档；本地 artifact 的字节数/SHA-256 全部由校验器通过；manifest 自身摘要记录在 plan Closure。
-- [ ] 路线图/日志/plan 的引用均指向证据包，不使用 `_tmp` 作为 Proof。
-- [ ] `node ai-dev/tools/check-fullstack-evidence.mjs ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-29-r01-baseline` exit 0。
-- [ ] `node --test ai-dev/tools/check-fullstack-evidence.test.mjs` exit 0（有效样本 + 缺字段/类型/枚举/字节数/SHA/路径穿越/symlink 逃逸/外部元数据/supersedes 负例）。
-- [ ] 每个归档 artifact 未被 gitignore，且 `git ls-files --error-unmatch` 对 manifest、schema、README、全部 raw 文件通过。
-- [ ] 独立 closure audit 已记录到本计划，含 reviewer 标识、每条 Exit Criterion/Closure Gate 的 PASS/FAIL、check-plan-checklist 结果与 Anti-Hollow 结论；产品测试不因纯证据治理新增，但校验器功能必须有上述 self-test，不能套用“No new test required”。
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` exit 0。
-- [ ] `node ai-dev/tools/scan-doc-redundancy.mjs --baseline ai-dev/tools/doc-redundancy-baseline.json --strict` exit 0。
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2709-r02-recorder-evidence-contract.md --strict` exit 0。
+- [x] 合同已落地并覆盖 R0.2 规定的全部 manifest 字段、引用文法及外部大制品规则。
+- [x] 本次 183/9 基线按合同归档；本地 artifact 的字节数/SHA-256 全部由校验器通过；manifest 自身摘要记录在 plan Closure。
+- [x] 路线图/日志/plan 的引用均指向证据包，不使用 `_tmp` 作为 Proof。
+- [x] `node ai-dev/tools/check-fullstack-evidence.mjs ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-29-r01-baseline` exit 0。
+- [x] `node --test ai-dev/tools/check-fullstack-evidence.test.mjs` exit 0（有效样本 + 缺字段/类型/枚举/字节数/SHA/路径穿越/symlink 逃逸/外部元数据/supersedes 负例）。
+- [x] 每个归档 artifact 未被 gitignore，且 `git ls-files --error-unmatch` 对 manifest、schema、README、全部 raw 文件通过。
+- [x] 独立 closure audit 已记录到本计划，含 reviewer 标识、每条 Exit Criterion/Closure Gate 的 PASS/FAIL、check-plan-checklist 结果与 Anti-Hollow 结论；产品测试不因纯证据治理新增，但校验器功能必须有上述 self-test，不能套用“No new test required”。
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` exit 0。
+- [x] `node ai-dev/tools/scan-doc-redundancy.mjs --baseline ai-dev/tools/doc-redundancy-baseline.json --strict` exit 0。
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2709-r02-recorder-evidence-contract.md --strict` exit 0。
 
 ## Deferred But Adjudicated
 
@@ -95,9 +95,14 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: 全栈录制证据合同、manifest schema、零依赖校验器、16 个 self-test 与 2026-12-29 基线证据包均已入库；独立 closure audit PASS，manifest 及 raw 文件未改写。
+Completed: 2026-12-29
 
-Closure Audit Evidence: 待独立 audit 后填写。
+Closure Audit Evidence:
+
+- Reviewer / Agent: `r02-closure-audit`（独立只读 subagent）
+- Evidence: 对交付 HEAD `674e8d8bd5` 逐条核对：EC1–EC9 PASS（合同/schema/校验器与 manifest 入库、字段/时间/计数一致、4 个 repo artifact 的字节/SHA 实算一致且不逃逸、后端 commit 与 `notCaptured` 语义准确、capture gaps 保留、16/16 self-test、引用可解析、独立读者可定位、No owner-doc update required）；CG1–CG10 PASS（合同覆盖、183/9 基线归档、Proof 引用合同化、validator exit 0、self-test 16/16、gitignore/ls-files、独立 audit 记录、doc-link/redundancy/strict checklist）；Anti-Hollow PASS。manifest SHA-256 `6ae70b7611637688a517f912daf063c23a874b4eea8065f0cd2c75e23468090d`，4 个 repo artifact、0 external；归档 raw 未被改写。
+- Delivery commits: `f1b8a9c882`（合同/校验器/基线归档）、`674e8d8bd5`（audit follow-up 硬化）；本 closure 文档回填为后续 docs commit
 
 ## Execution Evidence
 
@@ -106,3 +111,4 @@ Closure Audit Evidence: 待独立 audit 后填写。
 - 归档复制（2026-12-29 14:15–14:16 +08:00）：4 个源文件逐字节 `cp -p` 到 `2026-12-29-r01-baseline/raw/`，逐个 `cmp` exit 0；`sha256sum` 原/归档一致：raw JSON `efedfa1d19510376e1edcc6d02a0570dd2c29737d322a4d988b5ff6f1a34f0cf`（29549B）、stderr `1cf586cfe985dcbb8006d56608e32c1cc12a2f893eb28755ae8b5bd9c4c78c8b`（956B）、逐模块日志 `f7c05742ad08e9df00fa639654ac8d488d4a99e9822618cbc3cf0abfbf255dc2`（48726B）、job 日志 `689c1d3aa9d2e485f3ab2f30db1f1f3805e6fa8b02d08e827dd614b00d9c275e`（237929B）。
 - 校验执行：`node ai-dev/tools/check-fullstack-evidence.mjs ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-29-r01-baseline` exit 0 → `OK 2026-12-29-r01-baseline`、`manifestSha256=6ae70b7611637688a517f912daf063c23a874b4eea8065f0cd2c75e23468090d`、`repoArtifacts=4 externalArtifacts=0`。`node --test ai-dev/tools/check-fullstack-evidence.test.mjs` exit 0 → 12 tests、12 pass、0 fail。`git check-ignore` 对 README/schema/manifest/4 raw/validator/self-test 全部无匹配（exit 1，即未被忽略）。
 - 独立 closure audit `r02-closure-audit` 首轮发现并已修复：日志 manifest 链接改为 `../../audits/...`；“frontend/flux `notCaptured`、backend `recorded`”措辞纠正；README/schema 不再宣称 schema 即完整语义合同，跨字段约束与 locator 静态检查明确由校验器执行；外部 locator 现在拒绝无版本锚点、raw main 分支、feature 分支及可变别名，要求 commit/digest/SemVer/version 查询锚点，且明确该形式检查不能证明远端不可变。新增对应反例与 commit-pinned 正例后，`node --test ai-dev/tools/check-fullstack-evidence.test.mjs` exit 0 → **16 tests / 16 pass / 0 fail**；基线 validator、`check-doc-links --strict`、`scan-doc-redundancy --strict`（new=13）与 `git diff --check` 均 exit 0。schema JSON 可解析，并加入 fullstack profile 的结构性 `allOf` 与 dirtyPaths 路径模式；`failed+errors<=run` 等仍由可执行校验器为唯一 gate。
+- 独立 closure audit 复核（`r02-closure-audit`，只读 subagent）：对交付 HEAD `674e8d8bd5` 逐条核对 Exit Criteria 与 Closure Gates，EC1–EC9 全 PASS、CG1–CG10 全 PASS，无 Blocker；Anti-Hollow 结论 PASS（纯证据治理不新增产品测试，但校验器有 16 个 self-test，不能套用“No new test required”）。复核后 `node ai-dev/tools/check-fullstack-evidence.mjs ...` 仍 exit 0、manifest SHA-256 仍为 `6ae70b7611637688a517f912daf063c23a874b4eea8065f0cd2c75e23468090d`、`node --test ...` 16/16；`git diff 674e8d8bd5..HEAD` 对证据包/校验器/self-test 无改动。证据原档未改写。
