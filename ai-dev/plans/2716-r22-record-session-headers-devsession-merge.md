@@ -55,7 +55,7 @@ Status: in progress
 
 Exit Criteria:
 
-- [ ] e2e（launcher 真实 Chrome + 真 ERP 网关，范式同 r21 演练；证据目录 `ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r22-...`）：真实页面交互 → 导出（或 status/entryCount 增长）可见前端条目与后端步骤共存，交互键一致。
+- [ ] e2e（launcher 真实 Chrome + 真 ERP 网关；证据目录 `ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r22-...`）：真实页面交互 → 导出可见前端条目与后端步骤共存，交互键一致。**当前被 ISS-0002 页面环境问题阻塞**（drill 脚本已就绪 `nop-entropy-e2e/scripts/verify-record-session-merge.mjs`，服务端合并面由 recorder in-process 全链测试覆盖，解除后补跑）。
 
 ### Phase 3 - 断连宽限与 resume 真实验证（Proof）
 
@@ -87,7 +87,7 @@ Status: planned
 
 ## Non-Blocking Follow-ups
 
-（待 Phase 1 核验后补。）
+- **ISS-0002**（ai-dev/issues/ISS-0002-headless-spa-fetch-stall-with-active-recording.md）：headless-Chrome 下 ERP SPA 页面在录制激活后页面 fetch 不达服务器（页面环境问题，非服务端/非 wrapper/非头注入——三者已排除）。阻塞 Phase 2/3 的真浏览器 e2e 取证；服务端合并面已由 recorder in-process 全链测试覆盖。解除后补跑 `verify-record-session-merge.mjs` 与 resume 演练即可完成 Phase 2/3 Exit。
 
 ## Closure
 
