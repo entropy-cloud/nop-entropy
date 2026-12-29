@@ -1,56 +1,82 @@
 <!doctype html>
 <html lang="en">
   <head>
+<!--nop-shared-import-map--><script type="importmap">
+{
+  "imports": {
+    "react": "./nop-shared/react.mjs",
+    "react-dom": "./nop-shared/react-dom.mjs",
+    "react/jsx-dev-runtime": "./nop-shared/react-jsx-dev-runtime.mjs",
+    "react/jsx-runtime": "./nop-shared/react-jsx-runtime.mjs",
+    "react-router-dom": "./nop-shared/react-router-dom.mjs",
+    "zustand": "./nop-shared/zustand.mjs",
+    "@tanstack/react-query": "./nop-shared/tanstack-react-query.mjs",
+    "@nop-chaos/shared": "./nop-shared/shared.mjs",
+    "@nop-chaos/ui": "./nop-shared/ui.mjs",
+    "i18next": "./nop-shared/i18next.mjs",
+    "react-i18next": "./nop-shared/react-i18next.mjs",
+    "lucide-react": "./nop-shared/lucide-react.mjs",
+    "sonner": "./nop-shared/sonner.mjs",
+    "@nop-chaos/flux": "./nop-shared/flux.mjs"
+  }
+}
+</script>
+
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NOP Chaos AMIS Playground</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preload" as="style" href="./vendor/fontawesome/all.min.css" />
     <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>"
+      rel="stylesheet"
+      href="./vendor/fontawesome/all.min.css"
+      media="print"
+      onload="this.media = 'all'"
     />
-    <script type="module" crossorigin src="/assets/index-pIbTWJzj.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-C0FnF6B9.js">
-    <link rel="modulepreload" crossorigin href="/assets/code-editor-xYbCysFy.js">
-    <link rel="modulepreload" crossorigin href="/assets/react-vendor-DIhqAex8.js">
-    <link rel="modulepreload" crossorigin href="/assets/hooks-DSdFR2lW.js">
-    <link rel="modulepreload" crossorigin href="/assets/renderer-prop-contracts-DWpQs8mR.js">
-    <link rel="modulepreload" crossorigin href="/assets/flow-designer-BWExCMnw.js">
-    <link rel="modulepreload" crossorigin href="/assets/defaults-CrhqB36v.js">
-    <link rel="modulepreload" crossorigin href="/assets/url-DZgdprfw.js">
-    <link rel="modulepreload" crossorigin href="/assets/report-designer-K3MCDOhu.js">
-    <link rel="modulepreload" crossorigin href="/assets/ui-BP2uK2aF.js">
-    <link rel="modulepreload" crossorigin href="/assets/schema-renderer-U6PBMHm9.js">
-    <link rel="modulepreload" crossorigin href="/assets/option-projection-BANC6T1M.js">
-    <link rel="modulepreload" crossorigin href="/assets/keymap-guard-Bk0HfkJq.js">
-    <link rel="modulepreload" crossorigin href="/assets/use-input-component-handle-C_VRMw0s.js">
-    <link rel="modulepreload" crossorigin href="/assets/resolve-gap-BojTBM9w.js">
-    <link rel="modulepreload" crossorigin href="/assets/esm-C0E3r2wf.js">
-    <link rel="modulepreload" crossorigin href="/assets/definitions-BrVjuCA1.js">
-    <link rel="modulepreload" crossorigin href="/assets/ownership-CuAgRwpN.js">
-    <link rel="modulepreload" crossorigin href="/assets/use-debounced-oMl7x6zQ.js">
-    <link rel="modulepreload" crossorigin href="/assets/purify.es-Dh0FXi-y.js">
-    <link rel="modulepreload" crossorigin href="/assets/sanitize-D1_zV5xH.js">
-    <link rel="modulepreload" crossorigin href="/assets/lib-3ayXftRH.js">
-    <link rel="modulepreload" crossorigin href="/assets/use-item-scope-binding-CnTLz9pK.js">
-    <link rel="modulepreload" crossorigin href="/assets/browser-oHTy7nek.js">
-    <link rel="modulepreload" crossorigin href="/assets/src-Bi1xBwTi.js">
-    <link rel="modulepreload" crossorigin href="/assets/preserve-literal-DqVqfgjX.js">
-    <link rel="modulepreload" crossorigin href="/assets/keyboard-Aud2KMoK.js">
-    <link rel="modulepreload" crossorigin href="/assets/src-CpTrilE1.js">
-    <link rel="modulepreload" crossorigin href="/assets/option-row-Bw7Wps6Q.js">
-    <link rel="modulepreload" crossorigin href="/assets/use-table-tree-DkFG3hFz.js">
-    <link rel="modulepreload" crossorigin href="/assets/src-ZocyagFU.js">
-    <link rel="modulepreload" crossorigin href="/assets/ai-tool-call-DBK_jKbr.js">
-    <link rel="modulepreload" crossorigin href="/assets/ai-sender-CoypUeHF.js">
-    <link rel="modulepreload" crossorigin href="/assets/web.esm.min-BKJLxyTR.js">
-    <link rel="modulepreload" crossorigin href="/assets/word-editor-DOE7NExS.js">
-    <link rel="stylesheet" crossorigin href="/assets/code-editor-D_oqIv6x.css">
-    <link rel="stylesheet" crossorigin href="/assets/flow-designer-CHpVij2M.css">
-    <link rel="stylesheet" crossorigin href="/assets/report-designer-1FHvgfGA.css">
-    <link rel="stylesheet" crossorigin href="/assets/ui-DiahkIO1.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-_7ms0M8t.css">
+    <title>mall 优选</title>
+    <script type="module" crossorigin src="./assets/index-CiYSZ4MF.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-8BhlS34s.js">
+    <link rel="modulepreload" crossorigin href="./assets/preload-helper-D0fAHnff.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-react-MdgM7jpE.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-misc-6SRnaXos.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-base-ui-B_L1casg.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-lucide-react-Dq7Q0mbn.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-date-59VBzxl8.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-embla-CREiSkMR.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-cmdk-Dq-iMfAP.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-sonner-3J_pzwTU.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-ui-CFQD-sC1.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-i18next-B6YKYDx9.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-shared-B4DpHSSg.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-nop-chaos-extension-host-D7C973Jp.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-zustand-DHzB7IzA.js">
+    <link rel="modulepreload" crossorigin href="./assets/storage-11Vzv6Gh.js">
+    <link rel="modulepreload" crossorigin href="./assets/host-app-state--nWyejzG.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-tanstack-react-query-DVd89mpn.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-react-router-D6cb34NA.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-nop-chaos-theme-tokens-CsWWv3o_.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-systemjs-DV45zKGu.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-core-BTwfil8G.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-flux-async-rolldown-runtime-DC62tzP2-XwGRkST8.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-flux-async-scheduling-DZ9ZBRqK-DUjq9vi_.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-flux-async-renderer-helpers-CIA_ouwo-HipBenBe.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-flux-async-render-nodes-AWBIzuAV-D32h_aB1.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-flux-async-w3c-keyname-D_n1KTwB-BNlAVU4G.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-flux-async-lazy-renderer-component-B6Cydzn8-DrJ6ak3a.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-flux-async-preserve-literal-B_GHR9g_-BU-nzMq4.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-flux-async-use-table-tree-CAERvsGS-BxyRnJfa.js">
+    <link rel="modulepreload" crossorigin href="./assets/pkg-nop-chaos-flux-CLC_8LCN.js">
+    <link rel="modulepreload" crossorigin href="./assets/host-flux-runtime-34Kplt12.js">
+    <link rel="modulepreload" crossorigin href="./assets/host-runtime-B3XwwxmI.js">
+    <link rel="modulepreload" crossorigin href="./assets/host-entry-oaxL4o8M.js">
+    <link rel="modulepreload" crossorigin href="./assets/main-DV6CciZ6.js">
+    <link rel="stylesheet" crossorigin href="./assets/pkg-ui-c1XNhe4k.css">
+    <link rel="stylesheet" crossorigin href="./assets/host-app-state-CddU2yyO.css">
+    <link rel="stylesheet" crossorigin href="./assets/pkg-nop-chaos-theme-tokens-3f0taSDT.css">
+    <link rel="stylesheet" crossorigin href="./assets/pkg-nop-chaos-flux-AYTpsXPM.css">
   </head>
   <body>
     <div id="root"></div>
+    <!--NOP_EXTENSIONS_INJECT-->
+    <!--NOP_SHELL_PROFILE_INJECT-->
   </body>
 </html>

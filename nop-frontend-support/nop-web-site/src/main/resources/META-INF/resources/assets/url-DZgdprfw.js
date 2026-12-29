@@ -1,1 +1,0 @@
-var e=new Set([`http:`,`https:`,`mailto:`,`tel:`,`data:`]);function t(t,r){let i;try{i=new URL(t,n).protocol}catch{return!1}return i===`blob:`&&r?.download===!0||e.has(i)}var n=`https://relative.invalid/`;export{t};

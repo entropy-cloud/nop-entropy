@@ -1,1 +1,0 @@
-import{r as e}from"./gesture-math-x95vbTG2.js";function t(t,n){return n.length===0?t:e(t,n)}function n(e){return e.panelAtTop?e.deltaY<=0||e.contentScrollTop>0:!1}function r(t,n,r){let i=Math.max(0,r-n);return e(t,[0,i])}export{n,t as r,r as t};
