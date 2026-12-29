@@ -46,9 +46,10 @@ Exit Criteria:
 
 ### Phase 2 - DevSession 真实条目 + capture.upload 合并（Feature）
 
-Status: planned
+Status: in progress
 
-- [ ] 条目生产层定义并实现：correlation records/store events → DevSession entry（字段 `kind/interactionId/requestId/ts/...`，决定 export/回放/R2.3 消费形状），落在 gateway-controller（upload() 真实现 + session-entry enqueue，替换 :429 no-op）。
+- [x] 条目生产层实现：`recording.captureEntry`（entry 形状 `kind='frontend-event'/recordingSessionId/clientSeq/ts/...`，clientSeq 前端单调）+ 批量上行（10 条阈值或 1s 定时）+ 失败保序重试 + stop/abort 清队列；4 新用例（flux commit `ff8f5a6e6`，459/459）。
+- [x] **真宿主契约缺口 Fix**（review 后新发现）：`GatewayClient.rpc` 对所有 `capture.upload` 强制 share-evidence 形状——kind=session 录制条目被无条件 `share-invalid` 拒绝（浏览器录制上行死路）；share 门禁收窄到 `diag-` 前缀上传。
 - [ ] 上行必须 ride **开启录制的那条 WS 会话**（服务端按 WS sessionId 解析，RecordingGatewaySpi.java:239）；GRACE 期上传显式失败（SESSION_NOT_FOUND/INVALID_STATE :191-201）——与 Phase 3 的顺序/断言在 e2e 中明确区分。
 - [ ] 服务端合并核验：合并后的录制会话条目含前端来源标记 + 交互键。
 
