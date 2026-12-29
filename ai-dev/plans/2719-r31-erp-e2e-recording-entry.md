@@ -49,16 +49,14 @@ Status: active
 Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
 
 - [x] ISS-0002 确认：已 RESOLVED（`3958e7f79e` 服务端 IO 线程阻塞修复，E2E 基线已含；回归在测）。
-- [x] ERP SPA shell 源码**已定位**（本轮决定性发现）：shell 前端源码 =
-      `nop-chaos-flux/apps/playground`（`@nop-chaos/flux-playground`，rolldown 构建产物提交至
-      nop-entropy `nop-frontend-support/nop-web-site/src/main/resources/META-INF/resources/assets/`
-      ——即运行时 `/assets/index-*.js`；历史 commit `0f65e0f94e`"刷新 nop-chaos-next 前端站点资源"
-      与 `35f20f0537` 实证该链路）。**面板接入已存在于 shell 源**：`App.tsx:63-110` `DevToolsHost`
-      懒加载 `NopDebuggerPanel`（控件 start/stop 完整），开关 `__FLUX_DEVTOOLS__`
-      （vite.config.ts:19：production=false / dev=true）+ 网关经 `window.__NOP_DEBUGGER__.gateway.url`
-      opt-in。**Phase 1 收缩为**：确认 served shell 构建含 devtools host（production 构建当前
-      strip——需裁定：换 dev 构建/或在 production 打开该 flag 的安全通道），并把
-      `window.__NOP_DEBUGGER__.gateway.url` 指向 ERP 网关。
+- [x] ERP SPA shell 源码**已定位**（勘误：playground 判定错误，已 revert `2dc70ccae5` 恢复正确
+      产物）：shell 前端源码 = **`nop-chaos-next` 仓**（`/Volumes/data2/app/nop-chaos-next`，
+      apps/main；运行时产物经"上游构建→sync-site 语义"提交至 nop-entropy
+      `nop-frontend-support/nop-web-site`，commit `0f65e0f94e`/`35f20f0537` 实证链路）。
+      仓内已有 flux debugger 集成文件（`apps/main/src/flux/fluxDebugger.ts`、`fluxDebugSink.ts`）
+      但**无 `NopDebuggerPanel` 挂载**——真实控件触发要求在 nop-chaos-next 内做最小 panel 接入。
+      **范围裁定**：nop-chaos-next 为本 plan 的第四仓（owner-repo 变更；遵循其 AGENTS/lessons），
+      panel 接入 + 构建刷新（上游构建→sync-site）+ E2E spec 均落该仓/nop-entropy-e2e。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
 
 Exit Criteria:
