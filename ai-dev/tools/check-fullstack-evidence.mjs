@@ -343,6 +343,25 @@ function validateArtifacts(errors, artifacts, evidenceRoot) {
           errors.push(`${field}.sha256: expected ${artifact.sha256}, actual ${actual} for ${artifact.path}`);
         }
       }
+      // R2.4（plan 2718）：归档纪律——redaction 断言工件必须携带完整 redactionProof
+      //（ruleSetVersion + sensitiveColumnsFailClosed=true + maskHits>0），否则该证据包
+      // 拒绝通过（无脱敏证明的 Bundle 不得归档）
+      if (artifact.id === 'redaction-assertions-json') {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(realCandidate, 'utf8'));
+          const r = parsed.redaction || {};
+          if (!r.ruleSetVersion)
+            errors.push(`${field}: redaction-assertions redactionProof missing ruleSetVersion (bundle must not be archived without proof)`);
+          if (r.sensitiveColumnsFailClosed !== true && r.sensitiveColumnsFailClosed !== 'true')
+            errors.push(`${field}: redaction-assertions redactionProof.sensitiveColumnsFailClosed must be true`);
+          if (!Number.isInteger(parsed.maskHits) || parsed.maskHits <= 0)
+            errors.push(`${field}: redaction-assertions maskHits must be > 0 (forward masking not evidenced)`);
+          if (Array.isArray(parsed.leaks) && parsed.leaks.length > 0)
+            errors.push(`${field}: redaction-assertions leaks must be empty`);
+        } catch (e) {
+          errors.push(`${field}: redaction-assertions artifact unreadable: ${e.message}`);
+        }
+      }
     } else if (artifact.storage === 'external') {
       const required = ['id', 'storage', 'locator', 'mediaType', 'bytes', 'sha256', 'retrieval', 'verification'];
       if (!checkKeyset(errors, artifact, field, { required, allowed: new Set(required) })) return;

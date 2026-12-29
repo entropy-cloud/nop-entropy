@@ -1,0 +1,21 @@
+{
+  "bundleDir": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/bfbe7de6-b475-4e5f-a67c-a29066d06252",
+  "files": 9,
+  "leaks": [],
+  "maskHits": 4,
+  "redaction": {
+    "ruleSetVersion": "builtin-1",
+    "maskedFieldCount": 0,
+    "sensitiveColumnsFailClosed": "true"
+  },
+  "outcomeSteps": [
+    "login-ok",
+    "attach-ok",
+    "pre-clear=200",
+    "recorded-start",
+    "inWindowLogin=500",
+    "authed=200",
+    "flushed",
+    "exported"
+  ]
+}

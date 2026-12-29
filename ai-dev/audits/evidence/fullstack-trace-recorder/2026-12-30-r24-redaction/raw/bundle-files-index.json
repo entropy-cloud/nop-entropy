@@ -1,0 +1,38 @@
+[
+  {
+    "file": "backend/expected/sql-trace.jsonl",
+    "bytes": 1445
+  },
+  {
+    "file": "backend/steps/001__r_LoginApi__login.request.json5",
+    "bytes": 1882
+  },
+  {
+    "file": "backend/steps/001__r_LoginApi__login.response.json5",
+    "bytes": 70
+  },
+  {
+    "file": "backend/steps/002__graphql.request.json5",
+    "bytes": 1421
+  },
+  {
+    "file": "backend/steps/002__graphql.response.json5",
+    "bytes": 131
+  },
+  {
+    "file": "causality.json",
+    "bytes": 498
+  },
+  {
+    "file": "frontend/client-entries.json5",
+    "bytes": 1828
+  },
+  {
+    "file": "manifest.json5",
+    "bytes": 996
+  },
+  {
+    "file": "vars-lineage.json5",
+    "bytes": 66
+  }
+]

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-30-r24-redaction",
+  "title": "R2.4 redaction acceptance proof (plan 2718)",
+  "profile": "backend-http-integration-proof",
+  "capturedAt": "2026-12-30T07:16:32.877079+08:00",
+  "archivedAt": "2026-12-30T07:16:32.877079+08:00",
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "f7f0df3593e4e74b74b02c7aa639ed0b041c8588",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenanceNote": "drill-relevant changes committed at this HEAD",
+      "dirtyPaths": []
+    },
+    "app": {
+      "repo": "nop-app-erp",
+      "commit": "7a35d707704619f63b27a1d1fc91ce7da25fa8d6",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenanceNote": "drill-relevant changes committed at this HEAD",
+      "dirtyPaths": []
+    },
+    "frontend": {
+      "status": "notCaptured",
+      "reason": "real Chrome page driven via flux-test-server launcher with the flux gateway-client + request-correlation dist bundles injected in-page (flux commits ed7e6a00a/29c309581/ff8f5a6e6); no separate frontend repo test session",
+      "repo": null,
+      "commit": null
+    }
+  },
+  "flux": {
+    "status": "notApplicable",
+    "reason": "no flux-test spec runner; launcher library + dist bundles injected into the ERP page",
+    "runId": null,
+    "testCaseId": null
+  },
+  "environment": {
+    "os": "macOS",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26",
+    "nopIbVersion": null,
+    "nopIbJobId": null
+  },
+  "invocation": {
+    "command": "node nop-entropy-e2e/scripts/verify-record-redaction.mjs --base-url http://127.0.0.1:18119 --out _tmp/r24-artifacts",
+    "startedAt": "2026-12-30T07:16:32.877079+08:00",
+    "finishedAt": "2026-12-30T07:16:32.877079+08:00",
+    "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+    "shell": "bash",
+    "exitCode": 0
+  },
+  "testSummary": [
+    {
+      "module": "nop-entropy-e2e",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "ws-outcome",
+      "storage": "repo",
+      "path": "raw/ws-outcome.json",
+      "mediaType": "application/json",
+      "bytes": 1866,
+      "sha256": "4b933c281bdd614396b95ce3c645afd2ce2d6edbff7d9e1e9de1c9662d534966"
+    },
+    {
+      "id": "redaction-assertions",
+      "storage": "repo",
+      "path": "raw/redaction-assertions.json",
+      "mediaType": "application/json",
+      "bytes": 475,
+      "sha256": "34147269a264d083655e138d82c3ad162af4e04a606c4f89955aec449fe7d8df"
+    },
+    {
+      "id": "bundle-files-index",
+      "storage": "repo",
+      "path": "raw/bundle-files-index.json",
+      "mediaType": "application/json",
+      "bytes": 671,
+      "sha256": "ef0f15dcfd96c9440acf2ee4b9e4c10474b5189e46a73e2826e7a82696cf775e"
+    },
+    {
+      "id": "drill-log",
+      "storage": "repo",
+      "path": "raw/drill-log.txt",
+      "mediaType": "application/json",
+      "bytes": 332,
+      "sha256": "12e37cd50449023d98089f9b1818651391fab9e1653df2b45c05237a8badeff5"
+    }
+  ],
+  "knownCaptureGaps": [],
+  "notes": "En-route live defect ISS-0002 fixed (3958e7f79e): captureRequestBody synced on the vert.x IO thread waiting for the async body (~1/5 requests hung until client disconnect); non-blocking probe now records requestBodyCaptureGap when the body future is pending. Probe after fix: 10/10 requests 200 <0.25s. Drill asserts: recording.v1 echo, 3 real page-origin business calls 200 with injected recording headers, frontend-event entries uploaded (entryCount 92 pre-stop), stop SEALED, export bundle contains frontend-event + backend LoginApi__login lineage steps + shared it-r22-e2e + recordingSessionId. Post-ISS-0002 hardening (83d886d145): VertxHttpServerContext caches the body text at consumption; recorder captures request bodies post-handler — all 4 exported backend steps now carry request.body and the bundle has zero blocking-for-h2 gaps (strengthens R2.3 feasibility)."
+}

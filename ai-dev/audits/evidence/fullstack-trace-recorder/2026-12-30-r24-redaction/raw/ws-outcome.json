@@ -1,0 +1,52 @@
+{
+  "steps": [
+    "login-ok",
+    "attach-ok",
+    "pre-clear=200",
+    "recorded-start",
+    "inWindowLogin=500",
+    "authed=200",
+    "flushed",
+    "exported"
+  ],
+  "recordingEchoed": true,
+  "recordingSessionId": "bfbe7de6-b475-4e5f-a67c-a29066d06252",
+  "code": "R23-1798586163930",
+  "uploadResult": null,
+  "statusBeforeStop": {
+    "recordingSessionId": "bfbe7de6-b475-4e5f-a67c-a29066d06252",
+    "state": "ACTIVE",
+    "currentSeq": 13,
+    "entryCount": 21,
+    "droppedCount": 0,
+    "activeRequestCount": 0,
+    "limitWarning": false,
+    "truncated": false,
+    "createdAt": 1798586165613,
+    "sealedAt": 0
+  },
+  "stopped": {
+    "recordingSessionId": "bfbe7de6-b475-4e5f-a67c-a29066d06252",
+    "state": "SEALED",
+    "currentSeq": 13,
+    "droppedCount": 0,
+    "touchLedgerId": "c253479752fb0e8170c9580bc0b588829c7b504915989d5e0d48375e634cffb0"
+  },
+  "exported": {
+    "format": "bundle-dir-ref",
+    "bundleDirRef": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/bfbe7de6-b475-4e5f-a67c-a29066d06252",
+    "bundleId": "d1d41fdb-c90a-4c1d-8df8-000c23ffca73",
+    "layers": {
+      "frontend": false,
+      "backendFixture": false,
+      "backendSteps": true,
+      "e2eSpec": false
+    },
+    "checksums": {
+      "causality.json": "96a1580bc34ce30100775694ae70eeda85bfae6a6d8b4aedb0a20b5bd8dccc5a",
+      "vars-lineage.json5": "37a5167b33b7975e2023c089a075dd63a8172b4fcdd36d7cdf2ed08d89b00201",
+      "frontend/client-entries.json5": "eef02ca50c046ae28a4cbd1ec42a1f340482400747ceb23c5e3a3beeb9dc2155"
+    }
+  },
+  "token": "eyJraWQiOiJhY2Nlc3MiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIiwiYXVkIjoibm9wIiwiaXNzIjoibm9wIiwidHlwIjoiYWNjZXNzIiwicHJlZmVycmVkX3VzZXJuYW1lIjoibm9wIiwiZXhwIjoxNzk4NTg3OTY0LCJpYXQiOjE3OTg1ODYxNjQsImp0aSI6IjU3MDk4MzVjNjZiMjRkMTFiZGQ4N2ZkYThmZGRmYmFiIn0.6HyeBldr2TFirLqQqEaKXIXj0Q2i_r60bwWD9TeQOeM"
+}
