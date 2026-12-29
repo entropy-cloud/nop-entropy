@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<root x:schema="/nop/schema/xdef.xdef"
+      xmlns:x="/nop/schema/xdsl.xdef"
+      xmlns:xdef="/nop/schema/xdef.xdef"
+      name="string"
+      long-name="string"
+      both-name="string"
+      dup-attr="string"
+      dupAttr="string">
+
+    <item-name>string</item-name>
+    <label>string</label>
+    <bothName>string</bothName>
+    <complex-box>
+        <leaf name="string"/>
+    </complex-box>
+    <dup-child>string</dup-child>
+    <dupChild>string</dupChild>
+</root>

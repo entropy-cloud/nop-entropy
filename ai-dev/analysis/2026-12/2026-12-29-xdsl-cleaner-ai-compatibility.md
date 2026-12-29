@@ -2,6 +2,8 @@
 
 > 日期：2026-12-29
 > 范围：`nop-kernel/nop-xlang` 的 `XDslCleaner`，以及它在 AI XML 后处理链中的调用方式
+>
+> **后续修订**：用户复核指出本报告下表“attr→child 自动转换 = 不做”“大小写/连字符标签映射 = 不做”两项结论过严；现已由 [名称与位置恢复分析](2026-12-29-xdsl-cleaner-name-and-position-recovery.md)（2707）修正。本报告其余结构恢复、wildcard/body/namespace 与 validator 收口结论仍然有效；2705 已完成计划保留原文，2707 是当前 live 边界。
 
 ## 结论
 

@@ -1,6 +1,7 @@
 package io.nop.xlang.xdsl;
 
 import io.nop.api.core.exceptions.NopException;
+import io.nop.commons.util.objects.ValueWithLocation;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.lang.xml.XNode;
 import io.nop.core.lang.xml.parse.XNodeParser;
@@ -18,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -446,5 +448,288 @@ public class TestXDslCleaner extends BaseTestCase {
                 () -> new XDslValidator().validateForXDef("/test/wi3-clean-struct.xdef", node));
         assertEquals(XLangErrors.ERR_XDSL_MULTIPLE_NODE_HAS_SAME_UNIQUE_ATTR_VALUE.getErrorCode(),
                 e.getErrorCode(), "cleaner 拆包后仍由 validator 判断 unique-attr 唯一性");
+    }
+
+    @Test
+    public void testCanonicalAttrRenamePreservesValueAndLocation() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + " longName='hello'/>");
+        ValueWithLocation before = node.attrValueLoc("longName");
+        assertNotNull(before.getLocation());
+
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", node);
+
+        assertNull(node.attrText("longName"));
+        assertEquals("hello", node.attrText("long-name"));
+        assertSame(before.getLocation(), node.attrValueLoc("long-name").getLocation());
+    }
+
+    @Test
+    public void testCanonicalAttrToChildPreservesValueAndLocation() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + " label='hello'/>");
+        ValueWithLocation before = node.attrValueLoc("label");
+        assertNotNull(before.getLocation());
+
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", node);
+
+        assertNull(node.attrText("label"));
+        XNode label = node.childByTag("label");
+        assertNotNull(label);
+        assertEquals("hello", label.contentText());
+        assertSame(before.getLocation(), label.content().getLocation());
+    }
+
+    @Test
+    public void testCanonicalChildAndChildToAttrNames() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<ITEM_NAME>hi</ITEM_NAME><longName>v</longName></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", node);
+
+        assertEquals("hi", node.childByTag("item-name").contentText());
+        assertEquals("v", node.attrText("long-name"));
+        assertNull(node.childByTag("longName"));
+    }
+
+    @Test
+    public void testExactNamesWinOverCanonicalSiblings() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS
+                + " dupAttr='a' both-name='b'>"
+                + "<dupChild>c</dupChild><bothName>d</bothName></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", node);
+
+        assertEquals("a", node.attrText("dupAttr"));
+        assertEquals("b", node.attrText("both-name"));
+        assertEquals("c", node.childByTag("dupChild").contentText());
+        assertEquals("d", node.childByTag("bothName").contentText());
+        assertNull(node.childByTag("dup-child"));
+    }
+
+    @Test
+    public void testCanonicalAmbiguousDeclarationsAreNotGuessed() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS
+                + " DUP_ATTR='a' both_name='b'><dup_child>c</dup_child></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", node);
+
+        assertNull(node.attrText("DUP_ATTR"));
+        assertNull(node.attrText("dupAttr"));
+        assertNull(node.attrText("both_name"));
+        assertNull(node.childByTag("dup-child"));
+        assertNull(node.childByTag("dupChild"));
+        assertNull(node.childByTag("bothName"));
+    }
+
+    @Test
+    public void testDuplicateSourcesDoNotWinByIterationOrder() {
+        XNode attrNode = parse("<root " + SCHEMA_ATTR + " " + X_NS
+                + " longName='a' long_name='b'/>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", attrNode);
+        assertNull(attrNode.attrText("long-name"));
+        assertNull(attrNode.attrText("longName"));
+        assertNull(attrNode.attrText("long_name"));
+
+        XNode childNode = parse("<root " + SCHEMA_ATTR + " " + X_NS
+                + " Label='a' LABEL='b'/>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", childNode);
+        assertNull(childNode.attrText("Label"));
+        assertNull(childNode.attrText("LABEL"));
+        assertNull(childNode.childByTag("label"));
+    }
+
+    @Test
+    public void testCanonicalVariantsDoNotOverwriteExistingTargets() {
+        XNode attrNode = parse("<root " + SCHEMA_ATTR + " " + X_NS
+                + " long-name='keep' longName='drop'/>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", attrNode);
+        assertEquals("keep", attrNode.attrText("long-name"));
+        assertNull(attrNode.attrText("longName"));
+
+        XNode childNode = parse("<root " + SCHEMA_ATTR + " " + X_NS + " label='drop'>"
+                + "<label>keep</label></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", childNode);
+        assertNull(childNode.attrText("label"));
+        assertEquals(1, childNode.getChildCount());
+        assertEquals("keep", childNode.childByTag("label").contentText());
+
+        XNode equivalentNode = parse("<root " + SCHEMA_ATTR + " " + X_NS + " label='drop'>"
+                + "<Label>keep</Label></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", equivalentNode);
+        assertNull(equivalentNode.attrText("label"));
+        assertEquals(1, equivalentNode.getChildCount());
+        assertEquals("label", equivalentNode.child(0).getTagName());
+        assertEquals("keep", equivalentNode.child(0).contentText());
+    }
+
+    @Test
+    public void testComplexAndPlaceholderTargetsAreNotConverted() {
+        XNode complex = parse("<root " + SCHEMA_ATTR + " " + X_NS + " complexBox='x'/>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", complex);
+        assertNull(complex.attrText("complexBox"));
+        assertNull(complex.childByTag("complex-box"));
+
+        XNode placeholder = parse("<root " + SCHEMA_ATTR + " " + X_NS + " label='x'>...</root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", placeholder);
+        assertNull(placeholder.attrText("label"));
+        assertNull(placeholder.childByTag("label"));
+        assertNull(placeholder.contentText());
+    }
+
+    @Test
+    public void testBodyDoesNotBlockAttrToChildButKeepsAcceptedChildren() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + "><expr when='a &amp;&amp; b'/></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover-body.xdef", node);
+
+        XNode expr = node.childByTag("expr");
+        assertNull(expr.attrText("when"));
+        assertEquals("a && b", expr.childByTag("when").contentText());
+
+        XNode accepted = parse("<root " + SCHEMA_ATTR + " " + X_NS + "><expr>"
+                + "<When>keep</When><unknown>body</unknown></expr></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover-body.xdef", accepted);
+
+        expr = accepted.childByTag("expr");
+        assertEquals("keep", expr.childByTag("When").contentText());
+        assertEquals("body", expr.childByTag("unknown").contentText());
+        assertNull(expr.childByTag("when"));
+    }
+
+    @Test
+    public void testAcceptedGenericBranchesAreNotCanonicalized() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS
+                + " name='orig' Name='variant' when='attr' extra='e'>"
+                + "<When>child</When><other>body</other></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover-generic.xdef", node);
+
+        assertEquals("orig", node.attrText("name"));
+        assertEquals("variant", node.attrText("Name"));
+        assertEquals("attr", node.attrText("when"));
+        assertEquals("e", node.attrText("extra"));
+        assertNull(node.childByTag("when"));
+        assertEquals("child", node.childByTag("When").contentText());
+        assertNotNull(node.childByTag("other"));
+    }
+
+    @Test
+    public void testValueBodyKeepsCanonicalLookingTag() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<expr><Props><foo/></Props></expr></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-value.xdef", node);
+
+        XNode expr = node.childByTag("expr");
+        assertNotNull(expr.childByTag("Props"));
+        assertNotNull(expr.childByTag("Props").childByTag("foo"));
+        assertNull(expr.childByTag("props"));
+    }
+
+    @Test
+    public void testWildcardKeepsCanonicalLookingTag() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<Props><prop name='a' value='1'/></Props></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-wildcard.xdef", node);
+
+        XNode props = node.childByTag("Props");
+        assertNotNull(props);
+        assertNotNull(props.childByTag("prop"));
+        assertEquals("a", props.childByTag("prop").attrText("name"));
+        assertNull(node.childByTag("props"));
+    }
+
+    @Test
+    public void testCanonicalContainerAndContainerChildNames() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<Props><Prop name='a' value='1'/></Props></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-struct.xdef", node);
+
+        XNode props = node.childByTag("props");
+        assertNotNull(props);
+        assertNull(node.childByTag("Props"));
+        assertEquals(1, props.getChildCount());
+        XNode prop = props.child(0);
+        assertEquals("prop", prop.getTagName());
+        assertEquals("a", prop.attrText("name"));
+        assertEquals("1", prop.attrText("value"));
+    }
+
+    @Test
+    public void testCanonicalWrapperChildIsRecognized() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<wrapper><Item name='a'/></wrapper></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-struct.xdef", node);
+
+        assertEquals(1, node.getChildCount());
+        assertEquals("item", node.child(0).getTagName());
+        assertEquals("a", node.child(0).attrText("name"));
+        assertNull(node.childByTag("wrapper"));
+    }
+
+    @Test
+    public void testCanonicalContainerChildRelocates() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<Prop name='a' value='1'/></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-struct.xdef", node);
+
+        XNode props = node.childByTag("props");
+        assertNotNull(props);
+        assertEquals(1, props.getChildCount());
+        assertEquals("prop", props.child(0).getTagName());
+        assertEquals("a", props.child(0).attrText("name"));
+    }
+
+    @Test
+    public void testCanonicalContainerInstanceCanBeReused() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<prop name='a' value='1'/><Props><Prop name='b' value='2'/></Props></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-struct.xdef", node);
+
+        assertEquals(1, node.getChildCount());
+        XNode props = node.childByTag("props");
+        assertNotNull(props);
+        assertEquals(2, props.getChildCount());
+        assertEquals("prop", props.child(0).getTagName());
+        assertEquals("b", props.child(0).attrText("name"));
+        assertEquals("prop", props.child(1).getTagName());
+        assertEquals("a", props.child(1).attrText("name"));
+    }
+
+    @Test
+    public void testExactContainerSiblingIsNotConsumedAsVariant() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<prop name='a' value='1'/><PROPS><other name='x'/></PROPS></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover-container.xdef", node);
+
+        assertEquals(2, node.getChildCount());
+        XNode props = node.childByTag("props");
+        assertNotNull(props);
+        assertEquals(1, props.getChildCount());
+        assertEquals("a", props.child(0).attrText("name"));
+        XNode exactUpper = node.childByTag("PROPS");
+        assertNotNull(exactUpper);
+        assertEquals("other", exactUpper.child(0).getTagName());
+        assertEquals("x", exactUpper.child(0).attrText("name"));
+    }
+
+    @Test
+    public void testAmbiguousContainerInstanceIsNotConsumed() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS + ">"
+                + "<prop name='a' value='1'/><Props><prop name='b' value='2'/></Props></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover-container.xdef", node);
+
+        assertEquals(1, node.getChildCount());
+        XNode props = node.childByTag("props");
+        assertNotNull(props);
+        assertEquals(1, props.getChildCount());
+        assertEquals("a", props.child(0).attrText("name"));
+        assertNull(node.childByTag("Props"));
+    }
+
+    @Test
+    public void testNamespaceAndNonEquivalentNamesAreNotRecovered() {
+        XNode node = parse("<root " + SCHEMA_ATTR + " " + X_NS
+                + " xmlns:ext='urn:ext' ext:itemName='v'>"
+                + "<itemNames>plural</itemNames><labelAlias>alias</labelAlias></root>");
+        XDslCleaner.INSTANCE.cleanForXDef("/test/wi3-clean-recover.xdef", node);
+
+        assertEquals("v", node.attrText("ext:itemName"));
+        assertNull(node.attrText("item-name"));
+        assertNull(node.childByTag("itemNames"));
+        assertNull(node.childByTag("labelAlias"));
     }
 }
