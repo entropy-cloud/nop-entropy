@@ -49,12 +49,16 @@ Status: active
 Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
 
 - [x] ISS-0002 确认：已 RESOLVED（`3958e7f79e` 服务端 IO 线程阻塞修复，E2E 基线已含；回归在测）。
-- [ ] ERP SPA 业务页面最小接入 `NopDebuggerPanel`（真实控件：start/stop + 录制状态可见；
-      不做 Console 级完整面板——那是 R5.1）。**核验进展（本轮）**：ERP 运行时 SPA shell 由
-      quarkus 静态资源承载（`/` 返回 import-map + `assets/index-*.js` rolldown 构建产物）——
-      shell 前端**源码仓归属尚未定位**（nop-app-erp 仓内无前端 src；候选：nop-entropy 平台 web
-      模块 / 独立前端仓）。挂载工作的第一步是定位 shell 源码仓并在其依赖中引入 nop-debugger
-      panel；若 shell 源码不在本路线图三仓内，按 guide 立项裁定（findings → owner 仓 issue）。
+- [x] ERP SPA shell 源码**已定位**（本轮决定性发现）：shell 前端源码 =
+      `nop-chaos-flux/apps/playground`（`@nop-chaos/flux-playground`，rolldown 构建产物提交至
+      nop-entropy `nop-frontend-support/nop-web-site/src/main/resources/META-INF/resources/assets/`
+      ——即运行时 `/assets/index-*.js`；历史 commit `0f65e0f94e`"刷新 nop-chaos-next 前端站点资源"
+      与 `35f20f0537` 实证该链路）。**面板接入已存在于 shell 源**：`App.tsx:63-110` `DevToolsHost`
+      懒加载 `NopDebuggerPanel`（控件 start/stop 完整），开关 `__FLUX_DEVTOOLS__`
+      （vite.config.ts:19：production=false / dev=true）+ 网关经 `window.__NOP_DEBUGGER__.gateway.url`
+      opt-in。**Phase 1 收缩为**：确认 served shell 构建含 devtools host（production 构建当前
+      strip——需裁定：换 dev 构建/或在 production 打开该 flag 的安全通道），并把
+      `window.__NOP_DEBUGGER__.gateway.url` 指向 ERP 网关。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
 
 Exit Criteria:
