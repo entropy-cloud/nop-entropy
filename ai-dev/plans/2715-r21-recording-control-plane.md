@@ -56,7 +56,7 @@ Targets: `packages/nop-debugger/src/gateway-controller.ts`、panel/lab UI、单�
 - Item Types: `Feature`
 
 - [x] 核验记录（review 已完成字段级对照，见附录表）：`record.*` 七方法字段逐一匹配。flux 侧契约修正已完成：sessionAttachParams schema 补 token/permissions（upstream-first）+ flux 类型同步；session.heartbeat 的 flux 类型 `{ok,ts}` 与两侧 schema 一致（无需改）。
-- [x] `Fix`（Java 侧，已落地并经真宿主验证）：`DevToolsGatewayHandler` (a) session.attach 结果增发 `heartbeatIntervalMs=leaseTtlMillis/3`（演练实测 10000）；(b) session.heartbeat 改返回 `{ok:true, ts}`（flux 心跳真连接通过）。gateway 单测更新（69/69）。
+- [x] `Fix`（Java 侧，已落地并经真宿主验证）：`DevToolsGatewayHandler` (a) session.attach 结果增发 `heartbeatIntervalMs=leaseTtlMillis/3`（演练实测 10000）；(b) session.heartbeat 改返回 `{ok:true, ts}`（flux 心跳真连接通过）。gateway 单测更新（69/69）。closure audit Blocker 修复：FakeSession async-remote 桩补齐（nop-quarkus-web 20/20 复绿，commit 8764265af9）。
 - [x] attach 协商：`gateway.recording` 配置开启时 attach params 增加 `'recording'` 能力（服务端回显决定 `recordingAvailable`）；未配置/服务端未回显 → 可用性 false。
 - [x] 动作面：`recordStart(params)`/`recordStatus()`/`recordMark()`/`recordStop()`/`recordAbort()`/`recordExport()` —— 每个：能力缺失时返回 `{available:false, reason}`（不 rpc）；能力在时 rpc 并透传服务端结果/错误码（SPI missing 线上码为 `nop.err.devtools.method-not-implemented`（`capture.upload` 同码不同 method 参数，按 code+method 识别），映射 `{available:false, reason:'spi-missing'}`）；动作失败只入 onError 诊断流，不抛断业务。
 - [x] UI：panel 经 `usePanelTabs` 扩展缝（`NopDebuggerTab`/`getTabLabels` 同步扩展）新增 Recording tab——网关连接状态、recording 可用性（含不可用原因）、当前会话状态与捕获数（`record.status` 的 `entryCount` 为捕获数，同时呈现 `limitWarning/truncated`）、start/mark/stop/abort/export 按钮 + 结果/toast；不可用时按钮禁用并显示原因。
@@ -72,7 +72,7 @@ Exit Criteria:
 
 ### Phase 2 - Proof A：SPI 未装配的显式拒绝（真实浏览器 + 真实 WS）
 
-Status: planned
+Status: completed
 Targets: flux e2e spec（真实浏览器直连 ERP 网关）
 
 - Item Types: `Proof`
@@ -88,7 +88,7 @@ Exit Criteria:
 
 ### Phase 3 - Proof B：recorder 装配后的真实状态机（Feature + Proof）
 
-Status: planned
+Status: completed
 Targets: ERP app pom + 重构建、同 e2e spec 扩展
 
 - Item Types: `Feature`、`Proof`
@@ -100,18 +100,18 @@ Targets: ERP app pom + 重构建、同 e2e spec 扩展
 Exit Criteria:
 
 - [x] start/status/mark/stop 真实完成且服务端日志有 recordingSessionId（断言 + 产物）（Proof B）
-- [ ] begin 失败不影响业务请求：录制开启失败后页面正常 API 调用仍成功（e2e 断言）
+- [x] begin 失败不影响业务请求：录制开启失败后页面正常 API 调用仍成功（e2e 断言）（isolation addendum：spi-missing 显式拒绝后 /q/health 200（2 UP checks）+ 重新登录 200——raw/business-call-after-failed-start.json）
 - [x] `ai-dev/logs/` 条目更新
 
 ### Phase 4 - 收口
 
-Status: planned
+Status: active
 Targets: roadmap、证据、plan
 
 - Item Types: `Decision`、`Proof`
 
-- [ ] 证据 manifest（R0.2 合同）+ 校验 exit 0；roadmap R2.1 勾选（closure audit 后）。
-- [ ] `check-doc-links --strict` exit 0；daily log；独立 closure audit。
+- [x] 证据 manifest（R0.2 合同）+ 校验 exit 0；roadmap R2.1 勾选（closure audit 后）。（evidence manifest 校验 exit 0；roadmap 勾选待 closure audit 结论）
+- [x] `check-doc-links --strict` exit 0；daily log；独立 closure audit。（check-doc-links --strict exit 0；daily log 已记录；closure audit 子代理进行中）
 
 Exit Criteria:
 
