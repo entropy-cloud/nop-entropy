@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<root x:schema="/nop/schema/xdef.xdef"
+      xmlns:x="/nop/schema/xdsl.xdef"
+      xmlns:xdef="/nop/schema/xdef.xdef">
+
+    <props xdef:body-type="list" xdef:key-attr="name">
+        <prop name="!string" value="string"/>
+    </props>
+    <xdef:unknown-tag xdef:unknown-attr="any" xdef:allow-multiple="true">xml</xdef:unknown-tag>
+</root>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<root x:schema="/nop/schema/xdef.xdef"
+      xmlns:x="/nop/schema/xdsl.xdef"
+      xmlns:xdef="/nop/schema/xdef.xdef"
+      name="string"
+      prop="string">
+
+    <props xdef:body-type="list" xdef:key-attr="name">
+        <prop name="!string" value="string"/>
+    </props>
+
+    <item name="!string" xdef:unique-attr="name"/>
+
+    <groups>
+        <items>
+            <item name="string"/>
+        </items>
+        <holder>
+            <item name="string"/>
+        </holder>
+    </groups>
+
+    <left>
+        <leaf name="string"/>
+    </left>
+    <right>
+        <leaf name="string"/>
+    </right>
+</root>

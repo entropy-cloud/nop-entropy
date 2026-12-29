@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<root x:schema="/nop/schema/xdef.xdef"
+      xmlns:x="/nop/schema/xdsl.xdef"
+      xmlns:xdef="/nop/schema/xdef.xdef"
+      xmlns:ext="urn:ext"
+      xdef:check-ns="ext"
+      xdef:unknown-attr="any"
+      name="string">
+
+    <item name="string"/>
+</root>

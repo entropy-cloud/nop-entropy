@@ -119,7 +119,7 @@
 
 ### M3 — Projection 与兼容
 
-- [ ] WI9 Projection/DTO：`ProjectionModel`/`IConstraintProjection`/`ProjectionDslModel`；`projection-model.xdef`；纯、确定性、只读；DTO 字段 provenance；`ConstraintModel` 可 target DTO；proof adapter 必须看到 projection 定义，外部/非确定性计算 → `UNPROVABLE`；不替代 `ForEach`/`CollectionCheck`。（Deliverable: projection model + evaluator + 测试；deps: WI2、WI3、WI6；Item Type: Feature）
+- [x] WI9 Projection/DTO：`ProjectionModel`/`IConstraintProjection`/`ProjectionDslModel`；`projection-model.xdef`；纯、确定性、只读；DTO 字段 provenance；`ConstraintModel` 可 target DTO；proof adapter 必须看到 projection 定义，外部/非确定性计算 → `UNPROVABLE`；不替代 `ForEach`/`CollectionCheck`。（Deliverable: projection model + evaluator + 测试；deps: WI2、WI3、WI6；Item Type: Feature）
 - [x] WI10 `ConstraintCatalog` 扁平兼容视图（条件性）：**已裁定不实施（2026-12-29）**——前提条件未满足：nop-entropy 当前没有 `constraint-dsl.xdef` 或任何待迁移的扁平约束目录（roadmap Open Questions 第 4 项与设计 05 §七同此判定），且当前无消费方需要扁平兼容视图；引入它只会带来第二语义源风险（roadmap Risks 末行）。若未来出现迁移需求，按本条原始范围另立计划。（Deliverable: 无；deps: —；Item Type: Compatibility）
 
 ### M4 — Conformance 与文档
@@ -131,7 +131,7 @@
 - ★ **Milestone M0：契约与骨架就绪**（WI0–WI2 完成）
 - ★ **Milestone M1：运行时垂直切片可用**（WI3–WI5 完成）——**已达成（2026-12-29，plan 2698/2699/2700 closure audit PASS）**
 - ★ **Milestone M2：Proof 与可追溯性可信**（WI6–WI8 完成）——**已达成（2026-12-29，plan 2701/2702/2703 closure audit PASS）**
-- ★ **Milestone M3：Projection 与兼容面就绪**（WI9–WI10 完成）
+- ★ **Milestone M3：Projection 与兼容面就绪**（WI9–WI10 完成）——**已达成（2026-12-29，plan 2704 closure audit PASS；WI10 经裁定不实施）**
 - ★ **Milestone M4：Conformance 与文档收口**（WI11–WI12 完成）
 
 ## Milestone Exit Criteria

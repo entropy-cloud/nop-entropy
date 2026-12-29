@@ -1,6 +1,6 @@
 # 2704 WI9 nop-constraint projection/DTO 层
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-29
 > Source: `ai-dev/backlog/nop-constraint-roadmap.md`（WI9 + M3 Exit Criteria）、`ai-dev/design/nop-constraint/04-runtime-and-integration.md`（§五）、`ai-dev/design/nop-constraint/05-proof-and-traceability.md`（§五 projection 边界）、`ai-dev/design/nop-constraint/01-architecture-baseline.md`（§三 IConstraintProjection）
 > Related: `ai-dev/plans/2697-wi2-nop-constraint-dsl-compiler.md`、`ai-dev/plans/2698-wi3-nop-constraint-engine.md`、`ai-dev/plans/2701-wi6-nop-constraint-obligation-registry.md`（均 completed）
@@ -95,29 +95,41 @@ Exit Criteria:
 
 > 本计划关闭前所有条目必须 `[x]`。
 
-- [ ] Phase 1/2 Exit Criteria 全部 `[x]` 且 Phase Status `completed`
-- [ ] M3 Exit Criteria 达成（projection 纯/确定性/只读；DTO 路径与 provenance 正确；不替代集合语义；WI10 已裁定不实施且 roadmap 体现）并在 roadmap 宣告 M3
-- [ ] **接线验证**：projection 结果真实进入 engine 验证链路（全链路测试即证据）
-- [ ] **无静默跳过**：非确定性/外部形式显式 UNPROVABLE；evaluator 对不支持的 expr 形状显式报错
-- [ ] **Anti-Hollow Check**：audit 验证投影真实计算 + proof UNPROVABLE 红绿矩阵
-- [ ] `scan-hollow-implementations --module nop-kernel/nop-constraint --severity high` exit 0
-- [ ] roadmap WI9 状态更新（勾选需独立 closure audit）
-- [ ] `ai-dev/logs/` 收口条目已写入
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2704-wi9-nop-constraint-projection.md --strict` 退出码 0
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
-- [ ] 交付 commit（不与其它计划产物混入）
+- [x] Phase 1/2 Exit Criteria 全部 `[x]` 且 Phase Status `completed`
+- [x] M3 Exit Criteria 达成（projection 纯/确定性/只读；DTO 路径与 provenance 正确；不替代集合语义；WI10 已裁定不实施且 roadmap 体现）并在 roadmap 宣告 M3
+- [x] **接线验证**：projection 结果真实进入 engine 验证链路（全链路测试即证据）
+- [x] **无静默跳过**：非确定性/外部形式显式 UNPROVABLE；evaluator 对不支持的 expr 形状显式报错
+- [x] **Anti-Hollow Check**：audit 验证投影真实计算 + proof UNPROVABLE 红绿矩阵
+- [x] `scan-hollow-implementations --module nop-kernel/nop-constraint --severity high` exit 0
+- [x] roadmap WI9 状态更新（勾选需独立 closure audit）
+- [x] `ai-dev/logs/` 收口条目已写入
+- [x] 独立子 agent closure audit 完成并记录证据
+- [x] `node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2704-wi9-nop-constraint-projection.md --strict` 退出码 0
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0
+- [x] 交付 commit（不与其它计划产物混入）
 
 ## Closure
 
-Status Note:
-Completed:
+Status Note: WI9 全部交付物落地并经独立 closure audit PASS（auditor 自跑 fresh forced 双 run：nop-constraint 434/0/0、nop-orm-constraint 24/0/0；评估器纯性/只读（含嵌套）、xdef 负例、Derived 内联证明面、全链路 project→validate 逐项实证）。M3 Exit Criteria 达成（WI10 已裁定不实施），roadmap 已宣告 M3。
+Completed: 2026-12-29
 
 Closure Audit Evidence:
 
-- Reviewer / Agent:
+- Reviewer / Agent: 独立子 agent `closure-auditor-9`（fresh session，未参与起草/执行）
 - Evidence:
+  - 交付物 13 类 + DSL 2 类 + xdef（check-unique id uniqueProjectionFieldName select //fields/field prop=name scope=document + compiler 双保险）+ register-model 全就位；evaluator 227L/inliner 179L 真实逻辑，无空壳
+  - 审计者 fresh run：nop-constraint 434/0/0（首轮 4 errors 为 stale ~/.m2 nop-xdefs jar——WI9 xdef 在 jar 刷新前不可见，`mvnw install -pl nop-kernel/nop-xdefs -DskipTests` 后全绿；与 plan 2697 同根因，lesson 已记录）；nop-orm-constraint 24/0/0
+  - 语义实证：确定性含 params；只读含嵌套对象；`Now()` → ProjectionEvalException 显式失败；Derived 内联（pure→inline、opaque/null→UNSUPPORTED_EXPR、未声明保留 Derived atom、identity-passthrough 不声明防自阴影 UNKNOWN）；ReferenceProofAdapter 未被改动
+  - 全链路：project→validate(dtoMap, inlinedModel)→VIOLATED dataPath=="total"；ForEach/CollectionCheck 非替代对照测试在位；PROJECTION role 经 side-map 断言（engine origin 无链路的 deviation 已注记）
+  - commit 卫生：a1ee782e2d 恰 27 文件，无外来
+  - 审计 Minor 2 项：log 计数笔误 433→434（已修正）；xdef 变更后需 reinstall nop-xdefs 的 lesson（已记录于本 Closure）
+  - Deferred 分类：无 in-scope live defect 降级
+Follow-up:
 
+- lesson：nop-xdefs 新增 xdef 资源后，surefire 路径需 `mvnw install -pl nop-xdefs -DskipTests` 刷新本地仓库 jar（CI 全量构建不受影响）——与 plan 2697 stale-artifact 同根因。
+- 无 remaining plan-owned work
 ## Non-Blocking Follow-ups
 
 - projection 完整自动证明：out-of-scope（05 §八 v1 边界），显式 UNPROVABLE 即合规。
+- nop-xdefs xdef 变更后本地仓库 jar 刷新 lesson（见 Closure）。
+
