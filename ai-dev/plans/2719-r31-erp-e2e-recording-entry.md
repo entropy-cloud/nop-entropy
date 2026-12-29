@@ -57,6 +57,11 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       但**无 `NopDebuggerPanel` 挂载**——真实控件触发要求在 nop-chaos-next 内做最小 panel 接入。
       **范围裁定**：nop-chaos-next 为本 plan 的第四仓（owner-repo 变更；遵循其 AGENTS/lessons），
       panel 接入 + 构建刷新（上游构建→sync-site）+ E2E spec 均落该仓/nop-entropy-e2e。
+- [x] ERP SPA 页面最小接入 `NopDebuggerPanel` 落地（nop-chaos-next commit `ae92a71`，
+      `apps/main/src/flux/fluxDebuggerPanelMount.tsx` + App.tsx 挂载）：`__FLUX_DEVTOOLS__` 门控、
+      加载 /debugger/nop-flux-debugger.mjs、gateway opt-in（`window.__NOP_DEBUGGER__.gateway.url`）、
+      渲染真实控件（start/mark/stop/abort/export）。typecheck 0 + vitest 564/564。
+      待办：main 生产构建 → 站点资产 sync-site 刷新 → ERP 重启 → Phase 2 真实控件 E2E。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
 
 Exit Criteria:
