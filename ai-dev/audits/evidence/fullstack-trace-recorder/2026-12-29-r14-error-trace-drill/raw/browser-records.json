@@ -1,0 +1,80 @@
+[
+  {
+    "requestId": "758ff8a8-15a9-4bec-8750-51713ff65d84",
+    "traceId": "14c0ba6b7e7e0fe8c943ed456975d084",
+    "url": "http://127.0.0.1:18119/r/LoginApi__login",
+    "method": "POST",
+    "startedAt": 1798550003356,
+    "status": 200,
+    "durationMs": 139,
+    "responseTraceparent": "00-14c0ba6b7e7e0fe8c943ed456975d084-da8b846b8b07a617-01"
+  },
+  {
+    "requestId": "758ff8a8-15a9-4bec-8750-51713ff65d84",
+    "traceId": "14c0ba6b7e7e0fe8c943ed456975d084",
+    "url": "http://127.0.0.1:18119/r/LoginApi__login",
+    "method": "POST",
+    "startedAt": 1798550003356,
+    "status": 200,
+    "durationMs": 139,
+    "responseTraceparent": "00-14c0ba6b7e7e0fe8c943ed456975d084-da8b846b8b07a617-01"
+  },
+  {
+    "requestId": "4520dc4a-39d7-413d-a760-fa450822f111",
+    "traceId": "65caeb76f4c6000e12a4765247e27bc8",
+    "url": "http://127.0.0.1:18119/r/ErpMdPartner__save",
+    "method": "POST",
+    "startedAt": 1798550003496,
+    "status": 200,
+    "durationMs": 28,
+    "responseTraceparent": "00-65caeb76f4c6000e12a4765247e27bc8-c8a9e1b3d2a2e3ae-01"
+  },
+  {
+    "requestId": "4520dc4a-39d7-413d-a760-fa450822f111",
+    "traceId": "65caeb76f4c6000e12a4765247e27bc8",
+    "url": "http://127.0.0.1:18119/r/ErpMdPartner__save",
+    "method": "POST",
+    "startedAt": 1798550003496,
+    "status": 200,
+    "durationMs": 28,
+    "responseTraceparent": "00-65caeb76f4c6000e12a4765247e27bc8-c8a9e1b3d2a2e3ae-01"
+  },
+  {
+    "requestId": "62d06dc4-8435-4a5f-8eab-b4720c25839e",
+    "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+    "url": "http://127.0.0.1:18119/r/ErpMdPartner__save",
+    "method": "POST",
+    "startedAt": 1798550003524,
+    "status": 500,
+    "durationMs": 7,
+    "responseTraceparent": "00-1c036fcf6bc5f8366dabe27c128f70f2-a2ad9538b2f2dda7-01"
+  },
+  {
+    "requestId": "62d06dc4-8435-4a5f-8eab-b4720c25839e",
+    "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+    "url": "http://127.0.0.1:18119/r/ErpMdPartner__save",
+    "method": "POST",
+    "startedAt": 1798550003524,
+    "status": 500,
+    "durationMs": 7,
+    "responseTraceparent": "00-1c036fcf6bc5f8366dabe27c128f70f2-a2ad9538b2f2dda7-01"
+  },
+  {
+    "errorType": "api-failure",
+    "message": "request failed with status 500: http://127.0.0.1:18119/r/ErpMdPartner__save",
+    "route": "/#/auth/login",
+    "timestamp": 1798550003531,
+    "stack": "Error: request failed with status 500: http://127.0.0.1:18119/r/ErpMdPartner__save\n    at correlatedFetch (<anonymous>:181:40)\n    at async save (<anonymous>:4:24)\n    at async <anonymous>:13:20",
+    "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+    "requestId": "62d06dc4-8435-4a5f-8eab-b4720c25839e",
+    "buildVersion": "r14-drill"
+  },
+  {
+    "errorType": "js-exception",
+    "message": "r14 js-only exception",
+    "route": "/#/auth/login",
+    "timestamp": 1798550003533,
+    "stack": "Error: r14 js-only exception\n    at <anonymous>:1:102\n    at <anonymous>:1:157",
+    "buildVersion": "r14-drill"
+  }
+]

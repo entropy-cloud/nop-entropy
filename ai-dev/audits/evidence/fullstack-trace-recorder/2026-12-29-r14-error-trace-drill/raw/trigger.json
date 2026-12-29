@@ -1,0 +1,6 @@
+{
+  "firstStatus": 200,
+  "firstBody": "{\"data\":{\"id\":\"100000\",\"code\":\"R14-DRILL-MY8Q8GFC\",\"name\":\"R1.4 drill\",\"partnerType\":\"CUSTOMER\",\"partnerType_label\":\"CUSTOMER-客户\",\"status\":\"ACTIVE\",\"status_labe",
+  "failureStatus": 500,
+  "failureBody": "{\"bizFatal\":false,\"code\":\"nop.err.biz.entity-with-same-key-already-exists\",\"msg\":\"当前为[R14-DRILL-MY8Q8GFC]的数据已存在，请确保字段名为[编码]的数据唯一\",\"status\":-1}"
+}

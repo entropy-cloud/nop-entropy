@@ -1,0 +1,13 @@
+{
+  "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+  "requestId": "62d06dc4-8435-4a5f-8eab-b4720c25839e",
+  "spanNames": [
+    "POST /r/{operationName}",
+    "graphql.operation",
+    "ErpMdPartner__save",
+    "jdbc.executeQuery"
+  ],
+  "logLines": 17,
+  "jsOnlyClean": true,
+  "passed": true
+}

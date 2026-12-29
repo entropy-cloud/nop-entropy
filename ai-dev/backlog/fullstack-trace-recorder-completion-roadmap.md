@@ -120,11 +120,12 @@ Exit：recorder 模块可复跑全绿且路径安全与预算回归被钉住；�
   - 说明采样、exporter 延迟/丢失、保留窗口与无数据时的可观察结果；查询必须和真实导出的 trace 对得上。
   - 完成判定：用 R1.1 的真实请求 traceId，通过文档命令/查询取到完整树（含 GraphQL、SQL 节点；业务定位信息可以是 Biz/operation span，也可以是该节点上可查的 bizObject/method 等等价属性）；不存在结果时明确显示不可用原因。
   - 完成证据：[plan 2712](../plans/2712-r13-gettrace-span-tree.md)；`DevTrace.getTrace(traceId, limit)` 交付（found/spans/unavailableReason 契约，未命中显式不可用原因）；真实 ERP 联调 `evidence:2026-12-29-r13-gettrace-erp-proof#verdict`（[manifest](../audits/evidence/fullstack-trace-recorder/2026-12-29-r13-gettrace-erp-proof/manifest.json)）——真实 HTTP 请求 traceId 取回 10 span 的 SERVER/graphql.operation/Biz(bizObject/bizMethod)/jdbc 完整集合；顺带修复两个 WI13 遗留 live defect（DevTrace bean 未注册、TestObservabilityE2E 4 个结构性不可满足断言）。执行期边界记录：global OTel 复用形态（Quarkus 部署）下摘要缓冲须由宿主 CDI exporter 桥接，已在 proof 中按 R1.1 先例落于 app 侧并记录 provenance。
-- [ ] **R1.4 真实 ERP 的"错误→trace"演练**（`Proof`；deps: R1.1, R1.2, R1.3）
+- [x] **R1.4 真实 ERP 的"错误→trace"演练**（`Proof`；deps: R1.1, R1.2, R1.3）
   - 从真实页面触发错误，以记录中的 traceId 查询 span 树，并核对同一请求的 GraphQL、Biz（或等价业务定位属性）、SQL span 与日志；不能靠人工按时间戳相近来猜。
   - 完成判定：保存浏览器错误截图/JSON、trace 导出、log 行与查询命令，三者 ID 相互一致；作为发布证据按 R0.2 合同归档。
+  - 完成证据：[plan 2714](../plans/2714-r14-error-trace-drill.md)（closure audit 通过后 completed）；`evidence:2026-12-29-r14-error-trace-drill`（[manifest](../audits/evidence/fullstack-trace-recorder/2026-12-29-r14-error-trace-drill/manifest.json)）——真实 Chrome + 真实 ERP 页面，重复 CODE 保存 HTTP 500，浏览器 api-failure 记录 traceId=1c036fcf… 与 getTrace 4 span 树（SERVER/graphql.operation/ErpMdPartner__save/jdbc）及后端日志 17 行三方一致，requestId 浏览器↔日志一致；js-only 记录无请求键（无虚假后端关联）。可复跑命令见 manifest invocation。
 
-Exit：一个真实 ERP 页面的失败请求可以用 traceId 从浏览器报错直达后端树；至少一个 JS-only 错误不产生虚假的后端关联；没有按 traceId 的查询面就不算完成。
+Exit：一个真实 ERP 页面的失败请求可以用 traceId 从浏览器报错直达后端树；至少一个 JS-only 错误不产生虚假的后端关联；没有按 traceId 的查询面就不算完成。（已达成：R1.1/R1.2/R1.3/R1.4 全部勾选，证据如上。）
 
 ### P2 — 浏览器录制、实时上传与真实回放的最小全链路
 

@@ -1,0 +1,60 @@
+{
+  "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+  "data": {
+    "spans": [
+      {
+        "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+        "spanId": "a2ad9538b2f2dda7",
+        "bizMethod": null,
+        "name": "POST /r/{operationName}",
+        "bizObject": null,
+        "errorCode": null,
+        "error": true,
+        "moduleId": null,
+        "parentSpanId": "0f6605559ab2285a",
+        "durationMs": 6,
+        "startAt": 1798550003525
+      },
+      {
+        "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+        "spanId": "fe92f4f476530466",
+        "bizMethod": null,
+        "name": "graphql.operation",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "a2ad9538b2f2dda7",
+        "durationMs": 3,
+        "startAt": 1798550003526
+      },
+      {
+        "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+        "spanId": "e5b05dada0f65a23",
+        "bizMethod": "ErpMdPartner__save",
+        "name": "ErpMdPartner__save",
+        "bizObject": "ErpMdPartner",
+        "errorCode": null,
+        "error": true,
+        "moduleId": "ErpMdPartner",
+        "parentSpanId": "fe92f4f476530466",
+        "durationMs": 2,
+        "startAt": 1798550003526
+      },
+      {
+        "traceId": "1c036fcf6bc5f8366dabe27c128f70f2",
+        "spanId": "c5f31e141d626fdc",
+        "bizMethod": null,
+        "name": "jdbc.executeQuery",
+        "bizObject": null,
+        "errorCode": null,
+        "error": false,
+        "moduleId": null,
+        "parentSpanId": "e5b05dada0f65a23",
+        "durationMs": 0,
+        "startAt": 1798550003527
+      }
+    ],
+    "found": true
+  }
+}
