@@ -61,8 +61,16 @@ public class ReplayEngineAdapter {
         // plan 2598 Phase 5：graphql 步骤与录制侧响应形态对齐（GraphQLResponseBean.data 才是
         // 顶层字段名映射；executeRpc 的 ApiResponse 已解包顶层字段，模板形状不一致）
         io.nop.api.core.beans.graphql.GraphQLResponseBean gql = graphQLEngine.executeGraphQL(context);
+        Object data = gql == null ? null : gql.getData();
+        // R2.3（plan 2717）：REST 录制响应已解包操作键（data 即实体），回放引擎输出
+        // 仍带 {operation:{...}}——单键且含 "__" 时解包对齐（血缘 data.id 提取依赖此形）
+        if (data instanceof Map<?, ?> dataMap && dataMap.size() == 1) {
+            Object key = dataMap.keySet().iterator().next();
+            if (String.valueOf(key).contains("__"))
+                data = dataMap.get(key);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("data", gql == null ? null : gql.getData());
+        out.put("data", data);
         // 回放失败可观测：把引擎错误带出（响应模板为子集匹配，模板未声明 errors 键不影响匹配）
         if (gql != null && gql.getErrors() != null && !gql.getErrors().isEmpty())
             out.put("errors", gql.getErrors());
