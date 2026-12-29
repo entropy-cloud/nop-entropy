@@ -214,10 +214,10 @@ public class RecordingHttpServerFilter implements IHttpServerFilter {
         String mode = httpRawCaptureMode();
         if ("off".equals(mode))
             return;
+        // R2.3（plan 2717）：去掉类名门控——Quarkus 适配器类名（VertxHttpServerContext 实为
+        // 适配层命名）不含 Vertx/Buffering 导致真宿主恒跳过；post-handler 阶段直接探测
+        // body future（isDone 才读，getNow 非阻塞；一次性流读取抛错 → capture-failed gap）。
         try {
-            // R2.3（plan 2717）：post-handler 阶段不再按类名探针（Quarkus 适配器类名
-            // 不含 Vertx/Buffering，恒跳过）——直接探测 body future：已完成才读
-            //（getNow 非阻塞）；一次性流此时读取会抛 → capture-failed gap（诚实降级）。
             io.nop.http.api.server.IAsyncBody asyncBody = httpContext.getRequestBody();
             java.util.concurrent.CompletionStage<String> bodyStage = asyncBody.getTextAsync();
             if (!bodyStage.toCompletableFuture().isDone()) {
