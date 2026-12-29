@@ -1,6 +1,6 @@
 # 2716 — R2.2 浏览器请求录制头与真实 DevSession 合并
 
-> Plan Status: draft
+> Plan Status: active
 > Plan ID: 2716
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R2.2（deps R2.1 ✓ closed）
@@ -28,11 +28,11 @@
 
 ### Phase 1 - 契约核验与头注入（Feature）
 
-Status: planned
+Status: active
 
 Targets: flux request-correlation.ts / gateway-controller.ts；后端 DevSession 合并面核验
 
-- [x] 后端核验（review 实测，见上 Baseline）：`nop-record-session`/`nop-interaction-id`/`nop-id` 三头已有消费方（`RecordingHttpServerFilter.java:153/58-59`，防伪造 + owner 归属）；`nop-client-seq` **无任何消费方**（仅 CORS allow-list 出现，DevToolsCorsFilter.java:40；`RecordedStep.clientSeq` 从未被头填充）。
+- [x] 后端核验（review 实测 + 本会话复核，见上 Baseline）：`nop-record-session`/`nop-interaction-id`/`nop-id` 三头已有消费方（`RecordingHttpServerFilter.java:153/58-59`，防伪造 + owner 归属）；`nop-client-seq` **无任何消费方**（仅 CORS allow-list 出现，DevToolsCorsFilter.java:40；`RecordedStep.clientSeq` 从未被头填充）。
 - [ ] `Fix`：裁定 `nop-client-seq` 服务端消费——filter 从头填充 `RecordedStep.clientSeq`（因果 DAG 已消费该字段，CausalityDagBuilder.java:35），或显式 deferred 该头；不引入无消费者的死头。
 - [ ] flux：契约缺口按 Fix 修——`capture.upload` 结果 per-kind（session → `{acceptedCount,lastServerSeq}`），`methods.ts:68` + `capture-uploader.ts:7` 同步。
 - [ ] flux：录制头注入设计——`installRequestCorrelation` 是一次性安装（request-correlation.ts:48-57），需可变激活 provider（录制状态缝），不重装；fetch 是 check-then-set（:155-163）而 XHR 无条件 set（:290-295）——两路径统一为「录制激活才注入，不覆盖已有头」。
