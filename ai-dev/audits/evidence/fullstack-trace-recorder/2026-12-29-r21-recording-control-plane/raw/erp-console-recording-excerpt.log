@@ -1,0 +1,2 @@
+22:39:23.866 [vert.x-eventloop-thread-14] INFO io.nop.devtools.recorder.RecordingGatewaySpi -- nop.devtools.recorder.session-start:gatewaySessionId=sess-1798555163838-sq5a8m,recordingSessionId=bfba5dcc-5560-42a7-9d0c-37d22030c6af,owner=1
+22:39:23.874 [vert.x-eventloop-thread-14] INFO io.nop.devtools.recorder.RecordingGatewaySpi -- nop.devtools.recorder.session-stop:recordingSessionId=bfba5dcc-5560-42a7-9d0c-37d22030c6af,state=SEALED

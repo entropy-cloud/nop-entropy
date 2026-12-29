@@ -1,0 +1,36 @@
+{
+  "recordingEchoed": true,
+  "capabilities": [
+    "recording.v1"
+  ],
+  "start": {
+    "recordingSessionId": "bfba5dcc-5560-42a7-9d0c-37d22030c6af",
+    "currentSeq": 0,
+    "limits": {}
+  },
+  "startError": null,
+  "startSessionId": "bfba5dcc-5560-42a7-9d0c-37d22030c6af",
+  "status": {
+    "recordingSessionId": "bfba5dcc-5560-42a7-9d0c-37d22030c6af",
+    "state": "ACTIVE",
+    "currentSeq": 0,
+    "entryCount": 0,
+    "droppedCount": 0,
+    "activeRequestCount": 0,
+    "limitWarning": false,
+    "truncated": false,
+    "createdAt": 1798555163864,
+    "sealedAt": 0
+  },
+  "mark": {
+    "marked": true
+  },
+  "stopped": {
+    "recordingSessionId": "bfba5dcc-5560-42a7-9d0c-37d22030c6af",
+    "state": "SEALED",
+    "currentSeq": 1,
+    "droppedCount": 0,
+    "touchLedgerId": "95e337dfca6f3aaadcd0e434d606ae3335b34b6ba710b5e11e130f91958e82fa"
+  },
+  "heartbeatIntervalMs": 10000
+}

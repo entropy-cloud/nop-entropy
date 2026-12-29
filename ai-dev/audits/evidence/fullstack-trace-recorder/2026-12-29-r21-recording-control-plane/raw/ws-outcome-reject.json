@@ -1,0 +1,14 @@
+{
+  "recordingEchoed": false,
+  "capabilities": [],
+  "start": null,
+  "startError": {
+    "code": "nop.err.devtools.method-not-implemented",
+    "message": "NopException[seq=557,status=-1,errorCode=nop.err.devtools.method-not-implemented,params={method=record.*},desc=DevTools 方法尚未实现]"
+  },
+  "startSessionId": null,
+  "status": null,
+  "mark": null,
+  "stopped": null,
+  "heartbeatIntervalMs": 10000
+}

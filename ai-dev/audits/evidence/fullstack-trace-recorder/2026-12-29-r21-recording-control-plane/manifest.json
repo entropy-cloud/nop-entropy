@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-29-r21-recording-control-plane",
+  "title": "R2.1 recording control-plane proofs against the real ERP gateway (ws://127.0.0.1:18119/ws/devtools-gateway, real Chrome page + flux GatewayClient bundle): Proof A SPI-missing explicit rejection, Proof B recorder assembled with real recordingSessionId echoed in server logs",
+  "profile": "backend-http-integration-proof",
+  "capturedAt": "2026-12-29T22:40:09+08:00",
+  "archivedAt": "2026-12-29T22:40:09+08:00",
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "8fe4b9ba2a8bdff702db90a43c3af932b78d2fac",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": null,
+      "provenanceNote": "Gateway handler contract fixes (heartbeatIntervalMs/{ok,ts}), quarkus-web POJO+async WS endpoint fixes, recorder session-start/stop logging and the drill script all committed at capture time (commit 8fe4b9ba2a8bdff702db90a43c3af932b78d2fac). nop-ib check green: gateway 69/69, quarkus-web 20/20, recorder 33/33.",
+      "dirtyPaths": []
+    },
+    "app": {
+      "repo": "nop-app-erp",
+      "commit": "e43d06da8d27eb166dc356667922b02e87e34329",
+      "dirty": false,
+      "dirtyPathsComplete": false,
+      "dirtyDiffSha256": null,
+      "provenanceNote": "app-erp-all adds nop-devtools-recorder (commit e43d06da8d27eb16); gateway jar comes transitively via nop-quarkus-web from nop-entropy install. Launched from fresh _tmp/r21-erp-run with -Dnop.devtools.gateway.enabled=true and (Proof B) -Dnop.devtools.recorder.enabled=true; bootstrap-runner 4.0.2 workaround applied.",
+      "dirtyPaths": []
+    },
+    "frontend": {
+      "status": "notCaptured",
+      "reason": "real Chrome page driven via flux-test-server launcher; the flux GatewayClient bundle (dist/gateway-client.js from nop-chaos-flux commit 10d60e328be3f692caada97adea524a673b89aaa) is injected in-page; no separate frontend repo session",
+      "repo": null,
+      "commit": null
+    }
+  },
+  "flux": {
+    "status": "notApplicable",
+    "reason": "real Chrome driven via flux-test-server launcher library with the bundled flux GatewayClient (dist/gateway-client.js) injected into the ERP page; no flux-test spec runner used",
+    "runId": null,
+    "testCaseId": null
+  },
+  "environment": {
+    "os": "macOS",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26",
+    "nopIbVersion": null,
+    "nopIbJobId": null
+  },
+  "invocation": {
+    "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+    "command": "node nop-entropy-e2e/scripts/verify-recording-control-plane.mjs --base-url http://127.0.0.1:18119 --expect {reject|record} --console /Volumes/data2/app/nop-app-erp/_tmp/r21-erp-run/erp-console.log --out _tmp/r21-artifacts",
+    "shell": "zsh",
+    "exitCode": 0,
+    "startedAt": "2026-12-29T22:40:09+08:00",
+    "finishedAt": "2026-12-29T22:40:09+08:00"
+  },
+  "testSummary": [
+    {
+      "module": "r21-proofA-spi-missing",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    {
+      "module": "r21-proofB-recorder-assembled",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "ws-outcome-reject",
+      "storage": "repo",
+      "path": "raw/ws-outcome-reject.json",
+      "mediaType": "application/json",
+      "bytes": 415,
+      "sha256": "906c2754ff8b0417bba0773f955e4f570f856caa3878acd89ff30ad8eb2cae53"
+    },
+    {
+      "id": "ws-outcome-record",
+      "storage": "repo",
+      "path": "raw/ws-outcome-record.json",
+      "mediaType": "application/json",
+      "bytes": 889,
+      "sha256": "cf3d5de68dfab957cf279d89f696cce22ec795c6d5a37d1d09c30bd2564c5273"
+    },
+    {
+      "id": "console-recording-excerpt",
+      "storage": "repo",
+      "path": "raw/erp-console-recording-excerpt.log",
+      "mediaType": "text/plain",
+      "bytes": 437,
+      "sha256": "e9725511819f9a20df2a90fc7368c6ebc22434be91d1fc3a45cda85420151f54"
+    },
+    {
+      "id": "console-source",
+      "storage": "repo",
+      "path": "raw/console-source.json",
+      "mediaType": "application/json",
+      "bytes": 192,
+      "sha256": "a350d8cc61ba8d79887ae9c5994a4fd48f971c2a6c16998c6161a5f5e04aac81"
+    },
+    {
+      "id": "proofa-log",
+      "storage": "repo",
+      "path": "raw/r21-proofA.log",
+      "mediaType": "text/plain",
+      "bytes": 63,
+      "sha256": "d53160477a4e3e6c2972b50aae7518fc085fd658a631e6f360c3f9def39fe224"
+    },
+    {
+      "id": "proofb-log",
+      "storage": "repo",
+      "path": "raw/r21-proofB.log",
+      "mediaType": "text/plain",
+      "bytes": 96,
+      "sha256": "5d265c92128f48241ba78a56166b69e4c4e20b4d359cf5b53f38036ce4c7d579"
+    },
+    {
+      "id": "drill-script",
+      "storage": "repo",
+      "path": "raw/drill-script.mjs",
+      "mediaType": "text/javascript",
+      "bytes": 7186,
+      "sha256": "ec09fcac03b45cac3f7dc2d0267822b2a8c334e125b7271dc44229fd708ff735"
+    }
+  ],
+  "knownCaptureGaps": [
+    {
+      "id": "full-console-not-archived",
+      "kind": "not-captured",
+      "description": "Full ERP console (~large) not archived; excerpt grepped by recordingSessionId into raw/erp-console-recording-excerpt.log (source /Volumes/data2/app/nop-app-erp/_tmp/r21-erp-run/erp-console.log, sha256 in raw/console-source.json, 2 matched lines: session-start + session-stop SEALED).",
+      "artifactIds": [
+        "console-recording-excerpt",
+        "console-source"
+      ]
+    }
+  ],
+  "notes": "Two live defects found and fixed en route (nop-quarkus-web WS endpoints: @ServerEndpoint+extends Endpoint dropped all inbound frames on the real Undertow host; blocking Basic remote from the IO thread swallowed every outbound reply — commit 8fe4b9ba2a). Proof A: recorder flag off → record.start rejected with nop.err.devtools.method-not-implemented (method=record.*), no recording.v1 echo, no session. Proof B: recorder on → recording.v1 echoed, client-generated gatewaySessionId, record.start→status(ACTIVE)→mark→stop(SEALED) with recordingSessionId bfba5dcc-5560-42a7-9d0c-37d22030c6af present in server INFO logs. Contract fixes verified live: heartbeatIntervalMs=10000 (lease 30000/3, F1), heartbeat {ok,ts} (F8, exercised by flux heartbeat)."
+}
