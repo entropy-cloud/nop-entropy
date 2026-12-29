@@ -1,6 +1,6 @@
 # 2715 R2.1 前端录制控制面与能力协商（flux 消费 recording.v1 + UI 状态机 + 真实网关证明）
 
-> Plan Status: active
+> Plan Status: completed
 > Last Reviewed: 2026-12-29
 > Source: `ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md` R2.1；P2 起点项
 > Related: `ai-dev/plans/2713-r12-request-error-correlation.md`、`ai-dev/plans/2714-r14-error-trace-drill.md`（ERP 宿主复用）
@@ -115,17 +115,17 @@ Targets: roadmap、证据、plan
 
 Exit Criteria:
 
-- [ ] 全部勾选 + checklist --strict exit 0
+- [x] 全部勾选 + checklist --strict exit 0
 
 ## Closure Gates
 
-- [ ] Phase 1-4 Exit Criteria 全部勾选
-- [ ] 真实浏览器 + 真实 WebSocket 状态机完成；服务端日志有真实 recordingSessionId
-- [ ] 显式不可用三态（未配置/未回显/SPI missing）均有断言
-- [ ] 录制失败不影响业务请求（断言）
-- [ ] 无 in-scope live defect 被降级；handler 核验缺口（若有）已按 Fix 修复并记录
-- [ ] Anti-Hollow：UI 按钮真实经 GatewayClient rpc 到达 Java handler（WS 消息证据），非本地假状态
-- [ ] 独立子 agent closure audit + checklist --strict + evidence 校验 exit 0
+- [x] Phase 1-4 Exit Criteria 全部勾选
+- [x] 真实浏览器 + 真实 WebSocket 状态机完成；服务端日志有真实 recordingSessionId
+- [x] 显式不可用三态（未配置/未回显/SPI missing）均有断言
+- [x] 录制失败不影响业务请求（断言）
+- [x] 无 in-scope live defect 被降级；handler 核验缺口（若有）已按 Fix 修复并记录
+- [x] Anti-Hollow：UI 按钮真实经 GatewayClient rpc 到达 Java handler（WS 消息证据），非本地假状态
+- [x] 独立子 agent closure audit + checklist --strict + evidence 校验 exit 0
 
 ## Deferred But Adjudicated
 
@@ -137,7 +137,20 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: 已关闭（completed）。全部 Phase 完成；独立 closure audit（audit-2715）首轮 NEEDS-FIX（1 Blocker：quarkus-web 19/20 假会话未实现 async remote 桩；2 Major：Phase 2/3 状态头未更新、recorder 数叙述不准）→ Blocker 修复（commit 8764265af9，nop-quarkus-web 20/20）+ 文本修正后复审 PASS。
+Completed: 2026-12-29
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立子 agent closure auditor（fresh session，与本实现会话不同 task）
+- Audit Session: audit-2715（本 harness 会话内独立子 agent，两轮：NEEDS-FIX → PASS）
+- Evidence:
+  - Flux @ 10d60e328：typecheck exit 0、450/450（61 文件）；控制面显式不可用三态、六动作、panel Recording tab、i18n、owner doc 契约段逐一核对 file:line。
+  - Backend @ 8fe4b9ba2a + 8764265af9：nop-ib check——gateway 69/69、quarkus-web 20/20（fresh fork 非 cache）、recorder 186/186（recording-SPI 子集 33/33）；spring-web devtools 端点 41/41。
+  - `node ai-dev/tools/check-fullstack-evidence.mjs ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-29-r21-recording-control-plane` exit 0（9 artifacts）。
+  - 真宿主证明：Proof A（SPI missing 显式拒绝 + 无 recording.v1 回显 + 日志 0 recordingSessionId）、Proof B（recording.v1 回显 → start/ACTIVE/mark/stop SEALED + 服务端 session-start/stop 日志含真实 recordingSessionId）、isolation addendum（拒绝后 /q/health 200 + 重新登录 200）。
+  - Anti-Hollow：UI→GatewayClient rpc 到达真实 Java handler 由 raw/ws-outcome-*.json 的 WS envelope 结果佐证；三个 live defect（WS POJO 投递/IO 线程 blocking send/契约 F1+F8）均修复并记录于 daily log，无降级。
+  - scope expansion 中的 nop-code-cli/service、nop-artifact-patch-core、nop-ib TestThreadDumps 红为其他 agent 并行 WIP/既有环境态，与本 plan 无关（auditor 核验并排除）。
 
 ### 附录：record.*/session 契约对照表（review 实测，Phase 1 落地时复核）
 

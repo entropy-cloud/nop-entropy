@@ -131,7 +131,7 @@ Exit：一个真实 ERP 页面的失败请求可以用 traceId 从浏览器报�
 
 目标：把协议能力接到页面，而不是只存在于 TypeScript 类型和 Java handler。
 
-- [ ] **R2.1 前端录制控制面与能力协商**（`Feature`；deps: R0.1）
+- [x] **R2.1 前端录制控制面与能力协商**（`Feature`；deps: R0.1）——plan 2715 completed（closure audit PASS）；真宿主 Proof A/B + isolation addendum 证据 `ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-29-r21-recording-control-plane/`（校验 exit 0）；途中修复 3 个真宿主 live defect（WS POJO 消息投递、IO 线程 blocking send、handler 契约 F1/F8）与 flux sessionId 缺省生成。
   - 先核验 Java 网关现有的 `recording.v1` 回显、`record.start/status/mark/stop/abort/export` handler 与权限校验，只修真实缺口，不重复实现。flux 的 GatewayClient/controller 要消费 `recording.v1` 并暴露可用性；有 UI 触发这些动作并展示会话状态、当前捕获数、放弃/停止/导出结果。
   - 无权限、功能关闭、SPI 未装配时显式不可用/拒绝，不能静默假装在录；开始失败不得影响业务请求。
   - 完成判定：真实浏览器 + 真实 WebSocket 完成 start/status/stop 状态机；服务端日志有真实 `recordingSessionId` 和会话记录。
