@@ -120,10 +120,11 @@
 ### M3 — Projection 与兼容
 
 - [ ] WI9 Projection/DTO：`ProjectionModel`/`IConstraintProjection`/`ProjectionDslModel`；`projection-model.xdef`；纯、确定性、只读；DTO 字段 provenance；`ConstraintModel` 可 target DTO；proof adapter 必须看到 projection 定义，外部/非确定性计算 → `UNPROVABLE`；不替代 `ForEach`/`CollectionCheck`。（Deliverable: projection model + evaluator + 测试；deps: WI2、WI3、WI6；Item Type: Feature）
-- [ ] WI10 `ConstraintCatalog` 扁平兼容视图（条件性）：只有确认需要时才做；单向 lower 到 `ConstraintModel`；等价性测试；不保留独立 proof 语义。（Deliverable: catalog + lowerer + 等价测试；deps: WI2、WI3；Item Type: Compatibility）
+- [x] WI10 `ConstraintCatalog` 扁平兼容视图（条件性）：**已裁定不实施（2026-12-29）**——前提条件未满足：nop-entropy 当前没有 `constraint-dsl.xdef` 或任何待迁移的扁平约束目录（roadmap Open Questions 第 4 项与设计 05 §七同此判定），且当前无消费方需要扁平兼容视图；引入它只会带来第二语义源风险（roadmap Risks 末行）。若未来出现迁移需求，按本条原始范围另立计划。（Deliverable: 无；deps: —；Item Type: Compatibility）
 
 ### M4 — Conformance 与文档
 
+- [ ] WI13 Authoring code/message 收口（Watch ① Fix）：WI2 authoring surface 声明的 `check`/`constraint` 的 `id`/`code`/`message`/`severity` 需进入 canonical 模型与诊断链——compiler 在 ConstraintSet/Rule 级携带 authored 元数据，engine 诊断使用 authored code/message/severity（缺省回退现行为 `nop.constraint.check`）；WI4 adapter i18n 按 authored messageKey 解析。（Deliverable: canonical 元数据字段 + compiler 透传 + engine 消费 + i18n 测试；deps: WI4、WI3；Item Type: Fix——修复 WI1 canonical Check 类型省略 authored 元数据的契约缺口）
 - [ ] WI11 Conformance suite：单对象/嵌套对象/集合整体/`ForEach`/空集合/`Missing`/`Null`/`Unique`/`Ref`/`Focus`/`AnyOf`/`ExactlyOne`/`Not`/`Cases`/`Let`；`RuleResult` 四值组合与 `NOT_APPLICABLE`；`FactCall`/`Select`/derived property；`<when>` 子节点、`<check><expr>`/`<check><filter>` 子节点、`filter-bean`/`QueryBean.aggregates` 形状；opaque expr 的 runtime/proof 边界；xdef 负例；builder/XML parity；Nop adapter severity/i18n（`code != messageKey`、未解析 key fallback、`setResolved(true)` 防重译）/collector 异常；XMeta alias/计算属性；projection；witness 重放/common witness/branch evidence；`UNPROVABLE` 原因。（Deliverable: conformance 测试集 + 报告；deps: WI2、WI3–WI9；Item Type: Proof）
 - [ ] WI12 文档收口：`docs-for-ai` owner doc（实现后）、`ai-dev/design/README.md` 索引、`source-anchors`、当日 `ai-dev/logs/`；设计/roadmap 链接检查。（Deliverable: 文档变更 + 检查结果；deps: WI4、WI5、WI7、WI9、WI11；Item Type: Docs）
 
