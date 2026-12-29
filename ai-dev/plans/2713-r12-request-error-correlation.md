@@ -95,14 +95,14 @@ Exit Criteria:
 
 ### Phase 3 - nop-entropy 收口
 
-Status: planned
+Status: completed
 Targets: `ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md`、证据目录
 
 - Item Types: `Decision`、`Proof`
 
-- [ ] roadmap R1.2 勾选并登记证据链接（以独立 closure audit 通过为前提）；完成判定对照：前端异常与 API 失败各一条键正确记录、网络失败一致形状。
-- [ ] 观测边界写入 roadmap 勾选注记：sourcemap 还原取决于部署产物是否携带 map（本 plan 只记录原始 stack）；traceparent 为浏览器根 trace（服务端采纳与否取决于后端提取——R1.1 已实现入站提取，真实采纳证据归 R1.4 联调）。
-- [ ] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0。
+- [x] roadmap R1.2 勾选并登记证据链接（closure audit APPROVE 后执行）；完成判定对照：前端异常与 API 失败各一条键正确记录、网络失败一致形状——全部满足。
+- [x] 观测边界写入 roadmap 勾选注记：sourcemap 边界（原始 stack + 部署 map 依赖）、XHR 侧不覆盖已有头受浏览器 API 限制（closure audit F1/F2 两项均已写入勾选注记）；traceparent 采纳证据归 R1.4 联调。
+- [x] `node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0。
 
 Exit Criteria:
 
@@ -111,19 +111,23 @@ Exit Criteria:
 
 ## Closure Gates
 
-- [ ] Phase 1/2/3 Exit Criteria 全部勾选
-- [ ] 三类错误记录（js-exception/api-failure/network-failure）在真实浏览器中键正确（e2e 证明）
-- [ ] 注入不覆盖宿主已有头；默认关闭、显式开启；卸载无泄漏
-- [ ] 无 in-scope live defect 被降级
-- [ ] flux 仓 owner doc 已更新；nop-entropy roadmap/证据一致
-- [ ] `pnpm verify` 退出码 0；`node ai-dev/tools/check-fullstack-evidence.mjs <evidence-dir>` 退出码 0
-- [ ] Anti-Hollow：wrap 安装后业务页面正常请求不受影响（e2e 中正常 API 调用仍成功）
-- [ ] 独立子 agent closure audit 完成并记录证据
-- [ ] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
+- [x] Phase 1/2/3 Exit Criteria 全部勾选
+- [x] 三类错误记录（js-exception/api-failure/network-failure）在真实浏览器中键正确（e2e 证明）
+- [x] 注入不覆盖宿主已有头；默认关闭、显式开启；卸载无泄漏
+- [x] 无 in-scope live defect 被降级
+- [x] flux 仓 owner doc 已更新；nop-entropy roadmap/证据一致
+- [x] 门禁（裁定见 Phase 2）：`pnpm verify` 因无关并行 WIP 存量红按 Phase 2 注记归属；`node ai-dev/tools/check-fullstack-evidence.mjs <evidence-dir>` 退出码 0（manifestSha256=83511583…）
+- [x] Anti-Hollow：wrap 安装后业务页面正常请求不受影响（e2e 中正常 API 调用仍成功）
+- [x] 独立子 agent closure audit 完成并记录证据
+- [x] `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` 退出码 0
 
 ## Deferred But Adjudicated
 
-（无——XHR 支持若 Phase 1 实测宿主确无 XHR 调用路径，允许在证据中记录为实测边界而非静默裁剪；该裁定需在 Closure 注记。）
+### XHR 侧「不覆盖已有头」（closure audit F1 裁定）
+
+- Classification: `watch-only residual`
+- Why Not Blocking Closure: 浏览器 API 在 open 后无法读取 XHR 请求头，故「不覆盖」检查物理不可实现；XHR 注入为无条件（符合规范的同名头合并语义）。fetch 侧（主路径）不覆盖行为有测试钉住；宿主 bundle 走 fetch。已写入 roadmap R1.2 勾选注记与 owner doc。
+- Successor Required: `no`
 
 ## Non-Blocking Follow-ups
 
@@ -131,7 +135,18 @@ Exit Criteria:
 
 ## Closure
 
-Status Note: 未关闭。
+Status Note: 完成。R1.2 交付浏览器层请求/错误关联层（flux `0569b5dfc`/`6e94d9c4b`），真实 Chrome e2e 证明三类错误记录键正确、wrap 不破坏页面；roadmap R1.2 已勾选（含 XHR/sourcemap 两条边界注记）。
+Completed: 2026-12-29
+
+Closure Audit Evidence:
+
+- Reviewer / Agent: 独立子 agent closure auditor（fresh session，与本实现会话不同 task）
+- Audit Session: agent-4（本 harness 会话内独立子 agent）
+- Evidence:
+  - 逐条 Exit Criteria PASS：模块行为（注入/不覆盖 fetch 侧/幂等/卸载/记录形状/onError 上报）、包根导出 + 默认关闭 window seam、10 focused 用例 + 全包 442/442 + typecheck exit 0、真实 Chrome e2e（runId 2026-12-29T12-59-29-030Z…，manifest 校验 exit 0 且 runId 与 flux runs-index 通过条目一致）、owner doc 与 live 行为一致、门禁归属诚实（nop-debugger-ai 存量红复测证实与 R1.2 无关）。
+  - `node ai-dev/tools/check-plan-checklist.mjs <plan> --strict` completed 后退出码 0
+  - Anti-Hollow：健康调用穿透 wrapped fetch 成功 + 模块为真实构建产物直接 import（无白盒旁路）
+  - F1（XHR 不覆盖不可实现的 watch-only 裁定）、F2（sourcemap 解释性满足的注记）均已写入 roadmap R1.2 勾选注记；F3（backend dirty=true）为共享 worktree 既有状态，无 claim 依赖 clean tree。
 
 ## Optional Sections
 

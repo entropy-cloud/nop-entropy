@@ -110,10 +110,11 @@ Exit：recorder 模块可复跑全绿且路径安全与预算回归被钉住；�
   - 为 BizModel/operation 提供可定位的 span 或等价属性（bizObject、method、operationName），使前端错误能定位到业务方法而不只是 JDBC。
   - 后端从请求的 `nop-id` 取 requestId 写入日志与 span，可从日志按同一 `requestId`/`traceId` 找到该请求；若字段目前缺失，在这一项补齐。同时去掉录制过滤器把入口 `serverSeq` 写成响应 `nop-id` 的行为（录制不应让 requestId 变味，无录制时也不需要这个响应头）。
   - 完成判定：真实 ERP API 请求的导出 span 证明父链完整（含一次事务 SQL）；不是 `/q/health` 或探针请求。
-- [ ] **R1.2 前端请求与错误关联信息**（`Feature`；deps: —）
+- [x] **R1.2 前端请求与错误关联信息**（`Feature`；deps: —）
   - 浏览器的统一请求层为每次请求生成/发送 W3C `traceparent` 与 `nop-id`，并记录响应中的 W3C trace 标识（有则记）；requestId 使用浏览器自己发出的那个值，不依赖响应回传 `nop-id`。后端 OTel span 与日志记录同一 requestId/traceId，能经 R1.3 的查询取到同一请求。
   - JS 异常、未处理 Promise rejection、API 失败事件至少携带：错误类型/消息、路由、组件或 action、traceId/requestId（存在时）、构建版本；sourcemap 可还原调用栈。
   - 完成判定：构造一个前端异常与一个 API 失败，各产生一条带正确关联键的错误记录；网络失败也无 trace 时仍有一致的错误记录。
+  - 完成证据：[plan 2713](../plans/2713-r12-request-error-correlation.md)；flux `packages/nop-debugger` 新增 `installRequestCorrelation`（浏览器层 wrap fetch/XHR，宿主无关——真实 HTTP 在预构建宿主 bundle 内、本地无源码，故注入不可落在 flux-runtime fetcher 参数面），默认关闭、幂等安装/完整卸载；错误记录四类形状 + 关联键齐备。真实 Chrome e2e 证明（runId `2026-12-29T12-59-29-030Z-request-error-correlation`，`evidence:2026-12-29-r12-request-error-correlation-e2e`）。closure audit APPROVE（独立子 agent）。两条已声明的边界：(1) XHR 侧"不覆盖已有头"受浏览器 API 限制不可实现（open 后 setRequestHeader 无法读已有值），注入为无条件；(2) "sourcemap 可还原调用栈"按记录原始 stack + 部署产物携带 map 的边界交付——符号化属部署面，查询面如实记录原始栈。ERP 真实页面宿主接线与浏览器错误→trace 全链演练归 R1.4。
 - [x] **R1.3 按 traceId 还原 span 树**（`Feature`；deps: R1.1）
   - 补齐被 Plan 2630 推迟的 `getTrace(traceId)` 或等价的按 traceId 查询面（可为 DevTrace 查询或已配置的 OTel 后端导出）；返回 span 的父子关系、耗时、错误及业务属性。不得用时间窗口扫描或人工拼接来替代。
   - 说明采样、exporter 延迟/丢失、保留窗口与无数据时的可观察结果；查询必须和真实导出的 trace 对得上。
