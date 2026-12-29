@@ -1,0 +1,9 @@
+{
+  "bundleDir": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/1ce73704-d675-42fa-967b-bc5c38bd875f",
+  "files": 10,
+  "hasFrontend": true,
+  "hasBackendHttp": true,
+  "hasQuery": true,
+  "hasInteractionKey": true,
+  "blockingGaps": []
+}

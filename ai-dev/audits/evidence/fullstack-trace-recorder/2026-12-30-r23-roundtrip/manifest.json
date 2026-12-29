@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-30-r23-roundtrip",
+  "title": "R2.3 replay roundtrip proof (plan 2717)",
+  "profile": "backend-http-integration-proof",
+  "capturedAt": "2026-12-30T06:47:45.343125+08:00",
+  "archivedAt": "2026-12-30T06:47:45.343125+08:00",
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "e0f13d6912a3b4bb3c66f202fcb99e3123a8075c",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenanceNote": "drill-relevant changes committed at this HEAD",
+      "dirtyPaths": []
+    },
+    "app": {
+      "repo": "nop-app-erp",
+      "commit": "7a35d707704619f63b27a1d1fc91ce7da25fa8d6",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenanceNote": "drill-relevant changes committed at this HEAD",
+      "dirtyPaths": []
+    },
+    "frontend": {
+      "status": "notCaptured",
+      "reason": "real Chrome page driven via flux-test-server launcher with the flux gateway-client + request-correlation dist bundles injected in-page (flux commits ed7e6a00a/29c309581/ff8f5a6e6); no separate frontend repo test session",
+      "repo": null,
+      "commit": null
+    }
+  },
+  "flux": {
+    "status": "notApplicable",
+    "reason": "no flux-test spec runner; launcher library + dist bundles injected into the ERP page",
+    "runId": null,
+    "testCaseId": null
+  },
+  "environment": {
+    "os": "macOS",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26",
+    "nopIbVersion": null,
+    "nopIbJobId": null
+  },
+  "invocation": {
+    "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+    "command": "node nop-entropy-e2e/scripts/verify-record-session-merge.mjs --base-url http://127.0.0.1:18119 --out _tmp/r22-artifacts",
+    "shell": "zsh",
+    "exitCode": 0,
+    "startedAt": "2026-12-30T03:00:26+08:00",
+    "finishedAt": "2026-12-30T03:00:26+08:00"
+  },
+  "testSummary": [
+    {
+      "module": "nop-entropy-e2e",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "ws-outcome",
+      "storage": "repo",
+      "path": "raw/ws-outcome.json",
+      "mediaType": "application/json",
+      "bytes": 1999,
+      "sha256": "920c2c379b46810ac8b69b36b2fd25188fdb3df91c6e54faa3c7b7888fd9987e"
+    },
+    {
+      "id": "bundle-assertions",
+      "storage": "repo",
+      "path": "raw/bundle-assertions.json",
+      "mediaType": "application/json",
+      "bytes": 265,
+      "sha256": "07a3fdaf6195c4284f00948b3512118d19f523cdd9501d420466e738303dd7fc"
+    },
+    {
+      "id": "bundle-files-index",
+      "storage": "repo",
+      "path": "raw/bundle-files-index.json",
+      "mediaType": "application/json",
+      "bytes": 784,
+      "sha256": "e50b33699de8a637b5fee8b9abbd7d5c241a7d24c51b137ae1d0d498460da7db"
+    },
+    {
+      "id": "clear-outcome",
+      "storage": "repo",
+      "path": "raw/clear-outcome.json",
+      "mediaType": "application/json",
+      "bytes": 114,
+      "sha256": "41579e4321eab51f029008b0369f25ccb80a5b3962ad32c154866ad20f40a936"
+    },
+    {
+      "id": "replay-outcome",
+      "storage": "repo",
+      "path": "raw/replay-outcome.json",
+      "mediaType": "application/json",
+      "bytes": 510,
+      "sha256": "f948732c82282be421e15927b644fd727a1b3f16bba20d75e8d6d9fd11f661f8"
+    },
+    {
+      "id": "after-replay",
+      "storage": "repo",
+      "path": "raw/after-replay.json",
+      "mediaType": "application/json",
+      "bytes": 61,
+      "sha256": "c1efdf2ecc9f69955199026736fb0412eda83334ed055ca4717f96cd800a8f5c"
+    },
+    {
+      "id": "drill-log",
+      "storage": "repo",
+      "path": "raw/drill-log.txt",
+      "mediaType": "application/json",
+      "bytes": 320,
+      "sha256": "feb71e35c5396e4e3e10b442a280fdbdfeeb7ca5d86ffb89ea855dd1336a40b1"
+    }
+  ],
+  "knownCaptureGaps": [],
+  "notes": "En-route live defect ISS-0002 fixed (3958e7f79e): captureRequestBody synced on the vert.x IO thread waiting for the async body (~1/5 requests hung until client disconnect); non-blocking probe now records requestBodyCaptureGap when the body future is pending. Probe after fix: 10/10 requests 200 <0.25s. Drill asserts: recording.v1 echo, 3 real page-origin business calls 200 with injected recording headers, frontend-event entries uploaded (entryCount 92 pre-stop), stop SEALED, export bundle contains frontend-event + backend LoginApi__login lineage steps + shared it-r22-e2e + recordingSessionId. Post-ISS-0002 hardening (83d886d145): VertxHttpServerContext caches the body text at consumption; recorder captures request bodies post-handler — all 4 exported backend steps now carry request.body and the bundle has zero blocking-for-h2 gaps (strengthens R2.3 feasibility)."
+}

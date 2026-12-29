@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "body": {
+    "data": {
+      "ReplayDriver__clearEntity": "deleted=1,seqReset=0"
+    }
+  }
+}

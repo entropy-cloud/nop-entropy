@@ -1,0 +1,53 @@
+{
+  "steps": [
+    "login-ok",
+    "attach-ok",
+    "pre-clear=200",
+    "recorded-start",
+    "save=200",
+    "findList=200",
+    "flushed",
+    "exported"
+  ],
+  "recordingEchoed": true,
+  "recordingSessionId": "1ce73704-d675-42fa-967b-bc5c38bd875f",
+  "code": "R23-1798584437115",
+  "uploadResult": null,
+  "statusBeforeStop": {
+    "recordingSessionId": "1ce73704-d675-42fa-967b-bc5c38bd875f",
+    "state": "ACTIVE",
+    "currentSeq": 20,
+    "entryCount": 32,
+    "droppedCount": 0,
+    "activeRequestCount": 0,
+    "limitWarning": false,
+    "truncated": false,
+    "createdAt": 1798584440086,
+    "sealedAt": 0
+  },
+  "stopped": {
+    "recordingSessionId": "1ce73704-d675-42fa-967b-bc5c38bd875f",
+    "state": "SEALED",
+    "currentSeq": 20,
+    "droppedCount": 0,
+    "touchLedgerId": "e43d7c45e5092eaebd54632cdf235d148f117077d1e03c850ac35f4e557c27a3"
+  },
+  "exported": {
+    "format": "bundle-dir-ref",
+    "bundleDirRef": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/1ce73704-d675-42fa-967b-bc5c38bd875f",
+    "bundleId": "7eb5dc7f-923b-424f-aafb-88438fdcfd32",
+    "layers": {
+      "frontend": false,
+      "backendFixture": false,
+      "backendSteps": true,
+      "e2eSpec": false
+    },
+    "checksums": {
+      "causality.json": "158c8a11112a50d749a13a89ec26df15fd79910e7ab76ef98209fe174f6f70c2",
+      "vars-lineage.json5": "d51f2d13ffee29f8a3a1a41ef37dd293ee942821e63f4bfad4fe25aa71671eb7",
+      "backend/expected/tables/app.erp.md.dao.entity.ErpMdPartner.csv": "6481dbd2eb763608f80f3f5700271a66ac699bd57dd6756515f06a6ac2ec1531",
+      "frontend/client-entries.json5": "066c8445e03680b2f90bc5384c9cf3ba339fb9ecd7c9a9eb09392bb57d6a35fc"
+    }
+  },
+  "token": "eyJraWQiOiJhY2Nlc3MiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIiwiYXVkIjoibm9wIiwiaXNzIjoibm9wIiwidHlwIjoiYWNjZXNzIiwicHJlZmVycmVkX3VzZXJuYW1lIjoibm9wIiwiZXhwIjoxNzk4NTg2MjM4LCJpYXQiOjE3OTg1ODQ0MzgsImp0aSI6IjM5ZmZiNDUxNzJmZTQ5NjFhZTAxNmZkZjU3MDc2ZWM4In0.caAxypRCZtzX5Ye98NUtv9QaxJdFwedxE_P2VvgLFmI"
+}

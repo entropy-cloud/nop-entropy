@@ -1,0 +1,2 @@
+[r23] steps: ["login-ok","attach-ok","pre-clear=200","recorded-start","save=200","findList=200","flushed","exported"]
+[r23] PASS sessionId=1ce73704-d675-42fa-967b-bc5c38bd875f bundleDir=/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/1ce73704-d675-42fa-967b-bc5c38bd875f steps=2 allMatched=true

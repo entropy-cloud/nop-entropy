@@ -1,0 +1,42 @@
+[
+  {
+    "file": "backend/expected/sql-trace.jsonl",
+    "bytes": 3670
+  },
+  {
+    "file": "backend/expected/tables/app.erp.md.dao.entity.ErpMdPartner.csv",
+    "bytes": 224
+  },
+  {
+    "file": "backend/steps/001__r_ErpMdPartner__save.request.json5",
+    "bytes": 2067
+  },
+  {
+    "file": "backend/steps/001__r_ErpMdPartner__save.response.json5",
+    "bytes": 608
+  },
+  {
+    "file": "backend/steps/002__graphql.request.json5",
+    "bytes": 1422
+  },
+  {
+    "file": "backend/steps/002__graphql.response.json5",
+    "bytes": 237
+  },
+  {
+    "file": "causality.json",
+    "bytes": 698
+  },
+  {
+    "file": "frontend/client-entries.json5",
+    "bytes": 1484
+  },
+  {
+    "file": "manifest.json5",
+    "bytes": 1206
+  },
+  {
+    "file": "vars-lineage.json5",
+    "bytes": 763
+  }
+]

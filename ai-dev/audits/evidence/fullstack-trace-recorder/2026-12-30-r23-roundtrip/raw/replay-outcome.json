@@ -1,0 +1,8 @@
+{
+  "status": 200,
+  "body": {
+    "data": {
+      "ReplayDriver__replay": "{\n  \"allMatched\": true,\n  \"stepCount\": 2,\n  \"stepResults\": [\n    {\n      \"stepIndex\": 0,\n      \"requestId\": \"1\",\n      \"protocol\": \"rest\",\n      \"matched\": true\n    },\n    {\n      \"stepIndex\": 1,\n      \"requestId\": \"13\",\n      \"protocol\": \"graphql\",\n      \"matched\": true\n    }\n  ],\n  \"captureGaps\": [],\n  \"extractedVars\": {\n    \"ErpMdPartner_id\": \"100300\"\n  }\n}"
+    }
+  }
+}
