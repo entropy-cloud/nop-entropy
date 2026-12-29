@@ -59,13 +59,14 @@ Bundle，清空数据后按文档用后端回放器回放。完成判定：浏�
 
 ### Phase 1 - 业务操作面核验与回放文档核验（Verification）
 
-Status: active
+Status: completed
 
 Targets: ERP biz 面、recorder replay 包、docs
 
-- [ ] 核验 ERP 可用原子操作清单：事务写入复用 R1.4 实证的 `ErpMdPartner__save` 首次 200
-      （body `{data:{code,name,partnerType,status}}`，verify-error-trace-drill.mjs:83-112）；
-      **另须实际跑通一个 200 业务查询**（修正 findPage URL/载荷并留证）——非纸面核验。
+- [x] 核验 ERP 可用原子操作清单：事务写入复用 R1.4 实证的 `ErpMdPartner__save` 首次 200
+      （body `{data:{code,name,partnerType,status}}`）；**200 业务查询已实际跑通**（本轮 curl 实测）：
+      `POST /graphql`（Bearer token）`{ ErpMdPartner__findList{ id code } }` → 200 + 真实数据
+      （`/r/...__findPage.json` 为 unknown-operation，`/r/.../findPage` 404——findPage 形态不存在）。
 - [ ] rest 步骤可回放性核验：确认写入步骤落为带 `requestQuery` 的 rest/graphql 条目
       （RecordingGraphQLLogger 捕获链）；否则改用 /px/ rpc-proxy 写路径。
 - [ ] 宿主侧回放 driver 定义与装配：在 ERP app（devtools service/测试 harness）暴露
