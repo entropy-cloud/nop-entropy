@@ -63,6 +63,14 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       渲染真实控件（start/mark/stop/abort/export）。typecheck 0 + vitest 564/564。
       待办：main 生产构建 → 站点资产 sync-site 刷新 → ERP 重启 → Phase 2 真实控件 E2E。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] main 生产构建 → sync-site 刷新：**当前精确卡点**——worktree 快照的 main 构建在 vite 阶段
+      失败：`PortalScopeBridge`/`ThemeScope` 不是 `flux-lib/ui/dist` 的导出（pinned
+      `libs/nop-chaos-flux-mobile-2.tgz` 与 wt ui dist 版本错位；符号在 wt/canonical 的 ui 源与
+      dist 均不存在）。canonical checkout（/Volumes/data2/app/nop-chaos-next，54ce85d，落后于
+      ae92a71）的构建环境是已验证可用的（served assets 由其产出）——下轮：canonical fast-forward
+      到 ae92a71（ae92a71 已含 panel mount）后在 canonical 侧构建 + sync-site（脚本 TARGET 需
+      按本机路径覆写），ERP 重启后进入 Phase 2。prebuild 的 example-extension-demo Tailwind
+      `from-background` 报错为独立残留（绕过：直接调 vite build + build-nop-shared，prebuild 除外）。
 
 Exit Criteria:
 
