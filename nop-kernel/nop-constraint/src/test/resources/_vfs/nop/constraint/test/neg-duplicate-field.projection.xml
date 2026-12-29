@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Negative: duplicate field names are rejected by ProjectionModelCompiler (WI9). -->
+<projectionModel sourceType="app.Order" targetType="app.OrderSummary">
+    <fields>
+        <field name="total" expr="price * qty"/>
+        <field name="total" expr="price + qty"/>
+    </fields>
+</projectionModel>

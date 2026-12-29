@@ -133,6 +133,16 @@ public final class ConstraintObligationLowerer implements LoweringContext {
         return Optional.empty();
     }
 
+    /**
+     * The declared derived property of the given name; null when undeclared (WI9 derived inlining).
+     */
+    private io.nop.constraint.model.ConstraintDerivedProperty findDerived(String name) {
+        for (io.nop.constraint.model.ConstraintDerivedProperty property : model.derivedProperties())
+            if (property.name().equals(name))
+                return property;
+        return null;
+    }
+
     @Override
     public boolean enterRef(String setId) {
         return visitingSets.add(setId);
@@ -394,8 +404,19 @@ public final class ConstraintObligationLowerer implements LoweringContext {
             return new ValueCarrier.LiteralValue(node.value());
         if (value instanceof ValueExpr.Var node)
             return new ValueCarrier.VarValue(node.name());
-        if (value instanceof ValueExpr.Derived node)
+        if (value instanceof ValueExpr.Derived node) {
+            // WI9 projection face: a DECLARED pure derived property is inlined (single semantic
+            // source, no new proof pipeline); an opaque declared one is UNPROVABLE(UNSUPPORTED_EXPR);
+            // undeclared names keep the Derived atom (resolver-level concern, not model-declared)
+            io.nop.constraint.model.ConstraintDerivedProperty declared = findDerived(node.name());
+            if (declared != null) {
+                if (declared.opaque() || declared.expr() == null)
+                    throw new UnprovableSignal(new LoweringResult.Unprovable(
+                            UnprovableReason.UNSUPPORTED_EXPR, value));
+                return valueCarrier(declared.expr());
+            }
             return new ValueCarrier.ObligationValue(new ConstraintObligation.Derived(node.name()));
+        }
         if (value instanceof ValueExpr.Nav node)
             return new ValueCarrier.PathValue(pathOf(node));
         if (value instanceof ValueExpr.Arith node) {

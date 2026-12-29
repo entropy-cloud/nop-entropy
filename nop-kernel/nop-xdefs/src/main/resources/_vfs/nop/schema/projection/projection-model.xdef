@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Projection model entry xdef (roadmap WI9).
+  Design: ai-dev/design/nop-constraint/04-runtime-and-integration.md section 5.
+  Root element <projectionModel> binds to io.nop.constraint.model.dsl.ProjectionDslModel and is
+  deliberately independent of constraint-model.xdef (the projection layer is an optional sibling,
+  not part of the constraint model). Field name uniqueness is enforced structurally by
+  xdef:check-unique AND semantically by ProjectionModelCompiler (belt and braces, after the
+  constraint-definitions.xdef key-attr lesson).
+-->
+<projectionModel x:schema="/nop/schema/xdef.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+                 xmlns:xdef="/nop/schema/xdef.xdef"
+                 xdef:name="ProjectionDslModel" xdef:bean-package="io.nop.constraint.model.dsl"
+                 sourceType="!string" targetType="!string">
+
+    <!-- Field names must be unique across the whole document. -->
+    <xdef:check-unique id="uniqueProjectionFieldName" select="//fields/field" prop="name"
+                       scope="document"/>
+
+    <!--
+      Params reuse the constraint param shape (name/type/required/defaultValue) and bind to the
+      same ConstraintParamDsl bean; no second param DSL is introduced.
+    -->
+    <params xdef:body-type="list">
+        <param name="!var-name" type="string" required="!boolean=false" defaultValue="string"
+               xdef:name="ConstraintParamDsl"/>
+    </params>
+
+    <!--
+      Computed DTO fields: expr is the verbatim expression source text (attribute form; the
+      projection authoring surface has no child expression nodes). Purity classification is
+      ProjectionModelCompiler work (WI9).
+    -->
+    <fields xdef:body-type="list">
+        <field name="!var-name" expr="!string" source="string"
+               xdef:name="ProjectionFieldDsl"/>
+    </fields>
+</projectionModel>

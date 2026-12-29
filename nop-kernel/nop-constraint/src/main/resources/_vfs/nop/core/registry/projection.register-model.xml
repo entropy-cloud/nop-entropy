@@ -1,0 +1,13 @@
+<model x:schema="/nop/schema/register-model.xdef" xmlns:x="/nop/schema/xdsl.xdef"
+       name="projection">
+
+    <!--
+      Registers the projection model entry xdef with the XDSL registry (roadmap WI9).
+      Discovery: RegisterModelDiscovery scans /nop/core/registry/*.register-model.xml
+      over module _vfs classpath resources at CoreInitialization time.
+    -->
+    <loaders>
+        <xdsl-loader fileType="projection.xml" schemaPath="/nop/schema/projection/projection-model.xdef"/>
+    </loaders>
+
+</model>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  Legal projection sample (roadmap WI9). Parsed by TestProjectionParse.
+-->
+<projectionModel sourceType="app.Order" targetType="app.OrderSummary">
+    <params>
+        <param name="discountRate" type="decimal"/>
+    </params>
+    <fields>
+        <field name="customerName" expr="customer.name"/>
+        <field name="itemCount" expr="items.size() * 1" source="wi9-test"/>
+    </fields>
+</projectionModel>

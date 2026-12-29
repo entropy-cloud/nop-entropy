@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Negative: the registered projection file type must reject a foreign root element. -->
+<constraintModel targetType="app.Order">
+    <rules/>
+</constraintModel>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Negative: expr is a mandatory field attribute (xdef parse rejection). -->
+<projectionModel sourceType="app.Order" targetType="app.OrderSummary">
+    <fields>
+        <field name="total"/>
+    </fields>
+</projectionModel>
