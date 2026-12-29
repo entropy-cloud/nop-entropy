@@ -33,7 +33,7 @@ public class TestProofResultSkeleton {
         List<BranchStatus> branches = new ArrayList<>();
         branches.add(new BranchStatus("root", origin, RuleResult.VIOLATED, null));
         ProofResult result = new ProofResult(CheckVerdict.VIOLATED, null, "ob-1", origin, branches,
-                null, null, ProofResult.DEFAULT_ENGINE, ProofResult.DEFAULT_ENGINE_VERSION);
+                null, null, ProofResult.DEFAULT_ENGINE, ProofResult.DEFAULT_ENGINE_VERSION, null);
         assertEquals(CheckVerdict.VIOLATED, result.verdict());
         assertNullWitness(result);
         assertEquals("ob-1", result.obligationId());

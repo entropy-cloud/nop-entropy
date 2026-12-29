@@ -114,7 +114,7 @@
 ### M2 — Proof 与可追溯性
 
 - [x] WI6 Obligation registry + total lowerer：`ConstraintObligationRegistry` 的 key set 覆盖每个封闭 plan node kind（Rule/BoolExpr/ValueExpr/CollectionCheck，含 `OpaqueExpr`），每个 key 注册 `LoweringRule`；`ConstraintObligationLowerer` 对每个 node 返回 `Obligations` 或 `Unprovable`；父组合使用与运行时相同的四值代数，sound short-circuit 允许，`AnyOf`/`ExactlyOne` 的 composite violation 需要 common witness；缺失 `LoweringRule` 是编译/加载错误；constructor 表覆盖 `Present`/`NotNull`/`TypeOf`/`Size`/`Unique`/`Sorted`/`RuleForAll`/`QuantifierForAll`/`QuantifierExists`/`ArithEq`/`Invariant`/`Transition`/`DynamicForAll`/`Select`/`Aggregate`/`Fact`/`Focus`/`Derived` 等；`GuardSat` 不在 v1 required coverage；`OpaqueExpr` 返回 `UNPROVABLE(UNSUPPORTED_EXPR)`；proof 不直接读取 `filter-bean`/`QueryBean.aggregates`。（Deliverable: registry + lowerer + 负例测试；deps: WI1、WI2、WI3；Item Type: Proof）
-- [ ] WI7 Proof adapter + witness：`ConstraintProofAdapter` SPI；最终 `CheckVerdict`、pointwise `RuleResult`、`Witness`/`ProofResult`；证明目标包含 params；`canSolve` 按 obligation AST/assumptions；顶层 conjunction 拆分；复合 `AnyOf`/`ExactlyOne`/`Not`/`When`/`Cases` 整体求解；`PROVED` 需 completeness；有界搜索只能 `VIOLATED`/`UNPROVABLE`；witness 由参考 evaluator 重放；witness 带 params、`branchStatuses`/`causes`；common witness 比较完整 assignment；记录 engine/version/assumptions/bounds。（Deliverable: adapter SPI + reference/test adapter + witness 测试；deps: WI3、WI6；Item Type: Proof）
+- [x] WI7 Proof adapter + witness：`ConstraintProofAdapter` SPI；最终 `CheckVerdict`、pointwise `RuleResult`、`Witness`/`ProofResult`；证明目标包含 params；`canSolve` 按 obligation AST/assumptions；顶层 conjunction 拆分；复合 `AnyOf`/`ExactlyOne`/`Not`/`When`/`Cases` 整体求解；`PROVED` 需 completeness；有界搜索只能 `VIOLATED`/`UNPROVABLE`；witness 由参考 evaluator 重放；witness 带 params、`branchStatuses`/`causes`；common witness 比较完整 assignment；记录 engine/version/assumptions/bounds。（Deliverable: adapter SPI + reference/test adapter + witness 测试；deps: WI3、WI6；Item Type: Proof）
 - [x] WI8 Traceability：`obligationId` 稳定分配；origin chain（RULE/GUARD/QUANTIFIER/REF_DEFINITION/REF_USE/COLLECTION_CHECK/GENERATED/PARAM/FACT/DERIVED/PROJECTION）；`ConstraintDiagnostic` 带 `obligationId`/`source`/`dataPath`/`causes`；`ProofResult` 带 origin/witness/branchStatuses；source 与 dataPath 分离。（Deliverable: traceability 实现 + 测试；deps: WI2、WI6；Item Type: Feature）
 
 ### M3 — Projection 与兼容
@@ -129,7 +129,7 @@
 
 - ★ **Milestone M0：契约与骨架就绪**（WI0–WI2 完成）
 - ★ **Milestone M1：运行时垂直切片可用**（WI3–WI5 完成）——**已达成（2026-12-29，plan 2698/2699/2700 closure audit PASS）**
-- ★ **Milestone M2：Proof 与可追溯性可信**（WI6–WI8 完成）
+- ★ **Milestone M2：Proof 与可追溯性可信**（WI6–WI8 完成）——**已达成（2026-12-29，plan 2701/2702/2703 closure audit PASS）**
 - ★ **Milestone M3：Projection 与兼容面就绪**（WI9–WI10 完成）
 - ★ **Milestone M4：Conformance 与文档收口**（WI11–WI12 完成）
 

@@ -22,7 +22,8 @@ import java.util.Objects;
  */
 public record ProofResult(CheckVerdict verdict, Witness witness, String obligationId, Origin origin,
                           List<BranchStatus> branchStatuses, Map<String, Object> assumptions,
-                          List<String> bounds, String engine, String engineVersion) {
+                          List<String> bounds, String engine, String engineVersion,
+                          UnprovableReason reason) {
 
     /** Engine identifier written into every proof result produced by this module. */
     public static final String DEFAULT_ENGINE = "nop-constraint";
@@ -41,7 +42,19 @@ public record ProofResult(CheckVerdict verdict, Witness witness, String obligati
 
     public ProofResult(CheckVerdict verdict, String obligationId, Origin origin) {
         this(verdict, null, obligationId, origin, List.of(), Map.of(), List.of(),
-                DEFAULT_ENGINE, DEFAULT_ENGINE_VERSION);
+                DEFAULT_ENGINE, DEFAULT_ENGINE_VERSION, null);
+    }
+
+    /**
+     * The WI7 convenience constructor for fully recorded results; {@code reason} is non-null only
+     * for {@code UNPROVABLE} verdicts.
+     */
+    public ProofResult(CheckVerdict verdict, Witness witness, String obligationId, Origin origin,
+                       List<BranchStatus> branchStatuses, Map<String, Object> assumptions,
+                       List<String> bounds) {
+        this(verdict, witness, obligationId, origin, branchStatuses, assumptions, bounds,
+                DEFAULT_ENGINE, DEFAULT_ENGINE_VERSION,
+                verdict == CheckVerdict.UNPROVABLE ? UnprovableReason.ENGINE_ERROR : null);
     }
 
     @Override
@@ -54,13 +67,13 @@ public record ProofResult(CheckVerdict verdict, Witness witness, String obligati
                 && Objects.equals(obligationId, other.obligationId) && Objects.equals(origin, other.origin)
                 && branchStatuses.equals(other.branchStatuses) && assumptions.equals(other.assumptions)
                 && bounds.equals(other.bounds) && engine.equals(other.engine)
-                && engineVersion.equals(other.engineVersion);
+                && engineVersion.equals(other.engineVersion) && reason == other.reason;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(verdict, witness, obligationId, origin, branchStatuses, assumptions,
-                bounds, engine, engineVersion);
+                bounds, engine, engineVersion, reason);
     }
 
     @Override
