@@ -13,7 +13,8 @@
 ## Baseline（已核验事实）
 
 - R1.2（plan 2713）：flux `packages/nop-debugger/src/request-correlation.ts` 已 wrap fetch/XHR 注入浏览器生成 `nop-id` + W3C traceparent（不覆盖已有头）；R2.1（plan 2715）recording 控制面已真宿主闭环（Proof A/B PASS）。
-- `capture.upload(kind=session)` 通道已存在（gateway-controller `upload`/`uploadDiagnosticBundle`，SPI missing 时同码 `nop.err.devtools.method-not-implemented` 不同 method 参数——按 code+method 识别）。
+- `capture.upload(kind=session)` **服务端通道完整存在**（`DevToolsGatewayHandler.captureUpload` ws/DevToolsGatewayHandler.java:224-287——RECORD 权限 + base64 JSON entries 校验 → `RecordingGatewaySpi.appendClientEntries` :181-234，`{acceptedCount,lastServerSeq}`，source=frontend + 单调 serverSeq，按网关 WS sessionId 解析活跃录制会话）；**但 flux 浏览器侧发送路径全新**：`gateway-controller.ts:429` `upload()` 是 no-op，diag 路径不发 kind=session，无任何调用方构造 kind=session 参数。**契约缺口**：flux `methods.ts:68` `CaptureUploadResult {mediaId,url}` 对 kind=session 应为 `{acceptedCount,lastServerSeq}`（per-kind 结果，`capture-uploader.ts:7` 随改）。
+- `record.resume` 契约：`DevToolsGatewayHandler.java:220-231`（params `recordingSessionId` + 当前 WS sessionId，GRACE→ACTIVE+rebind，非 GRACE 显式失败，grace 窗口配置驱动）。flux 侧重连后 `recordingSessionIdRef` 在内存存续（gateway-controller.ts:308-327）——resume 必须用保留的 recordingSessionId 驱动。
 - 服务端合并面：`DevSessionStore`/`record.append`（真实缺口以 Phase 1 核验为准，不预写结论）。
 - 断连宽限与 `record.resume`（gateway handler L425 附近）已实现但从未真 socket 验证。
 
@@ -31,7 +32,11 @@ Status: planned
 
 Targets: flux request-correlation.ts / gateway-controller.ts；后端 DevSession 合并面核验
 
-- [ ] 后端核验：`nop-record-session` 等头在服务端被谁消费（DevSession 合并面/网关），逐字段对照写附录表；真实缺口按 Fix 修（upstream-first）。
+- [x] 后端核验（review 实测，见上 Baseline）：`nop-record-session`/`nop-interaction-id`/`nop-id` 三头已有消费方（`RecordingHttpServerFilter.java:153/58-59`，防伪造 + owner 归属）；`nop-client-seq` **无任何消费方**（仅 CORS allow-list 出现，DevToolsCorsFilter.java:40；`RecordedStep.clientSeq` 从未被头填充）。
+- [ ] `Fix`：裁定 `nop-client-seq` 服务端消费——filter 从头填充 `RecordedStep.clientSeq`（因果 DAG 已消费该字段，CausalityDagBuilder.java:35），或显式 deferred 该头；不引入无消费者的死头。
+- [ ] flux：契约缺口按 Fix 修——`capture.upload` 结果 per-kind（session → `{acceptedCount,lastServerSeq}`），`methods.ts:68` + `capture-uploader.ts:7` 同步。
+- [ ] flux：录制头注入设计——`installRequestCorrelation` 是一次性安装（request-correlation.ts:48-57），需可变激活 provider（录制状态缝），不重装；fetch 是 check-then-set（:155-163）而 XHR 无条件 set（:290-295）——两路径统一为「录制激活才注入，不覆盖已有头」。
+- [ ] 逐字段对照表（四头 × 服务端消费点）落 plan 附录。
 - [ ] flux：录制激活时 fetch/XHR wrapper 注入四头（复用 R1.2 wrap，不覆盖已有头）；录制停止后同 wrapper 不再注入。
 - [ ] 单测：注入/不注入/停止后不注入/client-seq 单调。
 
@@ -43,12 +48,13 @@ Exit Criteria:
 
 Status: planned
 
-- [ ] 真实 UI 交互（点击/API 调用）产生 DevSession 条目并上行合并（`capture.upload(kind=session)`）。
+- [ ] 条目生产层定义并实现：correlation records/store events → DevSession entry（字段 `kind/interactionId/requestId/ts/...`，决定 export/回放/R2.3 消费形状），落在 gateway-controller（upload() 真实现 + session-entry enqueue，替换 :429 no-op）。
+- [ ] 上行必须 ride **开启录制的那条 WS 会话**（服务端按 WS sessionId 解析，RecordingGatewaySpi.java:239）；GRACE 期上传显式失败（SESSION_NOT_FOUND/INVALID_STATE :191-201）——与 Phase 3 的顺序/断言在 e2e 中明确区分。
 - [ ] 服务端合并核验：合并后的录制会话条目含前端来源标记 + 交互键。
 
 Exit Criteria:
 
-- [ ] e2e：真实页面交互 → 导出（或 status/entryCount 增长）可见前端条目与后端步骤共存，交互键一致。
+- [ ] e2e（launcher 真实 Chrome + 真 ERP 网关，范式同 r21 演练；证据目录 `ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r22-...`）：真实页面交互 → 导出（或 status/entryCount 增长）可见前端条目与后端步骤共存，交互键一致。
 
 ### Phase 3 - 断连宽限与 resume 真实验证（Proof）
 
