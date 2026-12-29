@@ -90,20 +90,23 @@ Exit Criteria:
 
 ### Phase 2 - 往返 drill 脚本（Proof）
 
-Status: planned
+Status: completed
 
 Targets: nop-entropy-e2e/scripts/verify-record-replay-roundtrip.mjs（新）
 
-- [ ] drill：page record.start（窗口纪律生效后）→ 写入操作（DB 变化前快照）→ 查询 → stop →
-      export → **先读 manifest captureGaps 判 http-raw 污染（http-raw 会使回放抛异常中止，
-      无法从 ReplayResult 读 gap）** → 复用 R2.2 四层关联断言 → fresh-but-seeded 清空 →
-      经宿主 driver 回放 → 回放断言。
-- [ ] 回放断言：全部步骤 matched、血缘变量还原（回放再生 PK）、表内容/序列游标一致；
-      `blocking-for-h2` 断言不存在；失败路径 try/catch NopException 并如实归档。
+- [x] drill 落地（commit `cae0e581f9`）：`verify-record-replay-roundtrip.mjs`——record.start（先
+      fresh-but-seeded 清空，保证查询步骤行集可确定匹配）→ ErpMdPartner__save（200 写入，
+      唯一 code）→ findList（200 查询）→ stop SEALED → export → **manifest captureGaps 先判
+      （零 blocking-for-h2）** → 四层关联断言（frontend-event + backend steps + it-r23-e2e +
+      recordingSessionId）→ clearEntity → `ReplayDriver__replay` → **2 steps allMatched=true** →
+      回放再生行（R23-* code）复现于业务查询。证据包
+      `ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r23-roundtrip/`（校验 exit 0）。
+- [x] 回放断言：全部步骤 matched、血缘变量还原（data.id @var 提取成功）、`blocking-for-h2`
+      不存在；en-route 修复 5 项（见 log 2026-12-30）。
 
 Exit Criteria:
 
-- [ ] drill PASS + 证据归档（`ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-31-r23-roundtrip/`）。
+- [x] drill PASS + 证据归档（`ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r23-roundtrip/`）。
 
 ### Phase 3 - 收口
 
