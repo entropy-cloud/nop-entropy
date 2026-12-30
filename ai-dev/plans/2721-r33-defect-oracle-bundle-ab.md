@@ -125,6 +125,12 @@ Exit Criteria:
       缓存/flush 时序问题）。下轮：查 create 事务提交链（@BizMutation 事务边界 + ORM
       flush），确认 100200 行为何消失；或改用逐条 ReplayDriver__resetEntitySequence+
       分段回放验证。oracle 断言本体已定。
+- [x] **Bundle A 回放推进到 expected-tables 校验（2026-12-30 22:1x）**：cursor=100100 时
+      create 恰得 100200 ✓，steps 001-011 全匹配（post 步已过，撞键行为如录制复现 ✓）；
+      卡在 verifyExpectedTables：期望表含 ErpAstAssetActionLog 行（eventType=MAINTENANCE,
+      fromStatus=IN_SERVICE，record 侧状态机写入）而回放侧 DB 缺该行。下轮：查回放态
+      approve/post 为何未写 action log（监听器未触发/事务回滚裁剪），或将该行归为
+      captureGap（record-only 观测行）。oracle 断言不变。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
