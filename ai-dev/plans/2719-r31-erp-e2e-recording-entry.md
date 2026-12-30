@@ -78,6 +78,12 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       渲染登录页 bodyLen 13391）。下轮：抓取 body 全文 + 用 flux-test runner spec harness 的
       CDP console 桥捕获 boot 错误；必要时回退 ui/theme-tokens 升级只保留 mount 代码的最小
       构建组合。
+- [ ] **本轮决定性事实**：live 页 body = 空 #root + `<!--NOP_EXTENSIONS_INJECT-->`/profile 注入
+      注释原样未替换；rootText 空、**无 fallback 也无 app**——`main.tsx bootstrap()` 中
+      `bootstrapExtensions()` **挂起**（既未 renderApp 也未走 catch fallback；错误捕获为空与此
+      一致）。即新构建的 extension bootstrap 在该后端配置下永久等待。下轮：给 bootstrap 三步
+      （resolveShellProfile/bootstrapExtensions/renderApp）加 console 埋点重建部署，读挂起点；
+      或对照旧资产的 extensions 注入差异（NOP_EXTENSIONS_INJECT 服务端替换内容）。
 - [ ] **调试进展**：埋点已部署（host-flux-runtime chunk 含 r31dbg effect 日志），但 live probe
       console.error hook 捕获为空 → **effect 从未执行 → 组件未挂载**（chunk 已加载、代码在位）。
       疑点收敛到挂载树：App 默认 return 含 mount，但该树可能被 auth/bootstrap 早退分支短路
