@@ -142,9 +142,9 @@
    "storage": "repo",
    "path": "raw/bundle-b-db-posted-assert.json",
    "mediaType": "application/json",
-   "bytes": 112,
-   "sha256": "f9923567bff4a30a3fd79b142110d4d321e100743bfc564f298a7bf8cb232538"
+   "bytes": 451,
+   "sha256": "07972e3f59d01dbcca0d1aab738dccda0378ab4a545378a4d5a4db7557a54e42"
   }
  ],
- "notes": "G3 测量数字（详见 raw 外 g3-report.md 与本 notes）：recordingWallMs A=15056/B=14401；bundleBytes A≈200704/B≈298998；bundleFileCount A=34/B=40；recordedSteps A=12/B=12；replayedSteps A=11/B=12（A 的 post 步 rollback-step-declarative-skip，见 knownCaptureGaps）；captureGaps A=2/B=1；manualReproCost≈1 working day；oracleCost=single command, minutes；defaultOnConclusion=特定 E2E 缺陷回归子集默认开启。Major-1 口径：A 三处声明已改为'expected 固化 + 回放声明性跳过'；B DB 实证 POSTED 见 artifact bundle-b-db-posted-assert。"
+ "notes": "G3 测量数字（详见 raw 外 g3-report.md 与本 notes）：recordingWallMs A=15056/B=14401；bundleBytes A≈200704/B≈298998；bundleFileCount A=34/B=40；recordedSteps A=12/B=12；replayedSteps A=11/B=12（A 的 post 步 rollback-step-declarative-skip，见 knownCaptureGaps）；captureGaps A=2/B=1；manualReproCost≈1 working day；oracleCost=single command, minutes；defaultOnConclusion=特定 E2E 缺陷回归子集默认开启。Major-1 口径：A 三处声明已改为'expected 固化 + 回放声明性跳过'；B DB 实证 POSTED 见 artifact bundle-b-db-posted-assert（含查询/时间戳/目标溯源）。"
 }

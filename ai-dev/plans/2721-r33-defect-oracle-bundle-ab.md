@@ -1,6 +1,6 @@
 # 2721 — R3.3 缺陷复现即作用的证据（Bundle A/B oracle）
 
-> Plan Status: in-review（独立 closure audit 待回收）
+> Plan Status: completed（独立 closure audit PASS，watch-only 2 项已随收口处理）
 > Plan ID: 2721
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R3.3（deps R3.2 ✓ closed）
@@ -154,7 +154,7 @@ Exit Criteria:
 
 ### Phase 2 - Bundle B + oracle（Feature）
 
-Status: pending
+Status: completed
 
 Exit Criteria:
 
@@ -175,7 +175,7 @@ Exit Criteria:
 
 - [x] 测量：录制耗时/bundle 大小/条目数/captureGaps 已以数字落盘 manifest notes（validator 允许字段）；日志-only vs recorder 对比见 g3-report。
       条目数、gap 数；结论写入证据包 manifest。
-- [ ] closure audit（第一轮 FAIL→修复中，待复审）+ roadmap 已勾选（d8806eb8f8）+ plan completed 待复审通过。
+- [x] closure audit：第一轮 FAIL（2 Major+2 Minor）→ 修复 → 复审 PASS（watch-only 2 项随收口处理）+ roadmap 已勾选（d8806eb8f8）+ plan completed。
 
 ## Closure Gates
 

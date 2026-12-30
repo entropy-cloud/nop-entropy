@@ -1,1 +1,18 @@
-{"data":{"ErpAstMaintenance__findList":[{"id":"100100","code":"R33-B-889591","status":"POSTED","posted":true}]}}
+{
+ "query": "query{ ErpAstMaintenance__findList{ id code status posted } }",
+ "invokedAt": "2026-12-31T00:15:00+08:00",
+ "target": "http://127.0.0.1:18119/graphql (nop-app-erp fixed build, Bundle B replay后状态)",
+ "auth": "nop admin token via /r/LoginApi__login",
+ "response": {
+  "data": {
+   "ErpAstMaintenance__findList": [
+    {
+     "id": "100100",
+     "code": "R33-B-889591",
+     "status": "POSTED",
+     "posted": true
+    }
+   ]
+  }
+ }
+}
