@@ -207,7 +207,7 @@ Exit：8 worker 的真实并发录制与回放可重复通过；不会串会话�
 - [x] **R5.2 真实容器的 HTTP 原始请求捕获证明**（`Proof`；deps: R2.1）✅ 2026-12-31 plan 2728 完成：真实宿主 Quarkus HTTP（quarkus-run.jar + bootstrap-runner 4.0.2 workaround，启动命令记入 plan 2728）——已认证 POST 请求体在 bundle http-raw 条目可见（解析 body）且业务 200 完整处理（快照机制不消费业务流）；70KB 体 → http-raw-body-truncated gap 实测；capture=off 对照业务一致无 body；pending 分支真宿主不可达如实记录。证据包 2026-12-31-r52-http-raw validator OK。
   - 固定真实宿主为 Quarkus HTTP 运行时（`nop-quarkus/nop-quarkus-web`，在 plan 中记录实际启动模块、版本与一条可复跑启动命令）；不得用 mock FilterChain、stub 或类名探测替代。验证 `http-raw` POST 请求体可由 `RecordingHttpServerFilter` 捕获且不消费业务流；错误或超限时按声明落入 capture gap。
   - 完成判定：真实 socket/HTTP 请求体在 Bundle 中可见，业务仍收到完整请求；关闭捕获后行为与无 recorder 一致；若宿主实际不挂这条 filter 链，换宿主并记录依据，不能降级到 mock。
-- [ ] **R5.3 文档、运行边界与默认配置收口**（`Decision`；deps: R3.2, R4.3, R5.2）
+- [x] **R5.3 文档、运行边界与默认配置收口**（`Decision`；deps: R3.2, R4.3, R5.2）✅ 2026-12-31 plan 2730 完成：owner doc 收口（真实入口/能力现状对齐 R0-R5.2 实证/默认关闭+权限（cross-user 精确口径与 design owner reconcile）/可回放与副作用/脱敏锚点/预算上限七项全落）+ 运行说明节（7 步 copy-paste 命令含 ERP app 外部仓名）+ 过时/绝对化表述清零（逐条证据限定）；worker 隔离拆分 e2e README；doc-links --strict exit 0（boundary+既有基线 links 修复）+ redundancy 棘轮 0；新用户可复现判定成立。独立 closure audit 复审 PASS。
   - 更新 recorder 设计/owner doc：真实入口、当前能力、默认关闭、权限、可回放范围、不可回放副作用、存储/保留、脱敏与预算；删除已被证据推翻的"已全链路完成"表述。
   - 形成运行说明：如何在一个 E2E 中开启录制、如何读 captureGaps、如何解释无 trace 的前端错误、worker 数据隔离要求。
   - 完成判定：新用户仅按 owner doc 和命令可复现一条录制与回放，文档中无悬空/过时声称。
