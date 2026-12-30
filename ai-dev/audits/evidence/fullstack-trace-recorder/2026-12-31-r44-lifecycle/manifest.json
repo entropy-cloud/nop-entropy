@@ -87,7 +87,7 @@
    ]
   }
  ],
- "notes": "DRAINING：空闲 stop 1-2ms vs 在途 stop 5031/20081ms（drain-timeout 强制封存语义）；resume+同 bundle 续写；abort→export SESSION_NOT_FOUND；旧会话 SEALED entryCount 定格；5 轮泄漏循环 allStopped；溢出 truncated=true 自动 SEALED；宽限到期 resume 拒绝；单测锚点 190+220 全绿（含 TestRecordingSessionManager activeSessionCount 回零）。",
+ "notes": "DRAINING：空闲 stop 1-2ms vs 在途 stop 5031/20081ms（drain-timeout 强制封存语义）；resume+同 bundle 续写；abort→export SESSION_NOT_FOUND；旧会话 SEALED entryCount 定格；5 轮泄漏循环 allStopped；溢出 truncated=true 自动 SEALED；宽限到期 resume 拒绝；单测锚点 190+220 全绿（含 TestRecordingSessionManager activeSessionCount 回零）。 注：tinybudget 复跑轮 draining.bundleStepsDuringWindow=0，\"stop 排空在途\"判定由主 run（52 条目）唯一承载。",
  "artifacts": [
   {
    "id": "r44-lifecycle-run",

@@ -1,6 +1,6 @@
 # 2727 — R4.4 生命周期、停止与新请求的并发行为（Proof）
 
-> Plan Status: in-review（独立 closure audit 待启动）
+> Plan Status: completed（独立 closure audit PASS；2 Minor 已随收口处理：tinybudget 轮承载说明 + Phase 2 状态同步）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R4.4（deps R4.1 ✓）
@@ -67,12 +67,13 @@ Exit Criteria:
       session-not-found ✓；单测锚点复跑 190+220 全绿（TestRecordingSessionManager
       activeSessionCount 回零等）✓。
 ### Phase 2：错误隔离/短路契约复验 + 证据包 + closure audit + roadmap 勾选
-Status: in progress
+Status: completed
 Exit Criteria:
 - [x] 单测锚点复跑绿（190+220 tests，含 TestRecordingOrmCollector 注入异常防御性隔离 +
       TestRecordingOperationInvoker 短路 + TestRecordingSessionManager 回零）；黑盒短路
       断言由 r44 各块（无录制路径 200 正常）覆盖；证据包 2026-12-31-r44-lifecycle
-      validator OK（5 artifacts）；closure audit 已启动。
+      validator OK（5 artifacts）；独立 closure audit PASS（2 Minor：tinybudget 轮承载说明已入
+      manifest notes；Phase 2 状态随审计结果同步 completed）。
 
 ## 风险
 - DRAINING 时序窗口的控制精度（HTTP 在途窗口短——用连续快速请求拉长窗口，接受近似
