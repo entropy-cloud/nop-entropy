@@ -1,0 +1,13 @@
+{
+ "mode": "capture",
+ "bizOk": true,
+ "bizSnippet": "{\"data\":[{\"id\":\"1\",\"assetId\":\"2\",\"orgId\":\"2\",\"period\":\"2026-07\",\"plannedAmount\":",
+ "bundleDir": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/78838daf-e3e2-4843-b899-968645779bc3",
+ "rawEntryFiles": [
+  "001__r_ErpAstDepreciationSchedule__findList.request.json5",
+  "002__r_ErpAstDepreciationSchedule__findList.request.json5"
+ ],
+ "requestBodyInBundle": true,
+ "truncatedSeen": true,
+ "pass": true
+}

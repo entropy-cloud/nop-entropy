@@ -1,0 +1,109 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r52-http-raw",
+ "title": "R5.2 real Quarkus HTTP host http-raw body capture proof (plan 2728)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T03:20:00+08:00",
+ "archivedAt": "2026-12-31T03:20:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "r52-http-raw-driver.mjs --mode capture; restart with http-raw-body-capture=off; --mode off",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T03:15:00+08:00",
+  "finishedAt": "2026-12-31T03:20:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "502688017baae13e3dd88174004151760596e954",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "r52 driver committed 502688017b; 共享 worktree 并行改动不属本 plan",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "7d923f5edbd20394d587995ab9f8372f93ff96f5",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "真实宿主 Quarkus HTTP；off 对照轮用 -Dnop.devtools.recorder.http-raw-body-capture=off",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "未触及 frontend"
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "r52-http-raw",
+  "testCaseId": "r52-http-raw-driver.mjs"
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r52-various"
+ },
+ "testSummary": [
+  {
+   "module": "nop-entropy-e2e/scripts",
+   "run": 2,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "http-raw-body-truncated",
+   "kind": "truncated",
+   "description": "70KB 体 → bodyCaptureGap=http-raw-body-truncated（>64K chars 上限）实测",
+   "artifactIds": [
+    "r52-capture-run"
+   ]
+  },
+  {
+   "id": "http-raw-body-pending-unreachable",
+   "kind": "other",
+   "description": "pending 分支（HttpServerFilter:222-228）在 Quarkus 真宿主不可达——VertxHttpServerContext:425-430 快照缺失立即 complete(\"\")，按如实上报声明记录",
+   "artifactIds": [
+    "r52-capture-run"
+   ]
+  },
+  {
+   "id": "off-mode-entries-remain",
+   "kind": "other",
+   "description": "capture=off 只跳过 body 捕获（Filter:215/:88），bundle 仍写 http-request-start/end 条目（:84/:136）——与无 recorder 的一致性以业务行为+无 body 字段为口径",
+   "artifactIds": [
+    "r52-off-run"
+   ]
+  }
+ ],
+ "notes": "真实宿主启动命令与版本记录于 plan 2728 现状盘点（quarkus-run.jar + bootstrap-runner workaround 4.0.2，java -D... -jar .../quarkus-run.jar）。capture 轮：已认证 POST /r/ErpAstDepreciationSchedule__findList 200 + bundle body（解析对象）+ 70KB 体 truncated gap；off 轮：200 一致 + 条目在但无 body。不消费业务流机制=VertxHttpServerContext:62-69 构造期 body 快照订阅。",
+ "artifacts": [
+  {
+   "id": "r52-capture-run",
+   "storage": "repo",
+   "path": "raw/r52-capture-run.json",
+   "mediaType": "application/json",
+   "bytes": 503,
+   "sha256": "810aac8b424b7da64f3cbfae80e87222f760c285d3b5c8a592920b0280a29d3f"
+  },
+  {
+   "id": "r52-off-run",
+   "storage": "repo",
+   "path": "raw/r52-off-run.json",
+   "mediaType": "application/json",
+   "bytes": 438,
+   "sha256": "64478f74c9e754928e8c9f98c2f4e3717f4b6f0d6aa2a74482ae22beb6130765"
+  }
+ ]
+}

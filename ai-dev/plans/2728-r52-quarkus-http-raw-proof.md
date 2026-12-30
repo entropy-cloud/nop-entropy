@@ -1,6 +1,6 @@
 # 2728 — R5.2 真实容器的 HTTP 原始请求捕获证明（Proof）
 
-> Plan Status: draft
+> Plan Status: in-review（独立 closure audit 待启动）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R5.2（deps R2.1 ✓）
@@ -60,9 +60,9 @@ Exit Criteria:
 - [x] capture gap：truncated 实测；pending 分支真宿主不可达（快照缺失即 complete("")）
       按审查结论如实记录。
 ### Phase 2：证据包 + validator + closure audit + roadmap 勾选 + completed
-Status: planned
+Status: in progress
 Exit Criteria:
-- [ ] 证据包 validator OK；closure audit PASS。
+- [x] 证据包 2026-12-31-r52-http-raw validator OK（2 artifacts）；独立 closure audit 已启动。
 
 ## 风险
 - 非 graphql 端点的选择：login 端点是否走同一 filter 链（若 login 在 filter 之前，

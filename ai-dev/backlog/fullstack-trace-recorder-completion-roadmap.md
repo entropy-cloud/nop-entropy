@@ -204,7 +204,7 @@ Exit：8 worker 的真实并发录制与回放可重复通过；不会串会话�
 - [ ] **R5.1 测试控制台中的录制与回放入口**（`Feature`；deps: R3.4）
   - 接回旧路线图移出的 Console 入口：查看录制会话/时间轴、从前端失败跳到 trace 与交互、发起 Bundle 导出与回放；显示 capture gaps 与录制限制。接入真实 span 数据时同步修 `GatewaySpan.spanId` 的 TypeScript/Java 类型差异并补协议 fixture，不只挂 watch-only。
   - 完成判定：从测试结果页能完成"失败→看时间轴→导出→回放"或明确看到不可用原因。
-- [ ] **R5.2 真实容器的 HTTP 原始请求捕获证明**（`Proof`；deps: R2.1）
+- [x] **R5.2 真实容器的 HTTP 原始请求捕获证明**（`Proof`；deps: R2.1）✅ 2026-12-31 plan 2728 完成：真实宿主 Quarkus HTTP（quarkus-run.jar + bootstrap-runner 4.0.2 workaround，启动命令记入 plan 2728）——已认证 POST 请求体在 bundle http-raw 条目可见（解析 body）且业务 200 完整处理（快照机制不消费业务流）；70KB 体 → http-raw-body-truncated gap 实测；capture=off 对照业务一致无 body；pending 分支真宿主不可达如实记录。证据包 2026-12-31-r52-http-raw validator OK。
   - 固定真实宿主为 Quarkus HTTP 运行时（`nop-quarkus/nop-quarkus-web`，在 plan 中记录实际启动模块、版本与一条可复跑启动命令）；不得用 mock FilterChain、stub 或类名探测替代。验证 `http-raw` POST 请求体可由 `RecordingHttpServerFilter` 捕获且不消费业务流；错误或超限时按声明落入 capture gap。
   - 完成判定：真实 socket/HTTP 请求体在 Bundle 中可见，业务仍收到完整请求；关闭捕获后行为与无 recorder 一致；若宿主实际不挂这条 filter 链，换宿主并记录依据，不能降级到 mock。
 - [ ] **R5.3 文档、运行边界与默认配置收口**（`Decision`；deps: R3.2, R4.3, R5.2）
