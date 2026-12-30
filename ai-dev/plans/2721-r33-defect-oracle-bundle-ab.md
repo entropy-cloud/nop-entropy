@@ -64,7 +64,15 @@ Exit Criteria:
 - [ ] **mutation 回放探针（先行）**：以一次非录制快速回放验证 post 状态机 mutation 步
       （状态流转/审批/成本聚合多步写）可确定性回放——补 R3.2 未覆盖面；若失败，先修
       recorder 再继续 R3.3。
-- [x] **缺陷 API 级复现成功（2026-12-30 21:4x）**：reverted 构建（ERP:18119）上 GraphQL
+- [x] **mutation 回放探针完成（2026-12-30 22:0x，commits 18b592650e / ea6a4df5b）**：
+      新 spec tests/e2e/flux/mutation-replay.flux-spec.ts（页面控件 record.start/stop/export
+      + 页内 XHR createMaintenance mutation，唯一 code）；bundle（2 步 graphql mutation）
+      经 ReplayDriver__clearEntity(entity:"ErpAstMaintenance") 后回放 **allMatched=true
+      stepCount=1 captureGaps=0**——mutation 步确定性回放验证通过。附带修复：adapter 对
+      GraphQL POST 信封 body（query 值为 mutation/query 字符串）跳过 REST 内联参数注入。
+      教训：id 链式 mutation（后步引用前步创建 id）回放需 recorder 侧 @var 标记替换，
+      现版不支持——Bundle A/B 场景设计时以单 mutation 步为 oracle 载体（post 由页面真实
+      点击触发，无需跨步 id 链）。- [x] **缺陷 API 级复现成功（2026-12-30 21:4x）**：reverted 构建（ERP:18119）上 GraphQL
       全生命周期探针通过：createMaintenance(id=100000, asset 2)→submit→startWork→成本行
       ×2→completeWork→decideTreatment(CAPITALIZE,25000)→approve→**post 失败
       "数据库记录的键值冲突"（UK_AST_DEPRECIATION_ASSET_PERIOD 撞键）**——与 WI21 修复前
