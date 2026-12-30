@@ -110,6 +110,14 @@ Exit Criteria:
       cursor 100196→id 100296）——段分配语义需读 SysSequenceGenerator 源码确定精确游标
       公式，使回放 create 恰得录制 id（100200）。这是 A/B 可重复回放的最后一环；
       oracle 断言本体已定（A: post 失败+计划未重算 → 不变量失败；B: 全过）。
+- [x] **id 基线标定完成 + Bundle A 回放卡点更新（2026-12-30 22:0x）**：实测 cursor→create id
+      恰为 +0（SysSequenceGenerator doSyncFromDb: ret=DB cursor 原值，cacheSize=100 批量推进
+      DB 游标 +100）；此前 +100/+200 偏差系 _tmp/r22-erp-app 复制语义错误（cp -R 到已存在目录
+      生成子目录 → 部署了旧 jar）+ 残留缓存。已修复部署链（rm -rf r22-erp-app 后再 cp）。
+      当前卡点：回放 Bundle A 时 step 001（create）actual data=null（维护单 100200 未建/未提交），
+      后续 100200 引用步 not-found——下轮在 player 挂 actual-error 日志定位 create 失败原因
+      （怀疑：回放序中 seed 步失败或 create 的 code 唯一冲突）。注意 Bundle 产物随
+      _tmp/r22-erp-run 清理而丢——Bundle A/B 归档须复制到 evidence raw/（下轮立即补）。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
