@@ -109,6 +109,14 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       2026-12-30-r32-real-bundle-replay（manifest 结构照 r31 包；含回放结果 JSON、
       bundle 路径、spec 绿、G2 脚本 exit 0）→ validator exit 0 → 独立 closure audit →
       roadmap 勾选 → plan completed。遗留清理：player/adapter 的 R32DBG 调试打印移除。
+- [x] **G1+G2 复验稳定（2026-12-30 21:2x，commits 0adabbc07c/e701d680b3）**：调试打印全部
+      移除；连续两次全新录制+回放 G2 exit 0（allMatched=true stepCount=4 captureGaps=1 info）。
+      录制竞态残余：部分录制仍会出现 doc≠path 交叉步（recorder 上游 entry 级竞态，未修），
+      回放侧对此登记 rest-step-metadata-crossed warn gap 并跳过——不影响 allMatched/stepCount
+      断言，已如实记录。竞态根修登记为后续 issue。
+- [ ] **G3 证据包**：ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r32-real-bundle-replay
+      （manifest 照 r31 包结构；含 G2 脚本 exit 0、spec 绿、回放结果 JSON、bundle 引用）→
+      validator exit 0 → 独立 closure audit → roadmap 勾选 → plan completed。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
