@@ -71,6 +71,13 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **调试中（React #321 已修，面板仍未出现）**：live probe（`_tmp/r31-probe.mjs`，initScripts
+      经 CDP 注入 flag+gateway）实证：flag=true（boolean）、host-flux-runtime chunk（含 mount 组件
+      testid）已加载、mjs 200 且 NopDebuggerPanel/createNopDebugger 可用、shell 已 boot（#/auth/login），
+      但 `[data-testid=flux-debugger-panel-mount]` 不在 DOM。已修：NopDebuggerPanel 直函数调用
+      （React #321）→ 改 JSX 渲染（nop-chaos-next `834d2ec`）+ 重新构建部署，仍空白。下轮：
+      用 flux-test runner spec harness 捕获 console/错误定位（疑似组件 effect 链路异常被吞，或
+      flag 检查/加载顺序问题），禁止盲改。
 - [ ] main 生产构建 → sync-site 刷新：**当前精确卡点**——worktree 快照的 main 构建在 vite 阶段
       失败：`PortalScopeBridge`/`ThemeScope` 不是 `flux-lib/ui/dist` 的导出（pinned
       `libs/nop-chaos-flux-mobile-2.tgz` 与 wt ui dist 版本错位；符号在 wt/canonical 的 ui 源与
