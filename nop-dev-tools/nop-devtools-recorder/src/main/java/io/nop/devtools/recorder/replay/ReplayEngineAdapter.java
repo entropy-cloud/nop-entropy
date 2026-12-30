@@ -59,7 +59,6 @@ public class ReplayEngineAdapter {
                 Object body = request.get("body");
                 if (body == null)
                     body = request.get("data");
-                System.err.println("[R32DBG-ADP] rpcOp=" + opName + " body=" + (body == null ? "null" : body.getClass().getName() + ":" + String.valueOf(body).substring(0, Math.min(80, String.valueOf(body).length()))));
                 // REST 层对未声明键宽容忽略；executeRpc 的 checkOperationArgs 是硬校验，
                 // 这里按 schema 声明过滤 body 键
                 ApiRequest<Object> apiRequest = new ApiRequest<>();
@@ -134,7 +133,6 @@ public class ReplayEngineAdapter {
                 if (names != null)
                     declared = new java.util.HashSet<>(names);
             }
-            System.err.println("[R32DBG-ARG] op=" + opField0 + " opDef=" + (opDef == null ? "null" : "found")
                     + " declared=" + declared);
             StringBuilder args = new StringBuilder();
             for (Map.Entry<?, ?> en : bodyMap.entrySet()) {
@@ -213,6 +211,8 @@ public class ReplayEngineAdapter {
                 data = dataMap.get(key);
         }
         Map<String, Object> out = new LinkedHashMap<>();
+        // R3.2（plan 2720）：录制侧 REST/rpc-proxy 响应模板含 status 键——回放输出同形
+        out.put("status", data == null ? -1 : 0);
         out.put("data", data);
         // 回放失败可观测：把引擎错误带出（响应模板为子集匹配，模板未声明 errors 键不影响匹配）
         if (gql != null && gql.getErrors() != null && !gql.getErrors().isEmpty())

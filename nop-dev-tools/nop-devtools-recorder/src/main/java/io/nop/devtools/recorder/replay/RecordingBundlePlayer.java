@@ -86,19 +86,14 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         try {
             ReplayResult result = new ReplayResult();
 
-            System.err.println("[R32DBG] loadFixture begin");
             loadFixture(bundleDir, manifest, result);
-            System.err.println("[R32DBG] loadFixture done");
 
-            System.err.println("[R32DBG] readLineage done");
             LineageResult lineage = readLineage(bundleDir);
             IEvalScope replayScope = new EvalScopeImpl(new LinkedHashMap<>());
 
             List<File> stepFiles = listStepFiles(bundleDir);
             for (File stepFile : stepFiles) {
-                System.err.println("[R32DBG] step begin " + stepFile.getName());
                 replayStep(stepFile, lineage, replayScope, result);
-                System.err.println("[R32DBG] step done " + stepFile.getName());
             }
 
             verifyExpectedTables(bundleDir, manifest, lineage, replayScope, result);
@@ -304,12 +299,10 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         if (responseFile.exists()) {
             Map<String, Object> responsePayload = (Map<String, Object>) JsonTool.parseNonStrict(
                     FileHelper.readText(responseFile, null));
-            System.err.println("[R32DBG] exec done " + stepFile.getName());
             MatchPatternCompileConfig compileConfig = new MatchPatternCompileConfig();
             Object template = escapeUnknownAtPatterns(responsePayload.get("expectedResponse"), compileConfig);
             java.util.List<String> atPaths = new java.util.ArrayList<>();
             collectAtPaths(template, "$", atPaths);
-            System.err.println("[R32DBG] escaped " + stepFile.getName() + " atPaths=" + atPaths);
             try {
                 java.nio.file.Files.writeString(java.nio.file.Path.of("/tmp/r32-template-dump.json5"), String.valueOf(template));
             } catch (Exception e2) {
@@ -422,20 +415,7 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         return null;
     }
 
-    private static void collectAtPaths(Object v, String path, java.util.List<String> out) {
-        if (out.size() >= 8) return;
-        if (v instanceof CharSequence cs) {
-            if (cs.toString().startsWith("@") && !cs.toString().startsWith("@@"))
-                out.add(path + "=" + cs.toString().substring(0, Math.min(50, cs.length())));
-        } else if (v instanceof Map<?, ?> m)
-            for (Map.Entry<?, ?> en : m.entrySet())
-                collectAtPaths(en.getValue(), path + "." + en.getKey(), out);
-        else if (v instanceof java.util.List<?> l)
-            for (int i = 0; i < l.size(); i++)
-                collectAtPaths(l.get(i), path + "[" + i + "]", out);
-    }
-
-    private void checkMatch(Object template, Object value, IEvalScope scope, String requestId) {
+        private void checkMatch(Object template, Object value, IEvalScope scope, String requestId) {
 
         IMatchPattern pattern = PatternMatchPatternCompiler.INSTANCE.parseFromValue(null, template,
                 new MatchPatternCompileConfig());
