@@ -71,6 +71,12 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **调试进展**：埋点已部署（host-flux-runtime chunk 含 r31dbg effect 日志），但 live probe
+      console.error hook 捕获为空 → **effect 从未执行 → 组件未挂载**（chunk 已加载、代码在位）。
+      疑点收敛到挂载树：App 默认 return 含 mount，但该树可能被 auth/bootstrap 早退分支短路
+      （probe 页面未登录，#/auth/login）。下轮：先登录（_shared RPC 登录法）再探 mount；
+      或将 mount 移至无条件渲染层（main.tsx Provider 树内，App 外——auth 无关面），配合
+      jsdom 组件测试。
 - [ ] **调试中（React #321 已修，面板仍未出现）**：live probe（`_tmp/r31-probe.mjs`，initScripts
       经 CDP 注入 flag+gateway）实证：flag=true（boolean）、host-flux-runtime chunk（含 mount 组件
       testid）已加载、mjs 200 且 NopDebuggerPanel/createNopDebugger 可用、shell 已 boot（#/auth/login），
