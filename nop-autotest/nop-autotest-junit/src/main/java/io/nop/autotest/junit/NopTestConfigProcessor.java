@@ -12,6 +12,8 @@ import io.nop.api.core.annotations.autotest.NopTestConfig;
 import io.nop.api.core.annotations.core.OptionalBoolean;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.autotest.core.AutoTestConfigs;
+import io.nop.autotest.core.dbsnapshot.AutoTestDbSnapshotConfigs;
+import io.nop.autotest.core.dbsnapshot.AutoTestDbSnapshotSupport;
 import io.nop.autotest.core.util.TestClock;
 import io.nop.commons.util.StringHelper;
 import io.nop.config.ConfigConstants;
@@ -36,7 +38,16 @@ public class NopTestConfigProcessor {
             setTestConfig(DaoConfigs.CFG_DATASOURCE_USERNAME, "sa");
             setTestConfig(DaoConfigs.CFG_DATASOURCE_PASSWORD, "");
             // Note：在 Linux 中 H2 默认是大写模式，在单元测试中直接配置启用大小写无关，以确保兼容性
-            setTestConfig(DaoConfigs.CFG_DATASOURCE_JDBC_URL, "jdbc:h2:mem:" + StringHelper.generateUUID() + ";CASE_INSENSITIVE_IDENTIFIERS=TRUE");
+            String jdbcUrl = "jdbc:h2:mem:" + StringHelper.generateUUID() + ";CASE_INSENSITIVE_IDENTIFIERS=TRUE";
+            // plan 2721（D1）：opt-in schema 快照复用。sysprop 缺省 false，此处零变化（AC-1）。
+            // 开启态：DB_CLOSE_DELAY=-1 使语句级 RUNSCRIPT 预灌库跨连接存活（每方法 teardown 由
+            // AutoTestDbSnapshotSupport.releaseAfterMethod 显式 SHUTDOWN 释放，防 mem 驻留泄漏）。
+            boolean snapshotEnabled = AutoTestDbSnapshotConfigs.isEnabled();
+            if (snapshotEnabled) {
+                jdbcUrl = jdbcUrl + ";" + AutoTestDbSnapshotConfigs.DB_CLOSE_DELAY;
+                AutoTestDbSnapshotSupport.armForClass(jdbcUrl);
+            }
+            setTestConfig(DaoConfigs.CFG_DATASOURCE_JDBC_URL, jdbcUrl);
         }
 
         if (config.forceSaveOutput()) {

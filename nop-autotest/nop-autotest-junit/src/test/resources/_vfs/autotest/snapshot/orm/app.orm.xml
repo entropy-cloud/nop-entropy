@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- plan 2721 P2 集成测试用最小 ORM 模型：单实体单表，仅供 TestDbSnapshotLifecycle 使用 -->
+<orm x:schema="/nop/schema/orm/orm.xdef" xmlns:x="/nop/schema/xdsl.xdef">
+
+    <entities>
+        <entity className="io.nop.orm.support.DynamicOrmEntity" displayName="Snapshot Probe"
+                name="snapshot.T2721Item" tableName="T2721_ITEM">
+            <columns>
+                <column code="ID" displayName="Id" mandatory="true" name="id" primary="true" propId="1"
+                        stdDataType="long" stdSqlType="BIGINT" tagSet="seq"/>
+                <column code="CODE" displayName="Code" mandatory="true" name="code" precision="50" propId="2"
+                        stdDataType="string" stdSqlType="VARCHAR"/>
+            </columns>
+        </entity>
+    </entities>
+</orm>
