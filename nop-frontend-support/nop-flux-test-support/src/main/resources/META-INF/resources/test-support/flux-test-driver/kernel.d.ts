@@ -1,4 +1,4 @@
-import type { AssertCheck, AssertResultPayload, DebuggerApiView, FtGlobal } from './types.js';
+import type { AssertCheck, AssertResultPayload, DebuggerApiView, FtGlobal, FtKernelTestPolicy } from './types.js';
 declare global {
     interface Window {
         __NOP_DEBUGGER_API__?: DebuggerApiView;
@@ -14,6 +14,8 @@ export interface KernelAttachResult {
     controllerId?: string;
     sessionId?: string;
     gatewayConnected: boolean;
+    /** Kernel test mode policy read from `window.__FLUX_TEST_KERNEL_POLICY__` at install time. */
+    testModePolicy?: FtKernelTestPolicy;
 }
 export type { RealInputFn } from './real-input.js';
 /**

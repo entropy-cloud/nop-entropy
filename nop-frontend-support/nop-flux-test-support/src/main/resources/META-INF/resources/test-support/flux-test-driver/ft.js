@@ -13,6 +13,30 @@ export function requireKernel(api) {
     }
     return api;
 }
+/** Read the active kernel test mode policy (defaults = exact current behavior). */
+export function readKernelTestPolicy(win = {}) {
+    const raw = win.__FLUX_TEST_KERNEL_POLICY__;
+    return {
+        animationPolicy: raw?.animationPolicy === 'finish-immediately' ? 'finish-immediately' : 'auto',
+        timerPolicy: raw?.timerPolicy === 'guarded' ? 'guarded' : 'native',
+    };
+}
+function createKernelTestModeView(win) {
+    return {
+        get policy() {
+            return readKernelTestPolicy(win);
+        },
+        surfaceTrace() {
+            return Array.isArray(win.__FLUX_SURFACE_TRACE__) ? [...win.__FLUX_SURFACE_TRACE__] : [];
+        },
+        timerTrace() {
+            return Array.isArray(win.__FLUX_TIMER_TRACE__) ? [...win.__FLUX_TIMER_TRACE__] : [];
+        },
+        animationScrubs() {
+            return Number(win.__fluxAnimFinish?.scrubbed?.count ?? 0);
+        },
+    };
+}
 function waitForViaApi(api, predicate, options) {
     const kernel = requireKernel(api);
     if (!kernel.waitFor) {
@@ -337,6 +361,7 @@ export function buildFtGlobal(getApi) {
                 await requireRealInputBridge('clock.restore')('bridge.clockRestore', {});
             },
         },
+        testMode: createKernelTestModeView((typeof window !== 'undefined' ? window : globalThis)),
         errors() {
             const kernel = requireKernel(api);
             const latest = kernel.getLatestErrors?.() ?? [];

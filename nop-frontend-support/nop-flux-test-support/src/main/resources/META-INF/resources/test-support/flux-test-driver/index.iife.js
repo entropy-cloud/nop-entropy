@@ -479,6 +479,45 @@ var flux_test_driver = (() => {
   function realInput() {
     return getRealInput();
   }
+  function ensureTrustedClickTarget(element) {
+    if (typeof document === "undefined" || typeof document.elementFromPoint !== "function") {
+      return;
+    }
+    const findScrollableAncestor = () => {
+      let node = element.parentElement;
+      while (node && node !== document.body) {
+        const style = getComputedStyle(node);
+        if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
+          return node;
+        }
+        node = node.parentElement;
+      }
+      return null;
+    };
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0)
+        return;
+      const cover = document.elementFromPoint(Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2));
+      if (cover && (cover === element || element.contains(cover)))
+        return;
+      const scrollable = findScrollableAncestor();
+      if (cover && scrollable) {
+        const coverRect = cover.getBoundingClientRect();
+        const delta = Math.round(rect.bottom - coverRect.top + 8);
+        if (Math.abs(delta) > 2) {
+          scrollable.scrollBy(0, delta);
+          continue;
+        }
+        return;
+      }
+      if (element instanceof HTMLElement) {
+        element.scrollIntoView({ block: "center", inline: "center" });
+      } else {
+        return;
+      }
+    }
+  }
   async function waitAnimationFrames(count) {
     if (typeof globalThis.requestAnimationFrame === "function") {
       for (let i = 0; i < count; i++) {
@@ -569,6 +608,29 @@ var flux_test_driver = (() => {
         await act(opts?.timeoutMs ?? defaultTimeoutMs(), async (element) => {
           const real = realInput();
           if (real) {
+            for (let attempt = 0; attempt < 3; attempt += 1) {
+              ensureTrustedClickTarget(element);
+              const { x: x2, y: y2 } = await centerOf(element);
+              let sawClick = false;
+              let landed = false;
+              const verify = (event) => {
+                sawClick = true;
+                const target = event.target;
+                if (target === element || target instanceof Node && element.contains(target)) {
+                  landed = true;
+                }
+              };
+              document.addEventListener("click", verify, { capture: true, once: true });
+              try {
+                await real("input.click", { x: x2, y: y2 });
+              } finally {
+                document.removeEventListener("click", verify, true);
+              }
+              if (landed)
+                return;
+              if (!sawClick)
+                return;
+            }
             const { x, y } = await centerOf(element);
             await real("input.click", { x, y });
             return;
@@ -1353,6 +1415,29 @@ var flux_test_driver = (() => {
     }
     return api;
   }
+  function readKernelTestPolicy(win = {}) {
+    const raw = win.__FLUX_TEST_KERNEL_POLICY__;
+    return {
+      animationPolicy: raw?.animationPolicy === "finish-immediately" ? "finish-immediately" : "auto",
+      timerPolicy: raw?.timerPolicy === "guarded" ? "guarded" : "native"
+    };
+  }
+  function createKernelTestModeView(win) {
+    return {
+      get policy() {
+        return readKernelTestPolicy(win);
+      },
+      surfaceTrace() {
+        return Array.isArray(win.__FLUX_SURFACE_TRACE__) ? [...win.__FLUX_SURFACE_TRACE__] : [];
+      },
+      timerTrace() {
+        return Array.isArray(win.__FLUX_TIMER_TRACE__) ? [...win.__FLUX_TIMER_TRACE__] : [];
+      },
+      animationScrubs() {
+        return Number(win.__fluxAnimFinish?.scrubbed?.count ?? 0);
+      }
+    };
+  }
   function waitForViaApi(api, predicate, options) {
     const kernel = requireKernel(api);
     if (!kernel.waitFor) {
@@ -1648,6 +1733,7 @@ ${expression}
           await requireRealInputBridge("clock.restore")("bridge.clockRestore", {});
         }
       },
+      testMode: createKernelTestModeView(typeof window !== "undefined" ? window : globalThis),
       errors() {
         const kernel = requireKernel(api);
         const latest = kernel.getLatestErrors?.() ?? [];
@@ -1773,9 +1859,20 @@ ${expression}
     if (logTimer)
       return;
     let lastSeq = 0;
+    let lateAttachReported = false;
     logTimer = nativeSetInterval(() => {
       if (!gatewaySocket || gatewaySocket.readyState !== WebSocket.OPEN)
         return;
+      if (!lateAttachReported && api()) {
+        lateAttachReported = true;
+        try {
+          gatewaySocket.send(JSON.stringify({
+            event: "test.result",
+            payload: { phase: "attach", attached: true, gatewayConnected: true }
+          }));
+        } catch {
+        }
+      }
       try {
         const raw = api()?.queryEvents?.();
         if (!raw || raw.length === 0)
@@ -1890,6 +1987,7 @@ ${expression}
     const getApi = () => window.__NOP_DEBUGGER_API__;
     const deadline = nativeMonotonicNow() + (options.waitForKernelMs ?? 0);
     const install = () => {
+      const testModePolicy = readKernelTestPolicy(window);
       installErrorRecorder();
       const api = getApi();
       globalThis.__fluxTestNotifyAssert = (check) => notifyAssert(toAssertResultPayload(check));
@@ -1899,7 +1997,8 @@ ${expression}
         attached: Boolean(api),
         controllerId: api?.controllerId,
         sessionId: api?.sessionId,
-        gatewayConnected: false
+        gatewayConnected: false,
+        testModePolicy
       };
     };
     const waitForKernel = async () => {

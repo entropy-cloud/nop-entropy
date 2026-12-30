@@ -433,6 +433,8 @@ export interface FtGlobal {
   readonly axe: AxeApi;
   /** Fake clock (Playwright clock.setFixedTime parity): Date frozen, timers keep running. */
   readonly clock: ClockApi;
+  /** Kernel test mode face (opt-in): active policy + surface/timer/animation traces. */
+  readonly testMode: KernelTestModeView;
   readonly kernel: { attached: boolean; controllerId?: string; sessionId?: string };
 }
 
@@ -477,4 +479,42 @@ export interface ClockApi {
   setFixedTime(time: number | string | Date): Promise<void>;
   /** Undo the takeover: real clock, real timers. */
   restore(): Promise<void>;
+}
+
+/** Kernel test mode policy shape (plan kernel-deterministic-test-mode Phase 1). */
+export interface FtKernelTestPolicy {
+  animationPolicy: 'auto' | 'finish-immediately';
+  timerPolicy: 'native' | 'guarded';
+}
+
+/** One timeline entry of `window.__FLUX_SURFACE_TRACE__` (runtime open/close + overlay unmounts). */
+export interface SurfaceTraceEventView {
+  seq: number;
+  kind: string;
+  surfaceId?: string;
+  surfaceKind?: string;
+  surfaceSlot?: string;
+  surfaceTestid?: string;
+  t: number;
+}
+
+/** One entry of `window.__FLUX_TIMER_TRACE__` (guarded-timer fires and burst batches). */
+export interface TimerTraceEntryView {
+  seq: number;
+  kind: 'timer-fire' | 'timer-late' | 'timer-burst';
+  name?: string;
+  delay?: number;
+  callbacks?: Array<{ name: string; delay: number; scheduledAt: number }>;
+  scheduledAt?: number;
+  firedAt?: number;
+  driftMs?: number;
+}
+
+/** Read-only kernel test mode face: active policy + per-run trace buffers. */
+export interface KernelTestModeView {
+  readonly policy: FtKernelTestPolicy;
+  surfaceTrace(): SurfaceTraceEventView[];
+  timerTrace(): TimerTraceEntryView[];
+  /** Count of animations the finish-immediately scrubber has finished so far. */
+  animationScrubs(): number;
 }

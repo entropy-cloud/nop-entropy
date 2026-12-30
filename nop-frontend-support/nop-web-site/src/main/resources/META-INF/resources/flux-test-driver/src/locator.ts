@@ -62,6 +62,57 @@ function realInput(): RealInputFn | undefined {
   return getRealInput();
 }
 
+/**
+ * Trusted coordinate clicks go through the compositor hit-test, which honors
+ * ancestor clipping (scrollable dialog bodies, the phone-frame canvas) — an
+ * element that is in the DOM but scrolled/clipped out of the visible band
+ * would silently receive nothing. Old-runner (Playwright) semantics auto
+ * scrolled the target into view; restore that before computing the point.
+ */
+function ensureTrustedClickTarget(element: Element): void {
+  if (typeof document === 'undefined' || typeof document.elementFromPoint !== 'function') {
+    return;
+  }
+  const findScrollableAncestor = (): HTMLElement | null => {
+    let node = element.parentElement;
+    while (node && node !== document.body) {
+      const style = getComputedStyle(node);
+      if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
+        return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
+  };
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cover = document.elementFromPoint(
+      Math.round(rect.x + rect.width / 2),
+      Math.round(rect.y + rect.height / 2),
+    );
+    if (cover && (cover === element || element.contains(cover))) return;
+    // Covered by another element: if both share a scrollable ancestor, scroll
+    // the target clear of the covering band (sticky footers overlay the lower
+    // part of scrollable dialog bodies). Otherwise fall back to centering.
+    const scrollable = findScrollableAncestor();
+    if (cover && scrollable) {
+      const coverRect = cover.getBoundingClientRect();
+      const delta = Math.round(rect.bottom - coverRect.top + 8);
+      if (Math.abs(delta) > 2) {
+        scrollable.scrollBy(0, delta);
+        continue;
+      }
+      return;
+    }
+    if (element instanceof HTMLElement) {
+      element.scrollIntoView({ block: 'center', inline: 'center' });
+    } else {
+      return;
+    }
+  }
+}
+
 async function waitAnimationFrames(count: number): Promise<void> {
   if (typeof globalThis.requestAnimationFrame === 'function') {
     for (let i = 0; i < count; i++) {
@@ -179,6 +230,36 @@ export function createLocator(
       await act(opts?.timeoutMs ?? defaultTimeoutMs(), async (element) => {
         const real = realInput();
         if (real) {
+          // Trusted clicks are hit-tested by the browser at dispatch time; if
+          // layout shifted since the point was computed (late settle inside a
+          // freshly opened surface, in-dialog scrolling) the click silently
+          // lands on whatever is painted at that point instead. Verify the
+          // click actually reached the element and re-aim when it drifted.
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            ensureTrustedClickTarget(element);
+            const { x, y } = await centerOf(element);
+            let sawClick = false;
+            let landed = false;
+            const verify = (event: Event): void => {
+              sawClick = true;
+              const target = event.target;
+              if (target === element || (target instanceof Node && element.contains(target))) {
+                landed = true;
+              }
+            };
+            document.addEventListener('click', verify, { capture: true, once: true });
+            try {
+              await real('input.click', { x, y });
+            } finally {
+              document.removeEventListener('click', verify, true);
+            }
+            if (landed) return;
+            // The dispatch channel produced no click event at all (mocked
+            // input in unit tests, or a non-bubbling target) — retrying on an
+            // unverifiable channel would multiply clicks; keep the single
+            // dispatch contract.
+            if (!sawClick) return;
+          }
           const { x, y } = await centerOf(element);
           await real('input.click', { x, y });
           return;

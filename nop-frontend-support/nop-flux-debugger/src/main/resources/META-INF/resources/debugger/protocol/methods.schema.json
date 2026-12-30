@@ -111,6 +111,15 @@
             "type": "string"
           }
         },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "token": {
+          "type": "string"
+        },
         "userAgent": {
           "type": "string"
         },
@@ -320,19 +329,39 @@
       }
     },
     "captureUploadResult": {
-      "type": "object",
-      "required": ["mediaId", "url"],
-      "additionalProperties": false,
-      "properties": {
-        "mediaId": {
-          "type": "string",
-          "minLength": 1
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["mediaId", "url"],
+          "additionalProperties": false,
+          "properties": {
+            "mediaId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         },
-        "url": {
-          "type": "string",
-          "minLength": 1
+        {
+          "type": "object",
+          "required": ["acceptedCount", "lastServerSeq"],
+          "additionalProperties": false,
+          "properties": {
+            "acceptedCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lastServerSeq": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
-      }
+      ],
+      "description": "kind=media → {mediaId,url}; kind=session → {acceptedCount,lastServerSeq}（R2.2 plan 2716 契约缺口 Fix：原 schema 只描述媒体结果，session 上行结果违反 schema）"
     },
     "baselineGetParams": {
       "type": "object",

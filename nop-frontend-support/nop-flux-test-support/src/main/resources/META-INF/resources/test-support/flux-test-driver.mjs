@@ -1,7 +1,7 @@
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/escape-attr.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/escape-attr.js
 var escapeAttr = (value) => typeof CSS !== "undefined" && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, "\\$&");
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/native-clock.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/native-clock.js
 var perf = typeof globalThis.performance !== "undefined" ? globalThis.performance : void 0;
 var boundPerfNow = perf && typeof perf.now === "function" ? perf.now.bind(perf) : void 0;
 var capturedTimeOrigin = perf && typeof perf.timeOrigin === "number" ? perf.timeOrigin : void 0;
@@ -33,7 +33,7 @@ function nextPollIntervalMs(attempt, explicitIntervalMs) {
   return POLL_BACKOFF_STEPS_MS[Math.min(attempt, POLL_BACKOFF_STEPS_MS.length - 1)];
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/helpers.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/helpers.js
 async function expectNoPageErrors(ft, marker) {
   const latest = await ft.evaluate("window.__NOP_DEBUGGER_API__ && window.__NOP_DEBUGGER_API__.getLatestErrors ? window.__NOP_DEBUGGER_API__.getLatestErrors() : []");
   if (latest.length > 0) {
@@ -45,10 +45,10 @@ function monotonicNow() {
   return nativeMonotonicNow();
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/types.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/types.js
 var WHY_SEMANTIC_LIST_CAP = 20;
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/expect.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/expect.js
 function summarizeWhyReport(report) {
   const parts = report.parts.slice(0, WHY_SEMANTIC_LIST_CAP).map((part) => ({ category: part.category, verdict: part.verdict }));
   const evidence = report.evidence.slice(0, WHY_SEMANTIC_LIST_CAP).map((entry) => ({ type: entry.type, target: entry.target, label: entry.label }));
@@ -400,12 +400,12 @@ function deepEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/real-input.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/real-input.js
 function getRealInput() {
   return globalThis.__fluxTestRealInput;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/locator.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/locator.js
 var LOCATOR_PROBE = /* @__PURE__ */ Symbol.for("flux-test.locator.probeNow");
 function getLocatorProbe(locator) {
   return locator[LOCATOR_PROBE];
@@ -430,6 +430,45 @@ function isElementEnabled(element) {
 }
 function realInput() {
   return getRealInput();
+}
+function ensureTrustedClickTarget(element) {
+  if (typeof document === "undefined" || typeof document.elementFromPoint !== "function") {
+    return;
+  }
+  const findScrollableAncestor = () => {
+    let node = element.parentElement;
+    while (node && node !== document.body) {
+      const style = getComputedStyle(node);
+      if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
+        return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
+  };
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0)
+      return;
+    const cover = document.elementFromPoint(Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2));
+    if (cover && (cover === element || element.contains(cover)))
+      return;
+    const scrollable = findScrollableAncestor();
+    if (cover && scrollable) {
+      const coverRect = cover.getBoundingClientRect();
+      const delta = Math.round(rect.bottom - coverRect.top + 8);
+      if (Math.abs(delta) > 2) {
+        scrollable.scrollBy(0, delta);
+        continue;
+      }
+      return;
+    }
+    if (element instanceof HTMLElement) {
+      element.scrollIntoView({ block: "center", inline: "center" });
+    } else {
+      return;
+    }
+  }
 }
 async function waitAnimationFrames(count) {
   if (typeof globalThis.requestAnimationFrame === "function") {
@@ -521,6 +560,29 @@ function createLocator(getDoc, selector, options = {}, getApi = () => void 0) {
       await act(opts?.timeoutMs ?? defaultTimeoutMs(), async (element) => {
         const real = realInput();
         if (real) {
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            ensureTrustedClickTarget(element);
+            const { x: x2, y: y2 } = await centerOf(element);
+            let sawClick = false;
+            let landed = false;
+            const verify = (event) => {
+              sawClick = true;
+              const target = event.target;
+              if (target === element || target instanceof Node && element.contains(target)) {
+                landed = true;
+              }
+            };
+            document.addEventListener("click", verify, { capture: true, once: true });
+            try {
+              await real("input.click", { x: x2, y: y2 });
+            } finally {
+              document.removeEventListener("click", verify, true);
+            }
+            if (landed)
+              return;
+            if (!sawClick)
+              return;
+          }
           const { x, y } = await centerOf(element);
           await real("input.click", { x, y });
           return;
@@ -749,7 +811,7 @@ async function setChecked(selector, timeoutMs, actionability, stabilityGate, che
   await stabilityGate();
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/expect-web.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/expect-web.js
 var WEB_ASSERT_DEFAULT_TIMEOUT_MS = 5e3;
 function buildTextProbe(probeApi, locator, match) {
   if (probeApi) {
@@ -934,7 +996,7 @@ function describe(value) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/expect-batch.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/expect-batch.js
 var ALLOWED_BATCH_KINDS = /* @__PURE__ */ new Set([
   "toBeVisible",
   "toBeHidden",
@@ -1056,7 +1118,7 @@ async function invokeBatchAssertion(target, spec, opts) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/text-locator.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/text-locator.js
 var IGNORED_TEXT_TAGS = /* @__PURE__ */ new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"]);
 function normalizeText(text) {
   return text.replace(/\s+/g, " ").trim();
@@ -1129,7 +1191,7 @@ function createTextLocator(getDoc, text, options = {}, getApi = () => void 0) {
   return createLocator(getDoc, "body, body *", { ...rest, predicate }, getApi);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/input.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/input.js
 var MODIFIERS = { Control: 2, Alt: 1, Meta: 4, Shift: 8 };
 function activeElement() {
   return typeof document !== "undefined" ? document.activeElement : null;
@@ -1259,7 +1321,7 @@ function createMouse() {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/roles.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/roles.js
 function buildRoleSelector(role, level) {
   if (role === "heading") {
     const tags = level ? [`h${level}`] : ["h1", "h2", "h3", "h4", "h5", "h6"];
@@ -1298,12 +1360,35 @@ function createRoleLocator(getDoc, selector, name, options) {
   return createLocator(getDoc, selector, { ...options, predicate: (element) => matchesAccessibleName(element, name) });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/ft.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/ft.js
 function requireKernel(api) {
   if (!api) {
     throw new Error("kernel-not-attached: page has no __NOP_DEBUGGER_API__; enable exposeAutomationApi or install the debugger kernel");
   }
   return api;
+}
+function readKernelTestPolicy(win = {}) {
+  const raw = win.__FLUX_TEST_KERNEL_POLICY__;
+  return {
+    animationPolicy: raw?.animationPolicy === "finish-immediately" ? "finish-immediately" : "auto",
+    timerPolicy: raw?.timerPolicy === "guarded" ? "guarded" : "native"
+  };
+}
+function createKernelTestModeView(win) {
+  return {
+    get policy() {
+      return readKernelTestPolicy(win);
+    },
+    surfaceTrace() {
+      return Array.isArray(win.__FLUX_SURFACE_TRACE__) ? [...win.__FLUX_SURFACE_TRACE__] : [];
+    },
+    timerTrace() {
+      return Array.isArray(win.__FLUX_TIMER_TRACE__) ? [...win.__FLUX_TIMER_TRACE__] : [];
+    },
+    animationScrubs() {
+      return Number(win.__fluxAnimFinish?.scrubbed?.count ?? 0);
+    }
+  };
 }
 function waitForViaApi(api, predicate, options) {
   const kernel = requireKernel(api);
@@ -1600,6 +1685,7 @@ ${expression}
         await requireRealInputBridge("clock.restore")("bridge.clockRestore", {});
       }
     },
+    testMode: createKernelTestModeView(typeof window !== "undefined" ? window : globalThis),
     errors() {
       const kernel = requireKernel(api);
       const latest = kernel.getLatestErrors?.() ?? [];
@@ -1636,7 +1722,7 @@ function toErrorShape(err) {
   return { message: String(err) };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/error-recorder.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/error-recorder.js
 function stringifyArg(arg) {
   if (typeof arg === "string")
     return arg;
@@ -1686,7 +1772,7 @@ function collectUnignoredErrors(errors, ignore) {
   return ignore ? errors.filter((entry) => !ignore(entry)) : [...errors];
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/kernel.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-test-driver/dist/kernel.js
 var gatewaySocket = null;
 var logTimer = null;
 var LOG_EMIT_MAX_PER_TICK = 20;
@@ -1725,9 +1811,20 @@ function startLogEmit(api) {
   if (logTimer)
     return;
   let lastSeq = 0;
+  let lateAttachReported = false;
   logTimer = nativeSetInterval(() => {
     if (!gatewaySocket || gatewaySocket.readyState !== WebSocket.OPEN)
       return;
+    if (!lateAttachReported && api()) {
+      lateAttachReported = true;
+      try {
+        gatewaySocket.send(JSON.stringify({
+          event: "test.result",
+          payload: { phase: "attach", attached: true, gatewayConnected: true }
+        }));
+      } catch {
+      }
+    }
     try {
       const raw = api()?.queryEvents?.();
       if (!raw || raw.length === 0)
@@ -1842,6 +1939,7 @@ function installFt(options = {}) {
   const getApi = () => window.__NOP_DEBUGGER_API__;
   const deadline = nativeMonotonicNow() + (options.waitForKernelMs ?? 0);
   const install = () => {
+    const testModePolicy = readKernelTestPolicy(window);
     installErrorRecorder();
     const api = getApi();
     globalThis.__fluxTestNotifyAssert = (check) => notifyAssert(toAssertResultPayload(check));
@@ -1851,7 +1949,8 @@ function installFt(options = {}) {
       attached: Boolean(api),
       controllerId: api?.controllerId,
       sessionId: api?.sessionId,
-      gatewayConnected: false
+      gatewayConnected: false,
+      testModePolicy
     };
   };
   const waitForKernel = async () => {

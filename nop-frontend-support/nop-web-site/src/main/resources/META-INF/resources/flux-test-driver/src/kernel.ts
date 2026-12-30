@@ -1,6 +1,6 @@
-import type { AssertCheck, AssertResultPayload, DebuggerApiView, FtGlobal } from './types.js';
+import type { AssertCheck, AssertResultPayload, DebuggerApiView, FtGlobal, FtKernelTestPolicy } from './types.js';
 import { getRealInput as getBridge } from './real-input.js';
-import { buildFtGlobal } from './ft.js';
+import { buildFtGlobal, readKernelTestPolicy } from './ft.js';
 import { installErrorRecorder } from './error-recorder.js';
 import {
   nativeClearTimeout,
@@ -27,6 +27,8 @@ export interface KernelAttachResult {
   controllerId?: string;
   sessionId?: string;
   gatewayConnected: boolean;
+  /** Kernel test mode policy read from `window.__FLUX_TEST_KERNEL_POLICY__` at install time. */
+  testModePolicy?: FtKernelTestPolicy;
 }
 
 export type { RealInputFn } from './real-input.js';
@@ -100,8 +102,25 @@ export function collectLogBatch(
 function startLogEmit(api: () => DebuggerApiView | undefined): void {
   if (logTimer) return;
   let lastSeq = 0;
+  // Login-gated pages mount the kernel after the installFt snapshot, so the
+  // one-shot attach frame reports attached:false. Re-emit the live state once
+  // the API appears; the runner merges attach frames last-wins (spec-context).
+  let lateAttachReported = false;
   logTimer = nativeSetInterval(() => {
     if (!gatewaySocket || gatewaySocket.readyState !== WebSocket.OPEN) return;
+    if (!lateAttachReported && api()) {
+      lateAttachReported = true;
+      try {
+        gatewaySocket.send(
+          JSON.stringify({
+            event: 'test.result',
+            payload: { phase: 'attach', attached: true, gatewayConnected: true },
+          }),
+        );
+      } catch {
+        // reporting is best-effort; never fail the spec over it
+      }
+    }
     try {
       const raw = api()?.queryEvents?.() as
         | Array<{
@@ -273,6 +292,11 @@ export function installFt(
   const deadline = nativeMonotonicNow() + (options.waitForKernelMs ?? 0);
 
   const install = (): KernelAttachResult => {
+    // Kernel test mode (plan kernel-deterministic-test-mode Phase 1): read the
+    // launcher-global policy the runner set through the init-script channel.
+    // Arming itself happens runner-side (buildKernelTestModeSource) so the
+    // mode-off path installs nothing; installFt only surfaces the policy.
+    const testModePolicy = readKernelTestPolicy(window as unknown as Parameters<typeof readKernelTestPolicy>[0]);
     // Default error gate: record console.error / uncaught errors / unhandled
     // rejections from here on; the spec runner asserts them at spec end unless
     // the spec exports an ignoreConsoleErrors callback.
@@ -292,6 +316,7 @@ export function installFt(
       controllerId: api?.controllerId,
       sessionId: api?.sessionId,
       gatewayConnected: false,
+      testModePolicy,
     };
   };
 

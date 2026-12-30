@@ -4,8 +4,12 @@ import type {
   AssertCheck,
   DebuggerApiView,
   FtGlobal,
+  FtKernelTestPolicy,
+  KernelTestModeView,
   ScreenshotOptions,
+  SurfaceTraceEventView,
   TestCasePayload,
+  TimerTraceEntryView,
   WaitForPredicate,
   WaitForResult,
 } from './types.js';
@@ -24,6 +28,40 @@ export function requireKernel(api: DebuggerApiView | undefined): DebuggerApiView
     );
   }
   return api;
+}
+
+interface PolicyWindow {
+  __FLUX_TEST_KERNEL_POLICY__?: Partial<FtKernelTestPolicy>;
+  __FLUX_SURFACE_TRACE__?: SurfaceTraceEventView[];
+  __FLUX_TIMER_TRACE__?: TimerTraceEntryView[];
+  __fluxAnimFinish?: { scrubbed?: { count?: number } };
+}
+
+/** Read the active kernel test mode policy (defaults = exact current behavior). */
+export function readKernelTestPolicy(win: Partial<PolicyWindow> = {}): FtKernelTestPolicy {
+  const raw = win.__FLUX_TEST_KERNEL_POLICY__;
+  return {
+    animationPolicy:
+      raw?.animationPolicy === 'finish-immediately' ? 'finish-immediately' : 'auto',
+    timerPolicy: raw?.timerPolicy === 'guarded' ? 'guarded' : 'native',
+  };
+}
+
+function createKernelTestModeView(win: Partial<PolicyWindow>): KernelTestModeView {
+  return {
+    get policy() {
+      return readKernelTestPolicy(win);
+    },
+    surfaceTrace(): SurfaceTraceEventView[] {
+      return Array.isArray(win.__FLUX_SURFACE_TRACE__) ? [...win.__FLUX_SURFACE_TRACE__] : [];
+    },
+    timerTrace(): TimerTraceEntryView[] {
+      return Array.isArray(win.__FLUX_TIMER_TRACE__) ? [...win.__FLUX_TIMER_TRACE__] : [];
+    },
+    animationScrubs(): number {
+      return Number(win.__fluxAnimFinish?.scrubbed?.count ?? 0);
+    },
+  };
 }
 
 function waitForViaApi(
@@ -362,6 +400,9 @@ export function buildFtGlobal(getApi: () => DebuggerApiView | undefined): FtGlob
         await requireRealInputBridge('clock.restore')('bridge.clockRestore', {});
       },
     },
+    testMode: createKernelTestModeView(
+      (typeof window !== 'undefined' ? window : globalThis) as unknown as Partial<PolicyWindow>,
+    ),
     errors() {
       const kernel = requireKernel(api);
       const latest = kernel.getLatestErrors?.() ?? [];

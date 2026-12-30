@@ -49,9 +49,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/code.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
@@ -203,9 +203,9 @@ var require_code = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/scope.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
@@ -348,9 +348,9 @@ var require_scope = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
@@ -1068,9 +1068,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/util.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/util.js
 var require_util = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/util.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
@@ -1235,9 +1235,9 @@ var require_util = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/names.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/names.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/names.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -1274,9 +1274,9 @@ var require_names = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/errors.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/errors.js
 var require_errors = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/errors.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
@@ -1396,9 +1396,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/boolSchema.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.boolOrEmptySchema = exports.topBoolOrEmptySchema = void 0;
@@ -1447,9 +1447,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/rules.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/rules.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/rules.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRules = exports.isJSONType = void 0;
@@ -1478,9 +1478,9 @@ var require_rules = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/applicability.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
@@ -1501,9 +1501,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/dataType.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.reportTypeError = exports.checkDataTypes = exports.checkDataType = exports.coerceAndCheckDataType = exports.getJSONTypes = exports.getSchemaTypes = exports.DataType = void 0;
@@ -1685,9 +1685,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/defaults.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.assignDefaults = void 0;
@@ -1722,9 +1722,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/code.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/code.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateUnion = exports.validateArray = exports.usePattern = exports.callValidateCode = exports.schemaProperties = exports.allSchemaProperties = exports.noPropertyInData = exports.propertyInData = exports.isOwnProperty = exports.hasPropFunc = exports.reportMissingProp = exports.checkMissingProp = exports.checkReportMissingProp = void 0;
@@ -1855,9 +1855,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/keyword.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateKeywordUsage = exports.validSchemaType = exports.funcKeywordCode = exports.macroKeywordCode = void 0;
@@ -1973,9 +1973,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/subschema.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendSubschemaMode = exports.extendSubschemaData = exports.getSubschema = void 0;
@@ -2056,9 +2056,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-deep-equal@3.1.3/node_modules/fast-deep-equal/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-deep-equal@3.1.3/node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-deep-equal@3.1.3/node_modules/fast-deep-equal/index.js"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-deep-equal@3.1.3/node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
     module.exports = function equal(a, b) {
       if (a === b) return true;
@@ -2091,9 +2091,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/json-schema-traverse@1.0.0/node_modules/json-schema-traverse/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/json-schema-traverse@1.0.0/node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/json-schema-traverse@1.0.0/node_modules/json-schema-traverse/index.js"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/json-schema-traverse@1.0.0/node_modules/json-schema-traverse/index.js"(exports, module) {
     "use strict";
     var traverse = module.exports = function(schema, opts, cb) {
       if (typeof opts == "function") {
@@ -2179,9 +2179,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/resolve.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/resolve.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/resolve.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getSchemaRefs = exports.resolveUrl = exports.normalizeId = exports._getFullPath = exports.getFullPath = exports.inlineRef = void 0;
@@ -2335,9 +2335,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/index.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/validate/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getData = exports.KeywordCxt = exports.validateFunctionCode = void 0;
@@ -2843,9 +2843,9 @@ var require_validate = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/validation_error.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -2859,9 +2859,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/ref_error.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/ref_error.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/ref_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -2876,9 +2876,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/index.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveSchema = exports.getCompilingSchema = exports.resolveRef = exports.compileSchema = exports.SchemaEnv = void 0;
@@ -3100,9 +3100,9 @@ var require_compile = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/refs/data.json
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/refs/data.json"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/refs/data.json"(exports, module) {
     module.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -3119,9 +3119,9 @@ var require_data = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/lib/utils.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/lib/utils.js
 var require_utils = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/lib/utils.js"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/lib/utils.js"(exports, module) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -3376,9 +3376,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/lib/schemes.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/lib/schemes.js"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/lib/schemes.js"(exports, module) {
     "use strict";
     var { isUUID } = require_utils();
     var URN_REG = /([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-.:;=@]|%[\da-f]{2})+)/iu;
@@ -3586,9 +3586,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/index.js"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/fast-uri@3.1.0/node_modules/fast-uri/index.js"(exports, module) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, recomposeAuthority, normalizeComponentEncoding, isIPv4, nonSimpleDomain } = require_utils();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -3841,9 +3841,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/uri.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/uri.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/uri.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -3852,9 +3852,9 @@ var require_uri = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/core.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/core.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
@@ -4463,9 +4463,9 @@ var require_core = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/id.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var def = {
@@ -4478,9 +4478,9 @@ var require_id = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/ref.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.callRef = exports.getValidate = void 0;
@@ -4600,9 +4600,9 @@ var require_ref = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
@@ -4621,9 +4621,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4653,9 +4653,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4681,9 +4681,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
@@ -4707,9 +4707,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4739,9 +4739,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/pattern.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4776,9 +4776,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4805,9 +4805,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/required.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -4887,9 +4887,9 @@ var require_required = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -4916,9 +4916,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -4927,9 +4927,9 @@ var require_equal = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -4994,9 +4994,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/const.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5023,9 +5023,9 @@ var require_const = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/enum.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5072,9 +5072,9 @@ var require_enum = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -5110,9 +5110,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateAdditionalItems = void 0;
@@ -5163,9 +5163,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/items.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateTuple = void 0;
@@ -5220,9 +5220,9 @@ var require_items = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var items_1 = require_items();
@@ -5237,9 +5237,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5272,9 +5272,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/contains.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5366,9 +5366,9 @@ var require_contains = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
@@ -5460,9 +5460,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5503,9 +5503,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5609,9 +5609,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/properties.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -5667,9 +5667,9 @@ var require_properties = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5741,9 +5741,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/not.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5772,9 +5772,9 @@ var require_not = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -5789,9 +5789,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5847,9 +5847,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5874,9 +5874,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/if.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -5943,9 +5943,9 @@ var require_if = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util();
@@ -5961,9 +5961,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -6009,9 +6009,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/format/format.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6099,9 +6099,9 @@ var require_format = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/format/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
@@ -6110,9 +6110,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/metadata.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.contentVocabulary = exports.metadataVocabulary = void 0;
@@ -6133,9 +6133,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/draft7.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/draft7.js
 var require_draft7 = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/draft7.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/draft7.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -6155,9 +6155,9 @@ var require_draft7 = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/discriminator/types.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DiscrError = void 0;
@@ -6169,9 +6169,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/discriminator/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -6274,9 +6274,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/refs/json-schema-draft-07.json
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/refs/json-schema-draft-07.json
 var require_json_schema_draft_07 = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports, module) {
     module.exports = {
       $schema: "http://json-schema.org/draft-07/schema#",
       $id: "http://json-schema.org/draft-07/schema#",
@@ -6431,9 +6431,9 @@ var require_json_schema_draft_07 = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/ajv.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/ajv.js
 var require_ajv = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/ajv.js"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/ajv.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv = void 0;
@@ -6501,9 +6501,9 @@ var require_ajv = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.development.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.development.js
 var require_use_sync_external_store_shim_development = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.development.js"(exports) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.development.js"(exports) {
     "use strict";
     (function() {
       function is2(x, y) {
@@ -6565,9 +6565,9 @@ var require_use_sync_external_store_shim_development = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/shim/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/shim/index.js
 var require_shim = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/shim/index.js"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/use-sync-external-store@1.6.0_react@19.2.4/node_modules/use-sync-external-store/shim/index.js"(exports, module) {
     "use strict";
     if (false) {
       module.exports = null;
@@ -6577,9 +6577,9 @@ var require_shim = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/void-elements@3.1.0/node_modules/void-elements/index.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/void-elements@3.1.0/node_modules/void-elements/index.js
 var require_void_elements = __commonJS({
-  "../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/void-elements@3.1.0/node_modules/void-elements/index.js"(exports, module) {
+  "../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/void-elements@3.1.0/node_modules/void-elements/index.js"(exports, module) {
     module.exports = {
       "area": true,
       "base": true,
@@ -6599,7 +6599,461 @@ var require_void_elements = __commonJS({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/screenshot.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/renderer-definition-slots.ts
+function resolveDefinitionSlots(definition) {
+  const declared = [
+    ...Object.values(definition.slots ?? {}),
+    ...Object.values(definition.genericSlots ?? {})
+  ];
+  return declared.filter((slot) => slot !== void 0);
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/renderer-prop-contracts.ts
+function resolveRendererPropContracts(renderer) {
+  const contracts = {};
+  for (const slot of resolveDefinitionSlots(renderer)) {
+    if (!slot.key || slot.key in contracts) {
+      continue;
+    }
+    if (slot.kind === "event" || slot.kind === "schema-def") {
+      continue;
+    }
+    if (slot.kind === "prop") {
+      if (!slot.authoring) {
+        continue;
+      }
+      contracts[slot.key] = {
+        shape: slot.shape ?? { kind: "unknown" },
+        displayName: slot.authoring.displayName ?? slot.key,
+        description: slot.authoring.description,
+        editorType: slot.authoring.editorType,
+        defaultValue: slot.authoring.defaultValue,
+        required: slot.required
+      };
+      continue;
+    }
+    if (!slot.shape && !slot.authoring) {
+      continue;
+    }
+    contracts[slot.key] = {
+      shape: slot.shape ?? { kind: "unknown" },
+      displayName: slot.authoring?.displayName ?? slot.key,
+      description: slot.authoring?.description,
+      editorType: slot.authoring?.editorType,
+      defaultValue: slot.authoring?.defaultValue
+    };
+  }
+  return contracts;
+}
+function resolveRendererEventContracts(renderer) {
+  const events = {};
+  for (const slot of resolveDefinitionSlots(renderer)) {
+    if (slot.kind !== "event" || !slot.key || slot.key in events) {
+      continue;
+    }
+    if (!slot.payload && !slot.authoring) {
+      continue;
+    }
+    events[slot.key] = {
+      displayName: slot.authoring?.displayName ?? slot.key,
+      description: slot.authoring?.description,
+      payload: slot.payload
+    };
+  }
+  return events;
+}
+function resolveRendererScopeExports(renderer) {
+  const exports = {};
+  for (const [name, info] of Object.entries(renderer.injectedLocals ?? {})) {
+    if (info.shape) {
+      exports[name] = info.shape;
+    }
+  }
+  return exports;
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/types/renderer-authoring-contract.ts
+function resolveHostContractManifest(definition, versionSelector) {
+  const hostContract = definition.hostContract;
+  if (!hostContract) {
+    return void 0;
+  }
+  const selector = versionSelector ?? hostContract.defaultVersion;
+  return hostContract.resolveManifest(selector);
+}
+function resolveRendererAuthoringContract(definition, versionSelector) {
+  const hostManifest = resolveHostContractManifest(definition, versionSelector);
+  return {
+    rendererType: definition.type,
+    rendererClass: definition.rendererClass ?? "instance-renderer",
+    rendererTraits: definition.rendererTraits ?? [],
+    editableProps: resolveRendererPropContracts(definition),
+    events: resolveRendererEventContracts(definition),
+    componentCapabilityContracts: definition.componentCapabilityContracts ?? [],
+    scopeExports: resolveRendererScopeExports(definition),
+    hostManifest
+  };
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/utils/object.ts
+function isRecord(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/utils/path.ts
+var DANGEROUS_PATH_SEGMENTS = /* @__PURE__ */ new Set(["__proto__", "constructor", "prototype"]);
+var MAX_PARSE_PATH_CACHE_SIZE = 1e3;
+var parsePathCache = /* @__PURE__ */ new Map();
+function rememberParsedPath(path, segments) {
+  if (parsePathCache.has(path)) {
+    parsePathCache.delete(path);
+  } else if (parsePathCache.size >= MAX_PARSE_PATH_CACHE_SIZE) {
+    const oldestKey = parsePathCache.keys().next().value;
+    if (typeof oldestKey === "string") {
+      parsePathCache.delete(oldestKey);
+    }
+  }
+  parsePathCache.set(path, segments);
+}
+function parsePath(path) {
+  if (!path) {
+    return [];
+  }
+  const cached = parsePathCache.get(path);
+  if (cached !== void 0) {
+    return cached;
+  }
+  const segments = [];
+  let current = "";
+  let i = 0;
+  while (i < path.length) {
+    const ch = path[i];
+    if (ch === "[") {
+      if (i + 1 < path.length && (path[i + 1] === '"' || path[i + 1] === "'")) {
+        const quote = path[i + 1];
+        const closePos = path.indexOf(quote + "]", i + 2);
+        if (closePos !== -1) {
+          if (current) {
+            segments.push(current.trim());
+            current = "";
+          }
+          segments.push(path.slice(i + 2, closePos));
+          i = closePos + 2;
+          continue;
+        }
+      }
+      const closeBracket = path.indexOf("]", i + 1);
+      if (closeBracket !== -1) {
+        const content = path.slice(i + 1, closeBracket);
+        if (/^\d+$/.test(content)) {
+          if (current) {
+            segments.push(current.trim());
+            current = "";
+          }
+          segments.push(content);
+          i = closeBracket + 1;
+          continue;
+        }
+      }
+      current += ch;
+      i++;
+      continue;
+    }
+    if (ch === ".") {
+      if (current) {
+        segments.push(current.trim());
+        current = "";
+      }
+      i++;
+      continue;
+    }
+    current += ch;
+    i++;
+  }
+  if (current) {
+    segments.push(current.trim());
+  }
+  const result = segments.filter(Boolean);
+  rememberParsedPath(path, result);
+  return result;
+}
+function normalizeRootPath(path) {
+  if (path === "*") {
+    return "*";
+  }
+  const segments = parsePath(path);
+  if (segments.length === 0) {
+    return void 0;
+  }
+  return segments[0];
+}
+function getIn(input, path) {
+  if (!path) {
+    return input;
+  }
+  return parsePath(path).reduce((current, segment) => {
+    if (DANGEROUS_PATH_SEGMENTS.has(segment)) {
+      return void 0;
+    }
+    if (current == null || typeof current !== "object") {
+      return void 0;
+    }
+    return current[segment];
+  }, input);
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/constants.ts
+var META_FIELD_KEYS = [
+  "id",
+  "className",
+  "frameClassName",
+  "when",
+  "visible",
+  "hidden",
+  "disabled",
+  "testid",
+  "frameWrap",
+  "contextMenu"
+];
+var META_FIELDS = new Set(META_FIELD_KEYS);
+var BUILT_IN_ACTION_REGISTRY = {
+  setValue: { canonicalName: "setValue" },
+  setValues: { canonicalName: "setValues" },
+  ajax: { canonicalName: "ajax" },
+  openDialog: { canonicalName: "openDialog" },
+  openDrawer: { canonicalName: "openDrawer" },
+  closeDrawer: { canonicalName: "closeDrawer" },
+  showToast: { canonicalName: "showToast" },
+  closeDialog: { canonicalName: "closeDialog" },
+  closeSurface: { canonicalName: "closeSurface" },
+  refreshTable: { canonicalName: "refreshTable" },
+  refreshSource: { canonicalName: "refreshSource" },
+  refreshNearest: { canonicalName: "refreshNearest" },
+  submitForm: { canonicalName: "submitForm", compatibilityAliases: ["submit"] },
+  navigate: { canonicalName: "navigate" },
+  print: { canonicalName: "print" },
+  copy: { canonicalName: "copy" },
+  download: { canonicalName: "download" },
+  confirm: { canonicalName: "confirm" },
+  alert: { canonicalName: "alert" },
+  pick: { canonicalName: "pick" }
+};
+var builtInActionDescriptors = Object.values(
+  BUILT_IN_ACTION_REGISTRY
+);
+var BUILT_IN_ACTION_DESCRIPTOR_BY_NAME = /* @__PURE__ */ new Map();
+for (const descriptor of builtInActionDescriptors) {
+  BUILT_IN_ACTION_DESCRIPTOR_BY_NAME.set(descriptor.canonicalName, {
+    ...descriptor,
+    isAlias: false
+  });
+  for (const alias of descriptor.compatibilityAliases ?? []) {
+    BUILT_IN_ACTION_DESCRIPTOR_BY_NAME.set(alias, {
+      ...descriptor,
+      isAlias: true
+    });
+  }
+}
+var CANONICAL_BUILT_IN_ACTION_NAMES = new Set(
+  builtInActionDescriptors.map((descriptor) => descriptor.canonicalName)
+);
+var BUILT_IN_ACTION_NAMES = new Set(BUILT_IN_ACTION_DESCRIPTOR_BY_NAME.keys());
+var SLOT_LOCALS_KEY = "$slot";
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/utils/renderer-env.ts
+function decorateRendererEnv(env, hooks) {
+  if (!hooks.fetcher && !hooks.notify && !hooks.navigate && !hooks.stream && !hooks.openSocket && !hooks.print && !hooks.clipboardWriteText && !hooks.locationSetQuery) {
+    return env;
+  }
+  const fetcherHook = hooks.fetcher;
+  const notifyHook = hooks.notify;
+  const navigateHook = hooks.navigate;
+  const streamHook = hooks.stream;
+  const openSocketHook = hooks.openSocket;
+  const printHook = hooks.print;
+  const clipboardWriteTextHook = hooks.clipboardWriteText;
+  const locationSetQueryHook = hooks.locationSetQuery;
+  const envPrint = env.print;
+  const envClipboardWriteText = env.clipboard?.writeText.bind(env.clipboard);
+  const envLocationSetQuery = env.location ? env.location.setQuery.bind(env.location) : void 0;
+  const envNavigate = env.navigate;
+  const envStream = env.stream;
+  const envOpenSocket = env.openSocket;
+  return {
+    ...env,
+    fetcher: fetcherHook ? (api, ctx) => fetcherHook(env.fetcher, api, ctx) : env.fetcher,
+    notify: notifyHook ? (level, message) => notifyHook(env.notify, level, message) : env.notify,
+    navigate: envNavigate && navigateHook ? (to, options) => navigateHook(envNavigate, to, options) : env.navigate,
+    stream: envStream && streamHook ? (api, ctx) => streamHook(envStream, api, ctx) : env.stream,
+    openSocket: envOpenSocket && openSocketHook ? (url, options, ctx) => openSocketHook(envOpenSocket, url, options, ctx) : env.openSocket,
+    print: envPrint && printHook ? () => printHook(envPrint) : env.print,
+    clipboard: envClipboardWriteText && clipboardWriteTextHook ? {
+      writeText: (text) => clipboardWriteTextHook(envClipboardWriteText, text)
+    } : env.clipboard,
+    location: envLocationSetQuery && locationSetQueryHook ? {
+      getQuery: env.location.getQuery,
+      setQuery: (patch, options) => locationSetQueryHook(envLocationSetQuery, patch, options)
+    } : env.location
+  };
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/strict-mode.ts
+var STRICT_VALIDATION_KEY = "__FLUX_STRICT_VALIDATION__";
+function setStrictValidationGlobal(enabled) {
+  if (typeof globalThis === "undefined") {
+    return;
+  }
+  globalThis[STRICT_VALIDATION_KEY] = enabled;
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/utils/safe-regex.ts
+var WIDE_BOUNDED_SPAN = 10;
+var MAX_UNBOUNDED_WILDCARDS = 2;
+function readQuantifier(pattern, index) {
+  const char = pattern[index];
+  let info = null;
+  if (char === "*" || char === "+") {
+    info = { length: 1, unbounded: true, variable: true, wide: true };
+  } else if (char === "?") {
+    info = { length: 1, unbounded: false, variable: true, wide: false };
+  } else if (char === "{") {
+    const match = /^\{(\d+)(,(\d*))?\}/.exec(pattern.slice(index));
+    if (!match) {
+      return null;
+    }
+    const min = Number(match[1]);
+    const max = match[2] === void 0 ? min : match[3] === "" ? Infinity : Number(match[3]);
+    info = {
+      length: match[0].length,
+      unbounded: max === Infinity,
+      variable: max !== min,
+      wide: max - min >= WIDE_BOUNDED_SPAN
+    };
+  }
+  if (info && pattern[index + info.length] === "?") {
+    info.length += 1;
+  }
+  return info;
+}
+function groupPrefixLength(pattern, index) {
+  if (pattern[index + 1] !== "?") {
+    return 1;
+  }
+  const rest = pattern.slice(index + 2);
+  if (rest.startsWith(":") || rest.startsWith("=") || rest.startsWith("!")) {
+    return 3;
+  }
+  if (rest.startsWith("<=") || rest.startsWith("<!")) {
+    return 4;
+  }
+  const named = /^<[^>]*>/.exec(rest);
+  return named ? 2 + named[0].length : 2;
+}
+function atomLength(pattern, index) {
+  if (pattern[index] === "\\") {
+    return 2;
+  }
+  if (pattern[index] !== "[") {
+    return 1;
+  }
+  let cursor = index + 1;
+  if (pattern[cursor] === "^") cursor += 1;
+  if (pattern[cursor] === "]") cursor += 1;
+  while (cursor < pattern.length && pattern[cursor] !== "]") {
+    cursor += pattern[cursor] === "\\" ? 2 : 1;
+  }
+  return cursor + 1 - index;
+}
+function createFrame() {
+  return { alternation: false, variableQuantifier: false, previousAtomUnbounded: false };
+}
+function recordQuantifiedAtom(frame, quantifier) {
+  const unbounded = Boolean(quantifier?.unbounded);
+  const adjacent = unbounded && frame.previousAtomUnbounded;
+  frame.previousAtomUnbounded = unbounded;
+  return adjacent;
+}
+function isBacktrackingSafePattern(pattern) {
+  const stack = [createFrame()];
+  let unboundedWildcards = 0;
+  let index = 0;
+  while (index < pattern.length) {
+    const char = pattern[index];
+    const frame = stack[stack.length - 1];
+    if (char === "|") {
+      frame.alternation = true;
+      frame.previousAtomUnbounded = false;
+      index += 1;
+      continue;
+    }
+    if (char === "(") {
+      stack.push(createFrame());
+      index += groupPrefixLength(pattern, index);
+      continue;
+    }
+    if (char === ")") {
+      const group = stack.length > 1 ? stack.pop() : createFrame();
+      const parent = stack[stack.length - 1];
+      const quantifier2 = readQuantifier(pattern, index + 1);
+      if (quantifier2?.wide && (group.alternation || group.variableQuantifier)) {
+        return false;
+      }
+      parent.alternation ||= group.alternation;
+      parent.variableQuantifier ||= group.variableQuantifier || Boolean(quantifier2?.variable);
+      if (recordQuantifiedAtom(parent, quantifier2)) {
+        return false;
+      }
+      index += 1 + (quantifier2?.length ?? 0);
+      continue;
+    }
+    const length = atomLength(pattern, index);
+    const quantifier = readQuantifier(pattern, index + length);
+    if (quantifier?.variable) {
+      frame.variableQuantifier = true;
+    }
+    if (char === "." && quantifier?.unbounded) {
+      unboundedWildcards += 1;
+      if (unboundedWildcards > MAX_UNBOUNDED_WILDCARDS) {
+        return false;
+      }
+    }
+    if (recordQuantifiedAtom(frame, quantifier)) {
+      return false;
+    }
+    index += length + (quantifier?.length ?? 0);
+  }
+  return true;
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/i18n-sink.ts
+var formatter = (key) => key;
+function setMessageFormatter(fn) {
+  formatter = fn;
+}
+function getMessageFormatter() {
+  return formatter;
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/runtime-inspection.ts
+function buildScopeChain(scope) {
+  if (!scope) {
+    return void 0;
+  }
+  const chain = [];
+  let current = scope;
+  while (current) {
+    chain.push({
+      id: current.id,
+      path: current.path,
+      label: current.path || current.id,
+      data: current.readOwn()
+    });
+    current = current.parent;
+  }
+  return chain;
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/screenshot.js
 var CaptureError = class extends Error {
   code;
   constructor(code, message) {
@@ -6800,10 +7254,10 @@ async function decodeImageBytesToRgba(bytes, width, height) {
   return context.getImageData(0, 0, width, height).data;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/protocol/codec.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/protocol/codec.js
 var import_ajv = __toESM(require_ajv(), 1);
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/rpc-envelope.schema.json
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/rpc-envelope.schema.json
 var rpc_envelope_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
   $id: "https://nop-chaos.dev/schemas/devtools/rpc-envelope.schema.json",
@@ -6852,7 +7306,7 @@ var rpc_envelope_schema_default = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/methods.schema.json
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/methods.schema.json
 var methods_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
   $id: "https://nop-chaos.dev/schemas/devtools/methods.schema.json",
@@ -6965,6 +7419,15 @@ var methods_schema_default = {
           items: {
             type: "string"
           }
+        },
+        permissions: {
+          type: "array",
+          items: {
+            type: "string"
+          }
+        },
+        token: {
+          type: "string"
         },
         userAgent: {
           type: "string"
@@ -7175,19 +7638,39 @@ var methods_schema_default = {
       }
     },
     captureUploadResult: {
-      type: "object",
-      required: ["mediaId", "url"],
-      additionalProperties: false,
-      properties: {
-        mediaId: {
-          type: "string",
-          minLength: 1
+      oneOf: [
+        {
+          type: "object",
+          required: ["mediaId", "url"],
+          additionalProperties: false,
+          properties: {
+            mediaId: {
+              type: "string",
+              minLength: 1
+            },
+            url: {
+              type: "string",
+              minLength: 1
+            }
+          }
         },
-        url: {
-          type: "string",
-          minLength: 1
+        {
+          type: "object",
+          required: ["acceptedCount", "lastServerSeq"],
+          additionalProperties: false,
+          properties: {
+            acceptedCount: {
+              type: "integer",
+              minimum: 0
+            },
+            lastServerSeq: {
+              type: "integer",
+              minimum: 0
+            }
+          }
         }
-      }
+      ],
+      description: "kind=media \u2192 {mediaId,url}; kind=session \u2192 {acceptedCount,lastServerSeq}\uFF08R2.2 plan 2716 \u5951\u7EA6\u7F3A\u53E3 Fix\uFF1A\u539F schema \u53EA\u63CF\u8FF0\u5A92\u4F53\u7ED3\u679C\uFF0Csession \u4E0A\u884C\u7ED3\u679C\u8FDD\u53CD schema\uFF09"
     },
     baselineGetParams: {
       type: "object",
@@ -7589,7 +8072,7 @@ var methods_schema_default = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/intercept-frame.schema.json
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/intercept-frame.schema.json
 var intercept_frame_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
   $id: "https://nop-chaos.dev/schemas/devtools/intercept-frame.schema.json",
@@ -7671,7 +8154,7 @@ var intercept_frame_schema_default = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/screenshot-result.schema.json
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/screenshot-result.schema.json
 var screenshot_result_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
   $id: "https://nop-chaos.dev/schemas/devtools/screenshot-result.schema.json",
@@ -7725,7 +8208,7 @@ var screenshot_result_schema_default = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/dev-session.schema.json
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/dev-session.schema.json
 var dev_session_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
   $id: "https://nop-chaos.dev/schemas/devtools/dev-session.schema.json",
@@ -7893,7 +8376,7 @@ var dev_session_schema_default = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/visual-baseline.schema.json
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/protocol/visual-baseline.schema.json
 var visual_baseline_schema_default = {
   $schema: "http://json-schema.org/draft-07/schema#",
   $id: "https://nop-chaos.dev/schemas/devtools/visual-baseline.schema.json",
@@ -7949,7 +8432,7 @@ var visual_baseline_schema_default = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/protocol/methods.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/protocol/methods.js
 var PROTOCOL_METHODS = [
   "session.attach",
   "session.detach",
@@ -7971,7 +8454,7 @@ var PROTOCOL_METHODS = [
   "record.resume"
 ];
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/protocol/codec.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/protocol/codec.js
 var ProtocolError = class extends Error {
   code;
   details;
@@ -8038,12 +8521,12 @@ function detectEnvelopeKind(raw) {
   if (typeof raw !== "object" || raw === null) {
     throw new ProtocolError("invalid-envelope", "message must be a JSON object");
   }
-  const record2 = raw;
-  if (typeof record2.event === "string" && "payload" in record2)
+  const record = raw;
+  if (typeof record.event === "string" && "payload" in record)
     return "rpcEvent";
-  if (typeof record2.id === "string" && typeof record2.method === "string")
+  if (typeof record.id === "string" && typeof record.method === "string")
     return "rpcRequest";
-  if (typeof record2.id === "string")
+  if (typeof record.id === "string")
     return "rpcResponse";
   throw new ProtocolError("invalid-envelope", "message matches no RPC envelope shape");
 }
@@ -8056,7 +8539,7 @@ function isProtocolError(value) {
   return value instanceof ProtocolError;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/redaction.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/redaction.js
 var DEFAULT_REDACT_KEYS = [
   "token",
   "authorization",
@@ -8109,7 +8592,7 @@ function redactData(value, redaction, path = [], depth = 0) {
   }));
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/path-walk.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/path-walk.js
 function getPathValue(data, path) {
   let current = data;
   for (const segment of path.split(".")) {
@@ -8120,7 +8603,7 @@ function getPathValue(data, path) {
   return current;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/recorder.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/recorder.js
 function stableStringify(value, seen = /* @__PURE__ */ new WeakSet()) {
   if (value === null)
     return "null";
@@ -8144,9 +8627,9 @@ function stableStringify(value, seen = /* @__PURE__ */ new WeakSet()) {
   try {
     if (Array.isArray(value))
       return `[${value.map((item) => stableStringify(item, seen)).join(",")}]`;
-    const record2 = value;
-    const keys = Object.keys(record2).filter((key) => record2[key] !== void 0).sort(compareStrings);
-    const body = keys.map((key) => `"${key}":${stableStringify(record2[key], seen)}`).join(",");
+    const record = value;
+    const keys = Object.keys(record).filter((key) => record[key] !== void 0).sort(compareStrings);
+    const body = keys.map((key) => `"${key}":${stableStringify(record[key], seen)}`).join(",");
     return `{${body}}`;
   } finally {
     seen.delete(objectValue);
@@ -8346,7 +8829,7 @@ function createRecorder(deps) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/replayer.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/replayer.js
 var SIDE_EFFECT_ACTIONS = /* @__PURE__ */ new Set(["navigate", "openDialog", "openDrawer", "print"]);
 async function replaySession(session, deps) {
   const divergences = [];
@@ -8447,12 +8930,9 @@ function envFrameStub(session) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/isolated-replay.js
-function record(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/isolated-replay.js
 function exact(value, required, optional = []) {
-  return record(value) && required.every((key) => Object.hasOwn(value, key)) && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
+  return isRecord(value) && required.every((key) => Object.hasOwn(value, key)) && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 }
 function readLocalDevSession(value) {
   try {
@@ -8462,7 +8942,7 @@ function readLocalDevSession(value) {
   }
   const session = value;
   for (const { payload } of session.inputs) {
-    if (record(payload) && Object.hasOwn(payload, "actionSchema") && (!record(payload.actionSchema) || typeof payload.actionSchema.action !== "string" || !payload.actionSchema.action)) {
+    if (isRecord(payload) && Object.hasOwn(payload, "actionSchema") && (!isRecord(payload.actionSchema) || typeof payload.actionSchema.action !== "string" || !payload.actionSchema.action)) {
       throw new CaptureError("session-invalid", "session-invalid");
     }
   }
@@ -8521,7 +9001,7 @@ function createIsolatedReplayRegistry(getLiveRuntime) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/share-evidence.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/share-evidence.js
 var SHARE_FORMAT = "flux-share-evidence";
 var SHARE_PROVENANCE_EXTENSION = "execution-provenance/v1";
 var SHARE_LIMITS = {
@@ -8826,12 +9306,12 @@ function resolveShareSource(text, reference, revision, store) {
   return found?.revision === revision ? found : void 0;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel.js
-import { jsx as _jsx15, jsxs as _jsxs10 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel.js
+import { jsx as _jsx16, jsxs as _jsxs11 } from "react/jsx-runtime";
 import { useDeferredValue, useEffect as useEffect17, useState as useState21, useSyncExternalStore as useSyncExternalStore7 } from "react";
 import { Pause, Play, Trash2, Crosshair, Minimize2, Bug } from "lucide-react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useControlled.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useControlled.js
 import * as React from "react";
 function useControlled({
   controlled,
@@ -8867,10 +9347,10 @@ function useControlled({
   return [value, setValueIfUncontrolled];
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useStableCallback.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useStableCallback.js
 import * as React3 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useRefWithInit.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useRefWithInit.js
 import * as React2 from "react";
 var UNINITIALIZED = {};
 function useRefWithInit(init2, initArg) {
@@ -8881,7 +9361,7 @@ function useRefWithInit(init2, initArg) {
   return ref;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useStableCallback.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useStableCallback.js
 var useInsertionEffect = React3[`useInsertionEffect${Math.random().toFixed(1)}`.slice(0, -3)];
 var useSafeInsertionEffect = (
   // React 17 doesn't have useInsertionEffect.
@@ -8914,13 +9394,13 @@ function assertNotCalled() {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useIsoLayoutEffect.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useIsoLayoutEffect.js
 import * as React4 from "react";
 var noop = () => {
 };
 var useIsoLayoutEffect = typeof document !== "undefined" ? React4.useLayoutEffect : noop;
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/warn.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/warn.js
 var set;
 if (true) {
   set = /* @__PURE__ */ new Set();
@@ -8935,10 +9415,10 @@ function warn(...messages) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/list/CompositeList.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/list/CompositeList.js
 import * as React6 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/list/CompositeListContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/list/CompositeListContext.js
 import * as React5 from "react";
 var CompositeListContext = /* @__PURE__ */ React5.createContext({
   register: () => {
@@ -8961,7 +9441,7 @@ function useCompositeListContext() {
   return React5.useContext(CompositeListContext);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/list/CompositeList.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/list/CompositeList.js
 import { jsx as _jsx } from "react/jsx-runtime";
 function CompositeList(props) {
   const {
@@ -9092,7 +9572,7 @@ function sortByDocumentPosition(a, b) {
 function disableEslintWarning(_) {
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/direction-provider/DirectionContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/direction-provider/DirectionContext.js
 import * as React7 from "react";
 var DirectionContext = /* @__PURE__ */ React7.createContext(void 0);
 if (true) DirectionContext.displayName = "DirectionContext";
@@ -9101,10 +9581,10 @@ function useDirection() {
   return context?.direction ?? "ltr";
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useRenderElement.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useRenderElement.js
 import * as React10 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useMergedRefs.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useMergedRefs.js
 function useMergedRefs(a, b, c, d) {
   const forkRef = useRefWithInit(createForkRef).current;
   if (didChange(forkRef, a, b, c, d)) {
@@ -9193,17 +9673,17 @@ function update(forkRef, refs) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/getReactElementRef.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/getReactElementRef.js
 import * as React9 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/reactVersion.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/reactVersion.js
 import * as React8 from "react";
 var majorVersion = parseInt(React8.version, 10);
 function isReactVersionAtLeast(reactVersionToCheck) {
   return majorVersion >= reactVersionToCheck;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/getReactElementRef.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/getReactElementRef.js
 function getReactElementRef(element) {
   if (!/* @__PURE__ */ React9.isValidElement(element)) {
     return null;
@@ -9213,7 +9693,7 @@ function getReactElementRef(element) {
   return (isReactVersionAtLeast(19) ? propsWithRef?.ref : reactElement.ref) ?? null;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/mergeObjects.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/mergeObjects.js
 function mergeObjects(a, b) {
   if (a && !b) {
     return a;
@@ -9230,7 +9710,7 @@ function mergeObjects(a, b) {
   return void 0;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/getStateAttributesProps.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/getStateAttributesProps.js
 function getStateAttributesProps(state, customMapping) {
   const props = {};
   for (const key in state) {
@@ -9251,17 +9731,17 @@ function getStateAttributesProps(state, customMapping) {
   return props;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/resolveClassName.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/resolveClassName.js
 function resolveClassName(className, state) {
   return typeof className === "function" ? className(state) : className;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/resolveStyle.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/resolveStyle.js
 function resolveStyle(style, state) {
   return typeof style === "function" ? style(state) : style;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/merge-props/mergeProps.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/merge-props/mergeProps.js
 var EMPTY_PROPS = {};
 function mergeProps(a, b, c, d, e2) {
   let merged = {
@@ -9384,17 +9864,17 @@ function isSyntheticEvent(event) {
   return event != null && typeof event === "object" && "nativeEvent" in event;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/empty.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/empty.js
 var EMPTY_ARRAY = Object.freeze([]);
 var EMPTY_OBJECT = Object.freeze({});
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/constants.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/constants.js
 var BASE_UI_SWIPE_IGNORE_ATTRIBUTE = "data-base-ui-swipe-ignore";
 var LEGACY_SWIPE_IGNORE_ATTRIBUTE = "data-swipe-ignore";
 var BASE_UI_SWIPE_IGNORE_SELECTOR = `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}]`;
 var LEGACY_SWIPE_IGNORE_SELECTOR = `[${LEGACY_SWIPE_IGNORE_ATTRIBUTE}]`;
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useRenderElement.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useRenderElement.js
 import { createElement as _createElement } from "react";
 function useRenderElement(element, componentProps, params = {}) {
   const renderProp = componentProps.render;
@@ -9501,7 +9981,7 @@ function renderTag(Tag, props) {
   return /* @__PURE__ */ React10.createElement(Tag, props);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/reason-parts.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/reason-parts.js
 var reason_parts_exports = {};
 __export(reason_parts_exports, {
   cancelOpen: () => cancelOpen,
@@ -9572,7 +10052,7 @@ var imperativeAction = "imperative-action";
 var swipe = "swipe";
 var windowResize = "window-resize";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/createBaseUIEventDetails.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/createBaseUIEventDetails.js
 function createChangeEventDetails(reason, event, trigger, customProperties) {
   let canceled = false;
   let allowPropagation = false;
@@ -9598,16 +10078,16 @@ function createChangeEventDetails(reason, event, trigger, customProperties) {
   return details;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useId.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useId.js
 import * as React12 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/safeReact.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/safeReact.js
 import * as React11 from "react";
 var SafeReact = {
   ...React11
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useId.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useId.js
 var globalId = 0;
 function useGlobalId(idOverride, prefix = "mui") {
   const [defaultId, setDefaultId] = React12.useState(idOverride);
@@ -9629,22 +10109,22 @@ function useId(idOverride, prefix) {
   return useGlobalId(idOverride, prefix);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useBaseUiId.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useBaseUiId.js
 function useBaseUiId(idOverride) {
   return useId(idOverride, "base-ui");
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useAnimationsFinished.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useAnimationsFinished.js
 import * as ReactDOM from "react-dom";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useOnMount.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useOnMount.js
 import * as React13 from "react";
 var EMPTY = [];
 function useOnMount(fn) {
   React13.useEffect(fn, EMPTY);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useAnimationFrame.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useAnimationFrame.js
 var EMPTY2 = null;
 var LAST_RAF = globalThis.requestAnimationFrame;
 var Scheduler = class {
@@ -9732,7 +10212,7 @@ function useAnimationFrame() {
   return timeout;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/resolveRef.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/resolveRef.js
 function resolveRef(maybeRef) {
   if (maybeRef == null) {
     return maybeRef;
@@ -9740,7 +10220,7 @@ function resolveRef(maybeRef) {
   return "current" in maybeRef ? maybeRef.current : maybeRef;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/stateAttributesMapping.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/stateAttributesMapping.js
 var TransitionStatusDataAttributes = /* @__PURE__ */ (function(TransitionStatusDataAttributes2) {
   TransitionStatusDataAttributes2["startingStyle"] = "data-starting-style";
   TransitionStatusDataAttributes2["endingStyle"] = "data-ending-style";
@@ -9764,7 +10244,7 @@ var transitionStatusMapping = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useAnimationsFinished.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useAnimationsFinished.js
 function useAnimationsFinished(elementOrRef, waitForStartingStyleRemoved = false, treatAbortedAsFinished = true) {
   const frame = useAnimationFrame();
   return useStableCallback((fnToExecute, signal = null) => {
@@ -9826,7 +10306,7 @@ function useAnimationsFinished(elementOrRef, waitForStartingStyleRemoved = false
   });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useTransitionStatus.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useTransitionStatus.js
 import * as React14 from "react";
 function useTransitionStatus(open, enableIdleState = false, deferEndingState = false) {
   const [transitionStatus, setTransitionStatus] = React14.useState(open && enableIdleState ? "idle" : void 0);
@@ -9884,7 +10364,7 @@ function useTransitionStatus(open, enableIdleState = false, deferEndingState = f
   }), [mounted, transitionStatus]);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/list/useCompositeListItem.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/list/useCompositeListItem.js
 import * as React15 from "react";
 var IndexGuessBehavior = /* @__PURE__ */ (function(IndexGuessBehavior2) {
   IndexGuessBehavior2[IndexGuessBehavior2["None"] = 0] = "None";
@@ -9957,15 +10437,15 @@ function useCompositeListItem(params = {}) {
   }), [index, ref]);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/isElementDisabled.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/isElementDisabled.js
 function isElementDisabled(element) {
   return element == null || element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true";
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/use-button/useButton.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/use-button/useButton.js
 import * as React18 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@floating-ui+utils@0.2.11/node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@floating-ui+utils@0.2.11/node_modules/@floating-ui/utils/dist/floating-ui.utils.dom.mjs
 function hasWindow() {
   return typeof window !== "undefined";
 }
@@ -9989,7 +10469,7 @@ function getComputedStyle2(element) {
   return getWindow(element).getComputedStyle(element);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/error.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/error.js
 var set2;
 if (true) {
   set2 = /* @__PURE__ */ new Set();
@@ -10004,7 +10484,7 @@ function error(...messages) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/CompositeRootContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/CompositeRootContext.js
 import * as React16 from "react";
 var CompositeRootContext = /* @__PURE__ */ React16.createContext(void 0);
 if (true) CompositeRootContext.displayName = "CompositeRootContext";
@@ -10016,7 +10496,7 @@ function useCompositeRootContext(optional = false) {
   return context;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useFocusableWhenDisabled.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useFocusableWhenDisabled.js
 import * as React17 from "react";
 function useFocusableWhenDisabled(parameters) {
   const {
@@ -10056,7 +10536,7 @@ function useFocusableWhenDisabled(parameters) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/use-button/useButton.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/use-button/useButton.js
 function useButton(parameters = {}) {
   const {
     disabled: disabled2 = false,
@@ -10215,13 +10695,13 @@ function isValidLinkElement(elem) {
   return Boolean(elem?.tagName === "A" && elem?.href);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/floating-ui-react/utils/constants.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/floating-ui-react/utils/constants.js
 var ARROW_LEFT = "ArrowLeft";
 var ARROW_RIGHT = "ArrowRight";
 var ARROW_UP = "ArrowUp";
 var ARROW_DOWN = "ArrowDown";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/floating-ui-react/utils/element.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/floating-ui-react/utils/element.js
 function activeElement(doc) {
   let element = doc.activeElement;
   while (element?.shadowRoot?.activeElement != null) {
@@ -10249,17 +10729,17 @@ function contains(parent, child) {
   return false;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/floating-ui-react/utils/event.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/floating-ui-react/utils/event.js
 function stopEvent(event) {
   event.preventDefault();
   event.stopPropagation();
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@floating-ui+utils@0.2.11/node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@floating-ui+utils@0.2.11/node_modules/@floating-ui/utils/dist/floating-ui.utils.mjs
 var round = Math.round;
 var floor = Math.floor;
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/floating-ui-react/utils/composite.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/floating-ui-react/utils/composite.js
 function isDifferentGridRow(index, cols, prevRow) {
   return Math.floor(index / cols) !== prevRow;
 }
@@ -10590,12 +11070,12 @@ function isElementVisible(element) {
   return getComputedStyle2(element).display !== "none";
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/owner.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/owner.js
 function ownerDocument(node) {
   return node?.ownerDocument || document;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/composite.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/composite.js
 var ARROW_UP2 = "ArrowUp";
 var ARROW_DOWN2 = "ArrowDown";
 var ARROW_LEFT2 = "ArrowLeft";
@@ -10694,7 +11174,7 @@ function getStyles(element) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useOpenChangeComplete.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/useOpenChangeComplete.js
 import * as React19 from "react";
 function useOpenChangeComplete(parameters) {
   const {
@@ -10717,7 +11197,7 @@ function useOpenChangeComplete(parameters) {
   }, [enabled, open, onComplete, runOnceAnimationsFinish]);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/clsx@2.1.1/node_modules/clsx/dist/clsx.mjs
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/clsx@2.1.1/node_modules/clsx/dist/clsx.mjs
 function r(e2) {
   var t4, f, n = "";
   if ("string" == typeof e2 || "number" == typeof e2) n += e2;
@@ -10732,7 +11212,7 @@ function clsx() {
   return n;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/tailwind-merge@3.5.0/node_modules/tailwind-merge/dist/bundle-mjs.mjs
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/tailwind-merge@3.5.0/node_modules/tailwind-merge/dist/bundle-mjs.mjs
 var concatArrays = (array1, array2) => {
   const combinedArray = new Array(array1.length + array2.length);
   for (let i = 0; i < array1.length; i++) {
@@ -13906,12 +14386,12 @@ var getDefaultConfig = () => {
 };
 var twMerge = /* @__PURE__ */ createTailwindMerge(getDefaultConfig);
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/lib/utils.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/lib/utils.ts
 function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/class-variance-authority@0.7.1/node_modules/class-variance-authority/dist/index.mjs
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/class-variance-authority@0.7.1/node_modules/class-variance-authority/dist/index.mjs
 var falsyToString = (value) => typeof value === "boolean" ? `${value}` : value === 0 ? "0" : value;
 var cx = clsx;
 var cva = (base, config) => (props) => {
@@ -13953,7 +14433,7 @@ var cva = (base, config) => (props) => {
   return cx(base, getVariantClassNames, getCompoundVariantClassNames, props === null || props === void 0 ? void 0 : props.class, props === null || props === void 0 ? void 0 : props.className);
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useForcedRerendering.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/useForcedRerendering.js
 import * as React20 from "react";
 function useForcedRerendering() {
   const [, setState] = React20.useState({});
@@ -13962,7 +14442,7 @@ function useForcedRerendering() {
   }, []);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/inertValue.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+utils@0.2.6_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/utils/esm/inertValue.js
 function inertValue(value) {
   if (isReactVersionAtLeast(19)) {
     return value;
@@ -13970,7 +14450,7 @@ function inertValue(value) {
   return value ? "true" : void 0;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/button/Button.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/button/Button.js
 import * as React21 from "react";
 var Button = /* @__PURE__ */ React21.forwardRef(function Button2(componentProps, forwardedRef) {
   const {
@@ -14000,7 +14480,7 @@ var Button = /* @__PURE__ */ React21.forwardRef(function Button2(componentProps,
 });
 if (true) Button.displayName = "Button";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/lib/i18n.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/lib/i18n.ts
 var builtinMessages = {
   "flux.breadcrumb.more": "More",
   "flux.carousel.label": "Carousel",
@@ -14054,7 +14534,7 @@ function t(key) {
   return builtinMessages[key] ?? key;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/spinner.tsx
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/spinner.tsx
 import { Loader2Icon } from "lucide-react";
 import { jsx } from "react/jsx-runtime";
 function Spinner({ className, "aria-label": ariaLabel, ...props }) {
@@ -14069,7 +14549,7 @@ function Spinner({ className, "aria-label": ariaLabel, ...props }) {
   );
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/button.tsx
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/button.tsx
 import { jsx as jsx2, jsxs } from "react/jsx-runtime";
 function buttonVariants({ variant = "default", size = "default", className } = {}) {
   return cn(
@@ -14111,12 +14591,12 @@ function Button3({
   );
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/use-render/useRender.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/use-render/useRender.js
 function useRender(params) {
   return useRenderElement(params.defaultTagName ?? "div", params, params);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/badge.tsx
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/badge.tsx
 var badgeVariants = cva("nop-ui-badge group/badge", {
   variants: {
     variant: {
@@ -14156,7 +14636,7 @@ function Badge({
   });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/input.tsx
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/input.tsx
 import { jsx as jsx3 } from "react/jsx-runtime";
 function Input({ className, type, size = "default", ...props }) {
   return /* @__PURE__ */ jsx3(
@@ -14171,7 +14651,7 @@ function Input({ className, type, size = "default", ...props }) {
   );
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/getCssDimensions.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/utils/getCssDimensions.js
 function getCssDimensions(element) {
   const css = getComputedStyle2(element);
   let width = parseFloat(css.width) || 0;
@@ -14190,7 +14670,7 @@ function getCssDimensions(element) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/item/useCompositeItem.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/item/useCompositeItem.js
 import * as React22 from "react";
 function useCompositeItem(params = {}) {
   const {
@@ -14228,7 +14708,7 @@ function useCompositeItem(params = {}) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/csp-provider/CSPContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/csp-provider/CSPContext.js
 import * as React23 from "react";
 var CSPContext = /* @__PURE__ */ React23.createContext(void 0);
 if (true) CSPContext.displayName = "CSPContext";
@@ -14239,16 +14719,16 @@ function useCSPContext() {
   return React23.useContext(CSPContext) ?? DEFAULT_CSP_CONTEXT_VALUE;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/CompositeRoot.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/CompositeRoot.js
 import * as React25 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/useCompositeRoot.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/useCompositeRoot.js
 import * as React24 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/constants.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/constants.js
 var ACTIVE_COMPOSITE_ITEM = "data-composite-item-active";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/useCompositeRoot.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/useCompositeRoot.js
 var EMPTY_ARRAY2 = [];
 function useCompositeRoot(params) {
   const {
@@ -14452,7 +14932,7 @@ function isModifierKeySet(event, ignoredModifierKeys) {
   return false;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/CompositeRoot.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/composite/root/CompositeRoot.js
 import { jsx as _jsx2 } from "react/jsx-runtime";
 function CompositeRoot(componentProps) {
   const {
@@ -14527,7 +15007,7 @@ function CompositeRoot(componentProps) {
   });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/index.parts.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/index.parts.js
 var index_parts_exports = {};
 __export(index_parts_exports, {
   Indicator: () => TabsIndicator,
@@ -14537,10 +15017,10 @@ __export(index_parts_exports, {
   Tab: () => TabsTab
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRoot.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRoot.js
 import * as React27 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRootContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRootContext.js
 import * as React26 from "react";
 var TabsRootContext = /* @__PURE__ */ React26.createContext(void 0);
 if (true) TabsRootContext.displayName = "TabsRootContext";
@@ -14552,21 +15032,21 @@ function useTabsRootContext() {
   return context;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRootDataAttributes.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRootDataAttributes.js
 var TabsRootDataAttributes = /* @__PURE__ */ (function(TabsRootDataAttributes2) {
   TabsRootDataAttributes2["activationDirection"] = "data-activation-direction";
   TabsRootDataAttributes2["orientation"] = "data-orientation";
   return TabsRootDataAttributes2;
 })({});
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/stateAttributesMapping.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/stateAttributesMapping.js
 var tabsStateAttributesMapping = {
   tabActivationDirection: (dir2) => ({
     [TabsRootDataAttributes.activationDirection]: dir2
   })
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRoot.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/root/TabsRoot.js
 import { jsx as _jsx3 } from "react/jsx-runtime";
 var TabsRoot = /* @__PURE__ */ React27.forwardRef(function TabsRoot2(componentProps, forwardedRef) {
   const {
@@ -14710,10 +15190,10 @@ var TabsRoot = /* @__PURE__ */ React27.forwardRef(function TabsRoot2(componentPr
 });
 if (true) TabsRoot.displayName = "TabsRoot";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/tab/TabsTab.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/tab/TabsTab.js
 import * as React29 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/list/TabsListContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/list/TabsListContext.js
 import * as React28 from "react";
 var TabsListContext = /* @__PURE__ */ React28.createContext(void 0);
 if (true) TabsListContext.displayName = "TabsListContext";
@@ -14725,7 +15205,7 @@ function useTabsListContext() {
   return context;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/tab/TabsTab.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/tab/TabsTab.js
 var TabsTab = /* @__PURE__ */ React29.forwardRef(function TabsTab2(componentProps, forwardedRef) {
   const {
     className,
@@ -14872,13 +15352,13 @@ var TabsTab = /* @__PURE__ */ React29.forwardRef(function TabsTab2(componentProp
 });
 if (true) TabsTab.displayName = "TabsTab";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/TabsIndicator.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/TabsIndicator.js
 import * as React30 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/prehydrationScript.min.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/prehydrationScript.min.js
 var script = '!function(){const t=document.currentScript.previousElementSibling;if(!t)return;const e=t.closest(\'[role="tablist"]\');if(!e)return;const i=e.querySelector("[data-active]");if(!i)return;if(0===i.offsetWidth||0===e.offsetWidth)return;let o=0,n=0,h=0,l=0,r=0,f=0;function s(t){const e=getComputedStyle(t);let i=parseFloat(e.width)||0,o=parseFloat(e.height)||0;return(Math.round(i)!==t.offsetWidth||Math.round(o)!==t.offsetHeight)&&(i=t.offsetWidth,o=t.offsetHeight),{width:i,height:o}}if(null!=i&&null!=e){const{width:t,height:c}=s(i),{width:u,height:d}=s(e),a=i.getBoundingClientRect(),g=e.getBoundingClientRect(),p=u>0?g.width/u:1,b=d>0?g.height/d:1;if(Math.abs(p)>Number.EPSILON&&Math.abs(b)>Number.EPSILON){const t=a.left-g.left,i=a.top-g.top;o=t/p+e.scrollLeft-e.clientLeft,h=i/b+e.scrollTop-e.clientTop}else o=i.offsetLeft,h=i.offsetTop;r=t,f=c,n=e.scrollWidth-o-r,l=e.scrollHeight-h-f}function c(e,i){t.style.setProperty(`--active-tab-${e}`,`${i}px`)}c("left",o),c("right",n),c("top",h),c("bottom",l),c("width",r),c("height",f),r>0&&f>0&&t.removeAttribute("hidden")}();';
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/TabsIndicatorCssVars.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/TabsIndicatorCssVars.js
 var TabsIndicatorCssVars = /* @__PURE__ */ (function(TabsIndicatorCssVars2) {
   TabsIndicatorCssVars2["activeTabLeft"] = "--active-tab-left";
   TabsIndicatorCssVars2["activeTabRight"] = "--active-tab-right";
@@ -14889,7 +15369,7 @@ var TabsIndicatorCssVars = /* @__PURE__ */ (function(TabsIndicatorCssVars2) {
   return TabsIndicatorCssVars2;
 })({});
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/TabsIndicator.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/indicator/TabsIndicator.js
 import { jsx as _jsx4, jsxs as _jsxs } from "react/jsx-runtime";
 var stateAttributesMapping = {
   ...tabsStateAttributesMapping,
@@ -15019,10 +15499,10 @@ var TabsIndicator = /* @__PURE__ */ React30.forwardRef(function TabIndicator(com
 });
 if (true) TabsIndicator.displayName = "TabsIndicator";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/panel/TabsPanel.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/panel/TabsPanel.js
 import * as React31 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/panel/TabsPanelDataAttributes.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/panel/TabsPanelDataAttributes.js
 var TabsPanelDataAttributes = (function(TabsPanelDataAttributes2) {
   TabsPanelDataAttributes2["index"] = "data-index";
   TabsPanelDataAttributes2["activationDirection"] = "data-activation-direction";
@@ -15033,7 +15513,7 @@ var TabsPanelDataAttributes = (function(TabsPanelDataAttributes2) {
   return TabsPanelDataAttributes2;
 })({});
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/panel/TabsPanel.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/panel/TabsPanel.js
 var stateAttributesMapping2 = {
   ...tabsStateAttributesMapping,
   ...transitionStatusMapping
@@ -15123,7 +15603,7 @@ var TabsPanel = /* @__PURE__ */ React31.forwardRef(function TabPanel(componentPr
 });
 if (true) TabsPanel.displayName = "TabsPanel";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/list/TabsList.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/@base-ui+react@1.3.0_@types+react@19.3.0_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/@base-ui/react/esm/tabs/list/TabsList.js
 import * as React32 from "react";
 import { jsx as _jsx5 } from "react/jsx-runtime";
 var TabsList = /* @__PURE__ */ React32.forwardRef(function TabsList2(componentProps, forwardedRef) {
@@ -15314,7 +15794,7 @@ function useActivationDirectionDetector(activeTabValue, orientation, tabsListEle
   }, [getTabElement, orientation, previousTabEdge, tabsListElement, activeTabValue]);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/tabs.tsx
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/ui/src/components/ui/tabs.tsx
 import { jsx as jsx4 } from "react/jsx-runtime";
 function Tabs({ className, orientation = "horizontal", ...props }) {
   return /* @__PURE__ */ jsx4(
@@ -15380,7 +15860,7 @@ function TabsContent({ className, keepMounted = true, ...props }) {
   );
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/sonner@2.0.7_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/sonner/dist/index.mjs
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/sonner@2.0.7_react-dom@19.2.4_react@19.2.4__react@19.2.4/node_modules/sonner/dist/index.mjs
 import React33 from "react";
 import ReactDOM2 from "react-dom";
 function __insertCSS(code) {
@@ -15670,7 +16150,7 @@ var toast = Object.assign(basicToast, {
 });
 __insertCSS("[data-sonner-toaster][dir=ltr],html[dir=ltr]{--toast-icon-margin-start:-3px;--toast-icon-margin-end:4px;--toast-svg-margin-start:-1px;--toast-svg-margin-end:0px;--toast-button-margin-start:auto;--toast-button-margin-end:0;--toast-close-button-start:0;--toast-close-button-end:unset;--toast-close-button-transform:translate(-35%, -35%)}[data-sonner-toaster][dir=rtl],html[dir=rtl]{--toast-icon-margin-start:4px;--toast-icon-margin-end:-3px;--toast-svg-margin-start:0px;--toast-svg-margin-end:-1px;--toast-button-margin-start:0;--toast-button-margin-end:auto;--toast-close-button-start:unset;--toast-close-button-end:0;--toast-close-button-transform:translate(35%, -35%)}[data-sonner-toaster]{position:fixed;width:var(--width);font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,Noto Sans,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;--gray1:hsl(0, 0%, 99%);--gray2:hsl(0, 0%, 97.3%);--gray3:hsl(0, 0%, 95.1%);--gray4:hsl(0, 0%, 93%);--gray5:hsl(0, 0%, 90.9%);--gray6:hsl(0, 0%, 88.7%);--gray7:hsl(0, 0%, 85.8%);--gray8:hsl(0, 0%, 78%);--gray9:hsl(0, 0%, 56.1%);--gray10:hsl(0, 0%, 52.3%);--gray11:hsl(0, 0%, 43.5%);--gray12:hsl(0, 0%, 9%);--border-radius:8px;box-sizing:border-box;padding:0;margin:0;list-style:none;outline:0;z-index:999999999;transition:transform .4s ease}@media (hover:none) and (pointer:coarse){[data-sonner-toaster][data-lifted=true]{transform:none}}[data-sonner-toaster][data-x-position=right]{right:var(--offset-right)}[data-sonner-toaster][data-x-position=left]{left:var(--offset-left)}[data-sonner-toaster][data-x-position=center]{left:50%;transform:translateX(-50%)}[data-sonner-toaster][data-y-position=top]{top:var(--offset-top)}[data-sonner-toaster][data-y-position=bottom]{bottom:var(--offset-bottom)}[data-sonner-toast]{--y:translateY(100%);--lift-amount:calc(var(--lift) * var(--gap));z-index:var(--z-index);position:absolute;opacity:0;transform:var(--y);touch-action:none;transition:transform .4s,opacity .4s,height .4s,box-shadow .2s;box-sizing:border-box;outline:0;overflow-wrap:anywhere}[data-sonner-toast][data-styled=true]{padding:16px;background:var(--normal-bg);border:1px solid var(--normal-border);color:var(--normal-text);border-radius:var(--border-radius);box-shadow:0 4px 12px rgba(0,0,0,.1);width:var(--width);font-size:13px;display:flex;align-items:center;gap:6px}[data-sonner-toast]:focus-visible{box-shadow:0 4px 12px rgba(0,0,0,.1),0 0 0 2px rgba(0,0,0,.2)}[data-sonner-toast][data-y-position=top]{top:0;--y:translateY(-100%);--lift:1;--lift-amount:calc(1 * var(--gap))}[data-sonner-toast][data-y-position=bottom]{bottom:0;--y:translateY(100%);--lift:-1;--lift-amount:calc(var(--lift) * var(--gap))}[data-sonner-toast][data-styled=true] [data-description]{font-weight:400;line-height:1.4;color:#3f3f3f}[data-rich-colors=true][data-sonner-toast][data-styled=true] [data-description]{color:inherit}[data-sonner-toaster][data-sonner-theme=dark] [data-description]{color:#e8e8e8}[data-sonner-toast][data-styled=true] [data-title]{font-weight:500;line-height:1.5;color:inherit}[data-sonner-toast][data-styled=true] [data-icon]{display:flex;height:16px;width:16px;position:relative;justify-content:flex-start;align-items:center;flex-shrink:0;margin-left:var(--toast-icon-margin-start);margin-right:var(--toast-icon-margin-end)}[data-sonner-toast][data-promise=true] [data-icon]>svg{opacity:0;transform:scale(.8);transform-origin:center;animation:sonner-fade-in .3s ease forwards}[data-sonner-toast][data-styled=true] [data-icon]>*{flex-shrink:0}[data-sonner-toast][data-styled=true] [data-icon] svg{margin-left:var(--toast-svg-margin-start);margin-right:var(--toast-svg-margin-end)}[data-sonner-toast][data-styled=true] [data-content]{display:flex;flex-direction:column;gap:2px}[data-sonner-toast][data-styled=true] [data-button]{border-radius:4px;padding-left:8px;padding-right:8px;height:24px;font-size:12px;color:var(--normal-bg);background:var(--normal-text);margin-left:var(--toast-button-margin-start);margin-right:var(--toast-button-margin-end);border:none;font-weight:500;cursor:pointer;outline:0;display:flex;align-items:center;flex-shrink:0;transition:opacity .4s,box-shadow .2s}[data-sonner-toast][data-styled=true] [data-button]:focus-visible{box-shadow:0 0 0 2px rgba(0,0,0,.4)}[data-sonner-toast][data-styled=true] [data-button]:first-of-type{margin-left:var(--toast-button-margin-start);margin-right:var(--toast-button-margin-end)}[data-sonner-toast][data-styled=true] [data-cancel]{color:var(--normal-text);background:rgba(0,0,0,.08)}[data-sonner-toaster][data-sonner-theme=dark] [data-sonner-toast][data-styled=true] [data-cancel]{background:rgba(255,255,255,.3)}[data-sonner-toast][data-styled=true] [data-close-button]{position:absolute;left:var(--toast-close-button-start);right:var(--toast-close-button-end);top:0;height:20px;width:20px;display:flex;justify-content:center;align-items:center;padding:0;color:var(--gray12);background:var(--normal-bg);border:1px solid var(--gray4);transform:var(--toast-close-button-transform);border-radius:50%;cursor:pointer;z-index:1;transition:opacity .1s,background .2s,border-color .2s}[data-sonner-toast][data-styled=true] [data-close-button]:focus-visible{box-shadow:0 4px 12px rgba(0,0,0,.1),0 0 0 2px rgba(0,0,0,.2)}[data-sonner-toast][data-styled=true] [data-disabled=true]{cursor:not-allowed}[data-sonner-toast][data-styled=true]:hover [data-close-button]:hover{background:var(--gray2);border-color:var(--gray5)}[data-sonner-toast][data-swiping=true]::before{content:'';position:absolute;left:-100%;right:-100%;height:100%;z-index:-1}[data-sonner-toast][data-y-position=top][data-swiping=true]::before{bottom:50%;transform:scaleY(3) translateY(50%)}[data-sonner-toast][data-y-position=bottom][data-swiping=true]::before{top:50%;transform:scaleY(3) translateY(-50%)}[data-sonner-toast][data-swiping=false][data-removed=true]::before{content:'';position:absolute;inset:0;transform:scaleY(2)}[data-sonner-toast][data-expanded=true]::after{content:'';position:absolute;left:0;height:calc(var(--gap) + 1px);bottom:100%;width:100%}[data-sonner-toast][data-mounted=true]{--y:translateY(0);opacity:1}[data-sonner-toast][data-expanded=false][data-front=false]{--scale:var(--toasts-before) * 0.05 + 1;--y:translateY(calc(var(--lift-amount) * var(--toasts-before))) scale(calc(-1 * var(--scale)));height:var(--front-toast-height)}[data-sonner-toast]>*{transition:opacity .4s}[data-sonner-toast][data-x-position=right]{right:0}[data-sonner-toast][data-x-position=left]{left:0}[data-sonner-toast][data-expanded=false][data-front=false][data-styled=true]>*{opacity:0}[data-sonner-toast][data-visible=false]{opacity:0;pointer-events:none}[data-sonner-toast][data-mounted=true][data-expanded=true]{--y:translateY(calc(var(--lift) * var(--offset)));height:var(--initial-height)}[data-sonner-toast][data-removed=true][data-front=true][data-swipe-out=false]{--y:translateY(calc(var(--lift) * -100%));opacity:0}[data-sonner-toast][data-removed=true][data-front=false][data-swipe-out=false][data-expanded=true]{--y:translateY(calc(var(--lift) * var(--offset) + var(--lift) * -100%));opacity:0}[data-sonner-toast][data-removed=true][data-front=false][data-swipe-out=false][data-expanded=false]{--y:translateY(40%);opacity:0;transition:transform .5s,opacity .2s}[data-sonner-toast][data-removed=true][data-front=false]::before{height:calc(var(--initial-height) + 20%)}[data-sonner-toast][data-swiping=true]{transform:var(--y) translateY(var(--swipe-amount-y,0)) translateX(var(--swipe-amount-x,0));transition:none}[data-sonner-toast][data-swiped=true]{user-select:none}[data-sonner-toast][data-swipe-out=true][data-y-position=bottom],[data-sonner-toast][data-swipe-out=true][data-y-position=top]{animation-duration:.2s;animation-timing-function:ease-out;animation-fill-mode:forwards}[data-sonner-toast][data-swipe-out=true][data-swipe-direction=left]{animation-name:swipe-out-left}[data-sonner-toast][data-swipe-out=true][data-swipe-direction=right]{animation-name:swipe-out-right}[data-sonner-toast][data-swipe-out=true][data-swipe-direction=up]{animation-name:swipe-out-up}[data-sonner-toast][data-swipe-out=true][data-swipe-direction=down]{animation-name:swipe-out-down}@keyframes swipe-out-left{from{transform:var(--y) translateX(var(--swipe-amount-x));opacity:1}to{transform:var(--y) translateX(calc(var(--swipe-amount-x) - 100%));opacity:0}}@keyframes swipe-out-right{from{transform:var(--y) translateX(var(--swipe-amount-x));opacity:1}to{transform:var(--y) translateX(calc(var(--swipe-amount-x) + 100%));opacity:0}}@keyframes swipe-out-up{from{transform:var(--y) translateY(var(--swipe-amount-y));opacity:1}to{transform:var(--y) translateY(calc(var(--swipe-amount-y) - 100%));opacity:0}}@keyframes swipe-out-down{from{transform:var(--y) translateY(var(--swipe-amount-y));opacity:1}to{transform:var(--y) translateY(calc(var(--swipe-amount-y) + 100%));opacity:0}}@media (max-width:600px){[data-sonner-toaster]{position:fixed;right:var(--mobile-offset-right);left:var(--mobile-offset-left);width:100%}[data-sonner-toaster][dir=rtl]{left:calc(var(--mobile-offset-left) * -1)}[data-sonner-toaster] [data-sonner-toast]{left:0;right:0;width:calc(100% - var(--mobile-offset-left) * 2)}[data-sonner-toaster][data-x-position=left]{left:var(--mobile-offset-left)}[data-sonner-toaster][data-y-position=bottom]{bottom:var(--mobile-offset-bottom)}[data-sonner-toaster][data-y-position=top]{top:var(--mobile-offset-top)}[data-sonner-toaster][data-x-position=center]{left:var(--mobile-offset-left);right:var(--mobile-offset-right);transform:none}}[data-sonner-toaster][data-sonner-theme=light]{--normal-bg:#fff;--normal-border:var(--gray4);--normal-text:var(--gray12);--success-bg:hsl(143, 85%, 96%);--success-border:hsl(145, 92%, 87%);--success-text:hsl(140, 100%, 27%);--info-bg:hsl(208, 100%, 97%);--info-border:hsl(221, 91%, 93%);--info-text:hsl(210, 92%, 45%);--warning-bg:hsl(49, 100%, 97%);--warning-border:hsl(49, 91%, 84%);--warning-text:hsl(31, 92%, 45%);--error-bg:hsl(359, 100%, 97%);--error-border:hsl(359, 100%, 94%);--error-text:hsl(360, 100%, 45%)}[data-sonner-toaster][data-sonner-theme=light] [data-sonner-toast][data-invert=true]{--normal-bg:#000;--normal-border:hsl(0, 0%, 20%);--normal-text:var(--gray1)}[data-sonner-toaster][data-sonner-theme=dark] [data-sonner-toast][data-invert=true]{--normal-bg:#fff;--normal-border:var(--gray3);--normal-text:var(--gray12)}[data-sonner-toaster][data-sonner-theme=dark]{--normal-bg:#000;--normal-bg-hover:hsl(0, 0%, 12%);--normal-border:hsl(0, 0%, 20%);--normal-border-hover:hsl(0, 0%, 25%);--normal-text:var(--gray1);--success-bg:hsl(150, 100%, 6%);--success-border:hsl(147, 100%, 12%);--success-text:hsl(150, 86%, 65%);--info-bg:hsl(215, 100%, 6%);--info-border:hsl(223, 43%, 17%);--info-text:hsl(216, 87%, 65%);--warning-bg:hsl(64, 100%, 6%);--warning-border:hsl(60, 100%, 9%);--warning-text:hsl(46, 87%, 65%);--error-bg:hsl(358, 76%, 10%);--error-border:hsl(357, 89%, 16%);--error-text:hsl(358, 100%, 81%)}[data-sonner-toaster][data-sonner-theme=dark] [data-sonner-toast] [data-close-button]{background:var(--normal-bg);border-color:var(--normal-border);color:var(--normal-text)}[data-sonner-toaster][data-sonner-theme=dark] [data-sonner-toast] [data-close-button]:hover{background:var(--normal-bg-hover);border-color:var(--normal-border-hover)}[data-rich-colors=true][data-sonner-toast][data-type=success]{background:var(--success-bg);border-color:var(--success-border);color:var(--success-text)}[data-rich-colors=true][data-sonner-toast][data-type=success] [data-close-button]{background:var(--success-bg);border-color:var(--success-border);color:var(--success-text)}[data-rich-colors=true][data-sonner-toast][data-type=info]{background:var(--info-bg);border-color:var(--info-border);color:var(--info-text)}[data-rich-colors=true][data-sonner-toast][data-type=info] [data-close-button]{background:var(--info-bg);border-color:var(--info-border);color:var(--info-text)}[data-rich-colors=true][data-sonner-toast][data-type=warning]{background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning-text)}[data-rich-colors=true][data-sonner-toast][data-type=warning] [data-close-button]{background:var(--warning-bg);border-color:var(--warning-border);color:var(--warning-text)}[data-rich-colors=true][data-sonner-toast][data-type=error]{background:var(--error-bg);border-color:var(--error-border);color:var(--error-text)}[data-rich-colors=true][data-sonner-toast][data-type=error] [data-close-button]{background:var(--error-bg);border-color:var(--error-border);color:var(--error-text)}.sonner-loading-wrapper{--size:16px;height:var(--size);width:var(--size);position:absolute;inset:0;z-index:10}.sonner-loading-wrapper[data-visible=false]{transform-origin:center;animation:sonner-fade-out .2s ease forwards}.sonner-spinner{position:relative;top:50%;left:50%;height:var(--size);width:var(--size)}.sonner-loading-bar{animation:sonner-spin 1.2s linear infinite;background:var(--gray11);border-radius:6px;height:8%;left:-10%;position:absolute;top:-3.9%;width:24%}.sonner-loading-bar:first-child{animation-delay:-1.2s;transform:rotate(.0001deg) translate(146%)}.sonner-loading-bar:nth-child(2){animation-delay:-1.1s;transform:rotate(30deg) translate(146%)}.sonner-loading-bar:nth-child(3){animation-delay:-1s;transform:rotate(60deg) translate(146%)}.sonner-loading-bar:nth-child(4){animation-delay:-.9s;transform:rotate(90deg) translate(146%)}.sonner-loading-bar:nth-child(5){animation-delay:-.8s;transform:rotate(120deg) translate(146%)}.sonner-loading-bar:nth-child(6){animation-delay:-.7s;transform:rotate(150deg) translate(146%)}.sonner-loading-bar:nth-child(7){animation-delay:-.6s;transform:rotate(180deg) translate(146%)}.sonner-loading-bar:nth-child(8){animation-delay:-.5s;transform:rotate(210deg) translate(146%)}.sonner-loading-bar:nth-child(9){animation-delay:-.4s;transform:rotate(240deg) translate(146%)}.sonner-loading-bar:nth-child(10){animation-delay:-.3s;transform:rotate(270deg) translate(146%)}.sonner-loading-bar:nth-child(11){animation-delay:-.2s;transform:rotate(300deg) translate(146%)}.sonner-loading-bar:nth-child(12){animation-delay:-.1s;transform:rotate(330deg) translate(146%)}@keyframes sonner-fade-in{0%{opacity:0;transform:scale(.8)}100%{opacity:1;transform:scale(1)}}@keyframes sonner-fade-out{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.8)}}@keyframes sonner-spin{0%{opacity:1}100%{opacity:.15}}@media (prefers-reduced-motion){.sonner-loading-bar,[data-sonner-toast],[data-sonner-toast]>*{transition:none!important;animation:none!important}}.sonner-loader{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);transform-origin:center;transition:opacity .2s,transform .2s}.sonner-loader[data-visible=false]{opacity:0;transform:scale(.8) translate(-50%,-50%)}");
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/i18next@26.0.5_typescript@6.0.3/node_modules/i18next/dist/esm/i18next.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/i18next@26.0.5_typescript@6.0.3/node_modules/i18next/dist/esm/i18next.js
 var isString = (obj) => typeof obj === "string";
 var defer = () => {
   let res;
@@ -17898,16 +18378,16 @@ var hasLoadedNamespace = instance.hasLoadedNamespace;
 var loadNamespaces = instance.loadNamespaces;
 var loadLanguages = instance.loadLanguages;
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/Trans.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/Trans.js
 import { useContext as useContext7 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/TransWithoutContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/TransWithoutContext.js
 import { Fragment as Fragment2, isValidElement as isValidElement3, cloneElement as cloneElement2, createElement as createElement2, Children as Children2 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/html-parse-stringify@3.0.1/node_modules/html-parse-stringify/dist/html-parse-stringify.module.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/html-parse-stringify@3.0.1/node_modules/html-parse-stringify/dist/html-parse-stringify.module.js
 var import_void_elements = __toESM(require_void_elements());
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/utils.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/utils.js
 var warn2 = (i18n, code, msg, rest) => {
   const args = [msg, {
     code,
@@ -17931,7 +18411,7 @@ var warnOnce = (i18n, code, msg, rest) => {
 };
 var isString2 = (obj) => typeof obj === "string";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/unescape.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/unescape.js
 var matchHtmlEntity = /&(?:amp|#38|lt|#60|gt|#62|apos|#39|quot|#34|nbsp|#160|copy|#169|reg|#174|hellip|#8230|#x2F|#47);/g;
 var htmlEntities = {
   "&amp;": "&",
@@ -17958,7 +18438,7 @@ var htmlEntities = {
 var unescapeHtmlEntity = (m) => htmlEntities[m];
 var unescape2 = (text) => text.replace(matchHtmlEntity, unescapeHtmlEntity);
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/defaults.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/defaults.js
 var defaultOptions = {
   bindI18n: "languageChanged",
   bindI18nStore: "",
@@ -17977,17 +18457,17 @@ var setDefaults = (options = {}) => {
   };
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/i18nInstance.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/i18nInstance.js
 var i18nInstance;
 var setI18n = (instance2) => {
   i18nInstance = instance2;
 };
 var getI18n = () => i18nInstance;
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/context.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/context.js
 import { createContext as createContext7 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/initReactI18next.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/initReactI18next.js
 var initReactI18next = {
   type: "3rdParty",
   init(instance2) {
@@ -17996,16 +18476,16 @@ var initReactI18next = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/context.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/context.js
 var I18nContext = createContext7();
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTrans.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTrans.js
 import { useContext as useContext8 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransWithoutContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransWithoutContext.js
 import React35 from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransUtils/TranslationParserError.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransUtils/TranslationParserError.js
 var TranslationParserError = class _TranslationParserError extends Error {
   constructor(message, position, translationString) {
     super(message);
@@ -18018,7 +18498,7 @@ var TranslationParserError = class _TranslationParserError extends Error {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransUtils/htmlEntityDecoder.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransUtils/htmlEntityDecoder.js
 var commonEntities = {
   "&nbsp;": "\xA0",
   "&amp;": "&",
@@ -18231,7 +18711,7 @@ var commonEntities = {
 var entityPattern = new RegExp(Object.keys(commonEntities).map((entity) => entity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
 var decodeHtmlEntities = (text) => text.replace(entityPattern, (match) => commonEntities[match]).replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10))).replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransUtils/tokenizer.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransUtils/tokenizer.js
 var tokenize = (translation) => {
   const tokens = [];
   let position = 0;
@@ -18284,7 +18764,7 @@ var tokenize = (translation) => {
   return tokens;
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransUtils/renderTranslation.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransUtils/renderTranslation.js
 import React34 from "react";
 var renderDeclarationNode = (declaration, children, childDeclarations) => {
   const {
@@ -18389,7 +18869,7 @@ var renderTranslation = (translation, declarations = []) => {
   return result;
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransWithoutContext.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTransWithoutContext.js
 function IcuTransWithoutContext({
   i18nKey,
   defaultTranslation,
@@ -18436,7 +18916,7 @@ function IcuTransWithoutContext({
 }
 IcuTransWithoutContext.displayName = "IcuTransWithoutContext";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTrans.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/IcuTrans.js
 function IcuTrans({
   i18nKey,
   defaultTranslation,
@@ -18464,414 +18944,23 @@ function IcuTrans({
 }
 IcuTrans.displayName = "IcuTrans";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/useTranslation.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/useTranslation.js
 var import_shim = __toESM(require_shim(), 1);
 import { useContext as useContext9, useCallback as useCallback7, useMemo as useMemo13, useEffect as useEffect9, useRef as useRef12, useState as useState11 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/withTranslation.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/withTranslation.js
 import { createElement as createElement3, forwardRef as forwardRefReact } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/I18nextProvider.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/I18nextProvider.js
 import { createElement as createElement4, useMemo as useMemo14 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/withSSR.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/withSSR.js
 import { createElement as createElement5 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/useSSR.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/node_modules/.pnpm/react-i18next@17.0.4_i18next@26.0.5_typescript@6.0.3__react-dom@19.2.4_react@19.2.4__react@19.2.4_typescript@6.0.3/node_modules/react-i18next/dist/es/useSSR.js
 import { useContext as useContext10 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/renderer-definition-slots.ts
-function resolveDefinitionSlots(definition) {
-  const declared = [
-    ...Object.values(definition.slots ?? {}),
-    ...Object.values(definition.genericSlots ?? {})
-  ];
-  return declared.filter((slot) => slot !== void 0);
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/renderer-prop-contracts.ts
-function resolveRendererPropContracts(renderer) {
-  const contracts = {};
-  for (const slot of resolveDefinitionSlots(renderer)) {
-    if (!slot.key || slot.key in contracts) {
-      continue;
-    }
-    if (slot.kind === "event" || slot.kind === "schema-def") {
-      continue;
-    }
-    if (slot.kind === "prop") {
-      if (!slot.authoring) {
-        continue;
-      }
-      contracts[slot.key] = {
-        shape: slot.shape ?? { kind: "unknown" },
-        displayName: slot.authoring.displayName ?? slot.key,
-        description: slot.authoring.description,
-        editorType: slot.authoring.editorType,
-        defaultValue: slot.authoring.defaultValue,
-        required: slot.required
-      };
-      continue;
-    }
-    if (!slot.shape && !slot.authoring) {
-      continue;
-    }
-    contracts[slot.key] = {
-      shape: slot.shape ?? { kind: "unknown" },
-      displayName: slot.authoring?.displayName ?? slot.key,
-      description: slot.authoring?.description,
-      editorType: slot.authoring?.editorType,
-      defaultValue: slot.authoring?.defaultValue
-    };
-  }
-  return contracts;
-}
-function resolveRendererEventContracts(renderer) {
-  const events = {};
-  for (const slot of resolveDefinitionSlots(renderer)) {
-    if (slot.kind !== "event" || !slot.key || slot.key in events) {
-      continue;
-    }
-    if (!slot.payload && !slot.authoring) {
-      continue;
-    }
-    events[slot.key] = {
-      displayName: slot.authoring?.displayName ?? slot.key,
-      description: slot.authoring?.description,
-      payload: slot.payload
-    };
-  }
-  return events;
-}
-function resolveRendererScopeExports(renderer) {
-  const exports = {};
-  for (const [name, info] of Object.entries(renderer.injectedLocals ?? {})) {
-    if (info.shape) {
-      exports[name] = info.shape;
-    }
-  }
-  return exports;
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/types/renderer-authoring-contract.ts
-function resolveHostContractManifest(definition, versionSelector) {
-  const hostContract = definition.hostContract;
-  if (!hostContract) {
-    return void 0;
-  }
-  const selector = versionSelector ?? hostContract.defaultVersion;
-  return hostContract.resolveManifest(selector);
-}
-function resolveRendererAuthoringContract(definition, versionSelector) {
-  const hostManifest = resolveHostContractManifest(definition, versionSelector);
-  return {
-    rendererType: definition.type,
-    rendererClass: definition.rendererClass ?? "instance-renderer",
-    rendererTraits: definition.rendererTraits ?? [],
-    editableProps: resolveRendererPropContracts(definition),
-    events: resolveRendererEventContracts(definition),
-    componentCapabilityContracts: definition.componentCapabilityContracts ?? [],
-    scopeExports: resolveRendererScopeExports(definition),
-    hostManifest
-  };
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/utils/path.ts
-var DANGEROUS_PATH_SEGMENTS = /* @__PURE__ */ new Set(["__proto__", "constructor", "prototype"]);
-var MAX_PARSE_PATH_CACHE_SIZE = 1e3;
-var parsePathCache = /* @__PURE__ */ new Map();
-function rememberParsedPath(path, segments) {
-  if (parsePathCache.has(path)) {
-    parsePathCache.delete(path);
-  } else if (parsePathCache.size >= MAX_PARSE_PATH_CACHE_SIZE) {
-    const oldestKey = parsePathCache.keys().next().value;
-    if (typeof oldestKey === "string") {
-      parsePathCache.delete(oldestKey);
-    }
-  }
-  parsePathCache.set(path, segments);
-}
-function parsePath(path) {
-  if (!path) {
-    return [];
-  }
-  const cached = parsePathCache.get(path);
-  if (cached !== void 0) {
-    return cached;
-  }
-  const segments = [];
-  let current = "";
-  let i = 0;
-  while (i < path.length) {
-    const ch = path[i];
-    if (ch === "[") {
-      if (i + 1 < path.length && (path[i + 1] === '"' || path[i + 1] === "'")) {
-        const quote = path[i + 1];
-        const closePos = path.indexOf(quote + "]", i + 2);
-        if (closePos !== -1) {
-          if (current) {
-            segments.push(current.trim());
-            current = "";
-          }
-          segments.push(path.slice(i + 2, closePos));
-          i = closePos + 2;
-          continue;
-        }
-      }
-      const closeBracket = path.indexOf("]", i + 1);
-      if (closeBracket !== -1) {
-        const content = path.slice(i + 1, closeBracket);
-        if (/^\d+$/.test(content)) {
-          if (current) {
-            segments.push(current.trim());
-            current = "";
-          }
-          segments.push(content);
-          i = closeBracket + 1;
-          continue;
-        }
-      }
-      current += ch;
-      i++;
-      continue;
-    }
-    if (ch === ".") {
-      if (current) {
-        segments.push(current.trim());
-        current = "";
-      }
-      i++;
-      continue;
-    }
-    current += ch;
-    i++;
-  }
-  if (current) {
-    segments.push(current.trim());
-  }
-  const result = segments.filter(Boolean);
-  rememberParsedPath(path, result);
-  return result;
-}
-function normalizeRootPath(path) {
-  if (path === "*") {
-    return "*";
-  }
-  const segments = parsePath(path);
-  if (segments.length === 0) {
-    return void 0;
-  }
-  return segments[0];
-}
-function getIn(input, path) {
-  if (!path) {
-    return input;
-  }
-  return parsePath(path).reduce((current, segment) => {
-    if (DANGEROUS_PATH_SEGMENTS.has(segment)) {
-      return void 0;
-    }
-    if (current == null || typeof current !== "object") {
-      return void 0;
-    }
-    return current[segment];
-  }, input);
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/utils/renderer-env.ts
-function decorateRendererEnv(env, hooks) {
-  if (!hooks.fetcher && !hooks.notify && !hooks.navigate && !hooks.stream && !hooks.openSocket && !hooks.print && !hooks.clipboardWriteText && !hooks.locationSetQuery) {
-    return env;
-  }
-  const fetcherHook = hooks.fetcher;
-  const notifyHook = hooks.notify;
-  const navigateHook = hooks.navigate;
-  const streamHook = hooks.stream;
-  const openSocketHook = hooks.openSocket;
-  const printHook = hooks.print;
-  const clipboardWriteTextHook = hooks.clipboardWriteText;
-  const locationSetQueryHook = hooks.locationSetQuery;
-  const envPrint = env.print;
-  const envClipboardWriteText = env.clipboard?.writeText.bind(env.clipboard);
-  const envLocationSetQuery = env.location ? env.location.setQuery.bind(env.location) : void 0;
-  const envNavigate = env.navigate;
-  const envStream = env.stream;
-  const envOpenSocket = env.openSocket;
-  return {
-    ...env,
-    fetcher: fetcherHook ? (api, ctx) => fetcherHook(env.fetcher, api, ctx) : env.fetcher,
-    notify: notifyHook ? (level, message) => notifyHook(env.notify, level, message) : env.notify,
-    navigate: envNavigate && navigateHook ? (to, options) => navigateHook(envNavigate, to, options) : env.navigate,
-    stream: envStream && streamHook ? (api, ctx) => streamHook(envStream, api, ctx) : env.stream,
-    openSocket: envOpenSocket && openSocketHook ? (url, options, ctx) => openSocketHook(envOpenSocket, url, options, ctx) : env.openSocket,
-    print: envPrint && printHook ? () => printHook(envPrint) : env.print,
-    clipboard: envClipboardWriteText && clipboardWriteTextHook ? {
-      writeText: (text) => clipboardWriteTextHook(envClipboardWriteText, text)
-    } : env.clipboard,
-    location: envLocationSetQuery && locationSetQueryHook ? {
-      getQuery: env.location.getQuery,
-      setQuery: (patch, options) => locationSetQueryHook(envLocationSetQuery, patch, options)
-    } : env.location
-  };
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/strict-mode.ts
-var STRICT_VALIDATION_KEY = "__FLUX_STRICT_VALIDATION__";
-function setStrictValidationGlobal(enabled) {
-  if (typeof globalThis === "undefined") {
-    return;
-  }
-  globalThis[STRICT_VALIDATION_KEY] = enabled;
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/utils/safe-regex.ts
-var WIDE_BOUNDED_SPAN = 10;
-var MAX_UNBOUNDED_WILDCARDS = 2;
-function readQuantifier(pattern, index) {
-  const char = pattern[index];
-  let info = null;
-  if (char === "*" || char === "+") {
-    info = { length: 1, unbounded: true, variable: true, wide: true };
-  } else if (char === "?") {
-    info = { length: 1, unbounded: false, variable: true, wide: false };
-  } else if (char === "{") {
-    const match = /^\{(\d+)(,(\d*))?\}/.exec(pattern.slice(index));
-    if (!match) {
-      return null;
-    }
-    const min = Number(match[1]);
-    const max = match[2] === void 0 ? min : match[3] === "" ? Infinity : Number(match[3]);
-    info = {
-      length: match[0].length,
-      unbounded: max === Infinity,
-      variable: max !== min,
-      wide: max - min >= WIDE_BOUNDED_SPAN
-    };
-  }
-  if (info && pattern[index + info.length] === "?") {
-    info.length += 1;
-  }
-  return info;
-}
-function groupPrefixLength(pattern, index) {
-  if (pattern[index + 1] !== "?") {
-    return 1;
-  }
-  const rest = pattern.slice(index + 2);
-  if (rest.startsWith(":") || rest.startsWith("=") || rest.startsWith("!")) {
-    return 3;
-  }
-  if (rest.startsWith("<=") || rest.startsWith("<!")) {
-    return 4;
-  }
-  const named = /^<[^>]*>/.exec(rest);
-  return named ? 2 + named[0].length : 2;
-}
-function atomLength(pattern, index) {
-  if (pattern[index] === "\\") {
-    return 2;
-  }
-  if (pattern[index] !== "[") {
-    return 1;
-  }
-  let cursor = index + 1;
-  if (pattern[cursor] === "^") cursor += 1;
-  if (pattern[cursor] === "]") cursor += 1;
-  while (cursor < pattern.length && pattern[cursor] !== "]") {
-    cursor += pattern[cursor] === "\\" ? 2 : 1;
-  }
-  return cursor + 1 - index;
-}
-function createFrame() {
-  return { alternation: false, variableQuantifier: false, previousAtomUnbounded: false };
-}
-function recordQuantifiedAtom(frame, quantifier) {
-  const unbounded = Boolean(quantifier?.unbounded);
-  const adjacent = unbounded && frame.previousAtomUnbounded;
-  frame.previousAtomUnbounded = unbounded;
-  return adjacent;
-}
-function isBacktrackingSafePattern(pattern) {
-  const stack = [createFrame()];
-  let unboundedWildcards = 0;
-  let index = 0;
-  while (index < pattern.length) {
-    const char = pattern[index];
-    const frame = stack[stack.length - 1];
-    if (char === "|") {
-      frame.alternation = true;
-      frame.previousAtomUnbounded = false;
-      index += 1;
-      continue;
-    }
-    if (char === "(") {
-      stack.push(createFrame());
-      index += groupPrefixLength(pattern, index);
-      continue;
-    }
-    if (char === ")") {
-      const group = stack.length > 1 ? stack.pop() : createFrame();
-      const parent = stack[stack.length - 1];
-      const quantifier2 = readQuantifier(pattern, index + 1);
-      if (quantifier2?.wide && (group.alternation || group.variableQuantifier)) {
-        return false;
-      }
-      parent.alternation ||= group.alternation;
-      parent.variableQuantifier ||= group.variableQuantifier || Boolean(quantifier2?.variable);
-      if (recordQuantifiedAtom(parent, quantifier2)) {
-        return false;
-      }
-      index += 1 + (quantifier2?.length ?? 0);
-      continue;
-    }
-    const length = atomLength(pattern, index);
-    const quantifier = readQuantifier(pattern, index + length);
-    if (quantifier?.variable) {
-      frame.variableQuantifier = true;
-    }
-    if (char === "." && quantifier?.unbounded) {
-      unboundedWildcards += 1;
-      if (unboundedWildcards > MAX_UNBOUNDED_WILDCARDS) {
-        return false;
-      }
-    }
-    if (recordQuantifiedAtom(frame, quantifier)) {
-      return false;
-    }
-    index += length + (quantifier?.length ?? 0);
-  }
-  return true;
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/i18n-sink.ts
-var formatter = (key) => key;
-function setMessageFormatter(fn) {
-  formatter = fn;
-}
-function getMessageFormatter() {
-  return formatter;
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-core/src/runtime-inspection.ts
-function buildScopeChain(scope) {
-  if (!scope) {
-    return void 0;
-  }
-  const chain = [];
-  let current = scope;
-  while (current) {
-    chain.push({
-      id: current.id,
-      path: current.path,
-      label: current.path || current.id,
-      data: current.readOwn()
-    });
-    current = current.parent;
-  }
-  return chain;
-}
-
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-i18n/src/locales/zh-CN.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-i18n/src/locales/zh-CN.ts
 var zhCN = {
   flux: {
     common: {
@@ -19684,6 +19773,13 @@ var zhCN = {
       tabTimeline: "\u65F6\u95F4\u7EBF",
       tabNetwork: "\u7F51\u7EDC",
       tabNode: "\u8282\u70B9",
+      tabRecording: "\u5F55\u5236",
+      recordingGateway: "\u7F51\u5173",
+      recordingAvailable: "\u53EF\u7528",
+      recordingUnavailable: "\u4E0D\u53EF\u7528",
+      recordingNotConfigured: "\u7F51\u5173\u672A\u914D\u7F6E",
+      recordingSessionLabel: "\u4F1A\u8BDD",
+      recordingSessionNone: "\u2014",
       ai: {
         tabLabel: "AI",
         emptyHint: "\u53EF\u4EE5\u8BE2\u95EE\u5931\u8D25\u539F\u56E0\u3001\u4E8B\u4EF6\u6216\u8282\u70B9\u884C\u4E3A\u3002AI \u52A9\u624B\u53EA\u8BFB\u8BCA\u65AD\u6570\u636E\uFF0C\u4E0D\u80FD\u6539\u52A8\u9875\u9762\u3002",
@@ -20035,7 +20131,8 @@ var zhCN = {
         line: "\u7EBF\u6761",
         rect: "\u77E9\u5F62",
         pageNumber: "\u9875\u7801",
-        printDate: "\u6253\u5370\u65F6\u95F4"
+        printDate: "\u6253\u5370\u65F6\u95F4",
+        defaultColumnLabel: "\u5217"
       },
       toolbar: {
         undo: "\u64A4\u9500",
@@ -20058,6 +20155,7 @@ var zhCN = {
         noneSelected: "\u672A\u9009\u4E2D\u5143\u7D20\uFF0C\u70B9\u51FB\u753B\u5E03\u4E2D\u7684\u5143\u7D20\u8FDB\u884C\u7F16\u8F91",
         templateSection: "\u9875\u9762\u8BBE\u7F6E",
         name: "\u6A21\u677F\u540D\u79F0",
+        defaultTemplateName: "\u672A\u547D\u540D\u6A21\u677F",
         paper: "\u7EB8\u5F20",
         paperCustom: "\u81EA\u5B9A\u4E49",
         paperWidth: "\u7EB8\u5BBD (mm)",
@@ -20474,7 +20572,12 @@ var zhCN = {
       email: "{{label}}\u5FC5\u987B\u662F\u6709\u6548\u7684\u90AE\u7BB1\u5730\u5740",
       url: "{{label}}\u5FC5\u987B\u662F\u6709\u6548\u7684URL\u5730\u5740",
       integer: "{{label}}\u5FC5\u987B\u662F\u6574\u6570",
-      format: "{{label}}\u683C\u5F0F\u4E0D\u7B26\u5408{{format}}\u8981\u6C42",
+      format: {
+        generic: "{{label}}\u683C\u5F0F\u4E0D\u7B26\u5408{{format}}\u8981\u6C42",
+        email: "{{label}}\u90AE\u7BB1\u683C\u5F0F\u4E0D\u6B63\u786E",
+        url: "{{label}}URL\u683C\u5F0F\u4E0D\u6B63\u786E",
+        integer: "{{label}}\u5FC5\u987B\u662F\u6574\u6570"
+      },
       equalsField: "{{label}}\u5FC5\u987B\u4E0E{{field}}\u76F8\u540C",
       notEqualsField: "{{label}}\u4E0D\u80FD\u4E0E{{field}}\u76F8\u540C",
       async: "{{label}}\u5F02\u6B65\u9A8C\u8BC1\u5931\u8D25"
@@ -20570,6 +20673,8 @@ var zhCN = {
         noActivity: "\u6682\u65E0\u6D3B\u52A8\u8BB0\u5F55"
       },
       gantt: {
+        undo: "\u64A4\u9500",
+        redo: "\u91CD\u505A",
         zoomFit: "\u9002\u5E94",
         zoomFitApplied: "\u5DF2\u9002\u5E94\u65F6\u95F4\u8303\u56F4\uFF08{{zoom}}\uFF09",
         zoomIn: "\u653E\u5927",
@@ -21024,7 +21129,7 @@ var zhCN = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-i18n/src/locales/en-US.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-i18n/src/locales/en-US.ts
 var enUS = {
   flux: {
     common: {
@@ -21837,6 +21942,13 @@ var enUS = {
       tabTimeline: "timeline",
       tabNetwork: "network",
       tabNode: "node",
+      tabRecording: "recording",
+      recordingGateway: "gateway",
+      recordingAvailable: "available",
+      recordingUnavailable: "unavailable",
+      recordingNotConfigured: "gateway not configured",
+      recordingSessionLabel: "session",
+      recordingSessionNone: "\u2014",
       ai: {
         tabLabel: "AI",
         emptyHint: "Ask about failures, events, or node behavior. The copilot reads diagnostics read-only and cannot change the page.",
@@ -22188,7 +22300,8 @@ var enUS = {
         line: "Line",
         rect: "Rectangle",
         pageNumber: "Page Number",
-        printDate: "Print Date"
+        printDate: "Print Date",
+        defaultColumnLabel: "Column"
       },
       toolbar: {
         undo: "Undo",
@@ -22211,6 +22324,7 @@ var enUS = {
         noneSelected: "No element selected. Click an element on the canvas to edit it.",
         templateSection: "Page Setup",
         name: "Template Name",
+        defaultTemplateName: "Untitled Template",
         paper: "Paper",
         paperCustom: "Custom",
         paperWidth: "Paper Width (mm)",
@@ -22627,7 +22741,12 @@ var enUS = {
       email: "{{label}} must be a valid email address",
       url: "{{label}} must be a valid URL",
       integer: "{{label}} must be an integer",
-      format: "{{label}} does not match the {{format}} format",
+      format: {
+        generic: "{{label}} does not match the {{format}} format",
+        email: "{{label}} email format is invalid",
+        url: "{{label}} URL format is invalid",
+        integer: "{{label}} must be an integer"
+      },
       equalsField: "{{label}} must match {{field}}",
       notEqualsField: "{{label}} must not match {{field}}",
       async: "{{label}} failed async validation"
@@ -22723,6 +22842,8 @@ var enUS = {
         noActivity: "No activity records"
       },
       gantt: {
+        undo: "Undo",
+        redo: "Redo",
         zoomFit: "Fit",
         zoomFitApplied: "Zoom fitted to time range ({{zoom}})",
         zoomIn: "Zoom in",
@@ -23172,7 +23293,7 @@ var enUS = {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-i18n/src/i18n.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-i18n/src/i18n.ts
 var FLUX_NAMESPACE = "flux";
 var DEFAULT_LANGUAGE = "zh-CN";
 var defaultResources = {
@@ -23245,7 +23366,60 @@ function t3(key, options) {
   return instance2.t(normalizeTranslationKey(key), options);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/diagnostics-core.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/recording-tab.js
+import { jsx as _jsx6, jsxs as _jsxs2 } from "react/jsx-runtime";
+import { useReducer } from "react";
+function RecordingTab(props) {
+  const gateway = props.gateway;
+  const [, bump] = useReducer((c) => c + 1, 0);
+  const snapshot = gateway ? gateway.snapshot() : null;
+  let subscribeEffect;
+  if (gateway)
+    subscribeEffect = gateway.subscribe(bump);
+  void subscribeEffect;
+  const availability = snapshot?.recording?.availability ?? { available: false, reason: "not-connected" };
+  const sessionId = snapshot?.recording?.recordingSessionId ?? null;
+  async function run(action) {
+    if (!gateway)
+      return;
+    let _result;
+    if (action === "start")
+      _result = await gateway.recording.start();
+    else if (action === "stop") {
+      const id = sessionId;
+      if (!id)
+        return;
+      _result = await gateway.recording.stop(id);
+    } else if (action === "mark") {
+      const id = sessionId;
+      if (!id)
+        return;
+      _result = await gateway.recording.mark({ recordingSessionId: id, label: `mark-${Date.now()}` });
+    } else if (action === "abort") {
+      const id = sessionId;
+      if (!id)
+        return;
+      _result = await gateway.recording.abort({ recordingSessionId: id, reason: "client-abort" });
+    } else {
+      const id = sessionId;
+      if (!id)
+        return;
+      _result = await gateway.recording.export({ recordingSessionId: id });
+    }
+  }
+  const reasonText = {
+    "not-connected": "\u7F51\u5173\u672A\u8FDE\u63A5",
+    "capability-missing": "\u7F51\u5173\u672A\u56DE\u663E recording.v1\uFF08\u529F\u80FD\u5173\u95ED\u3001\u65E0\u6743\u9650\u6216 recorder \u672A\u88C5\u914D\uFF09",
+    "spi-missing": "\u670D\u52A1\u7AEF recorder SPI \u672A\u88C5\u914D",
+    "attach-unavailable": "attach \u4E0D\u53EF\u7528"
+  };
+  if (!snapshot) {
+    return _jsxs2("div", { "data-testid": "recording-tab", children: [_jsxs2("div", { children: [t3("flux.debugger.recordingGateway"), ": ", t3("flux.debugger.recordingNotConfigured")] }), _jsxs2("div", { "data-testid": "recording-availability", children: [t3("flux.debugger.recordingUnavailable"), "\uFF08", t3("flux.debugger.recordingNotConfigured"), "\uFF09"] }), _jsxs2("div", { "data-testid": "recording-session", children: [t3("flux.debugger.recordingSessionLabel"), ": ", t3("flux.debugger.recordingSessionNone")] })] });
+  }
+  return _jsxs2("div", { "data-testid": "recording-tab", children: [_jsxs2("div", { children: [t3("flux.debugger.recordingGateway"), ": ", snapshot.state] }), _jsx6("div", { "data-testid": "recording-availability", children: availability.available ? t3("flux.debugger.recordingAvailable") : `${t3("flux.debugger.recordingUnavailable")}\uFF08${reasonText[availability.reason ?? ""] ?? availability.reason}${availability.detail ? `: ${availability.detail}` : ""}\uFF09` }), _jsxs2("div", { "data-testid": "recording-session", children: [t3("flux.debugger.recordingSessionLabel"), ": ", sessionId ?? t3("flux.debugger.recordingSessionNone")] }), _jsxs2("div", { children: [_jsx6("button", { type: "button", "data-testid": "recording-start", disabled: !availability.available || sessionId != null, onClick: () => void run("start"), children: "start" }), _jsx6("button", { type: "button", "data-testid": "recording-mark", disabled: !sessionId, onClick: () => void run("mark"), children: "mark" }), _jsx6("button", { type: "button", "data-testid": "recording-stop", disabled: !sessionId, onClick: () => void run("stop"), children: "stop" }), _jsx6("button", { type: "button", "data-testid": "recording-abort", disabled: !sessionId, onClick: () => void run("abort"), children: "abort" }), _jsx6("button", { type: "button", "data-testid": "recording-export", disabled: !sessionId, onClick: () => void run("export"), children: "export" })] })] });
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/diagnostics-core.js
 var DEFAULT_FILTERS = [
   "render",
   "action",
@@ -23489,7 +23663,7 @@ function buildInteractionTrace(events, query) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/diagnostics-failures.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/diagnostics-failures.js
 var EMPTY_PINNED_ERRORS = { earliest: [], latest: [] };
 function createFailureHints(event, relatedEvents = []) {
   if (!event) {
@@ -23620,7 +23794,7 @@ function buildSessionExport(controllerId, sessionId, snapshot, redaction, option
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/diagnostics.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/diagnostics.js
 var EMPTY_PINNED_ERRORS2 = { earliest: [], latest: [] };
 function createDiagnosticReport(controllerId, snapshot, options) {
   const recentEvents = applyEventQuery(snapshot.events, {
@@ -23654,7 +23828,7 @@ function createDiagnosticReport(controllerId, snapshot, options) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/controller-helpers.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/controller-helpers.js
 var DEFAULT_POSITION = { x: 24, y: 24 };
 function readWindowConfig() {
   if (typeof window === "undefined") {
@@ -23901,7 +24075,7 @@ function waitForDebuggerEvent(subscribe, getLatestEvent, waitOptions) {
   });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/event-groups.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/event-groups.js
 function formatTraceSummary(trace) {
   if (!trace || trace.totalEvents === 0) {
     return {
@@ -24043,10 +24217,10 @@ function groupErrors(events) {
   return Array.from(groups.values()).sort((left, right) => right.latestTimestamp - left.latestTimestamp);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/hooks.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/hooks.js
 import { useEffect as useEffect11, useRef as useRef14, useState as useState12 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/bind-ast.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/bind-ast.ts
 function walkAndBind(node, context, lambdaParams) {
   switch (node.type) {
     case "Literal":
@@ -24128,7 +24302,7 @@ function bindAst(node, context) {
   walkAndBind(node, context, /* @__PURE__ */ new Set());
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/date-helper.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/date-helper.ts
 var NAIVE_ISO_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/;
 function toDate(input) {
   if (input instanceof Date) {
@@ -24255,7 +24429,7 @@ var dateHelper = Object.freeze({
   }
 });
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/builtins.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/builtins.ts
 function flattenNumericArgs(args) {
   const flattened = args.flatMap((value) => Array.isArray(value) ? value : [value]);
   return flattened.map((value) => Number(value)).filter((value) => Number.isFinite(value));
@@ -24455,13 +24629,13 @@ function installBuiltins(registry) {
   });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/registry.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/registry.ts
 function toNullProtoRecord(entries) {
-  const record2 = /* @__PURE__ */ Object.create(null);
+  const record = /* @__PURE__ */ Object.create(null);
   for (const [key, value] of entries) {
-    record2[key] = value;
+    record[key] = value;
   }
-  return Object.freeze(record2);
+  return Object.freeze(record);
 }
 function createFormulaRegistry() {
   const functions = /* @__PURE__ */ new Map();
@@ -24498,7 +24672,7 @@ function createFormulaRegistry() {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/evaluator.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/evaluator.ts
 var defaultRegistry = createFormulaRegistry();
 installBuiltins(defaultRegistry);
 var MAX_EVAL_DEPTH = 256;
@@ -24867,7 +25041,7 @@ function evaluateAst(ast, options) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/lexer.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/lexer.ts
 var TWO_CHAR_OPERATORS = /* @__PURE__ */ new Set([
   "?.",
   "??",
@@ -25022,7 +25196,7 @@ function tokenizeFormula(source) {
   return tokens;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/parser-node-factories.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/parser-node-factories.ts
 function createSourceLocation(start, end) {
   return { start, end };
 }
@@ -25052,7 +25226,7 @@ function createMemberExpressionNode(args) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/parser.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/parser.ts
 var MAX_PARSER_DEPTH = 256;
 function parseStringLiteral(raw) {
   if (raw.startsWith('"')) {
@@ -25323,7 +25497,7 @@ var Parser = class {
     let expression = this.parsePrimary();
     while (true) {
       if (this.match("operator", "?.")) {
-        const operator = this.consume();
+        this.consume();
         if (this.match("punctuation", "[")) {
           this.consume();
           const property = this.parseArrowExpression();
@@ -25348,7 +25522,6 @@ var Parser = class {
             this.throwSyntaxError("Optional call is not supported");
           }
         }
-        void operator;
         continue;
       }
       if (this.match("punctuation", ".")) {
@@ -25547,7 +25720,7 @@ function parseFormula(source) {
   return new Parser(source).parse();
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/template.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/template.ts
 function countBraceDepth(source, startIndex) {
   let depth = 1;
   let j = startIndex;
@@ -25608,7 +25781,7 @@ function parseTemplateSegments(source) {
   return segments;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/scope.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/scope.ts
 function createEvalContext(scope) {
   let materialized;
   return {
@@ -25661,14 +25834,14 @@ function isEvalContext(input) {
   return typeof input === "object" && input !== null && "resolve" in input && typeof input.resolve === "function" && "has" in input && typeof input.has === "function" && "materialize" in input && typeof input.materialize === "function";
 }
 function createObjectEvalContext(data) {
-  const record2 = data;
+  const record = data;
   return {
     resolve(path) {
-      return getIn(record2, path);
+      return getIn(record, path);
     },
     has(path) {
       const segments = parsePath(path);
-      let current = record2;
+      let current = record;
       for (const segment of segments) {
         if (current == null || typeof current !== "object" || !(segment in current)) {
           return false;
@@ -25678,7 +25851,7 @@ function createObjectEvalContext(data) {
       return true;
     },
     materialize() {
-      return record2;
+      return record;
     }
   };
 }
@@ -25695,7 +25868,7 @@ function toEvalContext(input) {
   return createObjectEvalContext(input);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/pipe-syntax.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/pipe-syntax.ts
 function isPipeBoundary(source, index) {
   const current = source[index];
   const previous = source[index - 1];
@@ -25774,7 +25947,7 @@ function rewriteFilterPipeSyntax(source) {
   return rewritten;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/symbol-diagnostics.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/symbol-diagnostics.ts
 function buildMemberPath(node) {
   if (node.type === "Identifier") {
     return [node.name];
@@ -25804,12 +25977,12 @@ function emitSymbolDiagnostics(ast, options) {
   const requiredReport = report;
   const requiredSymbolTable = symbolTable;
   const seen = /* @__PURE__ */ new Set();
-  function isTableSlotParamBareAccess(path) {
+  function isSlotParamBareAccess(path) {
     if (path.length === 0) {
       return false;
     }
-    const resolvedSlot = requiredSymbolTable.resolve("$slot");
-    return resolvedSlot?.kind === "slot-root" && (path[0] === "record" || path[0] === "index") && resolvedSlot.members?.includes(path[0]) === true;
+    const resolvedSlot = requiredSymbolTable.resolve(SLOT_LOCALS_KEY);
+    return resolvedSlot?.kind === "slot-root" && resolvedSlot.members?.includes(path[0]) === true;
   }
   function emit(code, message, severity = "error") {
     const key = `${code}:${message}:${sourcePath}`;
@@ -25829,7 +26002,7 @@ function emitSymbolDiagnostics(ast, options) {
     if (node.type === "Identifier" && node.name.startsWith("$")) {
       const resolved = requiredSymbolTable.resolve(node.name);
       if (!resolved) {
-        if (node.name === "$slot") {
+        if (node.name === SLOT_LOCALS_KEY) {
           emit("slot-used-outside-region", "$slot can only be used inside a parameterized region.");
         } else {
           emit(
@@ -25842,17 +26015,19 @@ function emitSymbolDiagnostics(ast, options) {
     }
     if (node.type === "MemberExpression") {
       const path = buildMemberPath(node);
-      if (path && isTableSlotParamBareAccess(path)) {
+      if (path && isSlotParamBareAccess(path) && // `paramsAmbient` regions resolve the bare root as an ordinary scope
+      // symbol; only $slot-only regions are the silent-undefined trap.
+      !requiredSymbolTable.resolve(path[0])) {
         emit(
           "unknown-slot-param",
-          `Table parameterized slot params must be accessed through $slot.${path.join(".")} instead of bare ${path[0]}.`,
+          `Parameterized region slot params must be accessed through $slot.${path.join(".")} instead of bare ${path[0]}.`,
           "warning"
         );
       }
       if (path && path[0].startsWith("$")) {
         const resolved = requiredSymbolTable.resolve(path[0]);
         if (!resolved) {
-          if (path[0] === "$slot") {
+          if (path[0] === SLOT_LOCALS_KEY) {
             emit(
               "slot-used-outside-region",
               "$slot can only be used inside a parameterized region."
@@ -25873,10 +26048,13 @@ function emitSymbolDiagnostics(ast, options) {
         }
       }
     }
-    if (node.type === "Identifier" && isTableSlotParamBareAccess([node.name])) {
+    if (node.type === "Identifier" && isSlotParamBareAccess([node.name]) && // Regions that publish their params as ambient scope variables (loop's
+    // item/index, recurse bindings) resolve the bare name legally; only the
+    // $slot-only regions (e.g. tree's node) are the silent-undefined trap.
+    !requiredSymbolTable.resolve(node.name)) {
       emit(
         "unknown-slot-param",
-        `Table parameterized slot params must be accessed through $slot.${node.name} instead of bare ${node.name}.`,
+        `Parameterized region slot params must be accessed through $slot.${node.name} instead of bare ${node.name}.`,
         "warning"
       );
     }
@@ -25944,7 +26122,7 @@ function emitSymbolDiagnostics(ast, options) {
   walk(ast);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/static-eval.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/static-eval.ts
 var IMPURE_NAMESPACE_MEMBERS = /* @__PURE__ */ new Set(["$Date.now", "$Date.today", "$Math.random"]);
 function evaluateStaticAst(ast, registry, options) {
   const symbolTable = options?.symbolTable;
@@ -26114,7 +26292,7 @@ function evaluateStaticAst(ast, registry, options) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/dependency-projection.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/dependency-projection.ts
 function projectAstDependencyRoots(ast) {
   const roots = /* @__PURE__ */ new Set();
   walkAndProject(ast, /* @__PURE__ */ new Set(), roots);
@@ -26200,7 +26378,7 @@ function walkAndProject(node, lambdaParams, roots) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/formula-compiler.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-formula/src/compile/formula-compiler.ts
 function ensureCompileOptions(options, getSnapshot, builtinSymbolTables) {
   if (options?.symbolTable) {
     return options;
@@ -26501,7 +26679,7 @@ function createFormulaCompiler(formulaRegistry) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-react/src/use-sync-external-store-with-selector.ts
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/flux-react/src/use-sync-external-store-with-selector.ts
 import { useEffect as useEffect10, useRef as useRef13, useSyncExternalStore as useSyncExternalStore2 } from "react";
 function is(x, y) {
   return x === y && (x !== 0 || 1 / x === 1 / y) || x !== x && y !== y;
@@ -26586,7 +26764,7 @@ function useSyncExternalStoreWithSelector(subscribe, getSnapshot, getServerSnaps
   return value;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/hooks.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/hooks.js
 function setPointerCaptureSafely(target, pointerId) {
   const pointerCaptureTarget = target;
   if (typeof pointerCaptureTarget.setPointerCapture !== "function") {
@@ -26806,11 +26984,11 @@ function useLauncherDrag(controller, initial, docked = false) {
   return { position, bind, wasDraggedRef, consumeSuppressedClick };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/network-tab.js
-import { jsx as _jsx8, jsxs as _jsxs3 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/network-tab.js
+import { jsx as _jsx9, jsxs as _jsxs4 } from "react/jsx-runtime";
 import { useState as useState14 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/format.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/format.js
 function formatClock(timestamp) {
   return new Date(timestamp).toLocaleTimeString([], {
     hour: "2-digit",
@@ -26819,61 +26997,61 @@ function formatClock(timestamp) {
   });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/disclosure-trigger.js
-import { jsx as _jsx6 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/disclosure-trigger.js
+import { jsx as _jsx7 } from "react/jsx-runtime";
 function DisclosureTrigger(props) {
   const { expanded, controlsId, onToggle, className, style, children } = props;
-  return _jsx6(Button3, { type: "button", variant: "ghost", className: cn("ndbg-entry-trigger", className), "aria-expanded": expanded, "aria-controls": controlsId, onClick: onToggle, style, children });
+  return _jsx7(Button3, { type: "button", variant: "ghost", className: cn("ndbg-entry-trigger", className), "aria-expanded": expanded, "aria-controls": controlsId, onClick: onToggle, style, children });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/json-viewer.js
-import { jsx as _jsx7, jsxs as _jsxs2 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/json-viewer.js
+import { jsx as _jsx8, jsxs as _jsxs3 } from "react/jsx-runtime";
 import { useState as useState13 } from "react";
 function JsonViewer(props) {
   const maxDepth = props.maxDepth ?? 3;
   const defaultExpanded = props.defaultExpanded ?? 1;
-  return _jsx7("div", { className: "ndbg-entry-expanded", children: _jsx7(JsonNode, { data: props.data, path: "$", depth: 0, maxDepth, defaultExpanded }) });
+  return _jsx8("div", { className: "ndbg-entry-expanded", children: _jsx8(JsonNode, { data: props.data, path: "$", depth: 0, maxDepth, defaultExpanded }) });
 }
 function JsonNode(props) {
   const { data, depth, maxDepth, defaultExpanded } = props;
   const [collapsed, setCollapsed] = useState13(depth >= defaultExpanded);
   if (data === null || data === void 0) {
-    return _jsx7("span", { className: "ndbg-json-null", children: String(data) });
+    return _jsx8("span", { className: "ndbg-json-null", children: String(data) });
   }
   if (typeof data === "string") {
-    return _jsxs2("span", { className: "ndbg-json-string", children: ['"', data.length > 500 ? data.slice(0, 500) + "\u2026" : data, '"'] });
+    return _jsxs3("span", { className: "ndbg-json-string", children: ['"', data.length > 500 ? data.slice(0, 500) + "\u2026" : data, '"'] });
   }
   if (typeof data === "number") {
-    return _jsx7("span", { className: "ndbg-json-number", children: String(data) });
+    return _jsx8("span", { className: "ndbg-json-number", children: String(data) });
   }
   if (typeof data === "boolean") {
-    return _jsx7("span", { className: "ndbg-json-boolean", children: String(data) });
+    return _jsx8("span", { className: "ndbg-json-boolean", children: String(data) });
   }
   if (depth >= maxDepth) {
-    return _jsx7("span", { className: "ndbg-json-null", children: "..." });
+    return _jsx8("span", { className: "ndbg-json-null", children: "..." });
   }
   if (Array.isArray(data)) {
     if (data.length === 0) {
-      return _jsx7("span", { children: "[]" });
+      return _jsx8("span", { children: "[]" });
     }
     const displayItems = data.length > 50 ? data.slice(0, 10) : data;
     const hasMore = data.length > 50;
-    return _jsxs2("div", { children: [_jsx7(Button3, { type: "button", variant: "ghost", size: "sm", className: "ndbg-json-toggle", "aria-expanded": !collapsed, "aria-label": collapsed ? t3("flux.debugger.expandJsonArray") : t3("flux.debugger.collapseJsonArray"), onClick: () => setCollapsed((value) => !value), children: collapsed ? t3("flux.debugger.jsonArrayCollapsed", { count: data.length }) : t3("flux.debugger.jsonArrayExpanded", { count: data.length }) }), !collapsed && _jsxs2("div", { style: { paddingLeft: 12 }, children: [displayItems.map((item, index) => {
+    return _jsxs3("div", { children: [_jsx8(Button3, { type: "button", variant: "ghost", size: "sm", className: "ndbg-json-toggle", "aria-expanded": !collapsed, "aria-label": collapsed ? t3("flux.debugger.expandJsonArray") : t3("flux.debugger.collapseJsonArray"), onClick: () => setCollapsed((value) => !value), children: collapsed ? t3("flux.debugger.jsonArrayCollapsed", { count: data.length }) : t3("flux.debugger.jsonArrayExpanded", { count: data.length }) }), !collapsed && _jsxs3("div", { style: { paddingLeft: 12 }, children: [displayItems.map((item, index) => {
       const itemPath = `${props.path}[${index}]`;
-      return _jsxs2("div", { children: [_jsxs2("span", { className: "ndbg-json-key", children: [index, ": "] }), _jsx7(JsonNode, { data: item, path: itemPath, depth: depth + 1, maxDepth, defaultExpanded })] }, itemPath);
-    }), hasMore && _jsx7("span", { className: "ndbg-json-null", children: t3("flux.debugger.moreItems", { count: data.length - 10 }) })] })] });
+      return _jsxs3("div", { children: [_jsxs3("span", { className: "ndbg-json-key", children: [index, ": "] }), _jsx8(JsonNode, { data: item, path: itemPath, depth: depth + 1, maxDepth, defaultExpanded })] }, itemPath);
+    }), hasMore && _jsx8("span", { className: "ndbg-json-null", children: t3("flux.debugger.moreItems", { count: data.length - 10 }) })] })] });
   }
   if (typeof data === "object") {
     const entries = Object.entries(data);
     if (entries.length === 0) {
-      return _jsx7("span", { children: "{}" });
+      return _jsx8("span", { children: "{}" });
     }
-    return _jsxs2("div", { children: [_jsx7(Button3, { type: "button", variant: "ghost", size: "sm", className: "ndbg-json-toggle", "aria-expanded": !collapsed, "aria-label": collapsed ? t3("flux.debugger.expandJsonObject") : t3("flux.debugger.collapseJsonObject"), onClick: () => setCollapsed((value) => !value), children: collapsed ? t3("flux.debugger.jsonObjectCollapsed", { count: entries.length }) : t3("flux.debugger.jsonObjectExpanded", { count: entries.length }) }), !collapsed && _jsx7("div", { style: { paddingLeft: 12 }, children: entries.map(([key, value]) => _jsxs2("div", { children: [_jsxs2("span", { className: "ndbg-json-key", children: [key, ": "] }), _jsx7(JsonNode, { data: value, path: `${props.path}.${key}`, depth: depth + 1, maxDepth, defaultExpanded })] }, key)) })] });
+    return _jsxs3("div", { children: [_jsx8(Button3, { type: "button", variant: "ghost", size: "sm", className: "ndbg-json-toggle", "aria-expanded": !collapsed, "aria-label": collapsed ? t3("flux.debugger.expandJsonObject") : t3("flux.debugger.collapseJsonObject"), onClick: () => setCollapsed((value) => !value), children: collapsed ? t3("flux.debugger.jsonObjectCollapsed", { count: entries.length }) : t3("flux.debugger.jsonObjectExpanded", { count: entries.length }) }), !collapsed && _jsx8("div", { style: { paddingLeft: 12 }, children: entries.map(([key, value]) => _jsxs3("div", { children: [_jsxs3("span", { className: "ndbg-json-key", children: [key, ": "] }), _jsx8(JsonNode, { data: value, path: `${props.path}.${key}`, depth: depth + 1, maxDepth, defaultExpanded })] }, key)) })] });
   }
-  return _jsx7("span", { children: String(data) });
+  return _jsx8("span", { children: String(data) });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/network-tab.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/network-tab.js
 function NetworkTab(props) {
   const { mergedRequests, networkExpandedKey, setNetworkExpandedKey } = props;
   const [expandedGroupKey, setExpandedGroupKey] = useState14(null);
@@ -26884,22 +27062,22 @@ function NetworkTab(props) {
     "ndbg-status-failed": status === "failed",
     "ndbg-status-aborted": status === "aborted"
   });
-  return _jsxs3("div", { className: "ndbg-list", children: [mergedRequests.length === 0 ? _jsx8("p", { className: "ndbg-empty", children: t3("flux.debugger.noNetworkEvents") }) : null, parallelGroups.map((group) => {
+  return _jsxs4("div", { className: "ndbg-list", children: [mergedRequests.length === 0 ? _jsx9("p", { className: "ndbg-empty", children: t3("flux.debugger.noNetworkEvents") }) : null, parallelGroups.map((group) => {
     const groupExpanded = expandedGroupKey === group.requestKey;
-    return _jsxs3("article", { className: "ndbg-entry", "data-testid": "ndbg-parallel-group", children: [_jsxs3(DisclosureTrigger, { expanded: groupExpanded, controlsId: `ndbg-parallel-${group.requestKey}`, onToggle: () => setExpandedGroupKey(groupExpanded ? null : group.requestKey), children: [_jsxs3("div", { className: "ndbg-entry-topline", children: [_jsx8("span", { className: "ndbg-badge", "data-group": "api", children: `parallel \xD7${group.count}` }), _jsx8("time", { children: formatClock(group.lastTimestamp) })] }), _jsx8("strong", { className: "ndbg-entry-summary", children: group.requestKey }), _jsxs3("span", { className: "ndbg-entry-meta", children: [group.minAttempt != null && group.maxAttempt != null ? `attempt ${group.minAttempt}..${group.maxAttempt} | ` : "", `${formatClock(group.firstTimestamp)} \u2013 ${formatClock(group.lastTimestamp)}`] })] }), groupExpanded ? _jsx8("div", { id: `ndbg-parallel-${group.requestKey}`, className: "ndbg-entry-expanded", children: group.requests.map((request) => _jsxs3("div", { className: "flex items-center gap-2 text-[11px] font-mono text-white/70", children: [_jsx8("span", { className: getStatusClassName(request.status), "data-group": "api", children: request.status }), _jsx8("span", { children: request.requestInstanceId ?? "\u2014" }), _jsx8("span", { className: "text-white/40", children: request.summary }), _jsx8("span", { className: "text-white/40", children: request.durationMs != null ? `${request.durationMs}ms` : "" })] }, request.key)) }) : null] }, `parallel-${group.requestKey}`);
+    return _jsxs4("article", { className: "ndbg-entry", "data-testid": "ndbg-parallel-group", children: [_jsxs4(DisclosureTrigger, { expanded: groupExpanded, controlsId: `ndbg-parallel-${group.requestKey}`, onToggle: () => setExpandedGroupKey(groupExpanded ? null : group.requestKey), children: [_jsxs4("div", { className: "ndbg-entry-topline", children: [_jsx9("span", { className: "ndbg-badge", "data-group": "api", children: `parallel \xD7${group.count}` }), _jsx9("time", { children: formatClock(group.lastTimestamp) })] }), _jsx9("strong", { className: "ndbg-entry-summary", children: group.requestKey }), _jsxs4("span", { className: "ndbg-entry-meta", children: [group.minAttempt != null && group.maxAttempt != null ? `attempt ${group.minAttempt}..${group.maxAttempt} | ` : "", `${formatClock(group.firstTimestamp)} \u2013 ${formatClock(group.lastTimestamp)}`] })] }), groupExpanded ? _jsx9("div", { id: `ndbg-parallel-${group.requestKey}`, className: "ndbg-entry-expanded", children: group.requests.map((request) => _jsxs4("div", { className: "flex items-center gap-2 text-[11px] font-mono text-white/70", children: [_jsx9("span", { className: getStatusClassName(request.status), "data-group": "api", children: request.status }), _jsx9("span", { children: request.requestInstanceId ?? "\u2014" }), _jsx9("span", { className: "text-white/40", children: request.summary }), _jsx9("span", { className: "text-white/40", children: request.durationMs != null ? `${request.durationMs}ms` : "" })] }, request.key)) }) : null] }, `parallel-${group.requestKey}`);
   }), mergedRequests.map((request) => {
     const expanded = networkExpandedKey === request.key;
     const detailId = `ndbg-network-detail-${request.startEvent?.id ?? request.endEvent?.id ?? "pending"}`;
-    return _jsxs3("article", { className: "ndbg-entry", children: [_jsxs3(DisclosureTrigger, { expanded, controlsId: detailId, onToggle: () => setNetworkExpandedKey(expanded ? null : request.key), children: [_jsxs3("div", { className: "ndbg-entry-topline", children: [_jsx8("span", { className: getStatusClassName(request.status), "data-group": "api", children: request.status }), _jsx8("time", { children: formatClock(request.startEvent?.timestamp ?? 0) })] }), _jsx8("strong", { className: "ndbg-entry-summary", children: request.summary }), _jsxs3("span", { className: "ndbg-entry-meta", children: [request.requestInstanceId ? `${request.requestInstanceId} | ` : "", request.durationMs != null ? `${request.durationMs}ms` : request.status === "pending" ? t3("flux.debugger.pending") : ""] })] }), expanded ? _jsxs3("div", { id: detailId, className: "ndbg-entry-expanded", children: [request.startEvent?.network ? _jsxs3("div", { children: [_jsx8("span", { className: "ndbg-json-key", children: t3("flux.debugger.request") }), _jsx8(JsonViewer, { data: request.startEvent.network, defaultExpanded: 2 })] }) : null, request.endEvent?.network ? _jsxs3("div", { children: [_jsx8("span", { className: "ndbg-json-key", children: t3("flux.debugger.response") }), _jsx8(JsonViewer, { data: request.endEvent.network, defaultExpanded: 2 })] }) : null, request.endEvent?.exportedData != null ? _jsxs3("div", { children: [_jsx8("span", { className: "ndbg-json-key", children: t3("flux.debugger.responseData") }), _jsx8(JsonViewer, { data: request.endEvent.exportedData, defaultExpanded: 2 })] }) : null, request.startEvent?.detail ? _jsx8("code", { className: "ndbg-entry-detail", children: request.startEvent.detail }) : null, request.endEvent?.detail ? _jsx8("code", { className: "ndbg-entry-detail", children: request.endEvent.detail }) : null] }) : null] }, request.key);
+    return _jsxs4("article", { className: "ndbg-entry", children: [_jsxs4(DisclosureTrigger, { expanded, controlsId: detailId, onToggle: () => setNetworkExpandedKey(expanded ? null : request.key), children: [_jsxs4("div", { className: "ndbg-entry-topline", children: [_jsx9("span", { className: getStatusClassName(request.status), "data-group": "api", children: request.status }), _jsx9("time", { children: formatClock(request.startEvent?.timestamp ?? 0) })] }), _jsx9("strong", { className: "ndbg-entry-summary", children: request.summary }), _jsxs4("span", { className: "ndbg-entry-meta", children: [request.requestInstanceId ? `${request.requestInstanceId} | ` : "", request.durationMs != null ? `${request.durationMs}ms` : request.status === "pending" ? t3("flux.debugger.pending") : ""] })] }), expanded ? _jsxs4("div", { id: detailId, className: "ndbg-entry-expanded", children: [request.startEvent?.network ? _jsxs4("div", { children: [_jsx9("span", { className: "ndbg-json-key", children: t3("flux.debugger.request") }), _jsx9(JsonViewer, { data: request.startEvent.network, defaultExpanded: 2 })] }) : null, request.endEvent?.network ? _jsxs4("div", { children: [_jsx9("span", { className: "ndbg-json-key", children: t3("flux.debugger.response") }), _jsx9(JsonViewer, { data: request.endEvent.network, defaultExpanded: 2 })] }) : null, request.endEvent?.exportedData != null ? _jsxs4("div", { children: [_jsx9("span", { className: "ndbg-json-key", children: t3("flux.debugger.responseData") }), _jsx9(JsonViewer, { data: request.endEvent.exportedData, defaultExpanded: 2 })] }) : null, request.startEvent?.detail ? _jsx9("code", { className: "ndbg-entry-detail", children: request.startEvent.detail }) : null, request.endEvent?.detail ? _jsx9("code", { className: "ndbg-entry-detail", children: request.endEvent.detail }) : null] }) : null] }, request.key);
   })] });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/node-tab.js
-import { Fragment as _Fragment, jsx as _jsx10, jsxs as _jsxs5 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/node-tab.js
+import { Fragment as _Fragment, jsx as _jsx11, jsxs as _jsxs6 } from "react/jsx-runtime";
 import { useState as useState16 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/gateway-failure-attribution.js
-import { jsx as _jsx9, jsxs as _jsxs4 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/gateway-failure-attribution.js
+import { jsx as _jsx10, jsxs as _jsxs5 } from "react/jsx-runtime";
 import { useEffect as useEffect12, useState as useState15, useSyncExternalStore as useSyncExternalStore3 } from "react";
 function GatewayFailureAttribution(props) {
   const { gateway, interactionId } = props;
@@ -26924,16 +27102,16 @@ function GatewayFailureAttribution(props) {
   if (snapshotState !== "connected" || !result || result.spans.length === 0) {
     return null;
   }
-  return _jsxs4("div", { className: "mt-1.5", "data-testid": "ndbg-gateway-attribution", children: [_jsx9("div", { className: "text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: "server attribution" }), _jsx9("ul", { className: "mt-1", children: result.spans.map((span) => _jsx9(GatewayAttributionRow, { span }, span.spanId)) })] });
+  return _jsxs5("div", { className: "mt-1.5", "data-testid": "ndbg-gateway-attribution", children: [_jsx10("div", { className: "text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: "server attribution" }), _jsx10("ul", { className: "mt-1", children: result.spans.map((span) => _jsx10(GatewayAttributionRow, { span }, span.spanId)) })] });
 }
 function GatewayAttributionRow(props) {
   const { span } = props;
   const rawSummary = span.errorSummary;
   const summary = typeof rawSummary === "string" && rawSummary.length > 0 ? rawSummary : "ok";
-  return _jsxs4("li", { className: "flex items-center gap-2 text-[11px] font-mono text-white/70", "data-testid": "ndbg-gateway-attribution-span", children: [_jsx9("span", { className: "ndbg-badge", "data-group": "api", children: typeof rawSummary === "string" && rawSummary.length > 0 ? "error" : "span" }), _jsx9("span", { children: span.service }), _jsx9("span", { className: "text-white/40", children: summary }), _jsxs4("span", { className: "text-white/40", children: [span.durationMs, "ms"] })] });
+  return _jsxs5("li", { className: "flex items-center gap-2 text-[11px] font-mono text-white/70", "data-testid": "ndbg-gateway-attribution-span", children: [_jsx10("span", { className: "ndbg-badge", "data-group": "api", children: typeof rawSummary === "string" && rawSummary.length > 0 ? "error" : "span" }), _jsx10("span", { children: span.service }), _jsx10("span", { className: "text-white/40", children: summary }), _jsxs5("span", { className: "text-white/40", children: [span.durationMs, "ms"] })] });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/node-tab.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/node-tab.js
 function NodeTab(props) {
   const { gateway, whyApi, componentTree, scanComponentTree, inspectMode, inspectData, selectedElement, setSelectedElement, inspectTreeItem, nodeIdInput, onNodeIdInputChange, nodeDiagnostics, expandedId, setExpandedId, formTab, setFormTab, evalInput, setEvalInput, evalResult, handleEvalExpression } = props;
   const [whyReport, setWhyReport] = useState16(null);
@@ -26991,63 +27169,63 @@ function NodeTab(props) {
     errors: t3("flux.debugger.formTabErrors"),
     meta: t3("flux.debugger.formTabMeta")
   };
-  return _jsxs5(_Fragment, { children: [_jsxs5("div", { className: "ndbg-tree-section", children: [_jsxs5("div", { className: "ndbg-row ndbg-row--between ndbg-row--center", children: [_jsxs5("span", { className: "ndbg-metric-label", children: [t3("flux.debugger.components"), " (", componentTree.length, ")"] }), _jsx10(Button3, { type: "button", variant: "ghost", size: "xs", className: "ndbg-inline-button", onClick: scanComponentTree, children: t3("flux.debugger.scan") })] }), inspectMode ? _jsx10("div", { className: "ndbg-inspect-hint", children: t3("flux.debugger.inspectHint") }) : null, inspectData ? _jsxs5("div", { className: "ndbg-inspect-panel", children: [_jsxs5("article", { className: "ndbg-metric-card", children: [_jsxs5("div", { className: "ndbg-inspect-header", children: [_jsx10("span", { className: "ndbg-metric-label", children: t3("flux.debugger.componentInspector") }), _jsx10(Button3, { type: "button", variant: "ghost", size: "icon-xs", className: "ndbg-icon-button ndbg-close-button", onClick: () => setSelectedElement(null), "aria-label": t3("flux.debugger.clearSelectedElement"), children: "\u2715" })] }), _jsxs5("div", { className: "ndbg-row ndbg-row--center", children: [_jsxs5("strong", { children: ["#", inspectData.cid] }), inspectData.tagName ? _jsxs5("span", { className: "ndbg-inspect-tag", children: ["<", inspectData.tagName, ">"] }) : null, inspectData.handleType ? _jsx10("span", { className: "ndbg-badge", "data-group": "node", children: inspectData.handleType }) : null] }), _jsxs5("div", { className: "ndbg-inspect-meta", children: [inspectData.handleName ? _jsxs5("span", { children: [t3("flux.debugger.name"), inspectData.handleName] }) : null, inspectData.handleId ? _jsxs5("span", { children: [t3("flux.debugger.id"), inspectData.handleId] }) : null, inspectData.className ? _jsxs5("span", { children: [t3("flux.debugger.class"), inspectData.className.slice(0, 60), inspectData.className.length > 60 ? "\u2026" : ""] }) : null, _jsx10("span", { children: t3("flux.debugger.mountedState", {
+  return _jsxs6(_Fragment, { children: [_jsxs6("div", { className: "ndbg-tree-section", children: [_jsxs6("div", { className: "ndbg-row ndbg-row--between ndbg-row--center", children: [_jsxs6("span", { className: "ndbg-metric-label", children: [t3("flux.debugger.components"), " (", componentTree.length, ")"] }), _jsx11(Button3, { type: "button", variant: "ghost", size: "xs", className: "ndbg-inline-button", onClick: scanComponentTree, children: t3("flux.debugger.scan") })] }), inspectMode ? _jsx11("div", { className: "ndbg-inspect-hint", children: t3("flux.debugger.inspectHint") }) : null, inspectData ? _jsxs6("div", { className: "ndbg-inspect-panel", children: [_jsxs6("article", { className: "ndbg-metric-card", children: [_jsxs6("div", { className: "ndbg-inspect-header", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.componentInspector") }), _jsx11(Button3, { type: "button", variant: "ghost", size: "icon-xs", className: "ndbg-icon-button ndbg-close-button", onClick: () => setSelectedElement(null), "aria-label": t3("flux.debugger.clearSelectedElement"), children: "\u2715" })] }), _jsxs6("div", { className: "ndbg-row ndbg-row--center", children: [_jsxs6("strong", { children: ["#", inspectData.cid] }), inspectData.tagName ? _jsxs6("span", { className: "ndbg-inspect-tag", children: ["<", inspectData.tagName, ">"] }) : null, inspectData.handleType ? _jsx11("span", { className: "ndbg-badge", "data-group": "node", children: inspectData.handleType }) : null] }), _jsxs6("div", { className: "ndbg-inspect-meta", children: [inspectData.handleName ? _jsxs6("span", { children: [t3("flux.debugger.name"), inspectData.handleName] }) : null, inspectData.handleId ? _jsxs6("span", { children: [t3("flux.debugger.id"), inspectData.handleId] }) : null, inspectData.className ? _jsxs6("span", { children: [t3("flux.debugger.class"), inspectData.className.slice(0, 60), inspectData.className.length > 60 ? "\u2026" : ""] }) : null, _jsx11("span", { children: t3("flux.debugger.mountedState", {
     indicator: inspectData.mounted ? "\u25CF" : "\u25CB",
     state: inspectData.mounted ? t3("flux.debugger.mounted") : t3("flux.debugger.unmounted")
-  }) })] })] }), inspectData.formState ? _jsxs5("div", { className: "ndbg-inspect-section", children: [_jsx10("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.formState") }), _jsx10("div", { className: "ndbg-row ndbg-row--tight", children: ["values", "errors", "meta"].map((tab) => _jsx10(Button3, { type: "button", variant: "ghost", size: "xs", className: "ndbg-form-tab", "data-active": formTab === tab ? "" : void 0, onClick: () => setFormTab(tab), children: formTabLabels[tab] }, tab)) }), _jsx10(JsonViewer, { data: formTab === "values" ? inspectData.formState.values : formTab === "errors" ? inspectData.formState.errors : {
+  }) })] })] }), inspectData.formState ? _jsxs6("div", { className: "ndbg-inspect-section", children: [_jsx11("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.formState") }), _jsx11("div", { className: "ndbg-row ndbg-row--tight", children: ["values", "errors", "meta"].map((tab) => _jsx11(Button3, { type: "button", variant: "ghost", size: "xs", className: "ndbg-form-tab", "data-active": formTab === tab ? "" : void 0, onClick: () => setFormTab(tab), children: formTabLabels[tab] }, tab)) }), _jsx11(JsonViewer, { data: formTab === "values" ? inspectData.formState.values : formTab === "errors" ? inspectData.formState.errors : {
     touched: inspectData.formState.touched,
     dirty: inspectData.formState.dirty,
     visited: inspectData.formState.visited,
     submitting: inspectData.formState.submitting
-  }, defaultExpanded: 2 })] }) : null, inspectData.scopeData ? _jsxs5("div", { className: "ndbg-inspect-section", children: [_jsx10("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.scopeData") }), _jsx10(JsonViewer, { data: inspectData.scopeData, defaultExpanded: 2 })] }) : null, inspectData.scopeChain?.length ? _jsxs5("div", { className: "ndbg-inspect-section", children: [_jsx10("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.scopeChain") }), _jsx10(JsonViewer, { data: inspectData.scopeChain, defaultExpanded: 3 })] }) : null, inspectData.metaSummary ? _jsxs5("div", { className: "ndbg-inspect-section", children: [_jsx10("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.metaSummary") }), _jsx10(JsonViewer, { data: inspectData.metaSummary, defaultExpanded: 2 })] }) : null, inspectData.propsSummary ? _jsxs5("div", { className: "ndbg-inspect-section", children: [_jsx10("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.propsSummary") }), _jsx10(JsonViewer, { data: inspectData.propsSummary, defaultExpanded: 2 })] }) : null, inspectData.availableMethods?.length ? _jsxs5("div", { className: "ndbg-inspect-section", children: [_jsx10("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.availableMethods") }), _jsx10(JsonViewer, { data: inspectData.availableMethods, defaultExpanded: 1 })] }) : null] }) : selectedElement ? _jsxs5("article", { className: "ndbg-metric-card ndbg-metric-card--spaced", children: [_jsxs5("div", { className: "ndbg-row ndbg-row--between ndbg-row--center", children: [_jsx10("span", { className: "ndbg-metric-label", children: t3("flux.debugger.selectedElement") }), _jsx10(Button3, { type: "button", variant: "ghost", size: "icon-xs", className: "ndbg-icon-button ndbg-close-button", onClick: () => setSelectedElement(null), "aria-label": t3("flux.debugger.clearSelectedElement"), children: "\u2715" })] }), _jsxs5("strong", { children: [t3("flux.debugger.dataCid"), selectedElement.getAttribute("data-cid")] }), _jsx10("span", { children: selectedElement.tagName.toLowerCase() })] }) : null, componentTree.length > 0 ? _jsx10("div", { className: "ndbg-component-tree", children: componentTree.map((item) => {
+  }, defaultExpanded: 2 })] }) : null, inspectData.scopeData ? _jsxs6("div", { className: "ndbg-inspect-section", children: [_jsx11("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.scopeData") }), _jsx11(JsonViewer, { data: inspectData.scopeData, defaultExpanded: 2 })] }) : null, inspectData.scopeChain?.length ? _jsxs6("div", { className: "ndbg-inspect-section", children: [_jsx11("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.scopeChain") }), _jsx11(JsonViewer, { data: inspectData.scopeChain, defaultExpanded: 3 })] }) : null, inspectData.metaSummary ? _jsxs6("div", { className: "ndbg-inspect-section", children: [_jsx11("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.metaSummary") }), _jsx11(JsonViewer, { data: inspectData.metaSummary, defaultExpanded: 2 })] }) : null, inspectData.propsSummary ? _jsxs6("div", { className: "ndbg-inspect-section", children: [_jsx11("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.propsSummary") }), _jsx11(JsonViewer, { data: inspectData.propsSummary, defaultExpanded: 2 })] }) : null, inspectData.availableMethods?.length ? _jsxs6("div", { className: "ndbg-inspect-section", children: [_jsx11("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.availableMethods") }), _jsx11(JsonViewer, { data: inspectData.availableMethods, defaultExpanded: 1 })] }) : null] }) : selectedElement ? _jsxs6("article", { className: "ndbg-metric-card ndbg-metric-card--spaced", children: [_jsxs6("div", { className: "ndbg-row ndbg-row--between ndbg-row--center", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.selectedElement") }), _jsx11(Button3, { type: "button", variant: "ghost", size: "icon-xs", className: "ndbg-icon-button ndbg-close-button", onClick: () => setSelectedElement(null), "aria-label": t3("flux.debugger.clearSelectedElement"), children: "\u2715" })] }), _jsxs6("strong", { children: [t3("flux.debugger.dataCid"), selectedElement.getAttribute("data-cid")] }), _jsx11("span", { children: selectedElement.tagName.toLowerCase() })] }) : null, componentTree.length > 0 ? _jsx11("div", { className: "ndbg-component-tree", children: componentTree.map((item) => {
     const isSelected = inspectData?.cid === item.cid || selectedElement?.getAttribute("data-cid") === String(item.cid);
     const itemClassName = ["ndbg-tree-item", isSelected ? "selected" : null].filter(Boolean).join(" ");
-    return _jsxs5(Button3, { variant: "ghost", className: cn(itemClassName, "h-auto w-full justify-start whitespace-normal px-2 py-1"), onClick: () => inspectTreeItem(item), style: { paddingLeft: `${item.depth * 16 + 8}px` }, children: [_jsxs5("span", { className: "ndbg-tree-item-id", children: ["#", item.cid] }), " ", _jsx10("span", { className: "ndbg-tree-item-label", children: item.label || t3("flux.debugger.element") })] }, item.cid);
-  }) }) : _jsx10("p", { className: "ndbg-empty", children: t3("flux.debugger.clickScanHint") })] }), _jsx10(Input, { type: "text", className: "ndbg-node-input", placeholder: t3("flux.debugger.nodeIdPlaceholder"), size: "sm", value: nodeIdInput, onChange: (e2) => onNodeIdInputChange(e2.target.value) }), nodeDiagnostics && nodeIdInput.trim() ? _jsxs5("div", { className: "ndbg-list", children: [_jsxs5("article", { className: "ndbg-entry", children: [_jsxs5("div", { className: "ndbg-entry-topline", children: [_jsx10("span", { className: "ndbg-badge", "data-group": "node", children: t3("flux.debugger.node") }), _jsx10("span", { className: "ndbg-entry-meta", children: nodeDiagnostics.nodeId ?? "n/a" })] }), _jsx10("strong", { className: "ndbg-entry-summary", children: nodeDiagnostics.rendererTypes.length > 0 ? nodeDiagnostics.rendererTypes.join(", ") : t3("flux.debugger.unknownType") }), _jsx10("span", { className: "ndbg-entry-meta", children: t3("flux.debugger.nodeEventsSummary", {
+    return _jsxs6(Button3, { variant: "ghost", className: cn(itemClassName, "h-auto w-full justify-start whitespace-normal px-2 py-1"), onClick: () => inspectTreeItem(item), style: { paddingLeft: `${item.depth * 16 + 8}px` }, children: [_jsxs6("span", { className: "ndbg-tree-item-id", children: ["#", item.cid] }), " ", _jsx11("span", { className: "ndbg-tree-item-label", children: item.label || t3("flux.debugger.element") })] }, item.cid);
+  }) }) : _jsx11("p", { className: "ndbg-empty", children: t3("flux.debugger.clickScanHint") })] }), _jsx11(Input, { type: "text", className: "ndbg-node-input", placeholder: t3("flux.debugger.nodeIdPlaceholder"), size: "sm", value: nodeIdInput, onChange: (e2) => onNodeIdInputChange(e2.target.value) }), nodeDiagnostics && nodeIdInput.trim() ? _jsxs6("div", { className: "ndbg-list", children: [_jsxs6("article", { className: "ndbg-entry", children: [_jsxs6("div", { className: "ndbg-entry-topline", children: [_jsx11("span", { className: "ndbg-badge", "data-group": "node", children: t3("flux.debugger.node") }), _jsx11("span", { className: "ndbg-entry-meta", children: nodeDiagnostics.nodeId ?? "n/a" })] }), _jsx11("strong", { className: "ndbg-entry-summary", children: nodeDiagnostics.rendererTypes.length > 0 ? nodeDiagnostics.rendererTypes.join(", ") : t3("flux.debugger.unknownType") }), _jsx11("span", { className: "ndbg-entry-meta", children: t3("flux.debugger.nodeEventsSummary", {
     path: nodeDiagnostics.path ?? t3("flux.debugger.noPath"),
     count: nodeDiagnostics.totalEvents
-  }) })] }), nodeDiagnostics.totalEvents === 0 ? _jsx10("p", { className: "ndbg-empty", children: t3("flux.debugger.noEventsForNode") }) : _jsxs5(_Fragment, { children: [_jsxs5("div", { className: "ndbg-overview", children: [_jsxs5("article", { className: "ndbg-metric-card", children: [_jsx10("span", { className: "ndbg-metric-label", children: t3("flux.debugger.renderCommitHints") }), _jsx10("strong", { children: nodeDiagnostics.renderCommitCount }), _jsx10("span", { children: t3("flux.debugger.renderBurstHints", {
+  }) })] }), nodeDiagnostics.totalEvents === 0 ? _jsx11("p", { className: "ndbg-empty", children: t3("flux.debugger.noEventsForNode") }) : _jsxs6(_Fragment, { children: [_jsxs6("div", { className: "ndbg-overview", children: [_jsxs6("article", { className: "ndbg-metric-card", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.renderCommitHints") }), _jsx11("strong", { children: nodeDiagnostics.renderCommitCount }), _jsx11("span", { children: t3("flux.debugger.renderBurstHints", {
     burstCount: nodeDiagnostics.renderBurstCount
-  }) })] }), _jsxs5("article", { className: "ndbg-metric-card", children: [_jsx10("span", { className: "ndbg-metric-label", children: t3("flux.debugger.actionEvents") }), _jsx10("strong", { children: nodeDiagnostics.countsByGroup.action ?? 0 })] }), _jsxs5("article", { className: "ndbg-metric-card", children: [_jsx10("span", { className: "ndbg-metric-label", children: t3("flux.debugger.apiEvents") }), _jsx10("strong", { children: nodeDiagnostics.countsByGroup.api ?? 0 })] }), _jsxs5("article", { className: "ndbg-metric-card", "data-error": "", children: [_jsx10("span", { className: "ndbg-metric-label", children: t3("flux.debugger.errors") }), _jsx10("strong", { children: nodeDiagnostics.countsByGroup.error ?? 0 })] }), (() => {
+  }) })] }), _jsxs6("article", { className: "ndbg-metric-card", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.actionEvents") }), _jsx11("strong", { children: nodeDiagnostics.countsByGroup.action ?? 0 })] }), _jsxs6("article", { className: "ndbg-metric-card", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.apiEvents") }), _jsx11("strong", { children: nodeDiagnostics.countsByGroup.api ?? 0 })] }), _jsxs6("article", { className: "ndbg-metric-card", "data-error": "", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.errors") }), _jsx11("strong", { children: nodeDiagnostics.countsByGroup.error ?? 0 })] }), (() => {
     const renderEndEvents = nodeDiagnostics.recentEvents.filter((e2) => e2.kind === "render:end" && e2.durationMs != null);
     if (renderEndEvents.length === 0)
       return null;
     const slowest = Math.max(...renderEndEvents.map((e2) => e2.durationMs));
     const avg = renderEndEvents.reduce((sum, e2) => sum + e2.durationMs, 0) / renderEndEvents.length;
-    return _jsxs5("article", { className: "ndbg-metric-card", "data-slow": "", children: [_jsx10("span", { className: "ndbg-metric-label", children: t3("flux.debugger.renderPerformance") }), _jsx10("strong", { children: t3("flux.debugger.slowest", { ms: slowest }) }), _jsx10("span", { children: t3("flux.debugger.average", {
+    return _jsxs6("article", { className: "ndbg-metric-card", "data-slow": "", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.renderPerformance") }), _jsx11("strong", { children: t3("flux.debugger.slowest", { ms: slowest }) }), _jsx11("span", { children: t3("flux.debugger.average", {
       avg: avg.toFixed(1),
       count: renderEndEvents.length
     }) })] });
   })()] }), (() => {
     const interactionId = nodeDiagnostics.recentEvents.find((event) => typeof event.interactionId === "string" && event.interactionId.length > 0)?.interactionId;
-    return gateway && interactionId ? _jsx10(GatewayFailureAttribution, { gateway, interactionId }) : null;
+    return gateway && interactionId ? _jsx11(GatewayFailureAttribution, { gateway, interactionId }) : null;
   })(), nodeDiagnostics.recentEvents.map((event) => {
     const expanded = expandedId === event.id;
     const detailId = `ndbg-node-event-detail-${event.id}`;
-    return _jsxs5("article", { className: "ndbg-entry", children: [_jsxs5(DisclosureTrigger, { expanded, controlsId: detailId, onToggle: () => setExpandedId(expanded ? null : event.id), children: [_jsxs5("div", { className: "ndbg-entry-topline", children: [_jsx10("span", { className: "ndbg-badge", "data-group": event.group, children: event.kind }), _jsx10("time", { children: formatClock(event.timestamp) })] }), _jsx10("strong", { className: "ndbg-entry-summary", children: event.summary }), event.durationMs != null ? _jsxs5("span", { className: "ndbg-entry-meta", children: [event.durationMs, "ms"] }) : null] }), expanded ? _jsxs5("div", { id: detailId, className: "ndbg-entry-expanded", children: [event.detail ? _jsx10("code", { className: "ndbg-entry-detail", children: event.detail }) : null, event.exportedData != null ? _jsx10(JsonViewer, { data: event.exportedData, defaultExpanded: 2 }) : null] }) : null] }, event.id);
-  })] })] }) : _jsx10("p", { className: "ndbg-empty", children: t3("flux.debugger.enterNodeId") }), inspectData ? _jsxs5("div", { className: "ndbg-inspect-section", children: [_jsx10("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.expressionEvaluator") }), _jsx10(Input, { type: "text", className: "ndbg-eval-input", placeholder: t3("flux.debugger.expressionPlaceholder"), size: "sm", value: evalInput, onChange: (e2) => setEvalInput(e2.target.value), onKeyDown: (e2) => {
+    return _jsxs6("article", { className: "ndbg-entry", children: [_jsxs6(DisclosureTrigger, { expanded, controlsId: detailId, onToggle: () => setExpandedId(expanded ? null : event.id), children: [_jsxs6("div", { className: "ndbg-entry-topline", children: [_jsx11("span", { className: "ndbg-badge", "data-group": event.group, children: event.kind }), _jsx11("time", { children: formatClock(event.timestamp) })] }), _jsx11("strong", { className: "ndbg-entry-summary", children: event.summary }), event.durationMs != null ? _jsxs6("span", { className: "ndbg-entry-meta", children: [event.durationMs, "ms"] }) : null] }), expanded ? _jsxs6("div", { id: detailId, className: "ndbg-entry-expanded", children: [event.detail ? _jsx11("code", { className: "ndbg-entry-detail", children: event.detail }) : null, event.exportedData != null ? _jsx11(JsonViewer, { data: event.exportedData, defaultExpanded: 2 }) : null] }) : null] }, event.id);
+  })] })] }) : _jsx11("p", { className: "ndbg-empty", children: t3("flux.debugger.enterNodeId") }), inspectData ? _jsxs6("div", { className: "ndbg-inspect-section", children: [_jsx11("span", { className: "ndbg-inspect-section-title", children: t3("flux.debugger.expressionEvaluator") }), _jsx11(Input, { type: "text", className: "ndbg-eval-input", placeholder: t3("flux.debugger.expressionPlaceholder"), size: "sm", value: evalInput, onChange: (e2) => setEvalInput(e2.target.value), onKeyDown: (e2) => {
     if (e2.key === "Enter")
       handleEvalExpression();
-  } }), evalResult !== null ? _jsx10("div", { className: "ndbg-eval-result", children: evalResult }) : null] }) : null, whyApi && _jsxs5("section", { className: "ndbg-why", "data-testid": "ndbg-why-section", children: [_jsx10("p", { className: "mt-3 text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: t3("flux.debugger.whySection") }), _jsxs5("div", { className: "flex items-center gap-2 mt-1", children: [_jsx10(Input, { size: "sm", placeholder: t3("flux.debugger.whyCidPlaceholder"), className: "ndbg-why-cid-input w-24", value: whyCidInput, onChange: (event) => setWhyCidInput(event.target.value), "data-testid": "ndbg-why-cid-input" }), _jsx10(Button3, { variant: "ghost", size: "sm", "data-testid": "ndbg-why-run", onClick: () => runWhy(Number(whyCidInput)), disabled: whyBusy || !whyCidInput, children: whyBusy ? "\u2026" : t3("flux.debugger.whyRun") }), _jsx10(Button3, { variant: "ghost", size: "sm", "data-testid": "ndbg-selector-run", onClick: () => runSelector(Number(whyCidInput)), disabled: !whyCidInput, children: t3("flux.debugger.whySelector") })] }), whyReport && _jsx10("pre", { className: "mt-2 p-2 rounded-[8px] bg-black/30 text-[11px] font-mono text-white/70 whitespace-pre-wrap", "data-testid": "ndbg-why-report", children: whyReport }), whyEvidenceLinks.length > 0 && _jsx10("div", { className: "mt-1 flex flex-wrap gap-1.5", "data-testid": "ndbg-why-evidence", children: whyEvidenceLinks.map((link) => _jsxs5(Button3, { variant: "ghost", size: "sm", onClick: () => void followEvidenceLink(link), children: [link.label, " (", link.type, ":", link.target, ")"] }, `${link.type}:${link.target}`)) }), whyEvidenceResolved && _jsx10("div", { className: "mt-1 text-[11px] font-mono text-white/50", "data-testid": "ndbg-why-evidence-resolved", children: whyEvidenceResolved }), selectorSuggestion && _jsx10("pre", { className: "mt-1 p-2 rounded-[8px] bg-black/30 text-[11px] font-mono text-white/70", "data-testid": "ndbg-selector-suggestion", children: selectorSuggestion })] })] });
+  } }), evalResult !== null ? _jsx11("div", { className: "ndbg-eval-result", children: evalResult }) : null] }) : null, whyApi && _jsxs6("section", { className: "ndbg-why", "data-testid": "ndbg-why-section", children: [_jsx11("p", { className: "mt-3 text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: t3("flux.debugger.whySection") }), _jsxs6("div", { className: "flex items-center gap-2 mt-1", children: [_jsx11(Input, { size: "sm", placeholder: t3("flux.debugger.whyCidPlaceholder"), className: "ndbg-why-cid-input w-24", value: whyCidInput, onChange: (event) => setWhyCidInput(event.target.value), "data-testid": "ndbg-why-cid-input" }), _jsx11(Button3, { variant: "ghost", size: "sm", "data-testid": "ndbg-why-run", onClick: () => runWhy(Number(whyCidInput)), disabled: whyBusy || !whyCidInput, children: whyBusy ? "\u2026" : t3("flux.debugger.whyRun") }), _jsx11(Button3, { variant: "ghost", size: "sm", "data-testid": "ndbg-selector-run", onClick: () => runSelector(Number(whyCidInput)), disabled: !whyCidInput, children: t3("flux.debugger.whySelector") })] }), whyReport && _jsx11("pre", { className: "mt-2 p-2 rounded-[8px] bg-black/30 text-[11px] font-mono text-white/70 whitespace-pre-wrap", "data-testid": "ndbg-why-report", children: whyReport }), whyEvidenceLinks.length > 0 && _jsx11("div", { className: "mt-1 flex flex-wrap gap-1.5", "data-testid": "ndbg-why-evidence", children: whyEvidenceLinks.map((link) => _jsxs6(Button3, { variant: "ghost", size: "sm", onClick: () => void followEvidenceLink(link), children: [link.label, " (", link.type, ":", link.target, ")"] }, `${link.type}:${link.target}`)) }), whyEvidenceResolved && _jsx11("div", { className: "mt-1 text-[11px] font-mono text-white/50", "data-testid": "ndbg-why-evidence-resolved", children: whyEvidenceResolved }), selectorSuggestion && _jsx11("pre", { className: "mt-1 p-2 rounded-[8px] bg-black/30 text-[11px] font-mono text-white/70", "data-testid": "ndbg-selector-suggestion", children: selectorSuggestion })] })] });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/overview-tab.js
-import { jsx as _jsx11, jsxs as _jsxs6 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/overview-tab.js
+import { jsx as _jsx12, jsxs as _jsxs7 } from "react/jsx-runtime";
 function OverviewTab(props) {
   const { overview, paused, strictMode, latestTrace, latestTraceSummary, diagUpload } = props;
-  return _jsxs6("div", { className: "ndbg-overview", children: [_jsxs6("article", { className: "ndbg-metric-card", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.events") }), _jsx11("strong", { children: overview.totalEvents }), _jsx11("span", { children: paused ? t3("flux.debugger.streamPaused") : t3("flux.debugger.streamLive") })] }), _jsxs6("article", { className: "ndbg-metric-card", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.latestCompile") }), _jsx11("strong", { children: overview.latestCompile ? formatClock(overview.latestCompile.timestamp) : t3("flux.debugger.notAvailable") }), _jsx11("span", { children: overview.latestCompile?.summary ?? t3("flux.debugger.noCompileEventYet") })] }), _jsxs6("article", { className: "ndbg-metric-card", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.latestAction") }), _jsx11("strong", { children: overview.latestAction ? formatClock(overview.latestAction.timestamp) : t3("flux.debugger.notAvailable") }), _jsx11("span", { children: overview.latestAction?.summary ?? t3("flux.debugger.noActionEventYet") })] }), _jsxs6("article", { className: "ndbg-metric-card", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.latestApi") }), _jsx11("strong", { children: overview.latestApi ? formatClock(overview.latestApi.timestamp) : t3("flux.debugger.notAvailable") }), _jsx11("span", { children: overview.latestApi?.summary ?? t3("flux.debugger.noApiEventYet") })] }), _jsxs6("article", { className: "ndbg-metric-card", "data-error": "", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.errors") }), _jsx11("strong", { children: overview.errorCount }), _jsx11("span", { children: overview.errorCount > 0 ? t3("flux.debugger.needsAttention") : t3("flux.debugger.noErrorsRecorded") })] }), _jsxs6("article", { className: "ndbg-metric-card", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.latestTrace") }), _jsx11("strong", { children: latestTrace ? latestTrace.totalEvents : 0 }), _jsx11("span", { children: latestTraceSummary.headline }), _jsx11("span", { className: "ndbg-metric-label", children: latestTraceSummary.detail })] }), _jsxs6("article", { className: "ndbg-metric-card", "data-slow": overview.slowestRenderMs != null && overview.slowestRenderMs > 16 ? "" : void 0, children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.renderCommitHints") }), _jsx11("strong", { children: overview.renderCommitCount }), _jsx11("span", { children: overview.slowestRenderMs != null ? t3("flux.debugger.slowestRenderCommit", {
+  return _jsxs7("div", { className: "ndbg-overview", children: [_jsxs7("article", { className: "ndbg-metric-card", children: [_jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.events") }), _jsx12("strong", { children: overview.totalEvents }), _jsx12("span", { children: paused ? t3("flux.debugger.streamPaused") : t3("flux.debugger.streamLive") })] }), _jsxs7("article", { className: "ndbg-metric-card", children: [_jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.latestCompile") }), _jsx12("strong", { children: overview.latestCompile ? formatClock(overview.latestCompile.timestamp) : t3("flux.debugger.notAvailable") }), _jsx12("span", { children: overview.latestCompile?.summary ?? t3("flux.debugger.noCompileEventYet") })] }), _jsxs7("article", { className: "ndbg-metric-card", children: [_jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.latestAction") }), _jsx12("strong", { children: overview.latestAction ? formatClock(overview.latestAction.timestamp) : t3("flux.debugger.notAvailable") }), _jsx12("span", { children: overview.latestAction?.summary ?? t3("flux.debugger.noActionEventYet") })] }), _jsxs7("article", { className: "ndbg-metric-card", children: [_jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.latestApi") }), _jsx12("strong", { children: overview.latestApi ? formatClock(overview.latestApi.timestamp) : t3("flux.debugger.notAvailable") }), _jsx12("span", { children: overview.latestApi?.summary ?? t3("flux.debugger.noApiEventYet") })] }), _jsxs7("article", { className: "ndbg-metric-card", "data-error": "", children: [_jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.errors") }), _jsx12("strong", { children: overview.errorCount }), _jsx12("span", { children: overview.errorCount > 0 ? t3("flux.debugger.needsAttention") : t3("flux.debugger.noErrorsRecorded") })] }), _jsxs7("article", { className: "ndbg-metric-card", children: [_jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.latestTrace") }), _jsx12("strong", { children: latestTrace ? latestTrace.totalEvents : 0 }), _jsx12("span", { children: latestTraceSummary.headline }), _jsx12("span", { className: "ndbg-metric-label", children: latestTraceSummary.detail })] }), _jsxs7("article", { className: "ndbg-metric-card", "data-slow": overview.slowestRenderMs != null && overview.slowestRenderMs > 16 ? "" : void 0, children: [_jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.renderCommitHints") }), _jsx12("strong", { children: overview.renderCommitCount }), _jsx12("span", { children: overview.slowestRenderMs != null ? t3("flux.debugger.slowestRenderCommit", {
     ms: overview.slowestRenderMs,
     suffix: overview.slowestRenderMs > 16 ? t3("flux.debugger.slowSuffix") : ""
-  }) : t3("flux.debugger.noRenderCommitEvents") }), _jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.renderBurstAndNodes", {
+  }) : t3("flux.debugger.noRenderCommitEvents") }), _jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.renderBurstAndNodes", {
     burstCount: overview.renderBurstCount,
     nodeCount: overview.renderUniqueNodeCount
-  }) })] }), _jsxs6("article", { className: "ndbg-metric-card", "data-error": strictMode ? void 0 : "", children: [_jsx11("span", { className: "ndbg-metric-label", children: t3("flux.debugger.strictValidation") }), _jsx11("strong", { children: strictMode ? t3("flux.debugger.strictModeOn") : t3("flux.debugger.strictModeOff") }), _jsx11("span", { children: strictMode ? t3("flux.debugger.strictModeOnDescription") : t3("flux.debugger.strictModeOffDescription") })] }), diagUpload ? _jsxs6("article", { className: "ndbg-metric-card", "data-testid": "ndbg-diag-upload", "data-status": diagUpload.status, children: [_jsx11("span", { className: "ndbg-metric-label", children: "diagnostic upload" }), _jsx11("strong", { children: diagUpload.status }), _jsx11("span", { children: diagUpload.url ?? diagUpload.mediaId ?? "" })] }) : null] });
+  }) })] }), _jsxs7("article", { className: "ndbg-metric-card", "data-error": strictMode ? void 0 : "", children: [_jsx12("span", { className: "ndbg-metric-label", children: t3("flux.debugger.strictValidation") }), _jsx12("strong", { children: strictMode ? t3("flux.debugger.strictModeOn") : t3("flux.debugger.strictModeOff") }), _jsx12("span", { children: strictMode ? t3("flux.debugger.strictModeOnDescription") : t3("flux.debugger.strictModeOffDescription") })] }), diagUpload ? _jsxs7("article", { className: "ndbg-metric-card", "data-testid": "ndbg-diag-upload", "data-status": diagUpload.status, children: [_jsx12("span", { className: "ndbg-metric-label", children: "diagnostic upload" }), _jsx12("strong", { children: diagUpload.status }), _jsx12("span", { children: diagUpload.url ?? diagUpload.mediaId ?? "" })] }) : null] });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/styles.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/styles.js
 import { useEffect as useEffect13 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/styles-css.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/styles-css.js
 var DEBUGGER_STYLE_ID = "nop-debugger-styles";
 var DEBUGGER_STYLES = `
 .nop-debugger {
@@ -27594,7 +27772,7 @@ var DEBUGGER_STYLES = `
 }
 `;
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/styles.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/styles.js
 function useInjectDebuggerStyles(enabled) {
   useEffect13(() => {
     if (!enabled || typeof document === "undefined") {
@@ -27610,11 +27788,11 @@ function useInjectDebuggerStyles(enabled) {
   }, [enabled]);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/timeline-tab.js
-import { Fragment as _Fragment2, jsx as _jsx14, jsxs as _jsxs9 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/timeline-tab.js
+import { Fragment as _Fragment2, jsx as _jsx15, jsxs as _jsxs10 } from "react/jsx-runtime";
 import { useEffect as useEffect15, useRef as useRef15, useState as useState19 } from "react";
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/snapshot-repository.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/snapshot-repository.js
 function createForestSnapshotCollector(input = {}) {
   const maxSnapshots = input.maxSnapshots ?? 200;
   const ring = [];
@@ -27764,8 +27942,8 @@ function findFirstWriteEpoch(ring, scopeId, path) {
   return { found: false, reason: "path" };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/gateway-intercept.js
-import { jsx as _jsx12, jsxs as _jsxs7 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/gateway-intercept.js
+import { jsx as _jsx13, jsxs as _jsxs8 } from "react/jsx-runtime";
 import { useSyncExternalStore as useSyncExternalStore4 } from "react";
 import { useState as useState17 } from "react";
 function GatewayInterceptSection(props) {
@@ -27812,14 +27990,14 @@ function GatewayInterceptSection(props) {
   if (snapshot.state !== "connected" || snapshot.frames.length === 0) {
     return null;
   }
-  return _jsxs7("section", { className: "ndbg-preview-scrub", "data-testid": "ndbg-gateway-intercept", children: [_jsxs7("div", { className: "flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: [_jsx12("span", { children: "gateway intercept frames" }), _jsx12(Badge, { variant: "outline", "data-testid": "ndbg-gateway-frame-count", children: snapshot.frames.length }), _jsx12(Button3, { type: "button", variant: "ghost", size: "sm", "data-testid": "ndbg-gateway-audit", onClick: runAuditQuery, children: "audit" })] }), patchError ? _jsx12("div", { className: "mt-1 text-[11px] text-red-300", "data-testid": "ndbg-gateway-patch-error", children: patchError }) : null, snapshot.degraded.length > 0 ? _jsx12("ul", { className: "mt-1 text-[11px] text-amber-300/80", "data-testid": "ndbg-gateway-degraded", children: snapshot.degraded.map((entry) => _jsxs7("li", { children: ["degraded ", entry.eventId, " (", entry.reason, ")", entry.detail ? `: ${entry.detail}` : ""] }, `${entry.eventId}:${entry.at}`)) }) : null, _jsx12("ul", { className: "mt-1.5 max-h-48 overflow-auto", children: snapshot.frames.map((frame) => {
+  return _jsxs8("section", { className: "ndbg-preview-scrub", "data-testid": "ndbg-gateway-intercept", children: [_jsxs8("div", { className: "flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: [_jsx13("span", { children: "gateway intercept frames" }), _jsx13(Badge, { variant: "outline", "data-testid": "ndbg-gateway-frame-count", children: snapshot.frames.length }), _jsx13(Button3, { type: "button", variant: "ghost", size: "sm", "data-testid": "ndbg-gateway-audit", onClick: runAuditQuery, children: "audit" })] }), patchError ? _jsx13("div", { className: "mt-1 text-[11px] text-red-300", "data-testid": "ndbg-gateway-patch-error", children: patchError }) : null, snapshot.degraded.length > 0 ? _jsx13("ul", { className: "mt-1 text-[11px] text-amber-300/80", "data-testid": "ndbg-gateway-degraded", children: snapshot.degraded.map((entry) => _jsxs8("li", { children: ["degraded ", entry.eventId, " (", entry.reason, ")", entry.detail ? `: ${entry.detail}` : ""] }, `${entry.eventId}:${entry.at}`)) }) : null, _jsx13("ul", { className: "mt-1.5 max-h-48 overflow-auto", children: snapshot.frames.map((frame) => {
     const degraded = snapshot.degraded.some((entry) => entry.eventId === frame.eventId);
-    return _jsxs7("li", { className: "mt-1 rounded border border-white/10 px-2 py-1.5", "data-testid": "ndbg-gateway-frame", "data-degraded": degraded ? "" : void 0, children: [_jsxs7("div", { className: "flex items-center gap-2 text-[11px] font-mono text-white/70", children: [_jsx12("span", { className: "ndbg-badge", "data-group": "api", children: frame.phase }), _jsx12("span", { "data-testid": "ndbg-gateway-frame-service", children: frame.service }), _jsxs7("span", { className: "text-white/40", children: ["req ", frame.requestId] }), _jsxs7("span", { className: "text-white/40", children: ["timeout ", frame.timeoutMs, "ms"] }), degraded ? _jsx12("span", { className: "text-amber-300", children: "degraded" }) : null] }), _jsxs7("div", { className: "mt-1 flex items-center gap-1.5", children: [_jsx12(Button3, { type: "button", variant: "ghost", size: "sm", "data-testid": `ndbg-gateway-continue-${frame.eventId}`, onClick: () => void resolve(frame, "continue"), children: "continue" }), _jsx12(Button3, { type: "button", variant: "ghost", size: "sm", "data-testid": `ndbg-gateway-shortcircuit-${frame.eventId}`, onClick: () => void resolve(frame, "shortCircuit"), children: "shortCircuit" })] }), _jsx12(Input, { size: "sm", className: "ndbg-search mt-1", placeholder: 'modify JSON patch, e.g. [{"op":"replace","path":"/id","value":8}]', value: patchDrafts[frame.eventId] ?? "", onChange: (event) => setPatchDrafts((current) => ({ ...current, [frame.eventId]: event.target.value })), "data-testid": `ndbg-gateway-patch-${frame.eventId}` }), patchDrafts[frame.eventId]?.trim() ? _jsx12(Button3, { type: "button", variant: "ghost", size: "sm", "data-testid": `ndbg-gateway-modify-${frame.eventId}`, onClick: () => void resolve(frame, "modify"), children: "modify" }) : null, _jsx12(Input, { size: "sm", className: "ndbg-search mt-1", placeholder: "shortCircuit response JSON (optional)", value: responseDrafts[frame.eventId] ?? "", onChange: (event) => setResponseDrafts((current) => ({ ...current, [frame.eventId]: event.target.value })), "data-testid": `ndbg-gateway-response-${frame.eventId}` })] }, frame.eventId);
-  }) }), audit ? _jsxs7("div", { className: "mt-1.5 text-[11px]", "data-testid": "ndbg-gateway-audit-result", children: [_jsxs7("div", { className: "text-white/40", children: [`audit entries: ${audit.entries.length} \xB7 droppedAuditCount: `, _jsx12("span", { "data-testid": "ndbg-gateway-dropped-audit", children: audit.droppedAuditCount })] }), _jsx12("ul", { className: "font-mono text-white/60", children: audit.entries.slice(0, 20).map((entry) => _jsxs7("li", { children: [entry.eventId, " ", entry.service ?? "", " ", entry.action ?? ""] }, `${entry.eventId}:${entry.at ?? ""}`)) })] }) : null] });
+    return _jsxs8("li", { className: "mt-1 rounded border border-white/10 px-2 py-1.5", "data-testid": "ndbg-gateway-frame", "data-degraded": degraded ? "" : void 0, children: [_jsxs8("div", { className: "flex items-center gap-2 text-[11px] font-mono text-white/70", children: [_jsx13("span", { className: "ndbg-badge", "data-group": "api", children: frame.phase }), _jsx13("span", { "data-testid": "ndbg-gateway-frame-service", children: frame.service }), _jsxs8("span", { className: "text-white/40", children: ["req ", frame.requestId] }), _jsxs8("span", { className: "text-white/40", children: ["timeout ", frame.timeoutMs, "ms"] }), degraded ? _jsx13("span", { className: "text-amber-300", children: "degraded" }) : null] }), _jsxs8("div", { className: "mt-1 flex items-center gap-1.5", children: [_jsx13(Button3, { type: "button", variant: "ghost", size: "sm", "data-testid": `ndbg-gateway-continue-${frame.eventId}`, onClick: () => void resolve(frame, "continue"), children: "continue" }), _jsx13(Button3, { type: "button", variant: "ghost", size: "sm", "data-testid": `ndbg-gateway-shortcircuit-${frame.eventId}`, onClick: () => void resolve(frame, "shortCircuit"), children: "shortCircuit" })] }), _jsx13(Input, { size: "sm", className: "ndbg-search mt-1", placeholder: 'modify JSON patch, e.g. [{"op":"replace","path":"/id","value":8}]', value: patchDrafts[frame.eventId] ?? "", onChange: (event) => setPatchDrafts((current) => ({ ...current, [frame.eventId]: event.target.value })), "data-testid": `ndbg-gateway-patch-${frame.eventId}` }), patchDrafts[frame.eventId]?.trim() ? _jsx13(Button3, { type: "button", variant: "ghost", size: "sm", "data-testid": `ndbg-gateway-modify-${frame.eventId}`, onClick: () => void resolve(frame, "modify"), children: "modify" }) : null, _jsx13(Input, { size: "sm", className: "ndbg-search mt-1", placeholder: "shortCircuit response JSON (optional)", value: responseDrafts[frame.eventId] ?? "", onChange: (event) => setResponseDrafts((current) => ({ ...current, [frame.eventId]: event.target.value })), "data-testid": `ndbg-gateway-response-${frame.eventId}` })] }, frame.eventId);
+  }) }), audit ? _jsxs8("div", { className: "mt-1.5 text-[11px]", "data-testid": "ndbg-gateway-audit-result", children: [_jsxs8("div", { className: "text-white/40", children: [`audit entries: ${audit.entries.length} \xB7 droppedAuditCount: `, _jsx13("span", { "data-testid": "ndbg-gateway-dropped-audit", children: audit.droppedAuditCount })] }), _jsx13("ul", { className: "font-mono text-white/60", children: audit.entries.slice(0, 20).map((entry) => _jsxs8("li", { children: [entry.eventId, " ", entry.service ?? "", " ", entry.action ?? ""] }, `${entry.eventId}:${entry.at ?? ""}`)) })] }) : null] });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/gateway-lanes.js
-import { jsx as _jsx13, jsxs as _jsxs8 } from "react/jsx-runtime";
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/gateway-lanes.js
+import { jsx as _jsx14, jsxs as _jsxs9 } from "react/jsx-runtime";
 import { useEffect as useEffect14, useState as useState18, useSyncExternalStore as useSyncExternalStore5 } from "react";
 function GatewaySpanLanes(props) {
   const { gateway, interactionId } = props;
@@ -27845,15 +28023,15 @@ function GatewaySpanLanes(props) {
     return null;
   }
   const maxDuration = Math.max(...result.spans.map((span) => span.durationMs), 1);
-  return _jsxs8("div", { className: "mt-1.5", "data-testid": "ndbg-gateway-lanes", children: [_jsx13("div", { className: "text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: "gateway spans" }), _jsx13("ul", { className: "mt-1", children: result.spans.map((span) => _jsxs8("li", { className: "flex cursor-pointer items-center gap-2 text-[11px] font-mono text-white/70", "data-testid": "ndbg-gateway-span", role: "button", tabIndex: 0, onKeyDown: (keyboardEvent) => {
+  return _jsxs9("div", { className: "mt-1.5", "data-testid": "ndbg-gateway-lanes", children: [_jsx14("div", { className: "text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: "gateway spans" }), _jsx14("ul", { className: "mt-1", children: result.spans.map((span) => _jsxs9("li", { className: "flex cursor-pointer items-center gap-2 text-[11px] font-mono text-white/70", "data-testid": "ndbg-gateway-span", role: "button", tabIndex: 0, onKeyDown: (keyboardEvent) => {
     if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") {
       props.onSpanClick?.();
       keyboardEvent.preventDefault();
     }
-  }, onClick: () => props.onSpanClick?.(), children: [_jsx13("span", { className: "ndbg-badge", "data-group": "api", children: "span" }), _jsx13("span", { children: span.service }), _jsxs8("span", { className: "text-white/40", children: [span.durationMs, "ms"] }), _jsx13("span", { className: "inline-block h-1.5 rounded bg-sky-400/60", style: { width: `${Math.max(4, span.durationMs / maxDuration * 120)}px` } })] }, span.spanId)) }), result.droppedSpanCount > 0 ? _jsx13("div", { className: "mt-1 text-[11px] text-amber-300/80", "data-testid": "ndbg-gateway-dropped-spans", children: `${result.droppedSpanCount} span(s) dropped by gateway downsampling` }) : null] });
+  }, onClick: () => props.onSpanClick?.(), children: [_jsx14("span", { className: "ndbg-badge", "data-group": "api", children: "span" }), _jsx14("span", { children: span.service }), _jsxs9("span", { className: "text-white/40", children: [span.durationMs, "ms"] }), _jsx14("span", { className: "inline-block h-1.5 rounded bg-sky-400/60", style: { width: `${Math.max(4, span.durationMs / maxDuration * 120)}px` } })] }, span.spanId)) }), result.droppedSpanCount > 0 ? _jsx14("div", { className: "mt-1 text-[11px] text-amber-300/80", "data-testid": "ndbg-gateway-dropped-spans", children: `${result.droppedSpanCount} span(s) dropped by gateway downsampling` }) : null] });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/timeline-tab.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/timeline-tab.js
 var VIRTUALIZE_AFTER = 60;
 var VIRTUAL_ROW_HEIGHT = 96;
 var VIRTUAL_OVERSCAN = 4;
@@ -27876,7 +28054,7 @@ function renderHighlightedText(text, query) {
     const start = text.indexOf(part, searchFrom);
     searchFrom = start >= 0 ? start + part.length : searchFrom;
     const partKey = `${trimmed}:${start}:${part.length}`;
-    return part.toLowerCase() === trimmed.toLowerCase() ? _jsx14("mark", { className: "ndbg-highlight", children: part }, partKey) : _jsx14("span", { children: part }, partKey);
+    return part.toLowerCase() === trimmed.toLowerCase() ? _jsx15("mark", { className: "ndbg-highlight", children: part }, partKey) : _jsx15("span", { children: part }, partKey);
   });
 }
 function TimelineTab(props) {
@@ -27951,24 +28129,24 @@ function TimelineTab(props) {
     const isSlowRender = event.kind === "render:end" && event.durationMs != null && event.durationMs > 16;
     const expanded = expandedId === event.id;
     const detailId = `ndbg-timeline-detail-${event.id}`;
-    return _jsxs9("article", { className: spanHighlightedEventId === event.id ? "ndbg-entry ring-1 ring-sky-400/60" : "ndbg-entry", "data-testid": "ndbg-timeline-event", children: [_jsxs9(DisclosureTrigger, { expanded, controlsId: detailId, onToggle: () => setExpandedId(expanded ? null : event.id), children: [_jsxs9("div", { className: "ndbg-entry-topline", children: [_jsx14("span", { className: "ndbg-badge", "data-group": event.group, "data-slow": isSlowRender ? "" : void 0, children: event.group }), _jsx14("time", { children: formatClock(event.timestamp) })] }), _jsxs9("strong", { className: "ndbg-entry-summary", children: [renderHighlightedText(event.summary, searchText), isSlowRender ? " \u26A0\uFE0F " : ""] }), _jsx14("span", { className: "ndbg-entry-meta", children: event.source })] }), expanded ? _jsxs9("div", { id: detailId, className: "ndbg-entry-expanded", children: [event.detail ? _jsx14("code", { className: "ndbg-entry-detail", children: event.detail }) : null, event.network ? _jsxs9("div", { children: [_jsx14("span", { className: "ndbg-json-key", children: t3("flux.debugger.network") }), _jsx14(JsonViewer, { data: event.network, defaultExpanded: 2 })] }) : null, event.exportedData != null ? _jsxs9("div", { children: [_jsx14("span", { className: "ndbg-json-key", children: t3("flux.debugger.data") }), _jsx14(JsonViewer, { data: event.exportedData, defaultExpanded: 2 })] }) : null, gateway && event.interactionId ? _jsx14(GatewaySpanLanes, { gateway, interactionId: event.interactionId, onSpanClick: () => setSpanHighlightedEventId(event.id) }) : null, !event.detail && !event.network && event.exportedData == null ? _jsx14("span", { className: "ndbg-empty", children: t3("flux.debugger.noDetailedData") }) : null] }) : null] }, event.id);
+    return _jsxs10("article", { className: spanHighlightedEventId === event.id ? "ndbg-entry ring-1 ring-sky-400/60" : "ndbg-entry", "data-testid": "ndbg-timeline-event", children: [_jsxs10(DisclosureTrigger, { expanded, controlsId: detailId, onToggle: () => setExpandedId(expanded ? null : event.id), children: [_jsxs10("div", { className: "ndbg-entry-topline", children: [_jsx15("span", { className: "ndbg-badge", "data-group": event.group, "data-slow": isSlowRender ? "" : void 0, children: event.group }), _jsx15("time", { children: formatClock(event.timestamp) })] }), _jsxs10("strong", { className: "ndbg-entry-summary", children: [renderHighlightedText(event.summary, searchText), isSlowRender ? " \u26A0\uFE0F " : ""] }), _jsx15("span", { className: "ndbg-entry-meta", children: event.source })] }), expanded ? _jsxs10("div", { id: detailId, className: "ndbg-entry-expanded", children: [event.detail ? _jsx15("code", { className: "ndbg-entry-detail", children: event.detail }) : null, event.network ? _jsxs10("div", { children: [_jsx15("span", { className: "ndbg-json-key", children: t3("flux.debugger.network") }), _jsx15(JsonViewer, { data: event.network, defaultExpanded: 2 })] }) : null, event.exportedData != null ? _jsxs10("div", { children: [_jsx15("span", { className: "ndbg-json-key", children: t3("flux.debugger.data") }), _jsx15(JsonViewer, { data: event.exportedData, defaultExpanded: 2 })] }) : null, gateway && event.interactionId ? _jsx15(GatewaySpanLanes, { gateway, interactionId: event.interactionId, onSpanClick: () => setSpanHighlightedEventId(event.id) }) : null, !event.detail && !event.network && event.exportedData == null ? _jsx15("span", { className: "ndbg-empty", children: t3("flux.debugger.noDetailedData") }) : null] }) : null] }, event.id);
   };
-  return _jsxs9(_Fragment2, { children: [gateway ? _jsx14(GatewayInterceptSection, { gateway }) : null, previewApi && _jsxs9("section", { className: "ndbg-preview-scrub", "data-testid": "ndbg-timeline-scrub", children: [_jsxs9("div", { className: "flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: [_jsx14("span", { children: t3("flux.debugger.timeTravel") }), _jsx14("span", { "data-testid": "ndbg-preview-state", children: previewEpoch !== null ? `epoch ${previewEpoch}` : "live" })] }), _jsxs9("div", { className: "flex items-center gap-2 mt-1.5", children: [_jsx14("input", { type: "range", "data-testid": "ndbg-preview-range", min: 0, max: Math.max(0, previewApi.getSnapshotEpochs().length - 1), value: previewEpoch !== null ? previewApi.getSnapshotEpochs().indexOf(previewEpoch) : 0, onChange: (event) => {
+  return _jsxs10(_Fragment2, { children: [gateway ? _jsx15(GatewayInterceptSection, { gateway }) : null, previewApi && _jsxs10("section", { className: "ndbg-preview-scrub", "data-testid": "ndbg-timeline-scrub", children: [_jsxs10("div", { className: "flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-white/40 font-bold", children: [_jsx15("span", { children: t3("flux.debugger.timeTravel") }), _jsx15("span", { "data-testid": "ndbg-preview-state", children: previewEpoch !== null ? `epoch ${previewEpoch}` : "live" })] }), _jsxs10("div", { className: "flex items-center gap-2 mt-1.5", children: [_jsx15("input", { type: "range", "data-testid": "ndbg-preview-range", min: 0, max: Math.max(0, previewApi.getSnapshotEpochs().length - 1), value: previewEpoch !== null ? previewApi.getSnapshotEpochs().indexOf(previewEpoch) : 0, onChange: (event) => {
     const epochs = previewApi.getSnapshotEpochs();
     const epoch = epochs[Number(event.target.value)];
     if (epoch !== void 0)
       enterPreviewAt(epoch);
-  } }), _jsx14(Button3, { variant: "ghost", size: "sm", "data-testid": "ndbg-preview-pin", onClick: togglePreviewPin, children: previewPinned ? t3("flux.debugger.pinned") : t3("flux.debugger.pin") }), previewEpoch !== null && _jsx14(Button3, { variant: "ghost", size: "sm", "data-testid": "ndbg-preview-exit", onClick: exitPreview, children: t3("flux.debugger.exitPreview") })] }), previewChanges.length > 0 && _jsx14("ul", { className: "mt-1.5 text-[11px] font-mono text-white/60 max-h-28 overflow-auto", "data-testid": "ndbg-snapshot-diff", children: previewChanges.slice(0, 50).map((change) => _jsxs9("li", { children: [change.kind, " ", change.scopeId, ".", change.path] }, `${change.scopeId}:${change.path}:${change.kind}`)) })] }), _jsx14(Input, { type: "search", className: "ndbg-search", placeholder: t3("flux.debugger.searchPlaceholder"), size: "sm", value: searchText, onChange: (event) => setSearchText(event.target.value), onKeyDown: (event) => {
+  } }), _jsx15(Button3, { variant: "ghost", size: "sm", "data-testid": "ndbg-preview-pin", onClick: togglePreviewPin, children: previewPinned ? t3("flux.debugger.pinned") : t3("flux.debugger.pin") }), previewEpoch !== null && _jsx15(Button3, { variant: "ghost", size: "sm", "data-testid": "ndbg-preview-exit", onClick: exitPreview, children: t3("flux.debugger.exitPreview") })] }), previewChanges.length > 0 && _jsx15("ul", { className: "mt-1.5 text-[11px] font-mono text-white/60 max-h-28 overflow-auto", "data-testid": "ndbg-snapshot-diff", children: previewChanges.slice(0, 50).map((change) => _jsxs10("li", { children: [change.kind, " ", change.scopeId, ".", change.path] }, `${change.scopeId}:${change.path}:${change.kind}`)) })] }), _jsx15(Input, { type: "search", className: "ndbg-search", placeholder: t3("flux.debugger.searchPlaceholder"), size: "sm", value: searchText, onChange: (event) => setSearchText(event.target.value), onKeyDown: (event) => {
     if (event.key === "Enter") {
       submitSearch();
     }
-  } }), searchHistory.length > 0 ? _jsx14("div", { className: "ndbg-search-history", children: searchHistory.map((query) => _jsx14(Button3, { type: "button", variant: "ghost", size: "sm", className: "ndbg-filter", onClick: () => applySearchHistory(query), children: query }, query)) }) : null, _jsxs9("div", { className: "ndbg-filters", children: [_jsx14(Button3, { type: "button", variant: "ghost", size: "sm", className: ["ndbg-filter", errorsOnly ? "ndbg-errors-only-toggle" : null].filter(Boolean).join(" "), "data-active": errorsOnly ? "" : void 0, onClick: toggleErrorsOnly, children: t3("flux.debugger.errorsOnly") }), !errorsOnly && DEFAULT_FILTERS.map((filter) => {
+  } }), searchHistory.length > 0 ? _jsx15("div", { className: "ndbg-search-history", children: searchHistory.map((query) => _jsx15(Button3, { type: "button", variant: "ghost", size: "sm", className: "ndbg-filter", onClick: () => applySearchHistory(query), children: query }, query)) }) : null, _jsxs10("div", { className: "ndbg-filters", children: [_jsx15(Button3, { type: "button", variant: "ghost", size: "sm", className: ["ndbg-filter", errorsOnly ? "ndbg-errors-only-toggle" : null].filter(Boolean).join(" "), "data-active": errorsOnly ? "" : void 0, onClick: toggleErrorsOnly, children: t3("flux.debugger.errorsOnly") }), !errorsOnly && DEFAULT_FILTERS.map((filter) => {
     const active = filters.includes(filter);
-    return _jsx14(Button3, { type: "button", variant: "ghost", size: "sm", className: "ndbg-filter", "data-active": active ? "" : void 0, onClick: () => toggleFilter(filter), children: filterLabels[filter] }, filter);
-  })] }), errorsOnly ? _jsxs9("div", { className: "ndbg-list", children: [errorGroups.length === 0 ? _jsx14("p", { className: "ndbg-empty", children: t3("flux.debugger.noErrors") }) : null, errorGroups.map((group) => _jsxs9("article", { className: "ndbg-entry", children: [_jsxs9("div", { className: "ndbg-entry-topline", children: [_jsx14("span", { className: "ndbg-badge", "data-group": "error", children: t3("flux.debugger.error") }), _jsx14("time", { children: formatClock(group.latestTimestamp) })] }), _jsx14(DisclosureTrigger, { expanded: errorGroupExpanded === group.source, controlsId: `ndbg-error-group-${group.events[0]?.id ?? group.source}`, onToggle: () => setErrorGroupExpanded(errorGroupExpanded === group.source ? null : group.source), className: "gap-0", children: _jsxs9("strong", { className: "ndbg-entry-summary", children: [group.source, " (", group.count, ")"] }) }), errorGroupExpanded === group.source ? _jsx14("div", { id: `ndbg-error-group-${group.events[0]?.id ?? group.source}`, className: "ndbg-entry-expanded", children: group.events.map((event) => _jsxs9("div", { children: [_jsx14("span", { className: "ndbg-entry-meta", children: formatClock(event.timestamp) }), _jsx14("strong", { children: event.summary }), event.detail ? _jsx14("code", { className: "ndbg-entry-detail", children: event.detail }) : null, event.exportedData != null ? _jsx14(JsonViewer, { data: event.exportedData, defaultExpanded: 2 }) : null] }, event.id)) }) : null] }, group.source))] }) : virtualizationEnabled && virtualWindow ? _jsxs9("div", { ref: virtualListRef, className: "ndbg-list ndbg-list--virtual", "data-testid": "ndbg-timeline-list", onScroll: (event) => setScrollTop(event.currentTarget.scrollTop), children: [activeTimelineEvents.length === 0 ? _jsx14("p", { className: "ndbg-empty", children: t3("flux.debugger.noEventsMatch") }) : null, _jsx14("div", { className: "ndbg-virtual-spacer", style: { height: `${virtualWindow.totalHeight}px` }, children: _jsx14("div", { className: "ndbg-virtual-window", style: { transform: `translateY(${virtualWindow.offsetTop}px)` }, children: virtualWindow.events.map(renderEventEntry) }) })] }) : _jsxs9("div", { className: "ndbg-list", "data-testid": "ndbg-timeline-list", children: [activeTimelineEvents.length === 0 ? _jsx14("p", { className: "ndbg-empty", children: t3("flux.debugger.noEventsMatch") }) : null, activeTimelineEvents.map(renderEventEntry)] })] });
+    return _jsx15(Button3, { type: "button", variant: "ghost", size: "sm", className: "ndbg-filter", "data-active": active ? "" : void 0, onClick: () => toggleFilter(filter), children: filterLabels[filter] }, filter);
+  })] }), errorsOnly ? _jsxs10("div", { className: "ndbg-list", children: [errorGroups.length === 0 ? _jsx15("p", { className: "ndbg-empty", children: t3("flux.debugger.noErrors") }) : null, errorGroups.map((group) => _jsxs10("article", { className: "ndbg-entry", children: [_jsxs10("div", { className: "ndbg-entry-topline", children: [_jsx15("span", { className: "ndbg-badge", "data-group": "error", children: t3("flux.debugger.error") }), _jsx15("time", { children: formatClock(group.latestTimestamp) })] }), _jsx15(DisclosureTrigger, { expanded: errorGroupExpanded === group.source, controlsId: `ndbg-error-group-${group.events[0]?.id ?? group.source}`, onToggle: () => setErrorGroupExpanded(errorGroupExpanded === group.source ? null : group.source), className: "gap-0", children: _jsxs10("strong", { className: "ndbg-entry-summary", children: [group.source, " (", group.count, ")"] }) }), errorGroupExpanded === group.source ? _jsx15("div", { id: `ndbg-error-group-${group.events[0]?.id ?? group.source}`, className: "ndbg-entry-expanded", children: group.events.map((event) => _jsxs10("div", { children: [_jsx15("span", { className: "ndbg-entry-meta", children: formatClock(event.timestamp) }), _jsx15("strong", { children: event.summary }), event.detail ? _jsx15("code", { className: "ndbg-entry-detail", children: event.detail }) : null, event.exportedData != null ? _jsx15(JsonViewer, { data: event.exportedData, defaultExpanded: 2 }) : null] }, event.id)) }) : null] }, group.source))] }) : virtualizationEnabled && virtualWindow ? _jsxs10("div", { ref: virtualListRef, className: "ndbg-list ndbg-list--virtual", "data-testid": "ndbg-timeline-list", onScroll: (event) => setScrollTop(event.currentTarget.scrollTop), children: [activeTimelineEvents.length === 0 ? _jsx15("p", { className: "ndbg-empty", children: t3("flux.debugger.noEventsMatch") }) : null, _jsx15("div", { className: "ndbg-virtual-spacer", style: { height: `${virtualWindow.totalHeight}px` }, children: _jsx15("div", { className: "ndbg-virtual-window", style: { transform: `translateY(${virtualWindow.offsetTop}px)` }, children: virtualWindow.events.map(renderEventEntry) }) })] }) : _jsxs10("div", { className: "ndbg-list", "data-testid": "ndbg-timeline-list", children: [activeTimelineEvents.length === 0 ? _jsx15("p", { className: "ndbg-empty", children: t3("flux.debugger.noEventsMatch") }) : null, activeTimelineEvents.map(renderEventEntry)] })] });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/use-inspect-mode.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/use-inspect-mode.js
 import { useCallback as useCallback8, useEffect as useEffect16, useMemo as useMemo15, useRef as useRef16, useState as useState20 } from "react";
 function findMountedElement(cid) {
   if (typeof document === "undefined") {
@@ -28117,13 +28295,13 @@ function useInspectMode(args) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/ai-tab-seam.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel/ai-tab-seam.js
 import { useSyncExternalStore as useSyncExternalStore6 } from "react";
 function usePanelTabs(controller) {
   return useSyncExternalStore6((listener) => controller.subscribePanelTabs(listener), () => controller.getPanelTabs(), () => controller.getPanelTabs());
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel-search.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel-search.js
 function includesText2(target, query) {
   return (target ?? "").toLowerCase().includes(query.toLowerCase());
 }
@@ -28154,7 +28332,7 @@ function matchesSearchQuery(event, rawQuery) {
     return true;
   }
   if (query.startsWith("path:")) {
-    const pathQuery = query.slice(5).trim();
+    const pathQuery = query.slice("path:".length).trim();
     if (!pathQuery) {
       return true;
     }
@@ -28171,7 +28349,7 @@ function matchesSearchQuery(event, rawQuery) {
   return includesText2(event.summary, query) || includesText2(event.detail, query) || includesText2(event.source, query) || includesText2(event.nodeId, query) || includesText2(event.path, query) || includesText2(event.requestKey, query);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/panel.js
 var noopSubscribe = () => () => {
 };
 function equalFilters(a, b) {
@@ -28211,7 +28389,8 @@ function getTabLabels() {
     overview: t3("flux.debugger.tabOverview"),
     timeline: t3("flux.debugger.tabTimeline"),
     network: t3("flux.debugger.tabNetwork"),
-    node: t3("flux.debugger.tabNode")
+    node: t3("flux.debugger.tabNode"),
+    recording: t3("flux.debugger.tabRecording")
   };
 }
 function NopDebuggerPanel(props) {
@@ -28328,7 +28507,7 @@ function NopDebuggerPanel(props) {
     return null;
   }
   if (!chrome.panelOpen) {
-    return _jsxs10(Button3, { type: "button", variant: "outline", size: "sm", className: "nop-debugger-launcher nop-theme-root", style: chromeBoxStyle(docked, launcherPosition), onPointerDown: launcherBind.onPointerDown, title: t3("flux.debugger.openDebugger"), onClick: (event) => {
+    return _jsxs11(Button3, { type: "button", variant: "outline", size: "sm", className: "nop-debugger-launcher nop-theme-root", style: chromeBoxStyle(docked, launcherPosition), onPointerDown: launcherBind.onPointerDown, title: t3("flux.debugger.openDebugger"), onClick: (event) => {
       if (consumeSuppressedClick()) {
         event.preventDefault();
         event.stopPropagation();
@@ -28337,21 +28516,21 @@ function NopDebuggerPanel(props) {
       if (!wasDraggedRef.current) {
         props.controller.show();
       }
-    }, children: [_jsx15("span", { className: "ndbg-launcher-icon", children: _jsx15(Bug, { size: 14 }) }), _jsx15("span", { className: "ndbg-launcher-label", children: errorCount > 0 ? t3("flux.debugger.launcherErrorCount", { count: errorCount }) : t3("flux.debugger.launcherEventCount", { count: events.length }) }), errorCount > 0 ? _jsx15("span", { className: "ndbg-launcher-badge", children: badgeDisplay }) : null] });
+    }, children: [_jsx16("span", { className: "ndbg-launcher-icon", children: _jsx16(Bug, { size: 14 }) }), _jsx16("span", { className: "ndbg-launcher-label", children: errorCount > 0 ? t3("flux.debugger.launcherErrorCount", { count: errorCount }) : t3("flux.debugger.launcherEventCount", { count: events.length }) }), errorCount > 0 ? _jsx16("span", { className: "ndbg-launcher-badge", children: badgeDisplay }) : null] });
   }
   if (chrome.minimized) {
-    return _jsxs10("div", { className: "nop-debugger nop-theme-root ndbg-minimized", "data-panel-state": "minimized", style: chromeBoxStyle(docked, position), ...dragBind, children: [_jsx15("span", { className: "ndbg-launcher-icon", children: _jsx15(Bug, { size: 14 }) }), errorCount > 0 ? _jsx15("span", { className: "ndbg-minimized-error-badge", children: badgeDisplay }) : _jsx15("span", { className: "ndbg-minimized-badge", children: events.length })] });
+    return _jsxs11("div", { className: "nop-debugger nop-theme-root ndbg-minimized", "data-panel-state": "minimized", style: chromeBoxStyle(docked, position), ...dragBind, children: [_jsx16("span", { className: "ndbg-launcher-icon", children: _jsx16(Bug, { size: 14 }) }), errorCount > 0 ? _jsx16("span", { className: "ndbg-minimized-error-badge", children: badgeDisplay }) : _jsx16("span", { className: "ndbg-minimized-badge", children: events.length })] });
   }
   const activeTimelineEvents = errorsOnly ? searchedEvents.filter((e2) => e2.group === "error" || e2.level === "error" || e2.level === "warning") : searchedEvents;
-  return _jsxs10("div", { className: "nop-debugger nop-theme-root", style: { ...chromeBoxStyle(docked, position), width: `${panelWidth}px` }, children: [_jsx15("div", { className: "ndbg-resize-handle", ...resizeBind }), _jsxs10("div", { className: "ndbg-header", children: [_jsxs10("div", { className: "ndbg-drag-handle", ...dragBind, children: [_jsx15("p", { className: "ndbg-eyebrow", children: t3("flux.debugger.title") }), _jsx15("h2", { children: t3("flux.debugger.console") })] }), _jsxs10("div", { className: "ndbg-header-actions", children: [_jsx15(Button3, { type: "button", variant: "ghost", size: "icon-sm", className: "ndbg-icon-button", "data-testid": "ndbg-pause", onClick: () => chrome.paused ? props.controller.resume() : props.controller.pause(), "data-tooltip": chrome.paused ? t3("flux.debugger.resume") : t3("flux.debugger.pause"), "aria-label": chrome.paused ? t3("flux.debugger.resume") : t3("flux.debugger.pause"), children: chrome.paused ? _jsx15(Play, { size: 14 }) : _jsx15(Pause, { size: 14 }) }), _jsx15(Button3, { type: "button", variant: "ghost", size: "icon-sm", className: "ndbg-icon-button", "data-testid": "ndbg-clear", onClick: () => props.controller.clear(), "data-tooltip": t3("flux.debugger.clear"), "aria-label": t3("flux.debugger.clear"), children: _jsx15(Trash2, { size: 14 }) }), _jsx15(Button3, { type: "button", variant: "ghost", size: "icon-sm", className: "ndbg-icon-button", "data-testid": "ndbg-pick-element", onClick: () => {
+  return _jsxs11("div", { className: "nop-debugger nop-theme-root", style: { ...chromeBoxStyle(docked, position), width: `${panelWidth}px` }, children: [_jsx16("div", { className: "ndbg-resize-handle", ...resizeBind }), _jsxs11("div", { className: "ndbg-header", children: [_jsxs11("div", { className: "ndbg-drag-handle", ...dragBind, children: [_jsx16("p", { className: "ndbg-eyebrow", children: t3("flux.debugger.title") }), _jsx16("h2", { children: t3("flux.debugger.console") })] }), _jsxs11("div", { className: "ndbg-header-actions", children: [_jsx16(Button3, { type: "button", variant: "ghost", size: "icon-sm", className: "ndbg-icon-button", "data-testid": "ndbg-pause", onClick: () => chrome.paused ? props.controller.resume() : props.controller.pause(), "data-tooltip": chrome.paused ? t3("flux.debugger.resume") : t3("flux.debugger.pause"), "aria-label": chrome.paused ? t3("flux.debugger.resume") : t3("flux.debugger.pause"), children: chrome.paused ? _jsx16(Play, { size: 14 }) : _jsx16(Pause, { size: 14 }) }), _jsx16(Button3, { type: "button", variant: "ghost", size: "icon-sm", className: "ndbg-icon-button", "data-testid": "ndbg-clear", onClick: () => props.controller.clear(), "data-tooltip": t3("flux.debugger.clear"), "aria-label": t3("flux.debugger.clear"), children: _jsx16(Trash2, { size: 14 }) }), _jsx16(Button3, { type: "button", variant: "ghost", size: "icon-sm", className: "ndbg-icon-button", "data-testid": "ndbg-pick-element", onClick: () => {
     if (!chrome.panelOpen) {
       props.controller.show();
     }
     setInspectMode(!inspectMode);
-  }, "data-tooltip": inspectMode ? t3("flux.debugger.cancelPick") : t3("flux.debugger.pickElement"), "data-active": inspectMode ? "" : void 0, "aria-label": inspectMode ? t3("flux.debugger.cancelPick") : t3("flux.debugger.pickElement"), children: _jsx15(Crosshair, { size: 14 }) }), _jsx15(Button3, { type: "button", variant: "ghost", size: "icon-sm", className: "ndbg-icon-button", "data-testid": "ndbg-minimize", onClick: () => props.controller.minimize(), "data-tooltip": t3("flux.debugger.minimize"), "aria-label": t3("flux.debugger.minimize"), children: _jsx15(Minimize2, { size: 14 }) })] })] }), _jsxs10(Tabs, { value: chrome.activeTab, onValueChange: (value) => props.controller.setActiveTab(value), className: "gap-0", children: [_jsxs10(TabsList3, { className: "ndbg-tabs h-auto w-full justify-start rounded-none bg-transparent p-0", "aria-label": t3("flux.debugger.tabsLabel"), children: [["overview", "timeline", "network", "node"].map((tab) => _jsx15(TabsTrigger, { value: tab, className: "ndbg-tab rounded-none px-3 py-2 data-[active]:bg-transparent", children: tabLabels[tab] }, tab)), extensionTabs.map((tab) => _jsx15(TabsTrigger, { value: tab.id, className: "ndbg-tab rounded-none px-3 py-2 data-[active]:bg-transparent", children: tab.label }, tab.id))] }), _jsx15(TabsContent, { value: "overview", children: _jsx15(OverviewTab, { overview, paused: chrome.paused, strictMode: chrome.strictMode, latestTrace, latestTraceSummary, diagUpload }) }), _jsx15(TabsContent, { value: "timeline", children: _jsx15(TimelineTab, { filters, searchText, setSearchText: handleSearchTextChange, submitSearch: handleSearchSubmit, searchHistory, applySearchHistory: handleSearchHistorySelect, errorsOnly, toggleErrorsOnly, filterLabels, toggleFilter: (filter) => props.controller.toggleFilter(filter), errorGroups, errorGroupExpanded, setErrorGroupExpanded, activeTimelineEvents, expandedId, setExpandedId, previewApi, gateway: props.controller.gateway }) }), _jsx15(TabsContent, { value: "network", children: _jsx15(NetworkTab, { mergedRequests, networkExpandedKey, setNetworkExpandedKey }) }), extensionTabs.map((tab) => _jsx15(TabsContent, { value: tab.id, children: chrome.activeTab === tab.id ? tab.render({
+  }, "data-tooltip": inspectMode ? t3("flux.debugger.cancelPick") : t3("flux.debugger.pickElement"), "data-active": inspectMode ? "" : void 0, "aria-label": inspectMode ? t3("flux.debugger.cancelPick") : t3("flux.debugger.pickElement"), children: _jsx16(Crosshair, { size: 14 }) }), _jsx16(Button3, { type: "button", variant: "ghost", size: "icon-sm", className: "ndbg-icon-button", "data-testid": "ndbg-minimize", onClick: () => props.controller.minimize(), "data-tooltip": t3("flux.debugger.minimize"), "aria-label": t3("flux.debugger.minimize"), children: _jsx16(Minimize2, { size: 14 }) })] })] }), _jsxs11(Tabs, { value: chrome.activeTab, onValueChange: (value) => props.controller.setActiveTab(value), className: "gap-0", children: [_jsxs11(TabsList3, { className: "ndbg-tabs h-auto w-full justify-start rounded-none bg-transparent p-0", "aria-label": t3("flux.debugger.tabsLabel"), children: [["overview", "timeline", "network", "node", "recording"].map((tab) => _jsx16(TabsTrigger, { value: tab, className: "ndbg-tab rounded-none px-3 py-2 data-[active]:bg-transparent", children: tabLabels[tab] }, tab)), extensionTabs.map((tab) => _jsx16(TabsTrigger, { value: tab.id, className: "ndbg-tab rounded-none px-3 py-2 data-[active]:bg-transparent", children: tab.label }, tab.id))] }), _jsx16(TabsContent, { value: "overview", children: _jsx16(OverviewTab, { overview, paused: chrome.paused, strictMode: chrome.strictMode, latestTrace, latestTraceSummary, diagUpload }) }), _jsx16(TabsContent, { value: "timeline", children: _jsx16(TimelineTab, { filters, searchText, setSearchText: handleSearchTextChange, submitSearch: handleSearchSubmit, searchHistory, applySearchHistory: handleSearchHistorySelect, errorsOnly, toggleErrorsOnly, filterLabels, toggleFilter: (filter) => props.controller.toggleFilter(filter), errorGroups, errorGroupExpanded, setErrorGroupExpanded, activeTimelineEvents, expandedId, setExpandedId, previewApi, gateway: props.controller.gateway }) }), _jsx16(TabsContent, { value: "network", children: _jsx16(NetworkTab, { mergedRequests, networkExpandedKey, setNetworkExpandedKey }) }), _jsx16(TabsContent, { value: "recording", children: _jsx16(RecordingTab, { gateway: props.controller.gateway }) }), extensionTabs.map((tab) => _jsx16(TabsContent, { value: tab.id, children: chrome.activeTab === tab.id ? tab.render({
     controller: props.controller,
     getInspectSelection: () => inspectData
-  }) : null }, tab.id)), _jsx15(TabsContent, { value: "node", children: _jsx15(NodeTab, { gateway: props.controller.gateway, whyApi: props.controller.automation.why ? {
+  }) : null }, tab.id)), _jsx16(TabsContent, { value: "node", children: _jsx16(NodeTab, { gateway: props.controller.gateway, whyApi: props.controller.automation.why ? {
     why: props.controller.automation.why,
     suggestSelector: props.controller.automation.suggestSelector,
     getSnapshotAt: props.controller.automation.getSnapshotAt,
@@ -28364,7 +28543,365 @@ function NopDebuggerPanel(props) {
   }, inspectTreeItem, nodeIdInput, onNodeIdInputChange: setNodeIdInput, nodeDiagnostics, expandedId, setExpandedId, formTab, setFormTab, evalInput, setEvalInput, evalResult, handleEvalExpression }) })] })] });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/adapters.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/request-correlation.js
+var WINDOW_FLAG = "__nopRequestCorrelation__";
+var MAX_RECORDS = 200;
+var HEADER_NOP_ID = "nop-id";
+var HEADER_TRACEPARENT = "traceparent";
+var RecordingHeaders = {
+  SESSION: "nop-record-session",
+  INTERACTION_ID: "nop-interaction-id",
+  CLIENT_SEQ: "nop-client-seq"
+};
+function randomHex(bytes) {
+  const array = new Uint8Array(bytes);
+  globalThis.crypto.getRandomValues(array);
+  let out = "";
+  for (const byte of array)
+    out += byte.toString(16).padStart(2, "0");
+  return out;
+}
+function newRequestId() {
+  return globalThis.crypto.randomUUID();
+}
+function newTraceparent() {
+  return `00-${randomHex(16)}-${randomHex(8)}-01`;
+}
+function currentRoute() {
+  const hash = globalThis.location?.hash;
+  return hash ? `${globalThis.location.pathname}${hash}` : globalThis.location?.pathname ?? "/";
+}
+function headerValue(headers, name) {
+  if (!headers)
+    return null;
+  if (headers instanceof Headers)
+    return headers.get(name);
+  if (Array.isArray(headers)) {
+    const lower = name.toLowerCase();
+    for (const [key, value] of headers) {
+      if (key.toLowerCase() === lower)
+        return value;
+    }
+    return null;
+  }
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === name.toLowerCase()) {
+      const value = headers[key];
+      return value == null ? null : String(value);
+    }
+  }
+  return null;
+}
+function mergeHeaders(headers, additions) {
+  const merged = new Headers(headers ?? void 0);
+  for (const [name, value] of Object.entries(additions)) {
+    if (!merged.has(name))
+      merged.set(name, value);
+  }
+  return merged;
+}
+function installRequestCorrelation(options = {}) {
+  const win = globalThis;
+  const existing = win[WINDOW_FLAG];
+  if (existing) {
+    return existing.handle;
+  }
+  const records = [];
+  const listeners = /* @__PURE__ */ new Set();
+  function safeNotify(context, fn) {
+    if (!fn)
+      return;
+    try {
+      fn();
+    } catch (error2) {
+      try {
+        options.onError?.(context, error2);
+      } catch {
+      }
+    }
+  }
+  function emit(record) {
+    records.push(record);
+    if (records.length > MAX_RECORDS)
+      records.shift();
+    safeNotify("request-correlation.onRecord", () => options.onRecord?.(record));
+    for (const listener of listeners) {
+      safeNotify("request-correlation.listener", () => listener(record));
+    }
+  }
+  let recordingSessionSeq = 0;
+  let recordingSessionForSeq = null;
+  function recordingHeaders(existing2) {
+    const recordingSessionId = safeResolve("resolveRecordingSession", () => options.resolveRecordingSession?.() ?? null);
+    if (!recordingSessionId)
+      return null;
+    const has = (name) => headerValue(existing2, name) != null;
+    const additions = {};
+    if (!has(RecordingHeaders.SESSION))
+      additions[RecordingHeaders.SESSION] = recordingSessionId;
+    if (recordingSessionForSeq !== recordingSessionId) {
+      recordingSessionForSeq = recordingSessionId;
+      recordingSessionSeq = 0;
+    }
+    if (!has(RecordingHeaders.CLIENT_SEQ))
+      additions[RecordingHeaders.CLIENT_SEQ] = String(++recordingSessionSeq);
+    if (!has(RecordingHeaders.INTERACTION_ID)) {
+      const interactionId = safeResolve("resolveInteractionId", () => options.resolveInteractionId?.());
+      if (interactionId)
+        additions[RecordingHeaders.INTERACTION_ID] = interactionId;
+    }
+    return additions;
+  }
+  function correlationHeaders(existing2) {
+    const hasNopId = headerValue(existing2, HEADER_NOP_ID);
+    const hasTraceparent = headerValue(existing2, HEADER_TRACEPARENT);
+    if (hasNopId && hasTraceparent)
+      return null;
+    const additions = {};
+    if (!hasNopId)
+      additions[HEADER_NOP_ID] = newRequestId();
+    if (!hasTraceparent)
+      additions[HEADER_TRACEPARENT] = newTraceparent();
+    const recording = recordingHeaders(existing2);
+    if (recording)
+      Object.assign(additions, recording);
+    return additions;
+  }
+  function safeResolve(context, fn) {
+    try {
+      return fn();
+    } catch (error2) {
+      try {
+        options.onError?.(context, error2);
+      } catch {
+      }
+      return null;
+    }
+  }
+  function describeRequest(input, init2) {
+    if (input instanceof Request) {
+      const additions2 = correlationHeaders(input.headers);
+      const requestId2 = headerValue(input.headers, HEADER_NOP_ID) ?? additions2?.[HEADER_NOP_ID] ?? newRequestId();
+      const traceparent2 = headerValue(input.headers, HEADER_TRACEPARENT) ?? additions2?.[HEADER_TRACEPARENT] ?? newTraceparent();
+      const request = additions2 ? new Request(input, { headers: mergeHeaders(input.headers, additions2) }) : input;
+      return {
+        url: request.url,
+        method: request.method,
+        requestId: requestId2,
+        traceId: traceparent2.split("-")[1] ?? "",
+        headers: void 0,
+        request
+      };
+    }
+    const url = typeof input === "string" ? input : input.toString();
+    const additions = correlationHeaders(init2?.headers);
+    const requestId = headerValue(init2?.headers, HEADER_NOP_ID) ?? additions?.[HEADER_NOP_ID] ?? newRequestId();
+    const traceparent = headerValue(init2?.headers, HEADER_TRACEPARENT) ?? additions?.[HEADER_TRACEPARENT] ?? newTraceparent();
+    return {
+      url,
+      method: (init2?.method ?? "GET").toUpperCase(),
+      requestId,
+      traceId: traceparent.split("-")[1] ?? "",
+      headers: additions ? mergeHeaders(init2?.headers, additions) : init2?.headers
+    };
+  }
+  const originalFetch = globalThis.fetch.bind(globalThis);
+  async function correlatedFetch(input, init2) {
+    const described = describeRequest(input, init2);
+    const startedAt = Date.now();
+    const requestRecord = {
+      requestId: described.requestId,
+      traceId: described.traceId,
+      url: described.url,
+      method: described.method,
+      startedAt
+    };
+    emit(requestRecord);
+    let response;
+    try {
+      response = described.request ? await originalFetch(described.request, init2) : await originalFetch(described.url, { ...init2, headers: described.headers });
+    } catch (error2) {
+      requestRecord.durationMs = Date.now() - startedAt;
+      emit({ ...requestRecord });
+      emitErrorRecord("network-failure", error2 instanceof Error ? error2 : new Error(String(error2)), {
+        traceId: described.traceId,
+        requestId: described.requestId
+      });
+      throw error2;
+    }
+    requestRecord.status = response.status;
+    requestRecord.durationMs = Date.now() - startedAt;
+    const responseTraceparent = response.headers?.get(HEADER_TRACEPARENT) ?? void 0;
+    const responseNopServerSeq = response.headers?.get("nop-server-seq") ?? void 0;
+    if (responseTraceparent)
+      requestRecord.responseTraceparent = responseTraceparent;
+    if (responseNopServerSeq)
+      requestRecord.responseNopServerSeq = responseNopServerSeq;
+    emit({ ...requestRecord });
+    if (response.status >= 400) {
+      emitErrorRecord("api-failure", new Error(`request failed with status ${response.status}: ${described.url}`), {
+        traceId: described.traceId,
+        requestId: described.requestId
+      });
+    }
+    return response;
+  }
+  function emitErrorRecord(errorType, error2, keys) {
+    let componentOrAction;
+    safeNotify("request-correlation.resolveComponent", () => {
+      componentOrAction = options.resolveComponent?.();
+    });
+    const record = {
+      errorType,
+      message: error2.message,
+      route: currentRoute(),
+      timestamp: Date.now(),
+      stack: error2.stack
+    };
+    if (componentOrAction)
+      record.componentOrAction = componentOrAction;
+    if (keys?.traceId)
+      record.traceId = keys.traceId;
+    if (keys?.requestId)
+      record.requestId = keys.requestId;
+    if (options.buildVersion)
+      record.buildVersion = options.buildVersion;
+    emit(record);
+  }
+  const onErrorEvent = (event) => {
+    emitErrorRecord("js-exception", event.error instanceof Error ? event.error : new Error(event.message));
+  };
+  const onUnhandledRejection = (event) => {
+    const reason = event.reason;
+    emitErrorRecord("unhandled-rejection", reason instanceof Error ? reason : new Error(reason === void 0 ? "unhandled rejection" : String(reason)));
+  };
+  const originalXhrOpen = XMLHttpRequest.prototype.open;
+  const originalXhrSend = XMLHttpRequest.prototype.send;
+  const xhrCorrelation = /* @__PURE__ */ new WeakMap();
+  const xhrHeaderNames = /* @__PURE__ */ new WeakMap();
+  function recordingHeadersFromXhr(setNames) {
+    const recordingSessionId = safeResolve("resolveRecordingSession", () => options.resolveRecordingSession?.() ?? null);
+    if (!recordingSessionId)
+      return null;
+    const additions = {};
+    if (!setNames.has(RecordingHeaders.SESSION))
+      additions[RecordingHeaders.SESSION] = recordingSessionId;
+    if (recordingSessionForSeq !== recordingSessionId) {
+      recordingSessionForSeq = recordingSessionId;
+      recordingSessionSeq = 0;
+    }
+    if (!setNames.has(RecordingHeaders.CLIENT_SEQ))
+      additions[RecordingHeaders.CLIENT_SEQ] = String(++recordingSessionSeq);
+    if (!setNames.has(RecordingHeaders.INTERACTION_ID)) {
+      const interactionId = safeResolve("resolveInteractionId", () => options.resolveInteractionId?.());
+      if (interactionId)
+        additions[RecordingHeaders.INTERACTION_ID] = interactionId;
+    }
+    return additions;
+  }
+  XMLHttpRequest.prototype.open = function patchedOpen(method, url, ...rest) {
+    const result = originalXhrOpen.call(this, method, url, ...rest);
+    const requestId = newRequestId();
+    const traceparent = newTraceparent();
+    xhrCorrelation.set(this, { requestId, traceId: traceparent.split("-")[1] ?? "", method: method.toUpperCase() });
+    const setNames = xhrHeaderNames.get(this) ?? /* @__PURE__ */ new Set();
+    const recording = recordingHeadersFromXhr(setNames);
+    try {
+      if (!setNames.has(HEADER_NOP_ID)) {
+        this.setRequestHeader(HEADER_NOP_ID, requestId);
+        setNames.add(HEADER_NOP_ID);
+      }
+      if (!setNames.has(HEADER_TRACEPARENT)) {
+        this.setRequestHeader(HEADER_TRACEPARENT, traceparent);
+        setNames.add(HEADER_TRACEPARENT);
+      }
+      for (const [name, value] of Object.entries(recording ?? {})) {
+        this.setRequestHeader(name, value);
+        setNames.add(name);
+      }
+      xhrHeaderNames.set(this, setNames);
+    } catch (error2) {
+      try {
+        options.onError?.("request-correlation.xhr-headers", error2);
+      } catch {
+      }
+    }
+    return result;
+  };
+  XMLHttpRequest.prototype.send = function patchedSend(body) {
+    const correlation = xhrCorrelation.get(this);
+    if (correlation) {
+      const url = this.responseURL || "xhr";
+      const startedAt = Date.now();
+      this.addEventListener("loadend", () => {
+        emit({
+          requestId: correlation.requestId,
+          traceId: correlation.traceId,
+          url,
+          method: correlation.method,
+          startedAt,
+          status: this.status,
+          durationMs: Date.now() - startedAt
+        });
+        if (this.status === 0) {
+          emitErrorRecord("network-failure", new Error(`XHR network failure: ${url}`), {
+            traceId: correlation.traceId,
+            requestId: correlation.requestId
+          });
+        } else if (this.status >= 400) {
+          emitErrorRecord("api-failure", new Error(`XHR request failed with status ${this.status}: ${url}`), {
+            traceId: correlation.traceId,
+            requestId: correlation.requestId
+          });
+        }
+      });
+    }
+    return originalXhrSend.call(this, body);
+  };
+  globalThis.fetch = correlatedFetch;
+  globalThis.addEventListener("error", onErrorEvent);
+  globalThis.addEventListener("unhandledrejection", onUnhandledRejection);
+  const handle = {
+    uninstall() {
+      globalThis.fetch = originalFetch;
+      XMLHttpRequest.prototype.open = originalXhrOpen;
+      XMLHttpRequest.prototype.send = originalXhrSend;
+      globalThis.removeEventListener("error", onErrorEvent);
+      globalThis.removeEventListener("unhandledrejection", onUnhandledRejection);
+      delete win[WINDOW_FLAG];
+      listeners.clear();
+    },
+    getRecords() {
+      return [...records];
+    },
+    clearRecords() {
+      records.length = 0;
+    }
+  };
+  win[WINDOW_FLAG] = { handle };
+  return handle;
+}
+function exposeRequestCorrelationWindowApi() {
+  const win = globalThis;
+  if (win.__NOP_REQUEST_CORRELATION__)
+    return;
+  let handle = null;
+  win.__NOP_REQUEST_CORRELATION__ = {
+    install(options) {
+      if (!handle)
+        handle = installRequestCorrelation(options);
+      return true;
+    },
+    getRecords() {
+      return handle?.getRecords() ?? [];
+    },
+    isInstalled() {
+      return handle != null;
+    }
+  };
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/adapters.js
 function isAbortLikeError(error2) {
   if (!error2 || typeof error2 !== "object") {
     return false;
@@ -28594,7 +29131,7 @@ function appendActionErrorEvent(store, error2, ctx, enabled = true) {
   });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/action-scope-snapshot-event.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/action-scope-snapshot-event.js
 function appendActionScopeSnapshotEvent(args) {
   const debugSnapshot = args.actionScope.getDebugSnapshot?.();
   if (!debugSnapshot) {
@@ -28611,11 +29148,11 @@ function appendActionScopeSnapshotEvent(args) {
   });
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/schema-patch.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/schema-patch.js
 var MAX_PATCH_OPS = 20;
 var MAX_PATCH_AUDIT_ENTRIES = 50;
 var OP_TYPES = /* @__PURE__ */ new Set(["set-prop", "set-expression"]);
-function isRecord(value) {
+function isRecord2(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function validateOps(ops, errors) {
@@ -28632,7 +29169,7 @@ function validateOps(ops, errors) {
     return;
   }
   ops.forEach((op, index) => {
-    if (!isRecord(op)) {
+    if (!isRecord2(op)) {
       errors.push(`op[${index}] must be an object`);
       return;
     }
@@ -28663,7 +29200,7 @@ function validateOps(ops, errors) {
 }
 function validateSchemaPatchShape(patch, scope, resolvers) {
   const errors = [];
-  if (!isRecord(patch)) {
+  if (!isRecord2(patch)) {
     return { ok: false, errors: ["patch must be an object"] };
   }
   if (typeof patch.id !== "string" || patch.id.trim() === "") {
@@ -28672,7 +29209,7 @@ function validateSchemaPatchShape(patch, scope, resolvers) {
   if (typeof patch.createdAt !== "number" || !Number.isFinite(patch.createdAt)) {
     errors.push("patch createdAt must be a number");
   }
-  if (!isRecord(patch.scope) || typeof patch.scope.controllerId !== "string") {
+  if (!isRecord2(patch.scope) || typeof patch.scope.controllerId !== "string") {
     errors.push("patch scope.controllerId must be a string");
   } else if (patch.scope.controllerId !== scope.controllerId) {
     errors.push(`cross-controller patch rejected (targeted ${patch.scope.controllerId}, here ${scope.controllerId})`);
@@ -28680,7 +29217,7 @@ function validateSchemaPatchShape(patch, scope, resolvers) {
   if (!errors.length || errors.every((error2) => !error2.includes("cross-controller"))) {
     validateOps(patch.ops, errors);
   }
-  const target = isRecord(patch.scope) && isRecord(patch.scope.target) ? patch.scope.target : void 0;
+  const target = isRecord2(patch.scope) && isRecord2(patch.scope.target) ? patch.scope.target : void 0;
   let resolvedTarget;
   if (!target) {
     errors.push("target not resolved: no selector (cid/nodeId/path all absent)");
@@ -28731,7 +29268,7 @@ function createSchemaPatchAuditRecorder() {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/automation.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/automation.js
 function createAutomationApi(input) {
   return {
     controllerId: input.controllerId,
@@ -28843,7 +29380,7 @@ function installNopDebuggerWindowFlag(input) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/schema-frame.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/schema-frame.js
 var SCHEMA_FRAME_JSON_CAP = 4e3;
 var SCHEMA_FRAME_BINDING_CAP = 8;
 var META_RULE_KEYS = ["visible", "hidden", "disabled", "visibleOn", "hiddenOn"];
@@ -28884,7 +29421,7 @@ function buildSchemaFrame(cid, debugData) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/controller-component-inspector.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/controller-component-inspector.js
 function reportInspectorDiagnostic(error2) {
   try {
     console.warn("[nop-debugger] inspector enrichment failed", error2);
@@ -29186,7 +29723,7 @@ function buildEvaluateNodeExpression(inspectByCid) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/explanations-failure-async.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/explanations-failure-async.js
 var MAX_EVIDENCE = 6;
 var MAX_ASYNC_OWNERS = 4;
 var MAX_RELATED_EVENTS = 6;
@@ -29378,7 +29915,7 @@ function explainNodeAsync(args) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/explanations.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/explanations.js
 var MAX_EVIDENCE2 = 6;
 var MAX_DEPENDENCY_PATHS = 6;
 function matchesSensitiveKey(key, redaction) {
@@ -29737,7 +30274,7 @@ function explainNodeMeta(args) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/provenance.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/provenance.js
 function createProvenanceIndex(options = {}) {
   const maxExecutions = Math.max(1, options.maxExecutions ?? 200);
   const maxCommits = Math.max(1, options.maxCommits ?? 400);
@@ -29929,7 +30466,7 @@ function queryProvenanceOrEmpty(index, query = {}) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/visual-diff.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/visual-diff.js
 function yiqPixelDiffWithSize(a, b, width, height, options = {}) {
   const threshold = options.threshold ?? 0.1;
   if (a.length !== b.length) {
@@ -30008,7 +30545,7 @@ function createVisualDiffEngine() {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/wait-for.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/wait-for.js
 function evaluateScopePathPredicate(predicate, deps) {
   const data = deps.getScopeData(predicate.scopeId);
   if (!data)
@@ -30163,7 +30700,7 @@ async function waitForVisual(predicate, deps, options = {}) {
   return { ok: false, attempts, durationMs: now() - startedAt, lastError };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/assertion-bridge.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/assertion-bridge.js
 function createAssertionBridge(deps) {
   const visualDiffEngine = createVisualDiffEngine();
   let lastCaptureResult = null;
@@ -30277,7 +30814,7 @@ function createAssertionBridge(deps) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/why-report.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/why-report.js
 function readMetaValue(inspect, field) {
   if (!inspect)
     return { value: void 0, source: "unknown" };
@@ -30348,6 +30885,34 @@ function collectDataPart(deps, cid, inspect) {
     confidence: "high"
   };
 }
+function collectCommitPart(deps) {
+  const profile = deps.getCommitProfile?.();
+  const commits = profile?.commits ?? [];
+  if (commits.length === 0)
+    return null;
+  const last = commits.at(-1);
+  const attribution = last.attribution;
+  if (attribution.kind === "direct-write") {
+    return {
+      category: "commit",
+      verdict: `\u6700\u8FD1 commit ${last.commitId}\uFF08${last.actualDurationMs.toFixed(1)}ms\uFF0Ccommit \u6E32\u67D3\u8017\u65F6\uFF09\u7531 kernel \u5199 revision ${attribution.revision} \u76F4\u63A5\u89E6\u53D1\uFF1Apaths [${attribution.paths?.join(", ")}]\uFF0C\u6247\u51FA\u547D\u4E2D ${attribution.fanoutHits ?? 0}`,
+      confidence: "medium"
+    };
+  }
+  if (attribution.kind === "cascade") {
+    return {
+      category: "commit",
+      verdict: `\u6700\u8FD1 commit ${last.commitId}\uFF08${last.actualDurationMs.toFixed(1)}ms\uFF0Ccommit \u6E32\u67D3\u8017\u65F6\uFF09\u4E3A\u7EA7\u8054\uFF1Akernel \u5199 revision ${attribution.revision} \u7684 paths [${attribution.paths?.join(", ")}]\uFF08\u6247\u51FA\u547D\u4E2D ${attribution.fanoutHits ?? 0}\uFF09\u5F15\u53D1 ${attribution.cascadeCommitCount} \u6B21 commit`,
+      confidence: "medium"
+    };
+  }
+  return {
+    category: "commit",
+    verdict: `\u6700\u8FD1 commit ${last.commitId} \u65E0\u6CD5\u5F52\u56E0\u5230 kernel \u5199\u5165\uFF08${attribution.reason}\uFF09`,
+    confidence: "low",
+    limitations: ["unattributed \u2014 honest degradation, no guessed attribution"]
+  };
+}
 function buildWhyReport(cid, deps) {
   const inspect = deps.inspectByCid(cid);
   const parts = [];
@@ -30392,6 +30957,11 @@ function buildWhyReport(cid, deps) {
     if (epochMatch)
       evidence.push({ type: "epoch", target: epochMatch[1], label: "\u9996\u5199\u5FEB\u7167" });
   }
+  const commit = collectCommitPart(deps);
+  if (commit) {
+    parts.push(commit);
+    evidence.push({ type: "cid", target: String(cid), label: "commit profile \u5BF9\u9F50\uFF08diag:commit \xD7 kernel \u65F6\u95F4\u7EBF\uFF09" });
+  }
   const verdict = notRendered?.verdict ?? parts.find((part) => part.category === "meta")?.verdict ?? (parts.length > 0 ? parts[0].verdict : "\u65E0\u53EF\u5F52\u56E0\u95EE\u9898\uFF1A\u8282\u70B9\u6E32\u67D3\u6B63\u5E38\u4E14\u65E0\u663E\u5F0F meta \u7EA6\u675F");
   const confidence = notRendered?.confidence ?? parts[0]?.confidence ?? "medium";
   return {
@@ -30405,7 +30975,199 @@ function buildWhyReport(cid, deps) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/why-bridge.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/kernel-perf-source.js
+function kernelFromStore(store) {
+  return store?.__kernel__;
+}
+function kernelFromScopeChain(scope) {
+  let root = scope;
+  while (root && root.parent) {
+    root = root.parent;
+  }
+  return root ? kernelFromStore(root.store) : void 0;
+}
+function resolveKernelPerfSource(deps) {
+  for (const entry of deps.getTree()) {
+    const kernel2 = kernelFromStore(deps.getDebugData(entry.cid)?.scope?.store) ?? kernelFromStore(deps.getHandle(entry.cid)?.scope?.store) ?? kernelFromScopeChain(deps.getDebugData(entry.cid)?.scope) ?? kernelFromScopeChain(deps.getHandle(entry.cid)?.scope);
+    if (kernel2) {
+      return { kernel: kernel2 };
+    }
+  }
+  const kernel = kernelFromStore(deps.getActionRootScope()?.store);
+  return kernel ? { kernel } : void 0;
+}
+function resolveKernelProfileFromRuntime(runtime) {
+  const rootScope = runtime?.getActionRootScope?.();
+  const kernel = kernelFromStore(rootScope?.store);
+  return kernel ? { kernel } : void 0;
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/commit-sample-channel.js
+var COMMIT_FRAME_TAG = "diag:commit";
+var COMMIT_DURATION_CALIBER = "commit-render-time";
+var P8_DURATION_CALIBER_NOTE = "actualDurationMs = React <Profiler> actualDuration: commit render time of the committed subtree, NOT scheduling wait (P8 caliber)";
+var COMMIT_SAMPLE_RING_CAPACITY = 256;
+var COMMIT_PHASES = ["mount", "update", "nested-update"];
+var channel = {
+  installed: false,
+  onSample: null,
+  ring: [],
+  frames: [],
+  dropped: 0,
+  seq: 0
+};
+function resetChannel() {
+  channel = { installed: false, onSample: null, ring: [], frames: [], dropped: 0, seq: 0 };
+}
+function installCommitSampleBridge(onSample) {
+  if (channel.installed) {
+    throw new Error("[nop-debugger] commit sample bridge already installed");
+  }
+  if (typeof onSample !== "function") {
+    throw new Error("[nop-debugger] commit sample bridge requires an onSample callback");
+  }
+  resetChannel();
+  channel.installed = true;
+  channel.onSample = onSample;
+  return () => {
+    if (channel.onSample === onSample) {
+      resetChannel();
+    }
+  };
+}
+function isCommitSampleBridgeInstalled() {
+  return channel.installed;
+}
+function recordCommitSample(input) {
+  if (!channel.installed) {
+    return null;
+  }
+  if (typeof input.actualDurationMs !== "number" || !Number.isFinite(input.actualDurationMs) || input.actualDurationMs < 0) {
+    return null;
+  }
+  if (!COMMIT_PHASES.includes(input.phase)) {
+    return null;
+  }
+  const sample = {
+    commitId: input.commitId ?? `commit-${++channel.seq}`,
+    actualDurationMs: input.actualDurationMs,
+    phase: input.phase,
+    timestamp: input.timestamp ?? Date.now(),
+    durationCaliber: COMMIT_DURATION_CALIBER,
+    durationCaliberNote: P8_DURATION_CALIBER_NOTE
+  };
+  channel.ring.push(sample);
+  if (channel.ring.length > COMMIT_SAMPLE_RING_CAPACITY) {
+    channel.ring.shift();
+    channel.dropped += 1;
+  }
+  channel.frames.push({ tag: COMMIT_FRAME_TAG, sample });
+  channel.onSample?.(sample);
+  return sample;
+}
+function getCommitSamples() {
+  return channel.installed ? [...channel.ring] : void 0;
+}
+function collectCommitFrames() {
+  return channel.frames.slice();
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/commit-profile.js
+function fanoutHitsForPaths(paths, fanout) {
+  if (!fanout?.paths) {
+    return 0;
+  }
+  const hitsByPath = new Map(fanout.paths.map((row) => [row.path, row.hits]));
+  let total = 0;
+  for (const path of paths) {
+    total += hitsByPath.get(path) ?? 0;
+  }
+  return total;
+}
+function alignCommitSamples(input) {
+  const entries = [...input.timeline?.entries ?? []].sort((a, b) => a.timestamp - b.timestamp);
+  const sampleRevisions = input.samples.map((sample) => {
+    let candidate;
+    for (const entry of entries) {
+      if (entry.timestamp <= sample.timestamp) {
+        candidate = entry;
+      } else {
+        break;
+      }
+    }
+    return candidate;
+  });
+  const commitCountByRevision = /* @__PURE__ */ new Map();
+  for (const entry of sampleRevisions) {
+    if (entry) {
+      commitCountByRevision.set(entry.revision, (commitCountByRevision.get(entry.revision) ?? 0) + 1);
+    }
+  }
+  return input.samples.map((sample, index) => {
+    const base = {
+      commitId: sample.commitId,
+      actualDurationMs: sample.actualDurationMs,
+      phase: sample.phase,
+      timestamp: sample.timestamp,
+      durationCaliber: sample.durationCaliber,
+      durationCaliberNote: sample.durationCaliberNote
+    };
+    const entry = sampleRevisions[index];
+    if (!entry) {
+      return {
+        ...base,
+        attribution: {
+          kind: "unattributed",
+          reason: entries.length === 0 ? "kernel write timeline empty" : "no kernel write at or before the commit timestamp"
+        }
+      };
+    }
+    const fanoutHits = fanoutHitsForPaths(entry.paths, input.fanout);
+    const cascadeCount = commitCountByRevision.get(entry.revision) ?? 1;
+    if (cascadeCount > 1) {
+      return {
+        ...base,
+        attribution: {
+          kind: "cascade",
+          revision: entry.revision,
+          paths: entry.paths,
+          fanoutHits,
+          cascadeCommitCount: cascadeCount
+        }
+      };
+    }
+    return {
+      ...base,
+      attribution: { kind: "direct-write", revision: entry.revision, paths: entry.paths, fanoutHits }
+    };
+  });
+}
+function buildCommitProfileSection(input) {
+  if (!input.samples) {
+    return { enabled: false, status: "disabled", caliberNote: P8_DURATION_CALIBER_NOTE };
+  }
+  const degraded = [];
+  if (!input.kernelTimeline) {
+    degraded.push("kernel write timeline unavailable \u2014 attribution degraded to unattributed");
+  }
+  const commits = alignCommitSamples({
+    samples: input.samples,
+    timeline: input.kernelTimeline,
+    fanout: input.kernelFanout
+  });
+  const section = {
+    enabled: true,
+    status: "ok",
+    caliberNote: P8_DURATION_CALIBER_NOTE,
+    commits
+  };
+  if (degraded.length > 0) {
+    section.degraded = degraded;
+  }
+  return section;
+}
+
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/why-bridge.js
 function createWhyBridge(deps) {
   return {
     async why(cid) {
@@ -30434,7 +31196,19 @@ function createWhyBridge(deps) {
             fireCount: reaction.fireCount
           }));
         },
-        screenshot: (options) => deps.captureEvidence(options)
+        screenshot: (options) => deps.captureEvidence(options),
+        getCommitProfile: () => {
+          const samples = getCommitSamples();
+          if (!samples) {
+            return void 0;
+          }
+          const kernel = resolveKernelProfileFromRuntime(deps.getRuntime());
+          return buildCommitProfileSection({
+            samples,
+            kernelTimeline: kernel?.kernel.__kernelWriteTimeline__?.(),
+            kernelFanout: kernel?.kernel.__fanoutStats__?.()
+          });
+        }
       });
       if (report.screenshotTag) {
         deps.captureEvidence({ tag: report.screenshotTag, fresh: true }).catch((error2) => {
@@ -30458,7 +31232,7 @@ function createWhyBridge(deps) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/session-cache.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/session-cache.js
 var DEFAULT_QUOTA_BYTES = 200 * 1024 * 1024;
 function memoryAdapter() {
   const map = /* @__PURE__ */ new Map();
@@ -30586,7 +31360,7 @@ function createSessionCache(adapter, quotaBytes = DEFAULT_QUOTA_BYTES) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/video.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/video.js
 function isMediaRecorderSupported() {
   return typeof MediaRecorder !== "undefined" && typeof HTMLCanvasElement !== "undefined" && typeof HTMLCanvasElement.prototype.captureStream === "function";
 }
@@ -30649,7 +31423,7 @@ function createVideoRecorder(fps = 10) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/cdp-channel.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture/cdp-channel.js
 function createCdpChannelRegistry() {
   let hook = null;
   return {
@@ -30694,7 +31468,30 @@ async function captureCdpKeyframeSupplements(args) {
   return { frames, degraded };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/diagnostic-bundle.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/diagnostic-bundle.js
+function rankFanoutPaths(snapshot, topN) {
+  const ranked = [...snapshot.paths].sort((a, b) => a.hits !== b.hits ? b.hits - a.hits : a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  return typeof topN === "number" && topN >= 0 ? ranked.slice(0, topN) : ranked;
+}
+function buildKernelPerfSection(input) {
+  const section = {};
+  const readEdges = input.kernel.__kernelReadEdges__?.();
+  if (readEdges) {
+    section.readEdges = readEdges;
+  }
+  const fanout = input.kernel.__fanoutStats__?.();
+  if (fanout) {
+    section.fanoutRanking = rankFanoutPaths(fanout);
+  }
+  const formulaEval = input.kernel.__formulaEvalStats__?.();
+  if (formulaEval) {
+    section.formulaEval = formulaEval.enabled ? { enabled: true, status: "ok", counts: [...formulaEval.counts] } : (
+      // explicit disabled marker — the DEV gate is off; never fabricate counts
+      { enabled: false, status: "disabled", counts: [] }
+    );
+  }
+  return section;
+}
 async function collectDiagnosticBundle(deps) {
   const session = deps.buildSession();
   const events = deps.store.getSnapshot().events;
@@ -30725,6 +31522,21 @@ async function collectDiagnosticBundle(deps) {
     patchAudit,
     uploadPath: "local"
   };
+  if (deps.kernelPerf) {
+    const section = buildKernelPerfSection(deps.kernelPerf);
+    if (Object.keys(section).length > 0) {
+      bundle.kernelPerf = section;
+    }
+  }
+  if (deps.commitSamples || deps.kernelPerf) {
+    const timeline = deps.kernelPerf?.kernel.__kernelWriteTimeline__?.();
+    const fanout = deps.kernelPerf?.kernel.__fanoutStats__?.();
+    bundle.commitProfile = buildCommitProfileSection({
+      samples: deps.commitSamples,
+      kernelTimeline: timeline,
+      kernelFanout: fanout
+    });
+  }
   if (deps.cdpCapture) {
     const supplement = await captureCdpKeyframeSupplements({
       keyframeTags: keyframes.map((frame) => frame.tag),
@@ -30739,7 +31551,7 @@ async function collectDiagnosticBundle(deps) {
   return bundle;
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/ai-repair-input.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/ai-repair-input.js
 var ALLOWED_PATCH_AREA_PATTERN = /^[a-zA-Z0-9_.\- ]{0,120}$/;
 function summarizeWhy(report) {
   return {
@@ -30786,7 +31598,7 @@ function buildAiRepairInput(input) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/session-bridge.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/session-bridge.js
 function createSessionBridge(deps) {
   const replay = createIsolatedReplayRegistry(deps.getRuntime);
   const recorder = createRecorder({
@@ -30835,6 +31647,8 @@ function createSessionBridge(deps) {
     },
     async collectDiagnosticBundle(session) {
       const cdpHook = deps.getCdpChannel?.() ?? null;
+      const kernelPerf = deps.getKernelPerf?.();
+      const commitSamples = deps.getCommitSamples?.() ?? getCommitSamples();
       const bundle = await collectDiagnosticBundle({
         sessionId: deps.sessionId,
         store: deps.store,
@@ -30842,7 +31656,9 @@ function createSessionBridge(deps) {
         buildSession: () => session,
         screenshotTagRefs: () => [],
         redact: (value) => redactData(value, deps.redaction),
-        ...cdpHook ? { cdpCapture: cdpHook } : {}
+        ...cdpHook ? { cdpCapture: cdpHook } : {},
+        ...kernelPerf ? { kernelPerf } : {},
+        ...commitSamples ? { commitSamples } : {}
       });
       deps.diagnosticUpload?.();
       return bundle;
@@ -30875,7 +31691,7 @@ function createSessionBridge(deps) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/share-gateway.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/share-gateway.js
 function gatewayShareUpload(evidence) {
   return {
     id: `diag-${evidence.packageId}`,
@@ -30900,7 +31716,7 @@ function checkGatewayShareUpload(params) {
   }
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/gateway-client.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/gateway-client.js
 var DEFAULT_RPC_TIMEOUT_MS = 1e4;
 var DEFAULT_HEARTBEAT_INTERVAL_MS = 15e3;
 var WebSocketTransport = class {
@@ -31024,7 +31840,9 @@ var GatewayClient = class {
     this.transport.onClose(() => this.handleClose());
     let result;
     try {
-      result = await this.rpc("session.attach", { ...this.attachParams, ...attachParams });
+      const params = { ...this.attachParams, ...attachParams };
+      const sessionId = typeof params.sessionId === "string" && params.sessionId.length > 0 ? params.sessionId : `sess-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      result = await this.rpc("session.attach", { ...params, sessionId });
     } catch (error2) {
       this.state = "disconnected";
       this.notifyState();
@@ -31060,9 +31878,14 @@ var GatewayClient = class {
   rpc(method, params) {
     if (method === "log.emit")
       return Promise.reject(new ProtocolError("share-disabled", "share-disabled"));
-    const payload = method === "capture.upload" ? checkGatewayShareUpload(params) : params;
-    if (method === "capture.upload" && !payload)
-      return Promise.reject(new ProtocolError("share-invalid", "share-invalid"));
+    let payload = params;
+    if (method === "capture.upload") {
+      const shareParams = params;
+      payload = shareParams.id.startsWith("diag-") ? checkGatewayShareUpload(shareParams) : shareParams;
+      if (shareParams.id.startsWith("diag-") && !payload) {
+        return Promise.reject(new ProtocolError("share-invalid", "share-invalid"));
+      }
+    }
     if (!this.transport) {
       return Promise.reject(new ProtocolError("gateway-disconnected", `rpc ${method} with no transport`));
     }
@@ -31175,7 +31998,7 @@ var GatewayClient = class {
   }
 };
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture-uploader.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/capture-uploader.js
 var DEFAULT_MAX_ATTEMPTS = 5;
 var DEFAULT_BASE_DELAY_MS = 500;
 function compareRecordKeys(a, b) {
@@ -31304,11 +32127,11 @@ function createCaptureUploader(options) {
       for (const key of keys) {
         if (!key.startsWith("up:") || queue.some((item) => item.key === key))
           continue;
-        const record2 = await store.getRecord(key);
-        if (record2 && record2.params && typeof record2.params.id === "string") {
-          const prepared = options.prepare ? options.prepare(record2.params) : record2.params;
+        const record = await store.getRecord(key);
+        if (record && record.params && typeof record.params.id === "string") {
+          const prepared = options.prepare ? options.prepare(record.params) : record.params;
           if (prepared)
-            queue.push({ key, params: prepared, attempts: record2.attempts ?? 0 });
+            queue.push({ key, params: prepared, attempts: record.attempts ?? 0 });
         } else {
           try {
             await store.deleteRecord(key);
@@ -31369,7 +32192,7 @@ function createCaptureUploader(options) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/gateway-controller.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/gateway-controller.js
 var MAX_FRAMES = 50;
 var MAX_DEGRADED = 20;
 function wireGatewayController(args) {
@@ -31393,8 +32216,15 @@ function wireGatewayController(args) {
     lastError = `${context}: ${message}`;
     publish();
   };
+  let attachResult = null;
+  const capabilities = args.gateway.diagnosticUpload ? ["capture", "intercept", "baseline"] : ["intercept", "baseline"];
+  if (args.gateway.recording)
+    capabilities.push("recording");
   const client = new GatewayClient(args.createTransport ?? (() => new WebSocketTransport(args.gateway.url)), {
-    attachParams: { capabilities: args.gateway.diagnosticUpload ? ["capture", "intercept", "baseline"] : ["intercept", "baseline"] },
+    attachParams: {
+      capabilities: [...capabilities],
+      ...args.gateway.token ? { token: args.gateway.token } : {}
+    },
     onError,
     ...args.gateway.rpcTimeoutMs !== void 0 ? { rpcTimeoutMs: args.gateway.rpcTimeoutMs } : {}
   });
@@ -31414,6 +32244,8 @@ function wireGatewayController(args) {
   uploader.onChanged(publish);
   uploader.onUploaded((result, params) => {
     if (!isDiagUpload(params))
+      return;
+    if (!("mediaId" in result) || !("url" in result))
       return;
     diagUpload = { status: "uploaded", mediaId: result.mediaId, url: result.url };
     if (diagUploadStoreEventId !== void 0) {
@@ -31490,13 +32322,119 @@ function wireGatewayController(args) {
   }
   async function connect() {
     try {
-      await client.connect();
+      const result = await client.connect();
+      attachResult = result ?? null;
       lastError = null;
     } catch (error2) {
       connectFailures += 1;
+      attachResult = null;
       onError("connect", error2);
     }
     publish();
+  }
+  function recordingAvailability() {
+    if (client.getState() !== "connected" || !attachResult) {
+      return { available: false, reason: "not-connected" };
+    }
+    const caps = attachResult.capabilities ?? [];
+    if (!caps.includes("recording.v1")) {
+      return {
+        available: false,
+        reason: "capability-missing",
+        detail: "gateway did not echo recording.v1 (disabled, no permission, or recorder SPI missing)"
+      };
+    }
+    return { available: true };
+  }
+  let recordingSessionIdRef = null;
+  const pendingSessionEntries = [];
+  let frontendSeq = 0;
+  let sessionUploadTimer = null;
+  let sessionFlushInFlight = false;
+  function toBase64Utf8(text) {
+    const bytes = new TextEncoder().encode(text);
+    let binary = "";
+    for (const b of bytes)
+      binary += String.fromCharCode(b);
+    return btoa(binary);
+  }
+  async function flushSessionEntries() {
+    if (sessionFlushInFlight || !pendingSessionEntries.length || !recordingSessionIdRef)
+      return;
+    if (client.getState() !== "connected")
+      return;
+    sessionFlushInFlight = true;
+    const batch = pendingSessionEntries.splice(0, pendingSessionEntries.length);
+    try {
+      await client.rpc("capture.upload", {
+        id: `sess-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        kind: "session",
+        encoding: "base64",
+        mime: "application/json",
+        bytes: toBase64Utf8(JSON.stringify(batch))
+      });
+    } catch (error2) {
+      pendingSessionEntries.unshift(...batch);
+      onError("recording.capture.upload", error2);
+    } finally {
+      sessionFlushInFlight = false;
+      publish();
+    }
+  }
+  function captureEntry(entry) {
+    if (!recordingSessionIdRef || client.getState() !== "connected")
+      return;
+    frontendSeq += 1;
+    pendingSessionEntries.push({
+      kind: "frontend-event",
+      recordingSessionId: recordingSessionIdRef,
+      clientSeq: frontendSeq,
+      ts: Date.now(),
+      ...entry
+    });
+    if (pendingSessionEntries.length >= 10) {
+      void flushSessionEntries();
+      return;
+    }
+    if (!sessionUploadTimer) {
+      sessionUploadTimer = setTimeout(() => {
+        sessionUploadTimer = null;
+        void flushSessionEntries();
+      }, 1e3);
+    }
+    publish();
+  }
+  async function recordRpc(method, params, opts) {
+    const availability = recordingAvailability();
+    if (!availability.available) {
+      return { available: false, reason: availability.reason ?? "not-connected", detail: availability.detail };
+    }
+    try {
+      const result = await client.rpc(method, params);
+      const sessionId = opts?.onStartSessionId?.(result) ?? null;
+      if (sessionId)
+        recordingSessionIdRef = sessionId;
+      if (method === "record.stop" || method === "record.abort") {
+        recordingSessionIdRef = null;
+        pendingSessionEntries.length = 0;
+        if (sessionUploadTimer) {
+          clearTimeout(sessionUploadTimer);
+          sessionUploadTimer = null;
+        }
+      }
+      publish();
+      return { available: true, result };
+    } catch (error2) {
+      const code = error2.code;
+      const message = error2 instanceof Error ? error2.message : String(error2);
+      if (code === "nop.err.devtools.method-not-implemented" || message.includes("nop.err.devtools.method-not-implemented")) {
+        publish();
+        return { available: false, reason: "spi-missing", detail: message };
+      }
+      onError(`recording.${method}`, error2);
+      publish();
+      throw error2;
+    }
   }
   void connect();
   return {
@@ -31504,6 +32442,10 @@ function wireGatewayController(args) {
       return {
         state: client.getState(),
         sessionId: client.getSessionId(),
+        recording: {
+          availability: recordingAvailability(),
+          recordingSessionId: recordingSessionIdRef
+        },
         frames: [...frames],
         degraded: [...degraded],
         diagUpload,
@@ -31526,6 +32468,32 @@ function wireGatewayController(args) {
     },
     async detach(reason) {
       await client.detach(reason);
+    },
+    recording: {
+      availability: recordingAvailability,
+      async start(params) {
+        return recordRpc("record.start", params, {
+          onStartSessionId: (result) => result?.recordingSessionId ?? null
+        });
+      },
+      async status(recordingSessionId) {
+        return recordRpc("record.status", { recordingSessionId });
+      },
+      async mark(params) {
+        return recordRpc("record.mark", params);
+      },
+      async stop(recordingSessionId) {
+        return recordRpc("record.stop", { recordingSessionId });
+      },
+      async abort(params) {
+        return recordRpc("record.abort", params);
+      },
+      async export(params) {
+        return recordRpc("record.export", params);
+      },
+      captureEntry,
+      flushEntries: flushSessionEntries,
+      pendingEntryCount: () => pendingSessionEntries.length
     },
     intercept: {
       async register(matcher) {
@@ -31575,7 +32543,7 @@ function wireGatewayController(args) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/dependency-graph.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/dependency-graph.js
 var EDGE_LIMIT = 2e3;
 function createDependencyGraph() {
   const edges = /* @__PURE__ */ new Map();
@@ -31583,7 +32551,7 @@ function createDependencyGraph() {
   function addEdge(edge) {
     if (degradedToPathQuery)
       return;
-    const key = `${edge.kind}:${edge.from}->${edge.to}`;
+    const key = `${edge.kind}:${edge.from}->${edge.to}:${edge.origin}`;
     if (!edges.has(key)) {
       edges.set(key, edge);
       if (edges.size > EDGE_LIMIT) {
@@ -31594,15 +32562,15 @@ function createDependencyGraph() {
   }
   return {
     recordWriteEdge(scopeId, path) {
-      addEdge({ from: `${scopeId}.${path}`, to: scopeId, kind: "write" });
+      addEdge({ from: `${scopeId}.${path}`, to: scopeId, kind: "write", origin: "collector" });
     },
     recordReadEdge(cid, paths) {
       for (const path of paths) {
-        addEdge({ from: path, to: cid, kind: "read" });
+        addEdge({ from: path, to: cid, kind: "read", origin: "collector" });
       }
     },
     recordDeriveEdge(fromPath, cid) {
-      addEdge({ from: fromPath, to: cid, kind: "derive" });
+      addEdge({ from: fromPath, to: cid, kind: "derive", origin: "collector" });
     },
     queryImpact(path) {
       if (degradedToPathQuery) {
@@ -31624,11 +32592,37 @@ function createDependencyGraph() {
       return { cids: [...cids], paths: [...paths], degradedToPathQuery: false };
     },
     edgeCount: () => edges.size,
-    isDegraded: () => degradedToPathQuery
+    isDegraded: () => degradedToPathQuery,
+    mergeKernelReadEdges(entries) {
+      let added = 0;
+      for (const entry of entries) {
+        const key = `read:${entry.fromPath}->${entry.subscriberId}:kernel`;
+        if (degradedToPathQuery)
+          break;
+        if (!edges.has(key)) {
+          edges.set(key, { from: entry.fromPath, to: entry.subscriberId, kind: "read", origin: "kernel" });
+          added += 1;
+          if (edges.size > EDGE_LIMIT) {
+            degradedToPathQuery = true;
+            edges.clear();
+          }
+        }
+      }
+      return added;
+    },
+    readEdgeOrigins() {
+      const origins = [];
+      for (const edge of edges.values()) {
+        if (edge.kind === "read") {
+          origins.push({ from: edge.from, to: edge.to, origin: edge.origin });
+        }
+      }
+      return origins;
+    }
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/static-seeding.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/static-seeding.js
 function seedStaticDependencyEdges(input) {
   let seededCids = 0;
   for (const entry of input.treeEntries) {
@@ -31658,7 +32652,7 @@ function createStaticDependencySeeder(input) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/selector-suggest.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/selector-suggest.js
 function shortestUniqueCss(element) {
   if (typeof document === "undefined")
     return null;
@@ -31710,7 +32704,7 @@ function suggestSelector(cid) {
   return suggestSelectorForElement(element);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/dom-shadow.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/dom-shadow.js
 function attachDomShadow(shadow, container) {
   const attached = shadow.root.cloneNode(true);
   container.appendChild(attached);
@@ -31719,7 +32713,7 @@ function attachDomShadow(shadow, container) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/preview-controller.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/preview-controller.js
 function createPreviewController(input) {
   let activeEpoch = null;
   let pinned = false;
@@ -31809,7 +32803,7 @@ function createPreviewController(input) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/log-tree.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/log-tree.js
 function toDisplayProjection(event) {
   return {
     id: event.id,
@@ -31827,7 +32821,7 @@ function toDisplayProjection(event) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/store.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/store.js
 function createDebuggerStore(input) {
   const listeners = /* @__PURE__ */ new Set();
   let notifyScheduled = false;
@@ -32033,13 +33027,14 @@ function createDebuggerStore(input) {
   };
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/controller-public-api.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/controller-public-api.js
 function createNopDiagnosticReport(controller, options) {
   return controller.createDiagnosticReport(options);
 }
 
-// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/controller.js
+// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/controller.js
 function createNopDebugger(options = {}) {
+  exposeRequestCorrelationWindowApi();
   const windowConfig = readWindowConfig();
   const enabled = options.enabled ?? windowConfig.enabled;
   const capturePerformance = options.capturePerformance ?? enabled;
@@ -32121,6 +33116,12 @@ function createNopDebugger(options = {}) {
   const cdpChannel = createCdpChannelRegistry();
   let autoScreenshotMode = "off";
   const getRuntime = () => runtime;
+  const getKernelPerf = () => resolveKernelPerfSource({
+    getTree: () => currentGetComponentTree(),
+    getDebugData: (cid) => componentRegistry?.getHandleDebugData?.(cid) ?? void 0,
+    getHandle: (cid) => componentRegistry?.getHandleByCid?.(cid) ?? void 0,
+    getActionRootScope: () => typeof runtime?.getActionRootScope === "function" ? runtime.getActionRootScope() : void 0
+  });
   let currentInspectByCid = buildInspectByCid(componentRegistry, getRuntime);
   const dependencyGraph = createDependencyGraph();
   const staticDependencySeeder = createStaticDependencySeeder({
@@ -32134,6 +33135,7 @@ function createNopDebugger(options = {}) {
     store,
     getCollector: () => snapshotCollector ?? null,
     getRuntime: () => runtime,
+    getKernelPerf,
     getCdpChannel: () => cdpChannel.active(),
     ...options.gateway?.diagnosticUpload ? { diagnosticUpload: () => gatewayApi?.shareDiagnostics() } : {}
   });
@@ -32570,8 +33572,11 @@ function createNopDebugger(options = {}) {
 }
 export {
   CDP_FRAME_TAG,
+  COMMIT_DURATION_CALIBER,
+  COMMIT_FRAME_TAG,
   GatewayClient,
   NopDebuggerPanel,
+  P8_DURATION_CALIBER_NOTE,
   PROTOCOL_METHODS,
   ProtocolError,
   SHARE_FORMAT,
@@ -32579,7 +33584,10 @@ export {
   SHARE_PROVENANCE_EXTENSION,
   ShareEvidenceError,
   WebSocketTransport,
+  alignCommitSamples,
+  buildCommitProfileSection,
   captureCdpKeyframeSupplements,
+  collectCommitFrames,
   createCaptureUploader,
   createCdpChannelRegistry,
   createNopDebugger,
@@ -32589,14 +33597,19 @@ export {
   encodeEvent,
   encodeRequest,
   encodeResponse,
+  getCommitSamples,
   getNopDebuggerAutomationApi,
+  installCommitSampleBridge,
   installNopDebuggerWindowFlag,
+  installRequestCorrelation,
+  isCommitSampleBridgeInstalled,
   isProtocolError,
   normalizeRedactionOptions,
   projectShareEvidence,
   readLocalDevSession,
   readLocalDiagnosticBundle,
   readShareEvidence,
+  recordCommitSample,
   redactData,
   resolveShareSource,
   validateAgainst
