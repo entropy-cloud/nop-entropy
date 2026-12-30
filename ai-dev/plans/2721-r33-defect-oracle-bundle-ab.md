@@ -103,6 +103,13 @@ Exit Criteria:
       duplicate-key ✓。Bundle A 录制配方：fresh reverted server → seed PENDING 行用**当前月
       起算的 3 个期次**（录制 spec 内动态取当月，不用硬编码 2026-08）→ 生命周期 → post 撞键。
       （审查风险 R2 的实锤。）
+- [x] **Bundle A 已录得（bundle dce0b3d0，12 步，step 012=post duplicate-key ✓）**；
+      回放被 **id 基线问题**卡住：平台 id 走 nop_sys_sequence 'default' 号段（段大小 100），
+      ReplayDriver__resetEntitySequence 已实现（identity ALTER + default 游标回拨 +
+      clearSequenceCache）；实测游标→create id 关系非简单 +1（cursor 100100→id 100300、
+      cursor 100196→id 100296）——段分配语义需读 SysSequenceGenerator 源码确定精确游标
+      公式，使回放 create 恰得录制 id（100200）。这是 A/B 可重复回放的最后一环；
+      oracle 断言本体已定（A: post 失败+计划未重算 → 不变量失败；B: 全过）。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
