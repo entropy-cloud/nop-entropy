@@ -156,12 +156,15 @@ Exit Criteria:
       （no-request-correlation）；requestId 缺失显式 null（nop-id-missing 不伪造）。
 
 ### Phase 2：真实失败 run 演证
-Status: pending
+Status: completed
 Exit Criteria:
-- [ ] 构造一个真实失败 run（ reverted 构建复用 R3.3 Bundle A 场景或注入断言失败），run
-      记录含 failureRequest 指向失败请求条目（多请求 spec，非第一个 trace）。
-- [ ] failure-board 脚本对该 run 输出可直达的 trace/bundle 命令并验证可达（getTrace
-      found=true 或录制步骤存在）。
+- [x] 构造真实失败 run（r34-fail.flux-spec.ts：create/submit/startWork 3 请求成功 +
+      post 不存在单 → 断言失败）：status=failed，**failureRequest={interactionId:4,
+      op:post, traceId:600687d4…}**（定位到最后失败请求而非第一个 trace）。
+- [x] failure-board 脚本（nop-entropy-e2e/scripts/r34-failure-board.mjs，--runs-dir
+      参数化）输出该 run 的 trace 直达命令；DevTrace__getTrace(600687d4…) 实证
+      found=true 4 spans（POST /graphql/graphql.operation/ErpAstMaintenance__post/
+      jdbc.executeQuery）；无证据 run 显式"不可用：no-request-correlation"。
 
 ### Phase 3：证据与收口
 Status: pending
