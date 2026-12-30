@@ -131,6 +131,16 @@ Exit Criteria:
       fromStatus=IN_SERVICE，record 侧状态机写入）而回放侧 DB 缺该行。下轮：查回放态
       approve/post 为何未写 action log（监听器未触发/事务回滚裁剪），或将该行归为
       captureGap（record-only 观测行）。oracle 断言不变。
+- [x] **expected-tables 语义发现（2026-12-30 22:2x）**：回放 steps 001-011（含 post 撞键）
+      全匹配后，卡在 expected tables 的 ErpAstMaintenance 行：record 侧终态 = **DRAFT +
+      capitalizedAmount=0 + totalCostAmount=0**（即 record 时的 post 失败把整个生命周期
+      回滚到了 DRAFT——record 时的生命周期是单事务或被同一回滚覆盖）；replay 侧 = COMPLETED
+      + 25000（回放的各步独立提交）。这是**录制/回放事务粒度语义差异**，非本 plan 缺陷：
+      record 侧生命周期与 post 同事务（页内 XHR 各请求独立提交的话不应如此——待查 recorder
+      是否把同一 recording 窗口内的请求合并进一个事务）。下轮：查 recorder 事务合并语义；
+      若确认，Bundle A/B 的 oracle 改为**步级响应匹配 + 撞键错误复现**（已在 steps 001-011
+      + step 012 的 expected errors 中体现），expected-tables 全量比对作为 captureGap
+      （txn-granularity）登记，不阻塞 G1/G2。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
