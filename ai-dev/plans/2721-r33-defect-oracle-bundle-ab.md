@@ -64,7 +64,13 @@ Exit Criteria:
 - [ ] **mutation 回放探针（先行）**：以一次非录制快速回放验证 post 状态机 mutation 步
       （状态流转/审批/成本聚合多步写）可确定性回放——补 R3.2 未覆盖面；若失败，先修
       recorder 再继续 R3.3。
-- [x] **Phase 1 进行中（2026-12-30 21:2x）**：ffe329fc3 revert 已就位（worktree 未提交，
+- [x] **缺陷 API 级复现成功（2026-12-30 21:4x）**：reverted 构建（ERP:18119）上 GraphQL
+      全生命周期探针通过：createMaintenance(id=100000, asset 2)→submit→startWork→成本行
+      ×2→completeWork→decideTreatment(CAPITALIZE,25000)→approve→**post 失败
+      "数据库记录的键值冲突"（UK_AST_DEPRECIATION_ASSET_PERIOD 撞键）**——与 WI21 修复前
+      症状一致；seed 含 PENDING 行 2026-08（schedule id=100100）。fix 已恢复（worktree diff
+      归零）。API 探针脚本 _tmp/r33-seed-probe.mjs（将升级为录制 spec 的 seed 段）。
+      下一步：mutation 回放探针（R3.2 未覆盖面）→ 页面驱动录制 spec → Bundle A/B。- [x] **Phase 1 进行中（2026-12-30 21:2x）**：ffe329fc3 revert 已就位（worktree 未提交，
       精确移除 flushSession+clearEntitySessionCache 两段）；reverted 构建 OK（mvn install
       -pl module-assets/erp-ast-service -am exit 0）。WI21 复跑（ib check --paths
       TestErpAstMaintenance）：run=202 failed=0 errors=2——失败细节（是否 UK 撞键）下轮从
