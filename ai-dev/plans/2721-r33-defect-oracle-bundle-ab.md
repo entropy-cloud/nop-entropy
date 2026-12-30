@@ -33,8 +33,11 @@ ffe329fc3）证明 recorder 的效用：Bundle A（修复前录制）上独立 o
 
 - [ ] G1（Proof）：Bundle A（修复前真实缺陷态录制）+ Bundle B（修复后同场景同 seed 录制）
       两份均归档保留；Bundle A 的 `expected` 保持原样不改。
-- [ ] G2（Proof）：独立 oracle（非录制 expected）——校验回放/执行后折旧计划每 (asset,period)
-      恰一条 PENDING 且 post 返回 0——在 Bundle A 上失败、Bundle B 上通过。
+- [ ] G2（Proof）：独立 oracle（非录制 expected）——三断言合取：post 返回 0 **且** 折旧计划
+      按资本化后基数重算（期次区间与 plannedAmount 断言）**且** 每 (asset,period) 恰一条
+      PENDING——在 Bundle A 上必然失败（A: post=-1 + 重算未按新基数）、Bundle B 上通过。
+      注意：仅"恰一条 PENDING"判别力不足（post 失败回滚后 seed 本身即满足），判别核心是
+      post 返回码与重算金额/期次。
 - [ ] G3（Proof）：效用/成本测量报告：仅日志/trace vs recorder 的根因定位时间、人工步骤数、
       证据完整度；录制耗时、产物大小、条目数、capture gaps；给出是否在特定 E2E 子集默认
       开启的结论。
@@ -51,8 +54,16 @@ Exit Criteria:
   修复被临时 revert 的构建上该 post 失败（UK 撞键），证明场景确实命中缺陷。
 
 - [ ] revert ffe329fc3（临时分支/worktree）构建 ERP，确认 post 资本化维修触发 UK 撞键。
-- [ ] 设计录制 spec：seed（资产 + 折旧计划 + 资本化维修单，仓库内固定 seed）→ 登录 →
-      ErpAstMaintenance 页面 post → 断言页面反馈。
+- [ ] 设计录制 spec，seed 约束（审查意见，缺一不可）：资产 + 折旧计划 + 资本化维修单
+      （treatment=CAPITALIZE 已裁决、status=COMPLETED、capitalizedAmount>0、成本聚合>0、
+      仓库内固定 seed）；**seed PENDING 期次必须与 recalc 的 baseMonth..+remainingMonths
+      区间重叠**（否则 WI20 式期次避让会绕过撞键，探针失效）且 remainingMonths>0；
+      spec 内断言 config gate `erp.maintenance.cap-adjust-depreciation-base=true`（E2E 环境
+      不得覆盖为 false）且 GL 可用（避免录到 rollbackCapitalization 负增量分支）。
+      流程：登录 → ErpAstMaintenance 页面 post → 断言页面反馈。
+- [ ] **mutation 回放探针（先行）**：以一次非录制快速回放验证 post 状态机 mutation 步
+      （状态流转/审批/成本聚合多步写）可确定性回放——补 R3.2 未覆盖面；若失败，先修
+      recorder 再继续 R3.3。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
@@ -79,6 +90,14 @@ Exit Criteria:
 - [ ] 测量：日志-only vs recorder 两路径的根因定位步骤/时间对比；录制耗时、bundle 大小、
       条目数、gap 数；结论写入证据包 manifest。
 - [ ] closure audit + roadmap 勾选 + plan completed。
+
+## Closure Gates
+
+- G1：Bundle A/B 均归档（evidence pack），A 的 expected 未改 — 达成方可关。
+- G2：oracle 三断言 A 败 B 过 — 达成方可关。
+- G3：测量报告以数字落盘 manifest（定位时间/步骤数对比：同一缺陷、同一对照任务、计时口径
+  显式定义；录制耗时、bundle 字节数、条目数、gap 数）+ 默认开启结论 — 达成方可关。
+- 流程门：check-plan-checklist --strict exit 0；独立 closure audit PASS；roadmap R3.3 勾选。
 
 ## Known Risks
 
