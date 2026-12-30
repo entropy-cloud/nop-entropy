@@ -71,6 +71,11 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **链路推进（spec32-37 系列）**：同步 XHR 登录（status 200，token 种入 ✓）→ mount 轮询拾取
+      → d4 module ok → **d5 mounted（setMounted 调用 ✓、controller 创建 ✓、api 暴露 ✓）**
+      → 但 15s 后 `mount div` 不在 DOM（mount:false + api:true）——**mount 后被卸载**。
+      疑点：auth 状态变化触发 shell Provider 树重挂载（key 变化）或 error boundary 卸载子树。
+      下轮：spec 内定时采样 mount div 出现/消失时间线（写 r31trace），定位卸载时刻与触发者。
 - [ ] **决定性埋点数据**：`d3="poll armed, enabled=true, ls=null, win=true"` + `token:true` +
       `d2 缺失`——即 window flag boot 即 true（宿主自置），轮询活着，但 **mountPanel 从未进入**
       → readShellToken 每 tick 返回 null → sessionStorage `auth:v2` 键存在但内容无 token
