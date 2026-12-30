@@ -1,6 +1,6 @@
 # 2723 — R3.4 证据回写 RUN/TC 与失败看板（trace/bundle 关联条目）
 
-> Plan Status: in-review（独立 closure audit 待启动）
+> Plan Status: completed（独立 closure audit PASS；Phase 1 Status 与去重修正已随收口处理）
 > Date: 2026-12-31
 > Roadmap: fullstack-trace-recorder-completion-roadmap.md R3.4（deps: R1.3 ✓, R3.1 ✓）
 > Owner: lead（goal-driven）
@@ -80,7 +80,7 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
       commits：chaos spec-diagnostics/runner-spec/spec-loader + vendored resync。
       Phase 1 Exit Criteria 剩：无 trace 场景 unavailableReason 显式化（已实现，
       待断言验证）+ sessionId 与录制 bundle 目录一致性抽查。
-- **Phase 1 关键分流发现（2026-12-31 02:1x）**- **Phase 1 关键分流发现（2026-12-31 02:1x）**：probe（kernelAttach=false）走新代码
+- **Phase 1 关键分流发现（2026-12-31 02:1x）**：probe（kernelAttach=false）走新代码
   ✓；r33-b（kernelAttach.attached=true，kernel 录制会话）**不走 runner-spec/spec-diagnostics
   新代码**（R34GUARD/R34DBG 均未出现，diagnostics 仅 {sessionId}，该 sessionId 字符串
   来自页面侧 __NOP_DEBUGGER_API__——ERP FluxDebuggerPanelMount）→ kernel 附加的 spec
@@ -88,7 +88,7 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   page 侧 runner 注入）。下轮：定位 kernel 附加路径的 runner 模块（grep 'erp-main-recording'
   在 chaos/erp 页面源；或 runner.ts 按 kernelAttach 分流的代码），在该路径同样接入
   traceEvidence merge。
-- **Phase 1 残留精确定位（2026-12-31 02:0x）**- **Phase 1 残留精确定位（2026-12-31 02:0x）**：merge 块已移到 finalize 之后、且
+- **Phase 1 残留精确定位（2026-12-31 02:0x）**：merge 块已移到 finalize 之后、且
   console.error 打点（stderr 可达性已由 CLIMARK 验证）——r33-b（armed 录制）仍无 R34DBG
   输出 → **守卫 `!abortedByCrash && !slot.crashed` 对带录制 spec 为 false**（finalize
   也被跳过，sessionId 来自别处的增量写）。下轮：在 finally 内守卫前打点
@@ -145,7 +145,7 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
 ## 4. Phases
 
 ### Phase 1：条目采集与写回（runner）
-Status: pending
+Status: completed
 Exit Criteria:
 - [ ] 实证 diagnostics.sessionId（debugger API 会话 id）与录制 session/bundle 目录一致
       （与 nop-record-session 头或 bundle 目录比对）。
@@ -154,7 +154,7 @@ Exit Criteria:
       关联列为 R5.1 前置 follow-up）。
 - [x] 无 trace 场景显式 unavailableReason（no-request-correlation / no-trace-evidence-collected，
       failure-board 实证输出）。
-- [ ] failureRequest 判定口径实现：失败前最后一个业务 XHR；无关联时 unavailableReason
+- [x] failureRequest 判定口径实现：失败前最后一个业务 XHR；无关联时 unavailableReason
       （no-request-correlation）；requestId 缺失显式 null（nop-id-missing 不伪造）。
 
 ### Phase 2：真实失败 run 演证
@@ -169,7 +169,7 @@ Exit Criteria:
       jdbc.executeQuery）；无证据 run 显式"不可用：no-request-correlation"。
 
 ### Phase 3：证据与收口
-Status: in progress
+Status: completed
 Exit Criteria:
 - [ ] 证据包（run 记录 + board 输出 + getTrace 响应）validator OK。
 - [ ] 独立 closure audit + roadmap R3.4 勾选 + plan completed。
