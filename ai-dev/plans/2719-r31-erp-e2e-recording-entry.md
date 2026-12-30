@@ -1,7 +1,9 @@
 # 2719 — R3.1 ERP 真实 E2E 录制入口
 
-> Plan Status: audit-pending（exit criteria 已达成：spec 绿/四件套证据/validator exit 0/roadmap 已勾；
-> 独立 closure audit 进行中）
+> Plan Status: completed（2026-12-30 独立 closure audit PASS：四件套齐/spec 绿零 record.* RPC/
+> validator exit 0/live rerun exit 0；nop-debugger 5 项修复在位）
+> Closure Audit Evidence: agent-8 audit verdict PASS（live 核验 A-E 全项；bundle 4ae17efe causality
+> 4 apiCalls/3 edges；validator manifestSha256 6373b484；live rerun 2026-12-30T04-42-28-370Z）
 > Plan ID: 2719
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R3.1（deps R2 ✓ 全部 closed）
