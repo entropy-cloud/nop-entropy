@@ -7731,6 +7731,40 @@ async function finalizeSpecDiagnostics(options) {
     }
     const diagnostics = {};
     if (sessionId) diagnostics.sessionId = String(sessionId);
+    try {
+      let rawEvidence = null;
+      try {
+        rawEvidence = await page.evaluate(
+          'JSON.stringify(sessionStorage.getItem("fluxTraceEvidence") ? JSON.parse(sessionStorage.getItem("fluxTraceEvidence")) : (window.__fluxTraceEvidence || []))',
+          2e3
+        );
+      } catch {
+        rawEvidence = null;
+      }
+      if (typeof rawEvidence !== "string") rawEvidence = "[]";
+      const evidenceEntries = JSON.parse(rawEvidence);
+      const businessEntries = evidenceEntries.filter((e) => e && e.interactionKind !== "infra");
+      const evidence = {
+        entries: evidenceEntries,
+        recordingSessionId: sessionId ? String(sessionId) : null,
+        bundleRef: null
+      };
+      if (evidenceEntries.length === 0) evidence.unavailableReason = "no-trace-evidence-collected";
+      if (!succeeded) {
+        if (businessEntries.length > 0) {
+          evidence.failureRequest = businessEntries[businessEntries.length - 1];
+        } else {
+          evidence.failureRequest = null;
+          if (!evidence.unavailableReason) evidence.unavailableReason = "no-request-correlation";
+        }
+      }
+      diagnostics.traceEvidence = evidence;
+    } catch (r34err) {
+      diagnostics.traceEvidence = {
+        entries: [],
+        unavailableReason: "collect-error: " + (r34err instanceof Error ? r34err.message : String(r34err))
+      };
+    }
     if (!succeeded) {
       try {
         const snapshot = await captureProbeSnapshot(page, ctx.collectProbeSeeds());
@@ -7932,7 +7966,20 @@ ${options.driverCode}
     if (specTimer) clearTimeout(specTimer);
     slot.abortHandlers.delete(page.targetId);
     options.capture.open = false;
+    console.error(`[R34GUARD] abortedByCrash=${abortedByCrash} slotCrashed=${slot.crashed} succeeded=${succeeded} armed=${armed}`);
     if (!abortedByCrash && !slot.crashed) {
+      await finalizeSpecDiagnostics({
+        ctx,
+        wt9,
+        succeeded,
+        armed,
+        screenshotMode: options.screenshotMode,
+        video: options.video,
+        diagnosticsRef: options.diagnosticsRef,
+        consoleBaseUrl: options.consoleBaseUrl,
+        runId: options.runId,
+        frameStrategy: options.frameStrategy
+      });
       try {
         let rawEvidence = null;
         try {
@@ -7964,24 +8011,16 @@ ${options.driverCode}
           ...options.diagnosticsRef.current ?? {},
           traceEvidence: evidence
         };
-      } catch {
+        console.error(`[R34DBG] merged traceEvidence entries=${evidenceEntries.length}
+`);
+      } catch (r34err) {
+        console.error(`[R34DBG] merge failed: ${r34err instanceof Error ? r34err.message : String(r34err)}
+`);
       }
       if (!succeeded && options.onShareEvidence) {
         const serialized = await collectSpecShare(page);
         if (serialized) options.onShareEvidence(serialized);
       }
-      await finalizeSpecDiagnostics({
-        ctx,
-        wt9,
-        succeeded,
-        armed,
-        screenshotMode: options.screenshotMode,
-        video: options.video,
-        diagnosticsRef: options.diagnosticsRef,
-        consoleBaseUrl: options.consoleBaseUrl,
-        runId: options.runId,
-        frameStrategy: options.frameStrategy
-      });
     }
     disposeCapture?.();
     disposeSpecContext(ctx, ctxMap);

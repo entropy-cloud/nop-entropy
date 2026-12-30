@@ -49,6 +49,44 @@ export async function finalizeSpecDiagnostics(options) {
         const diagnostics = {};
         if (sessionId)
             diagnostics.sessionId = String(sessionId);
+        // R3.4（nop-entropy plan 2723）：per-request trace 关联条目回写（sessionStorage 持久化）
+        try {
+            let rawEvidence = null;
+            try {
+                rawEvidence = await page.evaluate('JSON.stringify(sessionStorage.getItem("fluxTraceEvidence") ? JSON.parse(sessionStorage.getItem("fluxTraceEvidence")) : (window.__fluxTraceEvidence || []))', 2_000);
+            }
+            catch {
+                rawEvidence = null;
+            }
+            if (typeof rawEvidence !== 'string')
+                rawEvidence = '[]';
+            const evidenceEntries = JSON.parse(rawEvidence);
+            const businessEntries = evidenceEntries.filter((e) => e && e.interactionKind !== 'infra');
+            const evidence = {
+                entries: evidenceEntries,
+                recordingSessionId: sessionId ? String(sessionId) : null,
+                bundleRef: null,
+            };
+            if (evidenceEntries.length === 0)
+                evidence.unavailableReason = 'no-trace-evidence-collected';
+            if (!succeeded) {
+                if (businessEntries.length > 0) {
+                    evidence.failureRequest = businessEntries[businessEntries.length - 1];
+                }
+                else {
+                    evidence.failureRequest = null;
+                    if (!evidence.unavailableReason)
+                        evidence.unavailableReason = 'no-request-correlation';
+                }
+            }
+            diagnostics.traceEvidence = evidence;
+        }
+        catch (r34err) {
+            diagnostics.traceEvidence = {
+                entries: [],
+                unavailableReason: 'collect-error: ' + (r34err instanceof Error ? r34err.message : String(r34err)),
+            };
+        }
         if (!succeeded) {
             try {
                 const snapshot = await captureProbeSnapshot(page, ctx.collectProbeSeeds());
