@@ -70,7 +70,15 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
-- **Phase 1 残留精确定位（2026-12-31 02:0x）**：merge 块已移到 finalize 之后、且
+- **Phase 1 关键分流发现（2026-12-31 02:1x）**：probe（kernelAttach=false）走新代码
+  ✓；r33-b（kernelAttach.attached=true，kernel 录制会话）**不走 runner-spec/spec-diagnostics
+  新代码**（R34GUARD/R34DBG 均未出现，diagnostics 仅 {sessionId}，该 sessionId 字符串
+  来自页面侧 __NOP_DEBUGGER_API__——ERP FluxDebuggerPanelMount）→ kernel 附加的 spec
+  存在**另一条执行路径/另一份 runner 副本**（疑似 kernel 模式下的 child runner 或
+  page 侧 runner 注入）。下轮：定位 kernel 附加路径的 runner 模块（grep 'erp-main-recording'
+  在 chaos/erp 页面源；或 runner.ts 按 kernelAttach 分流的代码），在该路径同样接入
+  traceEvidence merge。
+- **Phase 1 残留精确定位（2026-12-31 02:0x）**- **Phase 1 残留精确定位（2026-12-31 02:0x）**：merge 块已移到 finalize 之后、且
   console.error 打点（stderr 可达性已由 CLIMARK 验证）——r33-b（armed 录制）仍无 R34DBG
   输出 → **守卫 `!abortedByCrash && !slot.crashed` 对带录制 spec 为 false**（finalize
   也被跳过，sessionId 来自别处的增量写）。下轮：在 finally 内守卫前打点
