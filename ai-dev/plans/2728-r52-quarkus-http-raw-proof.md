@@ -13,22 +13,40 @@
   超限按声明落入 capture gap。
 - Non-Goals：mock FilterChain/stub/类名探测（禁止）；Console UI（R5.1）。
 
-## 现状盘点（锚点）
-- R2.1 已实证 graphql 协议捕获（bundle 含 graphql.request/response）；http-raw 入口 =
-  RecordingHttpServerFilter 对非 graphql 路径的原始捕获（捕获模式
-  nop.devtools.recorder.http-raw-body-capture=auto/on/off，NopRecorderConfigs）。
-- 真实宿主即当前 ERP 运行方式（Quarkus run jar，quarkus-run.jar 4.0.x + bootstrap-runner
-  workaround），启动命令已在各证据 manifest 记录。
+## 现状盘点（锚点，审查修订）
+- R2.1 已实证 graphql 协议捕获；http-raw 入口 = RecordingHttpServerFilter 对非 graphql
+  路径的原始捕获（模式 nop.devtools.recorder.http-raw-body-capture=auto/on/off）。
+- **注册面（换宿主裁定依据）**：filter 是 Nop IHttpServerFilter（非 servlet filter），
+  经 recorder-defaults.beans.xml:74 注册为 bean，由 nop-quarkus-web HttpServerFilterRegistrar
+  （:59-96）经 Quarkus Vert.x Filters **全局**注册（sys 段 order 20），覆盖 /graphql、
+  /r/* 全部路径——链在，问题只在归属核验。死代码区分：旧 captureRequestBody
+  （RecordingHttpServerFilter.java:267-312）与新 :213-254 并存，引用以新为锚。
+- **归属核验（Major-1）**：login 前端点 userId=null → ownerMatched=false 默认拒录
+  （:197-202）→ 主证明端点改用**已认证**业务 REST JSON POST（带 Bearer 的 /r/* biz 端点）。
+- **不消费业务流机制（Minor-1）**：VertxHttpServerContext.java:62-69 构造期订阅
+  request().body() 缓存 bodyTextSnapshot（多订阅安全）——快照订阅在 filter 建立时而非
+  读时；验证点=快照存在 + 业务收到完整 body + bundle 含 body 三者同时成立。
+- **真实宿主与可复跑启动命令（Major-2，roadmap:208 要求记入 plan）**：
+  - 启动模块：nop-app-erp（app-erp-all 打包 quarkus-app），宿主 = Quarkus HTTP
+    （nop-quarkus/nop-quarkus-web，Quarkus 4.0.0.Beta1 line，bootstrap-runner workaround
+    4.0.2 替换 lib/boot/quarkus-bootstrap-runner-4.0.0.Beta1.jar）。
+  - 可复跑启动命令（cwd=/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run）：
+    `java -Dfile.encoding=UTF8 -Dquarkus.profile=dev -Dquarkus.http.port=18119
+    -Dquarkus.http.host=127.0.0.1 -Dquarkus.datasource.jdbc.max-size=20
+    -Dnop.graphql.schema-introspection.enabled=true -Dnop.devtools.gateway.enabled=true
+    -Dnop.devtools.recorder.enabled=true -jar /Volumes/data2/app/nop-app-erp/_tmp/r22-erp-app/quarkus-run.jar`
 
 ## 设计
-1. **http-raw 捕获**：向 ERP 的非 graphql HTTP 端点 POST 原始请求体（如 /r/LoginApi__login
-   JSON POST 或任一非 graphql 业务 REST 路径），录制开启 → bundle 中 http-raw 条目含
-   请求体（body 与业务收到的一致）；业务响应正常（不消费请求流的证明 = 业务成功 + 请求
-   体在 bundle 中同时存在）。
-2. **关闭捕获**：http-raw-body-capture=off 重启 → 同请求 200 且 bundle 无请求体条目
-   （与无 recorder 行为一致）。
-3. **capture gap**：超限/不可缓冲体（如 chunked/stream 大体）按声明落 gap（实测语义
-   如实上报）。
+1. **http-raw 捕获**：已认证会话内向非 graphql 业务 REST 端点 POST JSON 原始体 →
+   bundle http-raw 条目含请求体；不消费业务流 = 快照机制（VertxHttpServerContext:62-69
+   构造期订阅）+ 业务 200 完整处理 + bundle 含 body 三证同时成立。
+2. **关闭捕获（Minor-2 口径收窄）**：off 只跳过 body 捕获（:215/:88），bundle 仍写
+   http-request-start/end 条目（:84/:136）——断言限定为"业务响应一致 + 无 requestBody
+   字段"，非 bundle 与无 recorder 完全相同。
+3. **capture gap 种类（Minor-3 定案）**：超限 → `http-raw-body-truncated`（:238-241，
+   >64K chars，用 >64KB JSON POST 构造）；`http-raw-body-pending`（:222-228）在 Quarkus
+   真宿主**不可达**（VertxHttpServerContext:425-430 快照缺失立即 complete("")）——按
+   "如实上报"声明记录该事实，不判失败。
 
 ## Phases
 ### Phase 1：http-raw 捕获黑盒 + off 对照 + gap 实测
