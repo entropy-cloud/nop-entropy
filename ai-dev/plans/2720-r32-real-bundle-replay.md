@@ -99,6 +99,16 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       player 测试 creator-null NPE（已定位并修复，190/0 绿）。下轮：install + ERP 部署 +
       probe 验证 001-004 全匹配（allMatched=true）；注意运行期仍需
       -Dnop.graphql.schema-introspection.enabled=true（RPC 分支占位 query 依赖）。
+- [x] **G1+G2 达成（2026-12-30 21:0x）**：真实业务 bundle（33a8f816，ERP live 4 步
+      getPage/findPage/getDict/rpc-proxy findPage）回放 **allMatched=true / stepCount=4 /
+      无 blocking gaps**（唯一 gap=fixture-loaded info）。G2 脚本
+      nop-entropy-e2e/scripts/verify-r32-real-bundle-replay.mjs exit 0。
+      附带修复：adapter graphql 输出补 status 键（rpc-proxy 模板形对齐）；spec
+      ignoreConsoleErrors 容忍跨仓 shell 菜单 authCascadeUp 漂移的 500。
+      **下轮 G3**：证据包 ai-dev/audits/evidence/fullstack-trace-recorder/
+      2026-12-30-r32-real-bundle-replay（manifest 结构照 r31 包；含回放结果 JSON、
+      bundle 路径、spec 绿、G2 脚本 exit 0）→ validator exit 0 → 独立 closure audit →
+      roadmap 勾选 → plan completed。遗留清理：player/adapter 的 R32DBG 调试打印移除。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
