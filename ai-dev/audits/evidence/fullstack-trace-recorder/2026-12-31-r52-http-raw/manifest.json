@@ -64,8 +64,8 @@
  "knownCaptureGaps": [
   {
    "id": "http-raw-body-truncated",
-   "kind": "truncated",
-   "description": "70KB 体 → bodyCaptureGap=http-raw-body-truncated（>64K chars 上限）实测",
+   "kind": "other",
+   "description": "[truncated] 70KB 体 → bodyCaptureGap=http-raw-body-truncated（>64K chars 上限）实测",
    "artifactIds": [
     "r52-capture-run"
    ]
