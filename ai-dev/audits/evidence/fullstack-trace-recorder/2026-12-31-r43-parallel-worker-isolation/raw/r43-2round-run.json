@@ -3,64 +3,64 @@
  "report": [
   {
    "round": 1,
-   "nonce": "76694-1",
+   "nonce": "71393-1",
    "verify": {
     "round": 1,
-    "nonce": "76694-1",
+    "nonce": "71393-1",
     "allOk": true,
     "details": [
      {
       "worker": 0,
-      "prefix": "2037-r41w0-76694-1",
+      "prefix": "2037-r41w0-71393-1",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 1,
-      "prefix": "2037-r41w1-76694-1",
+      "prefix": "2037-r41w1-71393-1",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 2,
-      "prefix": "2037-r41w2-76694-1",
+      "prefix": "2037-r41w2-71393-1",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 3,
-      "prefix": "2037-r41w3-76694-1",
+      "prefix": "2037-r41w3-71393-1",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 4,
-      "prefix": "2037-r41w4-76694-1",
+      "prefix": "2037-r41w4-71393-1",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 5,
-      "prefix": "2037-r41w5-76694-1",
+      "prefix": "2037-r41w5-71393-1",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 6,
-      "prefix": "2037-r41w6-76694-1",
+      "prefix": "2037-r41w6-71393-1",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 7,
-      "prefix": "2037-r41w7-76694-1",
+      "prefix": "2037-r41w7-71393-1",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
@@ -77,79 +77,113 @@
     3,
     3
    ],
+   "untouchedByWorker": [
+    {
+     "worker": 0,
+     "untouched": true
+    },
+    {
+     "worker": 1,
+     "untouched": true
+    },
+    {
+     "worker": 2,
+     "untouched": true
+    },
+    {
+     "worker": 3,
+     "untouched": true
+    },
+    {
+     "worker": 4,
+     "untouched": true
+    },
+    {
+     "worker": 5,
+     "untouched": true
+    },
+    {
+     "worker": 6,
+     "untouched": true
+    },
+    {
+     "worker": 7,
+     "untouched": true
+    }
+   ],
    "othersUntouched": true,
    "roundGreen": true,
    "bundleDirs": [
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/80ac2c9c-6b9d-4b48-a98a-4ff2c1b35669",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/76ed1aa2-9b7e-4669-9ffc-8b43cc65593c",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/780830b4-22bd-4769-8399-66f015eab8b9",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/73c533b4-fcba-4a83-9ebf-034838179540",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/c1269cd3-e1a0-4023-a06b-d8e2627741ad",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/baed5e47-49b8-43fa-9ba4-85662295fb61",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/f240667c-9b32-408d-9ffc-62d21fa16f80",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/8ae21812-fbfe-4085-a0ea-0699b3f8c9cf"
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/6941c84b-4327-4850-b522-7acd037264c5",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/97df7dda-1126-4df5-9598-6ec205d21a7b",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/33d586f7-2e64-4c92-a3d9-35094e564865",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/231347b9-6f64-462b-ab54-db0531424dc3",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/d95dc29e-6bf9-46dc-9672-5925153b6a0a",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/9a7914f3-e7ff-443a-84c0-a9dc5c4090be",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/bd1075ad-4ffe-49a8-b1cc-a4b992b3938b",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/26c3e56a-e227-4c5a-b59f-9083e2347deb"
    ]
   },
   {
    "round": 2,
-   "nonce": "78389-2",
+   "nonce": "73762-2",
    "verify": {
     "round": 2,
-    "nonce": "78389-2",
+    "nonce": "73762-2",
     "allOk": true,
     "details": [
      {
       "worker": 0,
-      "prefix": "2037-r41w0-78389-2",
+      "prefix": "2037-r41w0-73762-2",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 1,
-      "prefix": "2037-r41w1-78389-2",
+      "prefix": "2037-r41w1-73762-2",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 2,
-      "prefix": "2037-r41w2-78389-2",
+      "prefix": "2037-r41w2-73762-2",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 3,
-      "prefix": "2037-r41w3-78389-2",
+      "prefix": "2037-r41w3-73762-2",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 4,
-      "prefix": "2037-r41w4-78389-2",
+      "prefix": "2037-r41w4-73762-2",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 5,
-      "prefix": "2037-r41w5-78389-2",
+      "prefix": "2037-r41w5-73762-2",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 6,
-      "prefix": "2037-r41w6-78389-2",
+      "prefix": "2037-r41w6-73762-2",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
      },
      {
       "worker": 7,
-      "prefix": "2037-r41w7-78389-2",
+      "prefix": "2037-r41w7-73762-2",
       "expectedRows": 3,
       "actualRows": 3,
       "amountsMatch": true
@@ -166,17 +200,51 @@
     3,
     3
    ],
+   "untouchedByWorker": [
+    {
+     "worker": 0,
+     "untouched": true
+    },
+    {
+     "worker": 1,
+     "untouched": true
+    },
+    {
+     "worker": 2,
+     "untouched": true
+    },
+    {
+     "worker": 3,
+     "untouched": true
+    },
+    {
+     "worker": 4,
+     "untouched": true
+    },
+    {
+     "worker": 5,
+     "untouched": true
+    },
+    {
+     "worker": 6,
+     "untouched": true
+    },
+    {
+     "worker": 7,
+     "untouched": true
+    }
+   ],
    "othersUntouched": true,
    "roundGreen": true,
    "bundleDirs": [
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/a9e03e3b-3ab0-45df-a9ab-d27207c0ca92",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/c86205af-6d0f-4303-9e5b-35ccc6b5feaf",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/90da01ab-7c6e-4390-8932-b069375f10b1",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/0626c4cc-23b2-40da-a670-17b1975370be",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/067f9378-f7fe-4765-a16f-cedcbb183bb4",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/5b810a2f-38ef-44fc-80b1-acd27d218af2",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/5888666b-8399-43b3-b671-8309db3c2da9",
-    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/bc7ee41b-33e7-476d-8ac7-77bc3a9b9514"
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/d18d3213-07ec-4c0f-acfc-f9e76814b216",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/6fe7ceea-d2e2-4ac0-8c1a-17ec162d7575",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/3b7020c9-2739-44af-ab99-8d0bf1ed6f67",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/19f7197a-04ae-473b-ae25-9ab08ce3283d",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/ced0e80c-ed7d-4f33-afbd-acb8cb0c1895",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/fb4328b2-8c0d-41ea-a0b1-ed54aee4c498",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/7964ad4b-f7f6-4d5f-9939-cee0327fb869",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/48f94b74-174b-441c-8034-4ac43605718f"
    ]
   }
  ],

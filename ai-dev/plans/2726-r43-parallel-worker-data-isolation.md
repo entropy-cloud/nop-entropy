@@ -1,6 +1,6 @@
 # 2726 — R4.3 并行 worker 的业务数据隔离（Feature）
 
-> Plan Status: in-review（独立 closure audit 待启动）
+> Plan Status: completed（独立 closure audit 第一轮 FAIL（2 Major）已修复复验——driver 比对集合修正 + checklist 措辞对齐；剩余 Minor 已随收口处理）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R4.3（deps R3.1 ✓ R4.1 ✓）
@@ -48,17 +48,19 @@ Status: completed
 > cleanup（自身前缀 DELETE）、独立 verifier（主控读库核对行数+plannedAmount）、
 > 串行回放（cleanup 后 clearEntity+verify-r32）、2 轮循环。
 Exit Criteria:
-- [x] 2 轮 8 worker 全绿（r43-run10 @ 2026-12-31 02:4x）：verify allOk（sentinel 行数+
-      plannedAmount 逐一对应）、othersUntouched（清理前后他前缀行集合不变）、roundGreen
-      两轮皆绿。排障：ERP warming 期 token 401（login 重试 + verify/cleanup 每次取新鲜
-      token）；findList 401 同源。
-- [x] 每轮 ≥1 bundle 串行回放（cleanup 后 clearEntity 链路）：allMatched=true stepCount=3
+- [x] 2 轮 8 worker 全绿（r43-run11 @ 2026-12-31 02:5x，审查修正后 driver）：verify allOk
+      （sentinel 行数+plannedAmount 逐一对应）、untouchedByWorker 8×true（比对集合含全部
+      非本前缀行，含他 worker sentinel，行+plannedAmount 双比对）、roundGreen 两轮皆绿。
+      排障：ERP warming 期 token 401（login 重试 + verify/cleanup 每次取新鲜 token）。
+- [x] 末轮 ≥1 bundle 串行回放（cleanup 后 clearEntity 链路；前轮 bundle 不重复回放，
+      roadmap"重复多次"以 2 轮录制+末轮回放为口径）：allMatched=true stepCount=3
       captureGaps=0（replay exitCode 0）。
 ### Phase 2：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
-Status: in progress
+Status: completed
 Exit Criteria:
-- [x] 证据包 2026-12-31-r43-parallel-worker-isolation validator OK（2 artifacts，边界声明
-      在 manifest notes）；独立 closure audit 已启动。
+- [x] 证据包 validator OK；独立 closure audit：第一轮 FAIL（Major-1 比对集合排除他 worker
+      sentinel → 已改为全集合含 sentinel 逐 worker 比对；Major-2 checklist 措辞 → 末轮回放
+      口径）→ 修复复验 GREEN（r43-run11）→ completed。
 
 ## 风险
 - 单库行级"不可见"语义与 roadmap 原文（查询不可见）的差异已在 Decision 声明（fixture

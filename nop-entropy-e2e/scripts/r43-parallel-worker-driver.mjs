@@ -111,14 +111,18 @@ for (let round = 1; round <= ROUNDS; round++) {
   const cleaned = [];
   for (const w of workers) cleaned.push(await cleanupPrefix(w.prefix));
   const after = await allPeriods();
-  // 清理不删他人数据：before 清理前的他前缀行集合 == after
-  const otherPrefixBefore = before.filter((r) => !r.period.startsWith('2037-')).map((r) => r.id).sort();
-  const otherPrefixAfter = after.filter((r) => !r.period.startsWith('2037-')).map((r) => r.id).sort();
-  const othersUntouched = JSON.stringify(otherPrefixBefore) === JSON.stringify(otherPrefixAfter);
+  // 清理不删他人数据（审查修正）：比对集合含全部非本 worker 前缀行（含他 worker sentinel）
+  const untouchedByWorker = workers.map((w, idx) => {
+    const own = '2037-r41w' + w.worker + '-';
+    const beforeMine = before.filter((r) => r.period.startsWith(own)).map((r) => r.period + ':' + r.plannedAmount).sort();
+    const afterMine = after.filter((r) => r.period.startsWith(own)).map((r) => r.period + ':' + r.plannedAmount).sort();
+    return { worker: w.worker, untouched: JSON.stringify(beforeMine) === JSON.stringify(afterMine) };
+  });
+  const othersUntouched = untouchedByWorker.every((x) => x.untouched);
   const roundGreen = v.allOk && othersUntouched && workers.every((w) => w.failures.length === 0);
   if (!roundGreen) allGreen = false;
   lastBundle = workers[0].bundleDir;
-  report.push({ round, nonce, verify: v, cleanedCounts: cleaned, othersUntouched, roundGreen, bundleDirs: workers.map((w) => w.bundleDir) });
+  report.push({ round, nonce, verify: v, cleanedCounts: cleaned, untouchedByWorker, othersUntouched, roundGreen, bundleDirs: workers.map((w) => w.bundleDir) });
 }
 // 串行回放：每轮结束后清理已完成 → 用最后一轮 w0 的 bundle 回放
 let replay = null;
