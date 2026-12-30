@@ -71,6 +71,12 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **判别实验收窄**：gateway 指向关闭端口（ws://127.0.0.1:9）仍复现 #185 → 循环在
+      **连接失败路径**（与 ERP 网关/快照洪泛无关）。源码排查：client 无自动重连
+      （handleClose 单次 notifyState）；gateway-controller `void connect()` 仅一次；store
+      getSnapshot 引用稳定。循环点需真实栈：下轮把 nop-debugger 以非压缩产物打包
+      （pack-flux-extras 对应构建参数/或 pnpm build --minify false 后重 pack）→ spec 读
+      r31perr 真实组件栈 → 精确定位循环帧后修（nop-debugger 或挂载侧）。
 - [ ] **#185 复现环境裁定**：ERP shell 无 minify 构建仍报 Minified #185——错误源在 **packed
       mjs（nop-debugger 产物自带压缩 React）**，shell 侧去压缩无效。下轮裁定路径：在
       playground（dev、非压缩）连 ERP 网关复现 → 真实组件栈 + React dev 完整报错 → 定位
