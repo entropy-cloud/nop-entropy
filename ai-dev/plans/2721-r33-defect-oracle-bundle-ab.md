@@ -69,6 +69,12 @@ Exit Criteria:
       -pl module-assets/erp-ast-service -am exit 0）。WI21 复跑（ib check --paths
       TestErpAstMaintenance）：run=202 failed=0 errors=2——失败细节（是否 UK 撞键）下轮从
       fork 日志确认；直接 mvn surefire 走 fork VM crash 不可信，一律走 ib。
+- [x] **Phase 1 seed 现状盘点（2026-12-30 21:3x，reverted 构建已部署 ERP:18119）**：
+      dev seed 折旧计划仅 1 行（assetId=2, period=2026-07, EXECUTED，无 PENDING）；
+      维修单 2 张均 EXPENSE（1=COMPLETED asset1、2=CANCELLED asset3）——**无 CAPITALIZE
+      COMPLETED 维修单、无 PENDING 期次行**，缺陷场景必须自建 seed。seed 命令形态定为
+      仓库内 GraphQL 脚本（create 维修单→成本行→decide CAPITALIZE→补 PENDING 期次行
+      与 baseMonth 区间重叠），不放手写 SQL。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
