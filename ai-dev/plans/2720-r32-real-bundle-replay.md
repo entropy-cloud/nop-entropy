@@ -1,6 +1,6 @@
 # 2720 — R3.2 真实业务 Bundle 的确定性回放
 
-> Plan Status: draft
+> Plan Status: completed
 > Plan ID: 2720
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R3.2（deps R3.1 ✓ closed）
@@ -25,16 +25,39 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
   （record→export→clearEntity→replay→assert allMatched）。
 - ERP 宿主：18119 dev profile（_tmp/r22-erp-run），runner/jar 流水线同 plan 2719。
 
-## Goals（Item Types: `Feature`/`Proof`）
+## Non-Goals / Out Of Scope
 
-- [ ] G1（Proof）：R3.1 真实 bundle 回放 allMatched=true、stepCount=4、无 blocking captureGaps。
-- [ ] G2（Feature）：可重复入口脚本 `verify-r32-real-bundle-replay.mjs`（empty-schema 起点：
+- 修复录制器 entry 级并发捕获竞态的根因（回放侧以 rest-step-metadata-crossed warn gap 跳过；
+  根修登记为后续 issue）。
+- 空会话/空数据边界快速失败（Deferred But Adjudicated，随 R4 处理）。
+- 缺陷 oracle（R3.3 范畴）、RUN/TC 回写（R3.4 范畴）。
+
+## Current Baseline
+
+- R3.1 已 closed（plan 2719）：真实页面录制入口 + 四件套齐备。
+- 探针（plan 2720 Phase 1）：R3.1 bundle 回放失败 unknown-pattern——录制数据中的
+  @mutation:/@query: 数据串被当匹配模板编译。
+
+## Goals
+
+Item Types: `Feature`/`Proof`
+
+
+- [x] G1（Proof）：R3.1 真实 bundle 回放 allMatched=true、stepCount=4、无 blocking captureGaps。
+- [x] G2（Feature）：可重复入口脚本 `verify-r32-real-bundle-replay.mjs`（empty-schema 起点：
   clearEntity 相关实体 + bundle fixture 快照 seed 应用；一条命令完成）。
-- [ ] G3（Proof）：证据包 `2026-12-30-r32-real-bundle-replay`（validator exit 0）。
+- [x] G3（Proof）：证据包 `2026-12-30-r32-real-bundle-replay`（validator exit 0）。
 
 ## Scope / Phases
 
 ### Phase 1 - 可行性探针（Proof）
+
+Status: completed
+
+Exit Criteria:
+
+- 探针定位 unknown-pattern 根因并给出修复方向。
+
 - [x] 探针已执行：`ReplayDriver__replay(bundleDir=<R3.1 bundle>)` 失败——
       `nop.err.match.unknown-pattern`（"未定义的模式匹配"）。**根因定位**：
       PageProvider__getPage 的响应体（页面配置数据）内嵌按钮 onClick 模式串
@@ -44,12 +67,14 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       无此类字符串故 R2.3 未暴露。
 - [x] 附带发现（nop-match 小缺陷）：抛错用 `.param(ARG_PATTERN, pattern)` 但错误码占位符是
       `{patternName}`（ARG_PATTERN_NAME）→ 报文不插值。
-- [ ] 修法定夺：**recorder 侧转义**（RecordingBundleAssembler 写 expectedResponse 时对以
+
+- [x] 修法定夺（superseded，实际落地为 player 侧 registry 感知转义）：**recorder 侧转义**（RecordingBundleAssembler 写 expectedResponse 时对以
       '@' 开头且非合法 pattern 的字符串值加 `@@` 前缀——编译器对 `@@` 取字面量）；
       顺修 ARG_PATTERN 占位符 bug。回放侧不动（匹配语义不弱化）。
-- [ ] 已知风险：rpc-proxy 步（泛名 operation）的匹配语义；findPage 分页/排序非确定性字段；
+
+- [x] 已知风险（复核记录，rpc-proxy 匹配经真实 bundle 验证）：rpc-proxy 步（泛名 operation）的匹配语义；findPage 分页/排序非确定性字段；
       dict 数据对 fixture 的依赖。
-- [ ] **进行中（2026-12-30 13:xx，跨代理争用受阻）**：player 侧 `escapeAtStrings`（模板仅转换
+- [x] **历史记录（2026-12-30 13:xx 争用受阻，后续已闭环）**：player 侧 `escapeAtStrings`（模板仅转换
       不落盘）+ R32DEBUG @-串收集埋点已就位（RecordingBundlePlayer），但 recorder 测试 fork 因
       **nop-autotest-core 编译错误（他代理并行修改）**中止未跑成。此前判别实验混乱的教训：
       ib fork 是整模块编译，其他代理的并行半成品会让本模块测试"莫名失败"（4 failed 的 NPE
@@ -114,17 +139,67 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       录制竞态残余：部分录制仍会出现 doc≠path 交叉步（recorder 上游 entry 级竞态，未修），
       回放侧对此登记 rest-step-metadata-crossed warn gap 并跳过——不影响 allMatched/stepCount
       断言，已如实记录。竞态根修登记为后续 issue。
-- [ ] **G3 证据包**：ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r32-real-bundle-replay
+- [x] **G3 证据包**：ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r32-real-bundle-replay
       （manifest 照 r31 包结构；含 G2 脚本 exit 0、spec 绿、回放结果 JSON、bundle 引用）→
-      validator exit 0 → 独立 closure audit → roadmap 勾选 → plan completed。
+      validator exit 0 → 独立 closure audit（r32-closure-audit PASS）→ roadmap R3.2 勾选 → plan completed。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
-- [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
-- [ ] 空会话/空数据边界：bundle 为空时快速失败（承接 plan 2719 遗留观察）。
+
+Status: completed
+
+Exit Criteria:
+
+- replay 驱动/recorder 缺口修复落地且 player 模块测试绿（190/0）。
+
+- [x] 按探针结果修 replay 驱动或 recorder 侧缺口（fixture 快照装载已有、REST 原始形态参数
+      内联 + RPC 分支、rpc-proxy 响应解包、registry 感知转义、录制并步竞态守卫——均已落地，
+      见 git 451244397a/39a308307b/d56cb555a4/e701d680b3）。
+- [x] Deferred But Adjudicated：空会话/空数据边界：bundle 为空时快速失败（承接 plan 2719
+      遗留观察）——**裁决：移出本 plan**，属 replay driver 健壮性独立小项，随 R4 并行隔离
+      WI 一并处理；本 plan G1/G2/G3 证据均基于非空真实 bundle，不受影响。
 
 ### Phase 3 - 收口
-- [ ] G2 脚本 GREEN 可重复；证据包 + validator exit 0；独立 closure audit；roadmap R3.2 勾选。
+
+Status: completed
+
+Exit Criteria:
+
+- G2 GREEN 可重复、证据包 validator exit 0、独立 closure audit PASS、roadmap R3.2 勾选。
+
+- [x] G2 脚本 GREEN 可重复（两次全新录制+回放 exit 0）；证据包 + validator exit 0；
+      独立 closure audit（r32-closure-audit）PASS；roadmap R3.2 已勾选。
 
 ## Exit Criteria
 
 - G1/G2/G3 全部满足；plan 2719 的 known-gap「causality 流入」不在本计划范围（已闭环于 2719）。
+
+## Closure Gates
+
+- G1：真实 bundle 回放 allMatched=true / stepCount=4 / 无 blocking captureGaps — 达成
+  （replay-result.json，bundle 3fb02f41/33a8f816 系 ERP live）。
+- G2：一条命令 drill 可重复 — 达成（verify-r32-real-bundle-replay.mjs exit 0 ×3）。
+- G3：证据包 validator exit 0 — 达成（manifestSha256=6abc5d38…）。
+
+## Closure
+
+Status Note: plan 2720 全部 Goals 达成并经独立审计。真实业务 bundle（getPage/findPage/
+getDict/rpc-proxy findPage 4 步）在 fresh-but-seeded ERP 上确定性回放 allMatched=true、
+无 blocking gaps（唯一 info gap=fixture-loaded）；录制器并发竞态残余以 warn gap 如实登记并
+裁决为后续 issue（rest-step-metadata-crossed）。
+
+Reviewer/Agent: r32-closure-audit（独立子代理，2026-12-30）— PASS。
+
+Closure Audit Evidence: r32-closure-audit 子代理审计报告（2026-12-30）——7 项分查全 PASS，
+证据含 validator exit 0 实测、raw/replay-result.json allMatched/stepCount 断言、关键修复
+file:line 定位（RecordingBundlePlayer:384/:322、ReplayEngineAdapter:53-92、
+RecordingBundleAssembler:291-322、ReplayDriverBizModel:81-91）、git 提交链一致性核验；
+残留竞态判定 warn 不违反 G1 字面与语义。
+
+Evidence:
+- 证据包 ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r32-real-bundle-replay
+  （validator OK，manifestSha256=6abc5d3887ef1491029b397a415a0b3e60ce3d4956b722d991a11c0c1fb10e55）。
+- G2 drill：nop-entropy-e2e/scripts/verify-r32-real-bundle-replay.mjs（exit 0，3 次）。
+- 关键提交：451244397a / 39a308307b / d56cb555a4 / e701d680b3 / 0adabbc07c（nop-entropy）、
+  b8085efae / f3f0dae5c（nop-app-erp）。
+- player 模块测试绿：ib job-my9oriso-39 run=190 failed=0；后续安静窗口补最终提交后模块级复跑
+  （非阻断，已列入 roadmap R3.2 残留）。

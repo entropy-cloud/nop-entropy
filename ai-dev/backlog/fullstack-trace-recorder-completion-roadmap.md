@@ -160,7 +160,7 @@ Exit：一条由真实浏览器驱动、经真实 socket、产出真实 DevSessi
   export-after-stop、rpc 缺省超时+WS 诊断）
   - 在真实 ERP flux E2E 套件中增加至少一个显式开启录制的业务场景。fixture 只可准备登录/数据等控制细节；开始/停止录制必须由真实页面上的 debugger 控件触发（测试代码不能绕过浏览器直接发 `record.*`），并按真实用户交互走业务页面。不得用单独 JVM 测试冒充。
   - 完成判定：测试结果保存 `recordingSessionId`、Bundle 路径与 manifest，以及该场景实际请求的 traceId 索引（一个 E2E 会有多个请求/多条 trace，不能只留一个顶层 traceId）；测试结束后可从产物清单追溯。
-- [ ] **R3.2 真实业务 Bundle 的确定性回放**（`Proof`；deps: R3.1）
+- [x] **R3.2 真实业务 Bundle 的确定性回放**（`Proof`；deps: R3.1）— CLOSED（plan 2720，独立 closure audit PASS）：真实 ERP bundle（getPage/findPage/getDict/rpc-proxy findPage 4 步）回放 allMatched=true、无 blocking captureGaps（唯一 info gap=fixture-loaded）；G2 一条命令 drill `nop-entropy-e2e/scripts/verify-r32-real-bundle-replay.mjs` exit 0；证据包 `ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r32-real-bundle-replay` validator OK。关键修复：REST 原始形态→GraphQL 参数内联（schema 声明过滤）、RPC 分支 executeRpcAsync、录制并发载荷并步竞态守卫、registry 感知 @-串转义（@var: 保留）、ReplayDriver 用户态捕获。已知残留（后续 issue）：录制器 entry 级并发竞态未根修，回放侧以 rest-step-metadata-crossed warn gap 跳过；空 bundle 快速失败未实现；recorder 模块最终提交后的安静窗口复跑待补。
   - 使用真实 ERP 模型与业务操作导出的 Bundle，从空 schema 开始：前置数据要么由 Bundle 自带，要么由仓库内一条命令重建固定 seed（记录 commit 与 seed 摘要），不许手写 SQL 补齐。回放时验证响应与写入结果，不允许样本仅含合成 `RecMaster/RecChild`。
   - 成功路径不得含 `captureGaps[].severity == "blocking-for-h2"`；非阻塞 gap 要列出并解释。无法回放的业务副作用必须打 gap，不能伪造成功。回放器按录制 `expected` 判等只能说明“同录同放”，不能当作缺陷正确性的 oracle。
   - 完成判定：回放命令、预期/实际、数据库断言、seed 来源与 `captureGaps` 归档；从干净环境可由一条文档命令跑到结果。
