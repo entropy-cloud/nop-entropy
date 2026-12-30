@@ -89,6 +89,13 @@ Exit Criteria:
       COMPLETED 维修单、无 PENDING 期次行**，缺陷场景必须自建 seed。seed 命令形态定为
       仓库内 GraphQL 脚本（create 维修单→成本行→decide CAPITALIZE→补 PENDING 期次行
       与 baseMonth 区间重叠），不放手写 SQL。
+- [x] **Bundle A 录制首跑（2026-12-30 21:5x，bundle e951dcf9）**：spec
+      r33-bundle-a.flux-spec.ts 全生命周期 12 步录制成功；但 post **意外成功（POSTED，
+      重算期次 2026-12.. 已再生）**——缺陷未复现！对照：早前 API 探针（PENDING 仅 2026-08
+      一行）必现撞键。差异线索：seed 行数/期次（3 行 08/09/10 vs 1 行 08）可能影响 ORM
+      flush 排序，或 ORM delete/insert 排序对会话状态敏感（非确定）。下轮：复跑 API 探针
+      对照（同 seed 3 行 vs 1 行）定位复现条件；确定后重录 Bundle A。当前 e951dcf9 不能
+      作为 Bundle A（记录的是修复后行为）。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
