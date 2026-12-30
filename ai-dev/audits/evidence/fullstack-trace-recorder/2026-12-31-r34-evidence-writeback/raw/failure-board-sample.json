@@ -1,0 +1,46 @@
+{
+ "failedRuns": [
+  {
+   "runId": "2026-12-30T16-55-33-351Z-r34-fail",
+   "spec": "r34-fail.flux-spec.ts",
+   "status": "failed",
+   "entries": 4,
+   "failureRequest": {
+    "op": "post",
+    "traceId": "600687d4494e68898e7afd77e97566ab",
+    "interactionId": 4,
+    "status": 200
+   },
+   "unavailableReason": null,
+   "recordingSessionId": null,
+   "drill": [
+    "curl -X POST http://127.0.0.1:18119/graphql -d '{\"query\":\"query{ DevTrace__getTrace(traceId:\\\"600687d4494e68898e7afd77e97566ab\\\") }\"}'"
+   ]
+  },
+  {
+   "runId": "2026-12-30T16-34-08-361Z-r34-probe",
+   "spec": "r34-probe.flux-spec.ts",
+   "status": "failed",
+   "entries": 0,
+   "failureRequest": null,
+   "unavailableReason": "no-request-correlation",
+   "recordingSessionId": null,
+   "drill": [
+    "不可用：no-request-correlation"
+   ]
+  },
+  {
+   "runId": "2026-12-30T16-33-08-390Z-r34-probe",
+   "spec": "r34-probe.flux-spec.ts",
+   "status": "failed",
+   "entries": 0,
+   "failureRequest": null,
+   "unavailableReason": "no-request-correlation",
+   "recordingSessionId": null,
+   "drill": [
+    "不可用：no-request-correlation"
+   ]
+  }
+ ],
+ "total": 114
+}

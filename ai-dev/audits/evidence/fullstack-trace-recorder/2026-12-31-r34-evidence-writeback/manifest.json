@@ -1,0 +1,117 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r34-evidence-writeback",
+ "title": "R3.4 evidence writeback to RUN/TC — per-request traceEvidence entries + failureRequest drill-through (plan 2723)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T00:57:00+08:00",
+ "archivedAt": "2026-12-31T00:57:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "run-flux-test.sh --spec r34-fail.flux-spec.ts; r34-failure-board.mjs --runs-dir <dir>; DevTrace__getTrace",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T00:55:00+08:00",
+  "finishedAt": "2026-12-31T00:58:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "dda055cec5fa17e9f6fa5ca92d819f67a96a42ad",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "flux-test-server runner patch (traceEvidence finalize + require-first esbuild) committed 77408332f/67d711e168 in chaos source; vendored sync in nop-frontend-support; 共享 worktree 其余并行改动不属本 plan",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "4e182b6ad145f18a14c64ee25f090dd958bc7c47",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "trace-evidence.ts helper + r34-fail/probe specs committed 4e182b6ad",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "本 plan 未触及 frontend"
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "2026-12-30T16-55-33-351Z-r34-fail",
+  "testCaseId": "r34-fail.flux-spec.ts"
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r34-various"
+ },
+ "testSummary": [
+  {
+   "module": "nop-app-erp/tests/e2e/flux",
+   "run": 2,
+   "failed": 1,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "requestid-null-when-no-nop-id",
+   "kind": "other",
+   "description": "页内 XHR 无入站 nop-id → requestId 显式 null（trace-observability-design 口径）；定位以 traceId/interactionId 为准",
+   "artifactIds": [
+    "r34-fail-run-results"
+   ]
+  },
+  {
+   "id": "failure-board-manual-run",
+   "kind": "not-captured",
+   "description": "看板当前为脚本输出（CLI），测试控制台 UI 归 R5.1",
+   "artifactIds": [
+    "failure-board-sample"
+   ]
+  }
+ ],
+ "notes": "Phase2 验证链：多请求 spec 失败 → failureRequest={interactionId:4,op:post,traceId:600687d4…}（非第一个 trace）→ DevTrace__getTrace found=true 4 spans（含 ErpAstMaintenance__post+jdbc）→ failure-board 输出直达命令；无证据 run 显式'不可用：no-request-correlation'。runner 修复：loadEsbuild require-first（esbuildCommandAndArgs __filename ESM 评估崩溃根因）+ spec-diagnostics finalize traceEvidence（sessionStorage 持久化）。",
+ "artifacts": [
+  {
+   "id": "r34-fail-run-results",
+   "storage": "repo",
+   "path": "raw/r34-fail-run-results.json",
+   "mediaType": "application/json",
+   "bytes": 4719,
+   "sha256": "9fe705c9c8688ca397cdd48a99a45ad172a94162346f5947daffe7eeded64c13"
+  },
+  {
+   "id": "gettrace-failure-request",
+   "storage": "repo",
+   "path": "raw/gettrace-failure-request.json",
+   "mediaType": "application/json",
+   "bytes": 1745,
+   "sha256": "9a091d72b69cd260800fb82f5872089a1a2707ec2e6b917937e77d06383d6083"
+  },
+  {
+   "id": "failure-board-sample",
+   "storage": "repo",
+   "path": "raw/failure-board-sample.json",
+   "mediaType": "application/json",
+   "bytes": 1149,
+   "sha256": "841da34327ef263ae36c439cbfc447c888f10828086b98785db927202b7ee752"
+  },
+  {
+   "id": "r34-fail-run-log",
+   "storage": "repo",
+   "path": "raw/r34-fail-run.log",
+   "mediaType": "text/plain",
+   "bytes": 810,
+   "sha256": "ad60fb8622daf275dafa6374a94ac2f7173d9d0b5c9a6a9f1071d14e049342d2"
+  }
+ ]
+}

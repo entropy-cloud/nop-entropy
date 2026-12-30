@@ -169,7 +169,7 @@ Exit：一条由真实浏览器驱动、经真实 socket、产出真实 DevSessi
   - Bundle 是确定性的输入和前置数据，不是缺陷的正确答案。用独立于录制 `expected` 的测试断言/业务不变式作为 oracle。当前回放器遇到首个 `expected` 不匹配即失败，不会继续到 oracle；因此固定使用两份 Bundle：修复前按原脚本录制并保留 Bundle A，oracle 在其响应/DB 结果上失败；修复代码后按同一场景和同一基线 seed 重新录制 Bundle B，oracle 通过。两份都保留，旧 `expected` 不改；不得把单 Bundle“只报告 expected 差异后绕过匹配”当作本路线图证据（除非先单独立项实现并验证 report-only 模式）。
   - 测量效用与成本：对同一缺陷比较“仅看现有日志/trace”和“用 recorder”的根因定位时间、人工步骤数、证据完整度；另测录制耗时、产物大小、条目数与 capture gap，并给出是否在特定 E2E 子集默认开启的结论。
   - 完成判定：oracle 的前后结果、代码修复关联及测量方法均可复现；开销与收益都有数字，不以"没有明显影响"或“能回放”代替。
-- [ ] **R3.4 证据回写 RUN/TC 与失败看板**（`Feature`；deps: R1.3, R3.1）
+- [x] **R3.4 证据回写 RUN/TC 与失败看板**（`Feature`；deps: R1.3, R3.1）✅ 2026-12-31 plan 2723 完成：flux runner results.json 携带 per-request traceEvidence 条目 [{requestId(null 如实),traceId,interactionId,recordingSessionId,bundleRef}]；真实失败 run 的 failureRequest 定位到最后失败请求（非第一个 trace）且 DevTrace__getTrace found=true 4 spans 直达；无证据显式 unavailableReason；failure-board 脚本（--runs-dir 参数化）。证据包 2026-12-31-r34-evidence-writeback validator OK。
   - RUN/TC 不能只存一个顶层 traceId，要存按请求/步骤的关联条目：`[{requestId, traceId, interactionId, recordingSessionId, bundleRef}]`；失败 run 必须带上失败请求那一条，并能从测试记录直达该条 trace 和录制时间轴。
   - 完成判定：至少一个真实失败 run 的失败请求具备可点击的 trace/录制证据；多请求的 run 能定位到具体失败请求而不是第一个 trace；没有 trace/录制时明确显示"不可用"而不是空引用。
 

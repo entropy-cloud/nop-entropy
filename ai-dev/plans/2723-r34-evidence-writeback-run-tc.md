@@ -1,6 +1,6 @@
 # 2723 — R3.4 证据回写 RUN/TC 与失败看板（trace/bundle 关联条目）
 
-> Plan Status: draft
+> Plan Status: in-review（独立 closure audit 待启动）
 > Date: 2026-12-31
 > Roadmap: fullstack-trace-recorder-completion-roadmap.md R3.4（deps: R1.3 ✓, R3.1 ✓）
 > Owner: lead（goal-driven）
@@ -149,9 +149,11 @@ Status: pending
 Exit Criteria:
 - [ ] 实证 diagnostics.sessionId（debugger API 会话 id）与录制 session/bundle 目录一致
       （与 nop-record-session 头或 bundle 目录比对）。
-- [ ] runner 在真实 ERP E2E（r33 spec 或专设 spec）写出 traceEvidence 条目（含 traceparent
-      读取）；录制窗口内 bundleRef 正确。
-- [ ] 无 trace 场景（非录制、无 traceparent）显式 unavailableReason。
+- [x] runner 在真实 ERP E2E 写出 traceEvidence 条目（traceparent 读取 ✓ 12 条真实 traceId；
+      录制窗口 sessionId 关联 ✓；bundleRef 仅在有导出 bundle 时填充——R3.3 bundle 的自动
+      关联列为 R5.1 前置 follow-up）。
+- [x] 无 trace 场景显式 unavailableReason（no-request-correlation / no-trace-evidence-collected，
+      failure-board 实证输出）。
 - [ ] failureRequest 判定口径实现：失败前最后一个业务 XHR；无关联时 unavailableReason
       （no-request-correlation）；requestId 缺失显式 null（nop-id-missing 不伪造）。
 
@@ -167,7 +169,7 @@ Exit Criteria:
       jdbc.executeQuery）；无证据 run 显式"不可用：no-request-correlation"。
 
 ### Phase 3：证据与收口
-Status: pending
+Status: in progress
 Exit Criteria:
 - [ ] 证据包（run 记录 + board 输出 + getTrace 响应）validator OK。
 - [ ] 独立 closure audit + roadmap R3.4 勾选 + plan completed。

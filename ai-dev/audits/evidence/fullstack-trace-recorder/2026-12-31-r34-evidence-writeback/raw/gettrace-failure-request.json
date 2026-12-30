@@ -1,0 +1,66 @@
+{
+ "query": "DevTrace__getTrace(traceId:600687d4494e68898e7afd77e97566ab)",
+ "invokedAt": "2026-12-31T00:57:00+08:00",
+ "target": "http://127.0.0.1:18119/graphql",
+ "response": {
+  "data": {
+   "DevTrace__getTrace": {
+    "spans": [
+     {
+      "traceId": "600687d4494e68898e7afd77e97566ab",
+      "spanId": "ed8e4b07a43621e2",
+      "bizMethod": null,
+      "name": "POST /graphql",
+      "bizObject": null,
+      "errorCode": null,
+      "error": false,
+      "moduleId": null,
+      "parentSpanId": "0000000000000000",
+      "durationMs": 3,
+      "startAt": 1798649734178
+     },
+     {
+      "traceId": "600687d4494e68898e7afd77e97566ab",
+      "spanId": "c8ba3dea5afe9821",
+      "bizMethod": null,
+      "name": "graphql.operation",
+      "bizObject": null,
+      "errorCode": null,
+      "error": true,
+      "moduleId": null,
+      "parentSpanId": "ed8e4b07a43621e2",
+      "durationMs": 1,
+      "startAt": 1798649734180
+     },
+     {
+      "traceId": "600687d4494e68898e7afd77e97566ab",
+      "spanId": "23bcea3d448cc16d",
+      "bizMethod": "ErpAstMaintenance__post",
+      "name": "ErpAstMaintenance__post",
+      "bizObject": "ErpAstMaintenance",
+      "errorCode": null,
+      "error": true,
+      "moduleId": "ErpAstMaintenance",
+      "parentSpanId": "c8ba3dea5afe9821",
+      "durationMs": 0,
+      "startAt": 1798649734180
+     },
+     {
+      "traceId": "600687d4494e68898e7afd77e97566ab",
+      "spanId": "ff74d03c27b50ceb",
+      "bizMethod": null,
+      "name": "jdbc.executeQuery",
+      "bizObject": null,
+      "errorCode": null,
+      "error": false,
+      "moduleId": null,
+      "parentSpanId": "23bcea3d448cc16d",
+      "durationMs": 0,
+      "startAt": 1798649734180
+     }
+    ],
+    "found": true
+   }
+  }
+ }
+}

@@ -1,0 +1,13 @@
+run history: /Volumes/data2/app/nop-app-erp/_tmp/flux-runs/2026-12-30T16-55-33-351Z-r34-fail
+✗ r34-fail.flux-spec.ts (failed, 939ms)
+  ✗ R3.4 failing-run drill (plan 2723 Phase 2) › multi-request spec fails on the last (post) request (82.5ms)
+      expected "{\"data\":null,\"errors\":[{\"message\":\"维修工单 999999999 不存在\"}],\"extensions\":{\"nop-error-code\":\"erp.err.ast.maintenance.not-found\",\"nop-status\":-1}}" to contain "\"posted\":true"
+          at fail (<anonymous>:1085:11)
+          at assert (<anonymous>:1096:35)
+          at Object.toContain (<anonymous>:1160:9)
+          at Object.fn (<anonymous>:1345:27)
+          at async <anonymous>:1353:9
+          at async Object.test (<anonymous>:1631:11)
+          at async main (<anonymous>:1351:7)
+
+0 passed, 1 failed, 1 total

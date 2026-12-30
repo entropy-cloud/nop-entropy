@@ -1,0 +1,97 @@
+{
+  "runId": "2026-12-30T16-55-33-351Z-r34-fail",
+  "startedAt": "2026-12-30T16:55:34.311Z",
+  "durationMs": 939,
+  "baseUrl": "http://127.0.0.1:18119",
+  "passed": 0,
+  "failed": 1,
+  "total": 1,
+  "exitCode": 1,
+  "mode": "spec",
+  "results": [
+    {
+      "spec": "r34-fail.flux-spec.ts",
+      "status": "failed",
+      "durationMs": 939,
+      "error": {
+        "message": "cdp-request-failed: page evaluate threw: Error: expected \"{\\\"data\\\":null,\\\"errors\\\":[{\\\"message\\\":\\\"维修工单 999999999 不存在\\\"}],\\\"extensions\\\":{\\\"nop-error-code\\\":\\\"erp.err.ast.maintenance.not-found\\\",\\\"nop-status\\\":-1}}\" to contain \"\\\"posted\\\":true\"\n    at fail (<anonymous>:1085:11)\n    at assert (<anonymous>:1096:35)\n    at Object.toContain (<anonymous>:1160:9)\n    at Object.fn (<anonymous>:1345:27)\n    at async <anonymous>:1353:9\n    at async Object.test (<anonymous>:1631:11)\n    at async main (<anonymous>:1351:7)",
+        "stack": "FluxTestError: cdp-request-failed: page evaluate threw: Error: expected \"{\\\"data\\\":null,\\\"errors\\\":[{\\\"message\\\":\\\"维修工单 999999999 不存在\\\"}],\\\"extensions\\\":{\\\"nop-error-code\\\":\\\"erp.err.ast.maintenance.not-found\\\",\\\"nop-status\\\":-1}}\" to contain \"\\\"posted\\\":true\"\n    at fail (<anonymous>:1085:11)\n    at assert (<anonymous>:1096:35)\n    at Object.toContain (<anonymous>:1160:9)\n    at Object.fn (<anonymous>:1345:27)\n    at async <anonymous>:1353:9\n    at async Object.test (<anonymous>:1631:11)\n    at async main (<anonymous>:1351:7)\n    at Object.evaluate2 [as evaluate] (file:///Volumes/data2/app/nop-app-erp/_tmp/flux-test-support/META-INF/resources/test-support/flux-test-server/cli.js:5073:17)"
+      },
+      "diagnostics": {
+        "traceEvidence": {
+          "entries": [
+            {
+              "interactionId": 1,
+              "interactionKind": "business",
+              "op": "createMaintenance",
+              "traceId": "fe57cc79ad924e98e3a3ae1957028b51",
+              "requestId": null,
+              "status": 200
+            },
+            {
+              "interactionId": 2,
+              "interactionKind": "business",
+              "op": "submit",
+              "traceId": "4f49132d977bf88be98ad8fa13134573",
+              "requestId": null,
+              "status": 200
+            },
+            {
+              "interactionId": 3,
+              "interactionKind": "business",
+              "op": "startWork",
+              "traceId": "51bbb4b5af5172f13a7cde4dad85d94f",
+              "requestId": null,
+              "status": 200
+            },
+            {
+              "interactionId": 4,
+              "interactionKind": "business",
+              "op": "post",
+              "traceId": "600687d4494e68898e7afd77e97566ab",
+              "requestId": null,
+              "status": 200
+            }
+          ],
+          "recordingSessionId": null,
+          "bundleRef": null,
+          "failureRequest": {
+            "interactionId": 4,
+            "interactionKind": "business",
+            "op": "post",
+            "traceId": "600687d4494e68898e7afd77e97566ab",
+            "requestId": null,
+            "status": 200
+          }
+        }
+      },
+      "assertions": {
+        "passed": 0,
+        "failed": 0
+      },
+      "tests": [
+        {
+          "title": "R3.4 failing-run drill (plan 2723 Phase 2) › multi-request spec fails on the last (post) request",
+          "status": "failed",
+          "durationMs": 82.5,
+          "error": {
+            "message": "expected \"{\\\"data\\\":null,\\\"errors\\\":[{\\\"message\\\":\\\"维修工单 999999999 不存在\\\"}],\\\"extensions\\\":{\\\"nop-error-code\\\":\\\"erp.err.ast.maintenance.not-found\\\",\\\"nop-status\\\":-1}}\" to contain \"\\\"posted\\\":true\"",
+            "stack": "Error: expected \"{\\\"data\\\":null,\\\"errors\\\":[{\\\"message\\\":\\\"维修工单 999999999 不存在\\\"}],\\\"extensions\\\":{\\\"nop-error-code\\\":\\\"erp.err.ast.maintenance.not-found\\\",\\\"nop-status\\\":-1}}\" to contain \"\\\"posted\\\":true\"\n    at fail (<anonymous>:1085:11)\n    at assert (<anonymous>:1096:35)\n    at Object.toContain (<anonymous>:1160:9)\n    at Object.fn (<anonymous>:1345:27)\n    at async <anonymous>:1353:9\n    at async Object.test (<anonymous>:1631:11)\n    at async main (<anonymous>:1351:7)"
+          },
+          "assertions": [],
+          "commands": []
+        }
+      ],
+      "kernelAttach": {
+        "attached": false,
+        "gatewayConnected": true,
+        "dropped": 0
+      },
+      "artifacts": {
+        "screenshot": "r34-fail.failed.png",
+        "network": "r34-fail.network.json"
+      },
+      "visual": []
+    }
+  ]
+}
