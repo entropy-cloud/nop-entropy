@@ -71,6 +71,11 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **栈捕获进展**：r31pstack 拿到（vendor-react Uu/Hu 嵌套帧——React 嵌套更新递归，触发
+      组件未现身；React 经 vite chunk（vendor-react-MdgM7jpE）而非 import map——dev React 需
+      shell `--mode development` 构建且确认 define/分包生效后重跑（本轮尝试未生效，vendor
+      chunk hash 未变）。备选：React DevTools 全局 hook 或在 Panel 外包一层带 componentDidCatch
+      的边界拿 componentStack。
 - [ ] **判别实验收窄**：gateway 指向关闭端口（ws://127.0.0.1:9）仍复现 #185 → 循环在
       **连接失败路径**（与 ERP 网关/快照洪泛无关）。源码排查：client 无自动重连
       （handleClose 单次 notifyState）；gateway-controller `void connect()` 仅一次；store
