@@ -70,6 +70,13 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
+- **阻塞排障进展（2026-12-31 01:2x）**：拿到的 stack（cli.js:9245 esbuildCommandAndArgs
+  引用 __filename）与**当前解包的 cli.js 不符**——HEAD 版 cli.js 无内联 esbuild API、无该
+  函数（grep 实证）；且该行当前内容是 undici 类。推论：存在**另一份 cli.js 副本在运行期
+  生效**（runner 或某环节在运行中改写/换用别的解包目录——probe11 运行后文件又变了）。
+  下轮：核对 run-flux-test 全链路的解包/加载顺序（是否有第二处 EXTRACT_DIR/FLUX_TEST_SUPPORT_DIR
+  env、nop-entropy-e2e 侧 runner 包装），锁定真正执行的 cli.js 路径（lsof/ps 或 cli.js
+  首行打点 log）。
 - **Phase 1 阻塞更新（2026-12-31 01:0x）**：cli.js 恢复 HEAD 版 + 强制重解包后 probe 仍
   `__filename is not defined`（0ms、spec bundle 编译期）。与 16:24 工作 run 的差异只剩
   spec 内容（probe vs r33-b）与 round-96 删除的 `_tmp/flux-test-cli`（含独立 node_modules，
