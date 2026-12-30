@@ -35,9 +35,18 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
 ## Scope / Phases
 
 ### Phase 1 - 可行性探针（Proof）
-- [ ] 对运行中的 ERP 手工 GraphQL 调 `ReplayDriver__replay(bundleDir=<R3.1 bundle>)`，
-      记录 allMatched/captureGaps/失败步；确认 fixture 快照是否被回放器自动应用，
-      若否确定 seed 应用路径（clearEntity 后由 replay 内部装 fixture？或需新增装载步）。
+- [x] 探针已执行：`ReplayDriver__replay(bundleDir=<R3.1 bundle>)` 失败——
+      `nop.err.match.unknown-pattern`（"未定义的模式匹配"）。**根因定位**：
+      PageProvider__getPage 的响应体（页面配置数据）内嵌按钮 onClick 模式串
+      （`@mutation:ErpAstAsset__save/id`、`@query:ErpAstAsset__findPage` 等，见
+      backend/steps/001...response.json5）——回放 checkMatch 把录制的**数据字符串**当作
+      匹配模板编译，`@` 前缀被当 pattern 名 → 无注册编译器 → 抛错。合成 RecMaster 样本
+      无此类字符串故 R2.3 未暴露。
+- [x] 附带发现（nop-match 小缺陷）：抛错用 `.param(ARG_PATTERN, pattern)` 但错误码占位符是
+      `{patternName}`（ARG_PATTERN_NAME）→ 报文不插值。
+- [ ] 修法定夺：**recorder 侧转义**（RecordingBundleAssembler 写 expectedResponse 时对以
+      '@' 开头且非合法 pattern 的字符串值加 `@@` 前缀——编译器对 `@@` 取字面量）；
+      顺修 ARG_PATTERN 占位符 bug。回放侧不动（匹配语义不弱化）。
 - [ ] 已知风险：rpc-proxy 步（泛名 operation）的匹配语义；findPage 分页/排序非确定性字段；
       dict 数据对 fixture 的依赖。
 
