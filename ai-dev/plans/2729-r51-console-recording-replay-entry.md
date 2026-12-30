@@ -17,32 +17,58 @@
 - Non-Goals：完整独立分析控制台（明确超范围）；回放 UI 检查器完整版（最小可用）。
 
 ## 现状盘点（锚点）
-- 面板包：packages/nop-debugger/src/panel/——recording-tab.tsx（start/stop/mark/abort/
-  export 按钮，R3.1 接入 ERP 真实页面）、timeline-tab.tsx（时间轴）、
-  gateway-failure-attribution.tsx（失败归因）、gateway-lanes.tsx。
+- 面板包【flux 仓 /Volumes/data2/app/nop-chaos-flux-wt/nop-chaos-flux-master】：
+  packages/nop-debugger/src/panel/——recording-tab.tsx（start/stop/mark/abort/export
+  按钮 :29-51/:112-117，R3.1 接入 ERP 真实页面）、timeline-tab.tsx:10-17（debug 事件树
+  + spansQuery）、gateway-failure-attribution.tsx（失败归因）、gateway-lanes.tsx:21。
+- ERP spec【erp 仓 /Volumes/data2/app/nop-app-erp】：tests/e2e/flux/recording-panel.flux-spec.ts
+  （R3.1 真实页面控件驱动）、r33-bundle-a/b + mutation-replay.flux-spec.ts（回放）。
+- recorder/gateway【entropy 仓 /Volumes/data2/app/nop-entropy-wt/nop-entropy-master】：
+  nop-dev-tools/nop-devtools-gateway + nop-devtools-recorder。
+- 同步链（构建步骤落盘）：flux 仓 packages/nop-debugger 构建 → esbuild 产物同步到
+  nop-frontend-support/nop-flux-test-support/src/main/resources/**/flux-test-server/ →
+  mvn install → 删 nop-app-erp/_tmp/flux-test-support 重解包（R3.1 既有链路）。
 - protocol/types.ts:174 GatewaySpan.spanId 必填（Java 侧 span 未产出——差异待修+fixture）。
 - R3.1 flux spec：nop-app-erp tests/e2e/flux/recording-panel.flux-spec.ts（真实页面控件
   驱动，测试代码零 record.* RPC）；R3.3/r33 bundle a/b + mutation-replay spec 已有。
 
 ## 设计
-1. **时间轴联动**：recording-tab 展示当前会话 timeline 事件（WS 推送或 status 轮询→
-   复用 timeline-tab 渲染）——失败请求在时间轴上标红并可点开 detail。
+1. **时间轴联动（审查修正：新增数据面）**：网关拒收 inbound event frames
+   （DevToolsGatewayHandler:78）且 record.status 只回计数（protocol/types.ts:225-236），
+   timeline-tab 的 debug 事件树与录制条目不同构——新增轻量数据面：导出 bundle 后读
+   steps 清单（recordingSessionId→bundleDir 已由 export 返回）渲染"录制时间轴"
+   （步序列+requestId+失败标红），不复用 spansQuery lanes（那是 GatewaySpan 数据源）。
+   可选增强：gateway 新增 record.events RPC（列扩展，非本 plan 必需——bundle 读取
+   已满足最小闭环）。
 2. **失败→trace→交互**：gateway-failure-attribution 的归因结果点击 → 展开该请求的
    timeline detail（含 step 计数与 duration）——最小"跳转"。
-3. **导出→回放入口**：export 按钮结果（bundleDir/bundleId）可见 + "回放"按钮发起
-   ReplayDriver__replayBundle（biz RPC，经页面 XHR 或既有 devtools 通道）→ 显示
-   allMatched 结果。
-4. **capture gaps 显示**：面板新增 gaps 区（数据源=record.status/export 响应字段），
-   列出 truncated/droppedCount/gap 种类与录制限制（max-entries/budget 文案）。
-5. **spanId 差异**：Java GatewaySpan span 产出侧暂无数据——TS 侧将 spanId 改可选？
-   或 Java 侧补产出？以审查定案（倾向 TS 可选 + 协议 fixture 记录现状）。
+3. **导出→回放入口**：export 结果（bundleDir）可见 + "回放"按钮经页面 GraphQL 端点
+   发起 **ReplayDriver__replay(bundleDir)**（既有 biz action，ReplayDriverBizModel.java:85，
+   返回 String 含 allMatched/stepCount/captureGaps 摘要；复用页面既有登录态与 auth
+   filter，BizModel:38/:86-88 已捕获调用方用户态——权限模型沿用页面用户角色，不新增
+   匿名通道）→ 显示 allMatched 结果。
+4. **capture gaps 显示**：gaps 区数据源=**record.status**（truncated/droppedCount/
+   limitWarning，types.ts:225-236；export 无 gaps 字段 :249-258）+ 回放结果的
+   captureGaps 明细（plan 2720 链路）；另列录制限制文案（max-entries/budget）。
+   nop-ib 验证：flux 仓 ~nop-ib/bin/ib-run check --paths <panel 改动文件>；entropy 仓
+   gateway/recorder 单测锚点路径；erp 仓 flux spec 路径。
+5. **spanId 差异（审查定案）**：Java span 数据已产出（RecordingServiceBoundaryCollector
+   .recordSpan→SpanCorrelator.record :54-66）但不写 spanId 键，且 durationMs 可为 null
+   （:62）vs TS GatewaySpan.durationMs: number（protocol/types.ts:174-179）；另 types.ts:48
+   audit entry 有独立 spanId?: string 声明面。定案：**Java 侧补 spanId**（复用
+   RecordingOperationInvoker:47 生成逻辑）+ TS 保持必填 + 协议 fixture 记录新形态；
+   注明 span 产出受 interactionId != null 门控（:49-50）——不可用出口=无 interactionId
+   时面板按 recording-availability 文案明示（锚点 recording-tab.tsx:121-127
+   data-testid=recording-availability，Minor-2）。
 
 ## Phases
 ### Phase 1：面板功能补齐（时间轴联动/失败跳转/回放入口/gaps 显示）+ spanId 修复
 Status: planned
 Exit Criteria:
-- [ ] 面板单测（vitest）+ 真实页面 flux spec：失败→时间轴→导出→回放闭环可见。
-- [ ] capture gaps 区显示 truncated/droppedCount/限制；spanId 差异修复 + fixture。
+- [ ] 面板单测（vitest）+ 真实页面 flux spec：失败→时间轴→导出→回放闭环可见；
+      不可用出口经 data-testid=recording-availability 可观测。
+- [ ] capture gaps 区显示 truncated/droppedCount/限制（status 数据源）；spanId Java 侧
+      补产出 + durationMs nullability 处理 + 协议 fixture。
 ### Phase 2：证据包 + validator + closure audit + roadmap 勾选 + completed
 Status: planned
 Exit Criteria:
@@ -52,3 +78,9 @@ Exit Criteria:
 - 面板构建链（nop-debugger → flux-test-support 同步链，R3.1 教训：src→tsc→esbuild→
   resources→mvn install→删 _tmp 解包）成本高——复用既有链路。
 - 回放发起的通道：面板页面 XHR 调 biz RPC 需认证 token（面板已有 token 种入）。
+
+## 审查记录
+- 2026-12-31 对抗审查 1 轮（r51-plan-review）：无 Blocker；4 Major（时间轴数据面改
+  bundle 读取；回放 RPC 名 ReplayDriver__replay；三仓锚点+同步链落盘；spanId 定案
+  Java 补产出+durationMs+门控）+ 3 Minor（XHR 认证口径、不可用出口锚点、gaps 数据源
+  +ib 命令）全部吸收。
