@@ -71,6 +71,13 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **决定性事实（本轮）**：新部署的 shell 构建在真宿主 **React 树为空**（rootChildren=0、
+      bodyLen≈100，RootErrorBoundary/引导失败面）——mount 组件代码在 chunk 中但应用 boot 崩溃/
+      未渲染，面板空白是**应用级空树**而非 mount 组件缺陷。诱因嫌疑：ui/theme-tokens dist 升级
+      （上游 @nop-chaos/ui 刷新）与 nop-chaos-next 快照的运行时 CSS/组件不匹配（旧资产可正常
+      渲染登录页 bodyLen 13391）。下轮：抓取 body 全文 + 用 flux-test runner spec harness 的
+      CDP console 桥捕获 boot 错误；必要时回退 ui/theme-tokens 升级只保留 mount 代码的最小
+      构建组合。
 - [ ] **调试进展**：埋点已部署（host-flux-runtime chunk 含 r31dbg effect 日志），但 live probe
       console.error hook 捕获为空 → **effect 从未执行 → 组件未挂载**（chunk 已加载、代码在位）。
       疑点收敛到挂载树：App 默认 return 含 mount，但该树可能被 auth/bootstrap 早退分支短路
