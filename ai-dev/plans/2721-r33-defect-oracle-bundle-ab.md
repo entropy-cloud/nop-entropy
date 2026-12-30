@@ -96,6 +96,13 @@ Exit Criteria:
       flush 排序，或 ORM delete/insert 排序对会话状态敏感（非确定）。下轮：复跑 API 探针
       对照（同 seed 3 行 vs 1 行）定位复现条件；确定后重录 Bundle A。当前 e951dcf9 不能
       作为 Bundle A（记录的是修复后行为）。
+- [x] **复现条件定位（2026-12-30 22:1x）**：缺陷复现的充要条件 = **seed PENDING 期次与
+      recalc 再生期次区间重叠**（recalc baseMonth 走当前月口径——实测再生自 2026-12（当前月），
+      种 2026-12 重叠行后 post 必现 duplicate-key ✓，种 2026-08/09/10（不重叠）则 post 成功）。
+      实验记录：维修单 100800（资产 2，CAPITALIZE 2000）在现有 2026-12+ PENDING 行上 post →
+      duplicate-key ✓。Bundle A 录制配方：fresh reverted server → seed PENDING 行用**当前月
+      起算的 3 个期次**（录制 spec 内动态取当月，不用硬编码 2026-08）→ 生命周期 → post 撞键。
+      （审查风险 R2 的实锤。）
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
