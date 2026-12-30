@@ -96,6 +96,14 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       （无 localStorage/URL 变体）。**R3.1 E2E 必须走 flux-test runner spec harness**
       （其 settle/注入机制就是为该 reload churn 设计的），弃用手搓 launcher 探针。
       flag 埋点：mount 调试埋点（r31dbg）已部署，spec 里经 runner 注入后即可观测。
+- [ ] **本轮勘定（runner 注入可靠）**：runner 的 `ft.addInitScript` 走
+      `Page.addScriptToEvaluateOnNewDocument` + **page.sessionId 绑定**（bridges.js:57-59）——
+      session 域注入在 shell boot reload 下存活（此前手搓探针用浏览器级 client 未绑 session，
+      这正是不可靠的根因）。面板控件 testid 齐备：recording-tab/start/mark/stop/abort/export/
+      session/availability（recording-tab.tsx）。Phase 2 spec：
+      `nop-app-erp/tests/e2e/flux/recording-panel.flux-spec.ts`（新）——addInitScript（flag+gateway）
+      → goto → login → getByTestId('recording-start') 点击 → 真实业务交互 → recording-stop →
+      断言 recording-session 值 + 产物四件套。
 - [ ] **本轮新增事实**：served entry 已换新（index-BTVhBkhf，mount 移至 main.tsx auth 无关层），
       loaded chunk host-flux-runtime-JcsFyohl 确认含 mount+埋点+controller id；isFluxDebuggerEnabled
       编译体兼读 window flag 与 localStorage（均未设置 localStorage，window flag=true 应命中）；
