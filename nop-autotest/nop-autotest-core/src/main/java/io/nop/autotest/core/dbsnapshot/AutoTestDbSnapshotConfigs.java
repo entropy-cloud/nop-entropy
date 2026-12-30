@@ -3,20 +3,40 @@ package io.nop.autotest.core.dbsnapshot;
 import java.nio.file.Path;
 
 /**
- * plan 2721: opt-in DB schema 快照复用的配置常量与读取入口。
+ * plan 2721 / 2722: opt-in DB schema 快照复用的配置常量与读取入口。
  *
- * <p>默认全部关闭（sysprop 缺省 false），不设置时行为与现状逐字节一致（AC-1）。
+ * <p>模式由 {@code nop.autotest.db.snapshot.mode} 决定，缺省 OFF（零迁移）；v1 总开关
+ * {@code nop.autotest.db.snapshot.enabled} 为 false 时同样零变化（AC-1）。
  */
 public final class AutoTestDbSnapshotConfigs {
+
+    /** 快照模式（plan 2722 D1）：OFF / FILE_COPY / SQL_REPLAY，缺省 OFF。 */
+    public enum Mode {
+        OFF, FILE_COPY, SQL_REPLAY;
+
+        public static Mode fromText(String text) {
+            if (text == null || text.isBlank())
+                return OFF;
+            return valueOf(text.trim().toUpperCase(java.util.Locale.ROOT));
+        }
+    }
+
+    public static final String SYSPROP_SNAPSHOT_MODE = "nop.autotest.db.snapshot.mode";
+
     /**
-     * 总开关：opt-in，缺省 false，零迁移。
+     * v1 总开关：opt-in，缺省 false，零迁移。
      */
     public static final String SYSPROP_SNAPSHOT_ENABLED = "nop.autotest.db.snapshot.enabled";
 
     /**
-     * 快照目录，缺省 java.io.tmpdir 下（v1 唯一落盘产物 = 快照 .sql）。
+     * 快照目录，缺省 java.io.tmpdir 下（v1 产物 = 快照 .sql；v2 产物 = <key>.mv.db + 每方法副本）。
      */
     public static final String SYSPROP_SNAPSHOT_DIR = "nop.autotest.db.snapshot.dir";
+
+    /**
+     * 每方法文件副本目录，缺省 java.io.tmpdir 下（plan 2722 D4）。
+     */
+    public static final String SYSPROP_COPY_DIR = "nop.autotest.db.snapshot.copy-dir";
 
     /**
      * 快照最大保留年龄（毫秒），缺省 7 天（D4-②）。
@@ -49,10 +69,27 @@ public final class AutoTestDbSnapshotConfigs {
         return Boolean.getBoolean(SYSPROP_SNAPSHOT_ENABLED);
     }
 
+    /**
+     * 当前生效模式：v1 总开关优先（保持 plan 2721 语义）；否则读 mode（缺省 OFF）。
+     */
+    public static Mode mode() {
+        if (isEnabled())
+            return Mode.SQL_REPLAY;
+        return Mode.fromText(System.getProperty(SYSPROP_SNAPSHOT_MODE));
+    }
+
     public static Path snapshotDir() {
         String dir = System.getProperty(SYSPROP_SNAPSHOT_DIR);
         if (dir == null || dir.isEmpty()) {
             dir = System.getProperty("java.io.tmpdir", ".") + "/nop-autotest-db-snapshot";
+        }
+        return Path.of(dir);
+    }
+
+    public static Path copyDir() {
+        String dir = System.getProperty(SYSPROP_COPY_DIR);
+        if (dir == null || dir.isEmpty()) {
+            dir = System.getProperty("java.io.tmpdir", ".") + "/nop-autotest-db-copy";
         }
         return Path.of(dir);
     }

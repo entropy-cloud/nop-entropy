@@ -28,7 +28,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class AutoTestDbSnapshotSupport {
     static final Logger LOG = LoggerFactory.getLogger(AutoTestDbSnapshotSupport.class);
 
-    private static final AutoTestDbSnapshotStore STORE = new AutoTestDbSnapshotStore();
+    private static final AutoTestDbSnapshotStore STORE = new AutoTestDbSnapshotStore(
+            AutoTestDbSnapshotConfigs.snapshotDir(), AutoTestDbSnapshotConfigs.Mode.SQL_REPLAY,
+            AutoTestDbSnapshotConfigs.maxAgeMillis(), AutoTestDbSnapshotConfigs.maxTotalBytes(),
+            AutoTestDbSnapshotConfigs.graceMillis());
     private static final AtomicBoolean CLEANED = new AtomicBoolean();
     private static volatile String KEY;
 
@@ -73,7 +76,8 @@ public final class AutoTestDbSnapshotSupport {
     }
 
     static boolean isArmedFor(String jdbcUrl) {
-        return armedJdbcUrl != null && armedJdbcUrl.equals(jdbcUrl) && isMemH2Url(jdbcUrl);
+        return AutoTestDbSnapshotConfigs.mode() == AutoTestDbSnapshotConfigs.Mode.SQL_REPLAY
+                && armedJdbcUrl != null && armedJdbcUrl.equals(jdbcUrl) && isMemH2Url(jdbcUrl);
     }
 
     public static String key() {

@@ -23,12 +23,13 @@ import java.util.Properties;
 import java.util.stream.Stream;
 
 /**
- * plan 2721 D1/D4/D5: 快照存储层。
+ * plan 2721 D1/D4/D5 + plan 2722 D5: 快照存储层。
  *
- * <p>目录布局：{@code <dir>/<key前8位>/<key>.sql}（同 key 前缀分片，失配删除/清扫均限本分片空间，
- * 防误删其他模块快照）。生成经 {@code SCRIPT TO <tmp>} + 原子改名（防半文件，并发 fork 允许重复导出）；
- * 恢复经语句级 {@code RUNSCRIPT FROM}（URL INIT 方案不可用，见 Baseline）；清理三档：键失配即删
- * （限同前缀分片）、7 天年龄清扫、200MB LRU，全部跳过存活宽限期内的文件（防误删并行 fork 在用快照）。
+ * <p>目录布局：{@code <dir>/<key前8位>/<key>.<ext>}（同 key 前缀分片，失配删除/清扫均限本分片空间，
+ * 防误删其他模块快照）。SQL_REPLAY 模式产物 = {@code <key>.sql}（{@code SCRIPT TO} + 原子改名 +
+ * 语句级 {@code RUNSCRIPT FROM}）；FILE_COPY 模式产物 = 干净关闭的 H2 文件库 {@code <key>.mv.db}
+ * （独立 builder 建库 + {@code SHUTDOWN} + 原子改名固化）。清理三档：键失配即删（限同 key 前缀分片）、
+ * 7 天年龄清扫、200MB LRU，全部跳过存活宽限期内的文件（防误删并行 fork 在用快照）。
  */
 public final class AutoTestDbSnapshotStore {
     static final Logger LOG = LoggerFactory.getLogger(AutoTestDbSnapshotStore.class);
@@ -36,19 +37,31 @@ public final class AutoTestDbSnapshotStore {
     static final String JDBC_USER = "sa";
     static final String JDBC_PASSWORD = "";
     static final String DB_CLOSE_DELAY = "DB_CLOSE_DELAY=-1";
+    static final String SQL_EXT = ".sql";
+    static final String MV_DB_EXT = ".mv.db";
+    /** H2 2.4.240 MVStore 文件头前缀（plan 2722 D5 bad-snapshot 校验）。 */
+    static final String MVSTORE_HEADER = "H:2,block";
 
     private final Path dir;
+    private final AutoTestDbSnapshotConfigs.Mode mode;
     private final long maxAgeMillis;
     private final long maxTotalBytes;
     private final long graceMillis;
 
     public AutoTestDbSnapshotStore() {
-        this(AutoTestDbSnapshotConfigs.snapshotDir(), AutoTestDbSnapshotConfigs.maxAgeMillis(),
-                AutoTestDbSnapshotConfigs.maxTotalBytes(), AutoTestDbSnapshotConfigs.graceMillis());
+        this(AutoTestDbSnapshotConfigs.snapshotDir(), AutoTestDbSnapshotConfigs.mode(),
+                AutoTestDbSnapshotConfigs.maxAgeMillis(), AutoTestDbSnapshotConfigs.maxTotalBytes(),
+                AutoTestDbSnapshotConfigs.graceMillis());
     }
 
     public AutoTestDbSnapshotStore(Path dir, long maxAgeMillis, long maxTotalBytes, long graceMillis) {
+        this(dir, AutoTestDbSnapshotConfigs.Mode.SQL_REPLAY, maxAgeMillis, maxTotalBytes, graceMillis);
+    }
+
+    public AutoTestDbSnapshotStore(Path dir, AutoTestDbSnapshotConfigs.Mode mode,
+                                   long maxAgeMillis, long maxTotalBytes, long graceMillis) {
         this.dir = dir;
+        this.mode = mode;
         this.maxAgeMillis = maxAgeMillis;
         this.maxTotalBytes = maxTotalBytes;
         this.graceMillis = graceMillis;
@@ -58,12 +71,20 @@ public final class AutoTestDbSnapshotStore {
         return dir;
     }
 
+    public AutoTestDbSnapshotConfigs.Mode getMode() {
+        return mode;
+    }
+
     Path shardDir(String key) {
         return dir.resolve(key.substring(0, Math.min(8, key.length())));
     }
 
+    public String extension() {
+        return mode == AutoTestDbSnapshotConfigs.Mode.FILE_COPY ? MV_DB_EXT : SQL_EXT;
+    }
+
     public Path snapshotFile(String key) {
-        return shardDir(key).resolve(key + ".sql");
+        return shardDir(key).resolve(key + extension());
     }
 
     /**
@@ -79,15 +100,32 @@ public final class AutoTestDbSnapshotStore {
     }
 
     /**
-     * D5 轻量校验：文件存在 + 非空 + 头部形态含 CREATE（SCRIPT TO 产物必含 DDL）。
+     * D5 轻量校验：文件存在 + 非空 + 头部形态。
+     * SQL_REPLAY 查 "CREATE"；FILE_COPY 查 MVStore 头 {@code H:2,block}。
      */
     public boolean isValid(String key) {
         Path file = snapshotFile(key);
         if (!isPresent(key))
             return false;
+        if (mode == AutoTestDbSnapshotConfigs.Mode.FILE_COPY)
+            return hasMvStoreHeader(file);
         try (Stream<String> lines = Files.lines(file, StandardCharsets.UTF_8)) {
             return lines.limit(20).anyMatch(l -> l.contains("CREATE"));
         } catch (IOException | UncheckedIOException e) {
+            return false;
+        }
+    }
+
+    static boolean hasMvStoreHeader(Path file) {
+        try {
+            byte[] head = new byte[64];
+            int read;
+            try (java.io.InputStream in = Files.newInputStream(file)) {
+                read = in.read(head);
+            }
+            return read >= MVSTORE_HEADER.length()
+                    && new String(head, 0, read, StandardCharsets.UTF_8).startsWith(MVSTORE_HEADER);
+        } catch (IOException e) {
             return false;
         }
     }
@@ -193,6 +231,32 @@ public final class AutoTestDbSnapshotStore {
     }
 
     /**
+     * plan 2722 D2：将独立 builder 干净 SHUTDOWN 后的 {@code <builder>.mv.db} 原子固化为
+     * {@code <key>.mv.db}，然后清扫同前缀分片内其他快照。
+     *
+     * <p>绝不从当前方法活库直接拷贝或 SHUTDOWN（H2 活库未落盘 / 90121）。固化失败显式抛出，
+     * 由调用方自愈回退原生建库（D5）。
+     */
+    public void commitBuilderFile(Path builderMvDb, String key) {
+        Path finalFile = snapshotFile(key);
+        try {
+            Files.createDirectories(finalFile.getParent());
+            try {
+                Files.move(builderMvDb, finalFile, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(builderMvDb, finalFile, StandardCopyOption.REPLACE_EXISTING);
+            }
+            LOG.info("nop.autotest.snapshot.builder-commit-ok:key={},file={},bytes={}",
+                    key, finalFile, Files.size(finalFile));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(
+                    "Failed to commit H2 builder snapshot for key " + key + ": " + builderMvDb, e);
+        }
+        purgeShardExcept(key);
+    }
+
+    /**
      * D4-①：删除指定键的快照文件（只动本键文件）。
      */
     public void deleteSnapshot(String key) {
@@ -211,11 +275,16 @@ public final class AutoTestDbSnapshotStore {
         Path keep = snapshotFile(key).getFileName();
         try (Stream<Path> files = Files.list(shard)) {
             files.filter(Files::isRegularFile) //
+                    .filter(p -> isSnapshotArtifact(p.getFileName().toString())) //
                     .filter(p -> !p.getFileName().equals(keep)) //
                     .forEach(this::quietlyDelete);
         } catch (IOException e) {
             LOG.debug("nop.autotest.snapshot.purge-shard-fail:shard={}", shard, e);
         }
+    }
+
+    static boolean isSnapshotArtifact(String name) {
+        return name.endsWith(SQL_EXT) || name.endsWith(MV_DB_EXT);
     }
 
     /**
@@ -265,7 +334,7 @@ public final class AutoTestDbSnapshotStore {
             shards.filter(Files::isDirectory).forEach(shard -> {
                 try (Stream<Path> files = Files.list(shard)) {
                     files.filter(Files::isRegularFile) //
-                            .filter(p -> p.getFileName().toString().endsWith(".sql")) //
+                            .filter(p -> isSnapshotArtifact(p.getFileName().toString())) //
                             .forEach(result::add);
                 } catch (IOException e) {
                     LOG.debug("nop.autotest.snapshot.list-shard-fail:shard={}", shard, e);

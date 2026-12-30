@@ -220,4 +220,48 @@ public class TestAutoTestDbSnapshotStore {
                 AutoTestDbSnapshotKeyBuilder.sha256Hex("b".getBytes()));
         assertTrue(k1.matches("[0-9a-f]{64}"));
     }
+
+    @Test
+    public void testModeDefaultOffAndExtensionGeneralization() throws Exception {
+        assertEquals(AutoTestDbSnapshotConfigs.Mode.OFF,
+                AutoTestDbSnapshotConfigs.Mode.fromText(null));
+        assertEquals(AutoTestDbSnapshotConfigs.Mode.OFF,
+                AutoTestDbSnapshotConfigs.Mode.fromText(""));
+        assertEquals(AutoTestDbSnapshotConfigs.Mode.FILE_COPY,
+                AutoTestDbSnapshotConfigs.Mode.fromText("file_copy"));
+        assertEquals(AutoTestDbSnapshotConfigs.Mode.SQL_REPLAY,
+                AutoTestDbSnapshotConfigs.Mode.fromText("SQL_REPLAY"));
+
+        String key = "1111111127220000000000000000000000000000000000000000000000000001";
+        AutoTestDbSnapshotStore fileStore = new AutoTestDbSnapshotStore(tempDir.resolve("modes"),
+                AutoTestDbSnapshotConfigs.Mode.FILE_COPY, 1000L, 1000L, 0L);
+        assertEquals(".mv.db", fileStore.extension());
+        assertEquals(key + ".mv.db", fileStore.snapshotFile(key).getFileName().toString());
+        Files.createDirectories(fileStore.shardDir(key));
+        Files.writeString(fileStore.snapshotFile(key), "not an mvstore file");
+        assertFalse(fileStore.isValid(key), "bad MVStore header must be rejected");
+        Files.writeString(fileStore.snapshotFile(key), "H:2,block,1,2,3");
+        assertTrue(fileStore.isValid(key), "valid MVStore header accepted");
+        assertEquals(1, fileStore.listSnapshotFiles().size());
+
+        // 清理扫描泛化：两种扩展名都被纳入年龄清扫
+        Files.writeString(fileStore.shardDir(key).resolve("other" + ".sql"), "CREATE TABLE x(id INT)");
+        assertEquals(2, fileStore.listSnapshotFiles().size());
+    }
+
+    @Test
+    public void testCommitBuilderFileAtomicAndPurge() throws Exception {
+        String key = "2222222227220000000000000000000000000000000000000000000000000002";
+        String staleKey = "2222222299990000000000000000000000000000000000000000000000000003";
+        AutoTestDbSnapshotStore fileStore = new AutoTestDbSnapshotStore(tempDir.resolve("commit"),
+                AutoTestDbSnapshotConfigs.Mode.FILE_COPY, 1000L, 1000L, 0L);
+        Files.createDirectories(fileStore.shardDir(key));
+        Files.writeString(fileStore.snapshotFile(staleKey), "H:2,block,stale");
+        Path builder = tempDir.resolve(key + "-builder.mv.db");
+        Files.writeString(builder, "H:2,block,built");
+        fileStore.commitBuilderFile(builder, key);
+        assertFalse(Files.exists(builder), "builder file moved away");
+        assertEquals("H:2,block,built", Files.readString(fileStore.snapshotFile(key)));
+        assertFalse(Files.exists(fileStore.snapshotFile(staleKey)), "stale same-shard snapshot purged");
+    }
 }

@@ -39,11 +39,9 @@ public class NopTestConfigProcessor {
             setTestConfig(DaoConfigs.CFG_DATASOURCE_PASSWORD, "");
             // Note：在 Linux 中 H2 默认是大写模式，在单元测试中直接配置启用大小写无关，以确保兼容性
             String jdbcUrl = "jdbc:h2:mem:" + StringHelper.generateUUID() + ";CASE_INSENSITIVE_IDENTIFIERS=TRUE";
-            // plan 2721（D1）：opt-in schema 快照复用。sysprop 缺省 false，此处零变化（AC-1）。
-            // 开启态：DB_CLOSE_DELAY=-1 使语句级 RUNSCRIPT 预灌库跨连接存活（每方法 teardown 由
-            // AutoTestDbSnapshotSupport.releaseAfterMethod 显式 SHUTDOWN 释放，防 mem 驻留泄漏）。
-            boolean snapshotEnabled = AutoTestDbSnapshotConfigs.isEnabled();
-            if (snapshotEnabled) {
+            // plan 2721 D1 / plan 2722 D1：仅 SQL_REPLAY 模式走 v1 mem arm；
+            // FILE_COPY 模式不设 DB_CLOSE_DELAY、不 armForClass（后续 hook 覆写为副本 URL）。
+            if (AutoTestDbSnapshotConfigs.mode() == AutoTestDbSnapshotConfigs.Mode.SQL_REPLAY) {
                 jdbcUrl = jdbcUrl + ";" + AutoTestDbSnapshotConfigs.DB_CLOSE_DELAY;
                 AutoTestDbSnapshotSupport.armForClass(jdbcUrl);
             }
