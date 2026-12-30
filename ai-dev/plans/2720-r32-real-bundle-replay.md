@@ -72,6 +72,12 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       增加 REST 原始形态→规范化转换：operationName '/r/Op__x' 去 /r/ 前缀得操作名，body 包
       variables={data: body}，query 构造 $data 注入（对齐 R2.3 注释的形态）；注意选择集如何
       与录制响应（解包后 data=实体）对齐。修通后继续冲 allMatched=true。
+- [x] **REST→RPC 回放分支已实现（2026-12-30 19:0x，commit 451244397a）**：ReplayEngineAdapter
+      增加原始形态分支（query 缺失且 path/operationName 含 '/'）：去 /r/ 前缀取操作名 →
+      engine.newGraphQLContext + initRpcContext(ctx,null,opName,{data:body}) + executeRpcAsync
+      （schema 解析 opType，无需选择集），响应 {status,code,data} 与录制解包形态对齐。
+      编译干净。待下轮部署 ERP 验证 step 001 data=null 是否修通；module fork 在跨代理争用下
+      出现 4 个 creator-null NPE（与 13:0x 争用期同签名），需在安静窗口重跑判别。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
