@@ -111,6 +111,13 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       重试路径的 setState 风暴（attach 被拒 → 重连循环 → 每轮 setState）。下轮：
       (a) 用 dev 构建拿真实堆栈定位循环点；(b) 若确认为 nop-debugger 缺陷则立 ISSUE
       （gateway 连接失败不应无限 setState）并修；(c) 临时绕过：面板先无 gateway 渲染、
+- [x] **export-after-stop 修复 + bundle 落盘（spec84）**：lastSealedRecordingSessionId
+      （gateway-controller 快照新增字段；stop 清活跃 ref 但保留 SEALED id；R2.1/R2.2 契约测试
+      保持绿 459/459）+ 面板 export 按钮 disabled 态读实时快照 + 动作结果/错误可见化。
+      **spec PASS + bundle 58046a9c-996a-4a33-b3d1-537d75ebb0d8 落盘**
+      （manifest.json5/causality.json/vars-lineage.json5）。
+- [x] **证据包**：ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r31-erp-entry/
+      （schema 对齐 r23；check-fullstack-evidence.mjs exit 0；knownCaptureGaps: causality-empty）。
 - [ ] **双缺陷精确定位（spec68，2026-12-30）**：
   1. **record.export 无响应=客户端侧挂起（jstack 实证服务端全空闲）**——40s 后仍无响应且服务端
      线程全 park（无 blocked）；即 export rpc 未发出或响应未匹配。 suspect：业务页 GraphQL WS
