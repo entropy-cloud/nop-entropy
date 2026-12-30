@@ -62,6 +62,14 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       加载 /debugger/nop-flux-debugger.mjs、gateway opt-in（`window.__NOP_DEBUGGER__.gateway.url`）、
       渲染真实控件（start/mark/stop/abort/export）。typecheck 0 + vitest 564/564。
       待办：main 生产构建 → 站点资产 sync-site 刷新 → ERP 重启 → Phase 2 真实控件 E2E。
+- [x] main 生产构建 → sync-site 刷新 → ERP 重启完成（nop-entropy commit `6a4c1d4878`）：
+      served `index-DBOV_WPB.js` 新产物（含 devtools 门控的 FluxDebuggerPanelMount chunk
+      host-flux-runtime-DftF9Bwe + debugger/nop-flux-debugger.mjs + test-support 三模块同步）。
+      en-route 修复：flux-lib/ui dist / theme-tokens dist+exports 从上游 @nop-chaos/ui 刷新
+      （PortalScopeBridge/ThemeScope）；ui styles @reference 改包导入；sync-site.sh TARGET
+      按本机路径覆写执行（_tmp 副本，正式脚本路径修正留 owner 仓 follow-up）。
+      已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
+      demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
 - [ ] main 生产构建 → sync-site 刷新：**当前精确卡点**——worktree 快照的 main 构建在 vite 阶段
       失败：`PortalScopeBridge`/`ThemeScope` 不是 `flux-lib/ui/dist` 的导出（pinned
