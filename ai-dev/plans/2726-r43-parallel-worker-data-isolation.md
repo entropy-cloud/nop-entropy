@@ -42,7 +42,11 @@
 
 ## Phases
 ### Phase 1：r42 风格 driver 扩展（sentinel + 归属 + 清理 + 2 轮 + 回放）
-Status: planned
+Status: in progress
+> 进展（2026-12-31 01:5x）：r43-parallel-worker-driver.mjs 骨架已从 r41 driver 复制，
+> sentinel 前缀（2037-r41w<i>-<nonce>）与 worker 特征 plannedAmount 已接入；待补：
+> cleanup（自身前缀 DELETE）、独立 verifier（主控读库核对行数+plannedAmount）、
+> 串行回放（cleanup 后 clearEntity+verify-r32）、2 轮循环。
 Exit Criteria:
 - [ ] 2 轮 8 worker 全绿：sentinel 行归属正确、bundle foreign=0、清理后其余前缀不变。
 - [ ] 每轮 ≥1 bundle 回放 allMatched=true。
