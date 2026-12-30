@@ -2,7 +2,7 @@
 
 > Plan Status: draft
 > Last Reviewed: 2026-12-23
-> Source: [nop-jar-patch-roadmap.md](../backlog/nop-jar-patch-roadmap.md)（WI 1–10 / Milestone M0）；[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（规范性）
+> Source: [nop-jar-patch-roadmap.md](../backlog/nop-jar-patch-roadmap.md)（WI 1–10 / Milestone M0）；[nop-artifact-patch-design.md](../design/nop-artifact-patch/nop-artifact-patch-design.md)（规范性）
 > Related: 后续 Wave 1+ 计划（未创建）
 
 ## Purpose
@@ -12,7 +12,7 @@
 ## Current Baseline
 
 - roadmap `ai-dev/backlog/nop-jar-patch-roadmap.md` 全部条目为 `todo`；`ai-dev/plans/` 与 `ai-dev/analysis/` 下无 jar-patch 相关文件。
-- 设计权威已存在：`ai-dev/design/nop-jar-patch/nop-jar-patch-design.md`（D1–D14 决议 + §3–§12 全部口径）与 `nop-jar-patch-manifest.schema.json`（157 行）。
+- 设计权威已存在：`ai-dev/design/nop-artifact-patch/nop-artifact-patch-design.md`（D1–D14 决议 + §3–§12 全部口径）与 `nop-artifact-patch-manifest.schema.json`（157 行）。
 - 本仓库内无任何 `nop-jar-patch` 代码（`nop-tools/` 下无该目录）。
 - 本机 `~/.m2/repository` 已有 org.springframework.boot:spring-boot 3.4.11 / 4.0.5 / 4.0.8 / 4.1.1；Maven Central 网络可达；`nop-runner/nop-cli/target/nop-cli-2.0.0-BETA.1.jar`（Quarkus uber-jar, ~54 MB）已构建；`nop-find` 未构建产物 jar。
 - 设计中的裁定（WI3–9）在多数点已有明确口径；Wave 0 的性质是**用真实证据确认**这些口径成立（或在证据矛盾时修订设计），而不是新设计。
@@ -40,7 +40,7 @@
 - `_tmp/jar-patch-samples/` 下构建/采集真实样本（Boot 3.x 与 4.1.1 可执行 jar/war、plain jar、nop-cli uber-jar、nop-find）。
 - `ai-dev/analysis/` 下 2 份时效性报告（census + decisions）与 1 份 fixtures 计划（`ai-dev/plans/` 或 analysis，见 Phase 4 裁定）。
 - roadmap `Work Items` 状态块与 daily log 更新。
-- 如证据与设计矛盾：修订 `ai-dev/design/nop-jar-patch/nop-jar-patch-design.md` 对应章节（Decision 变更属设计层）。
+- 如证据与设计矛盾：修订 `ai-dev/design/nop-artifact-patch/nop-artifact-patch-design.md` 对应章节（Decision 变更属设计层）。
 
 ### Out Of Scope
 
@@ -88,7 +88,7 @@ Exit Criteria:
 ### Phase 3 - G1–G5 与模块/CLI 裁定确认（WI3–9）
 
 Status: completed
-Targets: `ai-dev/analysis/<执行日>-nop-jar-patch-wave0-decisions.md`,（如需修订）`ai-dev/design/nop-jar-patch/nop-jar-patch-design.md`
+Targets: `ai-dev/analysis/<执行日>-nop-jar-patch-wave0-decisions.md`,（如需修订）`ai-dev/design/nop-artifact-patch/nop-artifact-patch-design.md`
 
 - Item Types: `Decision`
 

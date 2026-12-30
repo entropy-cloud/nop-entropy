@@ -37,7 +37,7 @@
 ### 迁移渲染现状（手写 SQL 债务）
 
 - render 包为 **18 种变更类型、其中 11 个结构 handler + RenderSupport 等**（`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/`）。
-- 手写 SQL 债务：`CreateTableHandler.java:174`（`DdlSyntax.buildTableCommentSql`）、`:203`（`autoIncrementClause`）、`:205`（`renderDefaultValue`）、`:226`（内联 COMMENT 拼接）；`AddColumnHandler.java:125-154`；`AlterColumnHandler.java:135-138`（**`switch (DdlSyntax.family(dialect))` 名字族分支**，FAMILY_MYSQL/ORACLE/MSSQL）；`DropIndexHandler.java:22`（import）与 `:93`（`DdlSyntax.dropIndexNeedsOnTable(dialect)` 分支）；`RenameColumnHandler.java:51` 注释提及 `DdlSyntax`（注释级债务）。`DdlSyntax` 位于 `executor/DdlSyntax.java`，名字族分支的删除归 WI16；本 WI 只消灭 render 包对它的**代码引用（含注释同步清理，见 Phase 3 F4）**。
+- 手写 SQL 债务：`CreateTableHandler.java:174`（`DdlSyntax.buildTableCommentSql`）、`:203`（`autoIncrementClause`）、`:205`（`renderDefaultValue`）、`:226`（内联 COMMENT 拼接）；`AddColumnHandler.java:125-154`；`AlterColumnHandler.java:135-138`（**`switch (DdlSyntax.family(dialect))` 名字族分支**，FAMILY_MYSQL/ORACLE/MSSQL）；`DropIndexHandler.java:22`（import）与 `:93`（`DdlSyntax.dropIndexNeedsOnTable(dialect)` 分支）；`RenameColumnHandler.java:51` 注释提及 `DdlSyntax`（注释级债务）。`DdlSyntax` 原位于 executor 包（WI16 已删除），名字族分支的删除归 WI16；本 WI 只消灭 render 包对它的**代码引用（含注释同步清理，见 Phase 3 F4）**。
 - `RenameTableHandler` 是「唯一 DDL 来源是 `DdlSqlCreator`」的先例：`render/RenameTableHandler.java:24`（import `io.nop.orm.ddl.DdlSqlCreator`）、`:36`（`CAPABILITY = "renameTable"`）。
 - `CreateViewHandler` Javadoc 明确债务：视图 DDL「仍是迁移后的 legacy 构造：`ddl.xlib` 还没有 `CreateView` 标签（WI15）」：`render/CreateViewHandler.java:30-33`（Javadoc，类声明区 `:43-44`）。视图体已有 EQL 校验但不可执行（WI18 归属）。
 - 统一失败形态先例：`RenderSupport.dialectUnsupported(...)`（`render/RenderSupport.java:49-58`，携带 dialect/capability/changeId/version）。
@@ -215,7 +215,7 @@ Targets: `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/ren
 
 依赖：Phase 1 + Phase 2（适配器映射到新入口；重接线的标签必须已存在）。依赖 WI6 已交付的 handler 现状（已满足）。
 
-- [x] `Feature`：迁移变更模型 → 输入模型适配器（D5 方向：迁移模型 → nop-orm 输入模型，单向；适配器在 render 层）。（`render/MigrationDdlAdapter.java`：列/表/索引/视图/外键→输入模型 + legacy 缺省值注入防护 + 多语句拆分；含 F3 的 alterColumn 新/旧列状态合成）
+- [x] `Feature`：迁移变更模型 → 输入模型适配器（D5 方向：迁移模型 → nop-orm 输入模型，单向；适配器在 render 层）。（`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/MigrationDdlAdapter.java`：列/表/索引/视图/外键→输入模型 + legacy 缺省值注入防护 + 多语句拆分；含 F3 的 alterColumn 新/旧列状态合成）
 - [x] `Fix`（F1 裁定）：**只重接线现役 11 个结构 handler**（createTable/dropTable/renameTable/addColumn/dropColumn/alterColumn/renameColumn/createIndex/dropIndex/createView/dropView）改走「适配器 → `DdlSqlCreator` 新入口」；render 包内 `DdlSyntax` 代码引用清零，含注释同步清理（F4：`RenameColumnHandler.java:51` 等提及 `DdlSyntax` 的注释一并改写；`CreateTableHandler.java:174-226`、`AddColumnHandler.java:125-154`、`AlterColumnHandler.java:135-138`、`DropIndexHandler.java:22/:93` 等处）。**序列/外键/独立唯一键的迁移侧变更类型不进本计划**：新增 xdef 元素 + `_gen` 重生成属 Protected plan-first，留给后续独立 plan（见 Deferred；与 WI19 衔接）。roadmap 出口「迁移的每种结构变更都经 xlib 渲染」指迁移模型现有的 11 种结构变更；新标签（视图/序列/外键/唯一键）是 nop-orm 侧模板目录扩充，服务 `DdlSqlCreator` 消费方与 WI19 diff/generate——「新标签暂无迁移侧 change 类型」是显式 Deferred，不是缺口。（grep 证据 0 条；`DdlRendering` 全部转 `ddlSqlCreator()`，transitional 棘轮收空）偏差：nop-orm 侧补 `renameColumn`/`addComment` 入口、方言模板覆盖（自增/改列拆分/DropIndex 无 ON/oracle 括号形态/mysql5.7 继承文件/`RenameColumn` outputMode/mysql 空注释守卫/`DdlForeignKeyDef` ON DELETE/ON UPDATE/`IColumnModel.isAutoIncrement` default 方法/`CreateTable` 无主键条件化）——迁移语义经 xlib 单一事实表达所需，见汇报。
 - [x] `Fix`（F3 裁定）：`alterColumn` family 分支中的**行为校验**（改 nullability/default 必须带新类型的类型化错误）移入迁移侧 handler 前置检查（适配器渲染前），作为本 Phase 显式 item；残余 family 行为分流按 D7 登记 WI16 输入。（`AlterColumnHandler.isFullDefinitionDialect` 精确方言名前缀集合 + `FULL_DEFINITION_DIALECT_PREFIXES`；WI10 门禁 `DEBT` 桶按 WI16 owner 登记该新单元——F3 显式裁定项，非静默扩张）负例矩阵全绿（`TestPhase4NegativeMatrix` 24/24，含 neg-alter-column-mysql 的 `ERR_DB_MIGRATION_DIALECT_UNSUPPORTED` 包装语义不变）。
 - [x] `Proof`：重接线后 `plan --sql`/dry-run 与真实执行逐条一致（复用 WI14 一致性比对测试面，A9 语义不变）。（`TestMigrationDryRun` 25/25、`TestWi14PreviewExecutionJourney` 1/1、`TestMigrationSqlPreview` 20/20 全绿）
@@ -234,7 +234,7 @@ Exit Criteria:
 ### Phase 4 - 既有 DDL 调用方回归与收口证据
 
 Status: completed
-Targets: 全模块测试面、`ai-dev/design/nop-db-migration/`、`ai-dev/plans/2677-...md`
+Targets: 全模块测试面、`ai-dev/design/nop-db-migration/`、`ai-dev/plans/2677-wi15-ddl-input-model-and-templates.md`
 
 - Item Types: `Proof | Decision`
 
@@ -277,4 +277,4 @@ Follow-up:
 - 迁移侧序列/外键/独立唯一键 change 类型：Protected successor（新 plan，xdef + `_gen`），与 WI19 衔接。
 - addTenantId* 入口族收敛、批量入口输入模型形态：WI19 收口。
 - RenameTable/序列/外键真库实测：WI17。
-- （watch）`ai-dev/ai-dev/` 奇异嵌套目录为并发会话事故，coordinator 转告。
+- （watch）并发会话事故产生的奇异嵌套目录不再需要转告。

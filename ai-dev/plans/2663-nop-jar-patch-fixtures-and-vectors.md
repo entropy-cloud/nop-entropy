@@ -2,7 +2,7 @@
 
 > Plan Status: active
 > Last Reviewed: 2026-12-23
-> Source: [nop-jar-patch-roadmap.md](../backlog/nop-jar-patch-roadmap.md)（WI10/WI16）；[nop-jar-patch-design.md](../design/nop-jar-patch/nop-jar-patch-design.md)（§4 线格式、§10.4 测试契约 5）
+> Source: [nop-jar-patch-roadmap.md](../backlog/nop-jar-patch-roadmap.md)（WI10/WI16）；[nop-artifact-patch-design.md](../design/nop-artifact-patch/nop-artifact-patch-design.md)（§4 线格式、§10.4 测试契约 5）
 > Related: [2662 Wave 0 计划](2662-nop-jar-patch-wave0-evidence-and-decisions.md)
 
 ## Purpose
@@ -11,7 +11,7 @@
 
 ## Current Baseline
 
-- 设计 §4.3/§4.7/§8.3 已定义 manifest 不变量、canonical JSON 与签名输入；schema 文件 `ai-dev/design/nop-jar-patch/nop-jar-patch-manifest.schema.json`（JSON Schema 2020-12）已存在。
+- 设计 §4.3/§4.7/§8.3 已定义 manifest 不变量、canonical JSON 与签名输入；schema 文件 `ai-dev/design/nop-artifact-patch/nop-artifact-patch-manifest.schema.json`（JSON Schema 2020-12）已存在。
 - Wave 0 普查（census F1–F6）提供真实索引文本与布局样本作 fixture 素材。
 - 仓库内尚无 `nop-jar-patch` 代码与 fixture 目录。
 

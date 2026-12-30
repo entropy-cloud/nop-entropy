@@ -49,7 +49,46 @@ const json = await result.json();
 
 ## 在业务项目中搭建 E2E 测试
 
-创建 `*.flux-spec.ts` 测试（`default async function (ft)` 形态），按上述 RPC 调用模式编写即可。后端 URL 格式与上面描述一致（`/r/{EntityName}__{action}`）。运行器与页内 driver 随 `nop-frontend-support/nop-flux-test-support` JAR 分发（参见平台参考实现的 `nop-entropy-e2e/scripts/run-flux-test.sh`）；后端启动用 nop-ib dev launcher（改 yaml 即刻生效、免打包）。
+创建 `*.flux-spec.ts` 测试（`default async function (ft)` 形态），按上述 RPC 调用模式编写即可。后端 URL 格式与上面描述一致（`/r/{EntityName}__{action}`）。
+
+### 前置条件、工具版本与 JAR 分发
+
+- JDK 21+、Node.js 18+；运行器与页内 driver 随 `nop-frontend-support/nop-flux-test-support` JAR 分发（参见平台参考实现的 `nop-entropy-e2e/scripts/run-flux-test.sh`），flux debugger 内核随 `nop-flux-debugger` JAR 分发（静态资源）。
+- 后端启动用 nop-ib dev launcher（改 yaml 即刻生效、免打包）；平台启动脚本与 runner 包装见 `nop-entropy-e2e/scripts/`（`e2e-server.sh`、`run-flux-test.sh`）。
+
+## E2E 编写规范（强制）
+
+新写、重写、修复 E2E 用例时，必须遵循以下规范。E2E 强制 flux 渲染模式运行（唯一渲染引擎）。
+
+### PageObject 与 EngineAdapter 分层（强制）
+
+- 页面交互一律封装为 PageObject（如 `BasePage` → `CrudListPage` / `FormDialog`），spec 内**不得内联选择器**。
+- 引擎差异封装在底层 `EngineAdapter`：spec 只见业务概念（如 `table()`、`addButton()`、`rows()`、`cellValue(fieldName)`、`formField(name)`），切换引擎只换 adapter 不换测试代码。
+- **selector 唯一合法出现位置是 adapter 层**：任何 DOM 细节（`data-slot`、`data-field`、`data-renderer`、`.cxd-*`、`data-testid`、`.nop-*`、`#id`、class 名）只允许出现在 `EngineAdapter` 实现或 PageObject 内部，**不得出现在 spec 文件（含临时/调试 spec）**。
+- spec 需要新交互能力时：先在 adapter/PageObject 补充方法；flux 能力先进 `nop-chaos-flux` 测试与契约，再进入共享 e2e 基础设施，禁止在 spec 里直接 `locator(...)` 绕过。
+- 调试脚本同规则：网络请求/console 事件观察（`page.on('request'/'response'/'console')`）是合法调试手段，但定位/断言仍须经 PageObject 与 adapter；禁止用裸选择器探查 DOM 代替 adapter 方法。
+
+### 选择器与定位约定
+
+- **e2e 测试代码禁止出现框架特定选择符**（`data-slot`、`.cxd-*`、`data-testid`、`.nop-*` 等一律不进 spec/PageObject 之外的业务代码）；这类 DOM 细节只能存在于 adapter 层。
+- **定位用业务名称**：form / grid 控件按 `name` 定位（`getByLabel` / `name` 属性）；表格单元格按列名经 `data-field` 定位，行操作按文本语义定位。
+- 语义化 spec（如「新增/Add/添加」文本、`row`、`cellValue`）不感知底层 DOM 细节；adapter 承担引擎差异，禁止在 spec 里混写框架特定选择器。
+- flux 内置辅助定位属性（`data-field` 按列名、`data-renderer` 渲染器标记等）的契约见 nop-chaos-flux 仓库文档 flux-guide/13-testing.md「字段定位契约」（跨仓文档，不入本仓链接）；adapter 层实现以该契约为准。
+
+### API 断言
+
+- 页面数据访问一律使用目标应用的页面数据访问约定：用共享 e2e 基础设施的 RPC client 断言页面数据调用；**禁止在 flux 页面断言 GraphQL 请求**（GraphQL 断言仅限服务端集成测试或非页面路径）。
+
+## flux 运行时诊断
+
+当页面交互/弹窗不工作或断言失效时，**先取证再改 spec**：
+
+1. **先查报错**：flux 运行时 monitor 通过 `window.__FLUX_DEBUG__ = true` 开启（必须在导航前由 page fixture `addInitScript` 注入，flux env 首次渲染时读取），所有 ajax 请求/响应、monitor 错误、notify 消息追加到 `window.__fluxDebug`（环形缓冲 200 条）。同时捕获 console / pageerror 与后端服务日志；注意 flux 错误走 env.notify 不一定进 console，monitor 为空不能单独据此判断 action 未执行。
+2. **再落盘看数据**：用共享 debug helper 保存完整 page schema JSON（`PageProvider__getPage` 响应）与 `document.body`（或指定 scope）innerHTML 到运行期 `_tmp/e2e-debug/`，返回体积与结构摘要（topKeys / slotCount / rendererCount / fieldCount），而不是在终端 grep 片段。
+3. **大文件用子 agent 完整分析**：page schema / innerHTML 可能上百 KB，交给子 agent 按结构化任务分析（定位目标按钮、统计 data-renderer/data-slot、对比工作页面），不要用片段猜测。
+4. **稳定属性定位，不猜 selector**：按 `name`/`id`/`data-field`/`data-renderer`/`data-slot`/class 从 innerHTML 实际内容确认元素；DOM 定位只发生在 adapter 层，诊断脚本只用于确认状态，最终断言走 PageObject/adapter。
+
+常见陷阱：侧边栏加载成功 ≠ 主内容区渲染完成（必须检查主内容区 error boundary）；React error boundary 文字直接出现在 DOM 中；不要依赖控制台无报错判断页面正常——须显式经错误通道断言。详细排错条目见 `e2e-testing-troubleshooting.md`。
 
 ## 平台内部参考
 

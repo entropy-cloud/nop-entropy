@@ -52,12 +52,12 @@
 
 ## 运行说明（最小闭环，命令可直接复制）
 
-1. 启动宿主（真实 Quarkus HTTP，例子为 ERP；需 `-Dnop.devtools.gateway.enabled=true -Dnop.devtools.recorder.enabled=true`，启动命令全文见 `ai-dev/plans/2728-r52-quarkus-http-raw-proof.md` 现状盘点）。
+1. 启动宿主（真实 Quarkus HTTP，例子为 ERP；需 `-Dnop.devtools.gateway.enabled=true -Dnop.devtools.recorder.enabled=true`，启动命令全文（ai-dev 计划区 plan 2728 现状盘点同款）：`java -Dfile.encoding=UTF8 -Dquarkus.profile=dev -Dquarkus.http.port=18119 -Dquarkus.http.host=127.0.0.1 -Dquarkus.datasource.jdbc.max-size=20 -Dnop.graphql.schema-introspection.enabled=true -Dnop.devtools.gateway.enabled=true -Dnop.devtools.recorder.enabled=true -jar <app>/quarkus-run.jar`）。
 2. 开录制（WS 控制面）：`ws://<host>/ws/devtools-gateway` 上 `session.attach`（token + `devtools:debug`/`devtools:record` 权限）→ `record.start {recordingSessionId}` → 服务端返回 UUID `recordingSessionId`。
 3. 业务请求带录制归属头：`nop-record-session: <uuid>` + `nop-id: <调用方请求标识>`（缺 nop-id 时 requestId 为 null，不兜底）。
 4. 停止与导出：`record.stop` → `record.export {format:"bundle-dir-ref"}` → 返回 `bundleDirRef`（注意键名，面板已做 bundleDir/bundleDirRef 容错）。
 5. 回放：`mutation{ ReplayDriver__replay(bundleDir:"<dir>") }`（ERP ReplayDriver biz；返回含 allMatched/stepCount/captureGaps 摘要）。
-6. 读 captureGaps：`record.status` 返回 truncated/droppedCount/limitWarning；bundle manifest `captureGaps` 明细（常见：`http-raw-body-truncated`、`rollback-step-skipped`、`partial-before-image`、`raw-jdbc-write`、`http-raw-step blocking-for-h2`）。
-7. 无 trace 的前端错误解释：未开录制（或无匹配会话）时请求正常处理但无条目——短路契约 activeSessionCount==0；前端错误→trace 需 `nop-id` 关联 + 面板归因（R5.1 面板）。
+6. 脱敏：前端请求/导出数据在页面内经 redactData 先行脱敏（flux-test-driver kernel，in-page）。7. 读 captureGaps：`record.status` 返回 truncated/droppedCount/limitWarning；bundle manifest `captureGaps` 明细（常见：`http-raw-body-truncated`、`rollback-step-skipped`、`partial-before-image`、`raw-jdbc-write`、`http-raw-step blocking-for-h2`）。
+8. 无 trace 的前端错误解释：未开录制（或无匹配会话）时请求正常处理但无条目——短路契约 activeSessionCount==0；前端错误→trace 需 `nop-id` 关联 + 面板归因（R5.1 面板）。
 
 边界声明：多 worker 业务表数据隔离是测试 fixture 约定（前缀 + 生命周期清理），recorder 只负责采集归属隔离——操作细节见 nop-entropy-e2e/README.md（worker 数据隔离）。

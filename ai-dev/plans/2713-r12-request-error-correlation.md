@@ -11,11 +11,11 @@
 
 ## Current Baseline
 
-- **flux 侧 HTTP 实际发生点在宿主预构建 bundle**：flux-runtime 从不直接发起 HTTP——`request-runtime.ts:454/600` 调 `env.fetcher(executableApi, ctx)`；`flux-react/src/defaults.ts` 的默认 fetcher 是返回 `{status:0,data:null}` 的 stub；真实 HTTP 由 `nop-frontend-support/nop-web-site` 里的预构建 host 资产（rolldown 产物，源码仓不在本地可用 worktree 集）提供。**因此头部注入必须宿主无关：在浏览器层做（wrap `window.fetch`/XHR + 全局错误捕获），不改预构建产物。**
+- **flux 侧 HTTP 实际发生点在宿主预构建 bundle**：flux-runtime 从不直接发起 HTTP——`request-runtime.ts:454/600` 调 `env.fetcher(executableApi, ctx)`；nop-chaos-flux 仓 flux-react/src/defaults.ts 的默认 fetcher 是返回 `{status:0,data:null}` 的 stub；真实 HTTP 由 `nop-frontend-support/nop-web-site` 里的预构建 host 资产（rolldown 产物，源码仓不在本地可用 worktree 集）提供。**因此头部注入必须宿主无关：在浏览器层做（wrap `window.fetch`/XHR + 全局错误捕获），不改预构建产物。**
 - 后端侧已就绪（R1.1/Plan 2711，commit `dd8e9098a2`）：入站识别 W3C `traceparent`；`nop-id` 为浏览器生成的请求标识、后端只读记账、不从响应回传（R0.3 契约）；server span/jdbc span 属性携带 requestId。
 - 查询面已就绪（R1.3/Plan 2712，commit `68c41399c5`）：`DevTrace.getTrace(traceId)` 可按真实 traceId 取回 span 树。
 - flux 仓（`/Volumes/data2/app/nop-chaos-flux` @ `f247e9e64`）`packages/nop-debugger` 已有 GatewayClient、DevSession 本地录制器、capture 上行与 `record.*` 协议定义；无任何 `nop-id`/`traceparent` 生成或全局错误记录模块（grep 证实 0 命中）。
-- flux 仓门禁：`pnpm verify`（typecheck→build→lint→test→check），基线 17,347 tests 全绿（docs/context 2026-10-31，freshness=fresh）。nop-debugger 测试环境为 **happy-dom**（`packages/nop-debugger/vitest.config.ts` environment，非 jsdom）——裁定沿用 happy-dom，不引入 jsdom pragma（避免触碰 `check:jsdom-pragma-whitelist` 门禁）；happy-dom 提供 fetch/XHR/global 事件，足以驱动本模块单测。
+- flux 仓门禁：`pnpm verify`（typecheck→build→lint→test→check），基线 17,347 tests 全绿（docs/context 2026-10-31，freshness=fresh）。nop-debugger 测试环境为 **happy-dom**（nop-chaos-flux 仓 packages/nop-debugger/vitest.config.ts environment，非 jsdom）——裁定沿用 happy-dom，不引入 jsdom pragma（避免触碰 `check:jsdom-pragma-whitelist` 门禁）；happy-dom 提供 fetch/XHR/global 事件，足以驱动本模块单测。
 - ERP 页面宿主 `nop.debug=true`（R1.3 证据内已验证）；浏览器错误→trace 演练归 R1.4。
 
 ## Goals
@@ -37,7 +37,7 @@
 
 ### In Scope
 
-- `packages/nop-debugger/src/request-correlation.ts`（新模块）+ 单测（vitest，happy-dom 环境）。
+- nop-chaos-flux 仓 packages/nop-debugger/src/request-correlation.ts（新模块）+ 单测（vitest，happy-dom 环境）。
 - flux 真实浏览器 e2e spec（flux-test-server driver）一条：异常 + API 失败 + 网络失败三记录断言。
 - `packages/nop-debugger` 公共导出（controller-public-api 或模块级 export）与 README/owner 说明更新（flux 仓 docs）。
 - nop-entropy 侧：roadmap R1.2 勾选、证据归档、本 plan 收口。
@@ -52,7 +52,7 @@
 ### Phase 1 - 浏览器关联层模块（flux / packages/nop-debugger）
 
 Status: completed
-Targets: `packages/nop-debugger/src/request-correlation.ts`、`request-correlation.test.ts`
+Targets: nop-chaos-flux 仓 packages/nop-debugger/src/request-correlation.ts、`request-correlation.test.ts`
 
 - Item Types: `Feature`
 
@@ -82,7 +82,7 @@ Targets: `tests/e2e/flux/*.flux-spec.ts`（或等价 flux-test spec 位置，以
 
 - [x] 导出面：模块从 `@nop-chaos/nop-debugger` **包根入口**（package.json exports `.` → src 入口）导出——controller-public-api.ts 只导出 automation/diagnostic 三个符号，不是本模块面；既有导出门禁（`check:test-barrels`、knip 基线）必须保持绿，knip 需要的新导出按基线规则登记。
 - [x] flux-test 真实浏览器 spec（`tests/e2e/flux/*.flux-spec.ts`，runner 为 flux-test-server，`pnpm test:flux`/spec 级命令跑单 spec）：spec 体内直接 import 真实模块（flux-test spec 在页面 bundle 内执行，无需 addInitScript/白盒 seam）并安装：页面内经 `addInitScript` 安装 → `ft.evaluate` 触发三种失败（已确立的 in-page probe 模式，参照 a11y-axe-baseline.flux-spec.ts 的 evaluate 用法）：(1) JS 异常；(2) API 失败 = in-page `fetch('/nonexistent-on-static-host')` 得静态服务 404（≥400，非 stub 服务——flux-test-server 无 request-mock 桥，不引入）；(3) 网络失败 = `fetch('http://127.0.0.1:1/')`（dead port，fetch reject）→ 经 `ft.evaluate` 读页面内记录数组断言三条记录 errorType/关联键正确（异常记录无 requestId；API 失败记录带本次请求 requestId/traceId；网络失败记录形状一致）。
-- [x] flux 仓 docs（`packages/nop-debugger/README` 或 docs/ 对应 owner 文件）新增模块说明：默认关闭、如何开启、记录形状、与 `record.*`/DevSession 的关系（P2 接线预留）。响应 traceparent 的可读性边界：同源页面直接可读；跨源需 devtools CORS expose-list（`DevToolsCorsFilter` 已 expose `traceparent, nop-server-seq`，但仅在 devtools CORS 开关开启且 origin 白名单内生效）——文档与代码注释注明；永不从响应读取 `nop-id`（浏览器生成为权威，R0.3 契约）。（落点 `docs/architecture/debugger-runtime.md` 新增 Request / Error Correlation 章节，flux commit `6e94d9c4b`）
+- [x] flux 仓 docs（`packages/nop-debugger/README` 或 docs/ 对应 owner 文件）新增模块说明：默认关闭、如何开启、记录形状、与 `record.*`/DevSession 的关系（P2 接线预留）。响应 traceparent 的可读性边界：同源页面直接可读；跨源需 devtools CORS expose-list（`DevToolsCorsFilter` 已 expose `traceparent, nop-server-seq`，但仅在 devtools CORS 开关开启且 origin 白名单内生效）——文档与代码注释注明；永不从响应读取 `nop-id`（浏览器生成为权威，R0.3 契约）。（落点 nop-chaos-flux 仓 docs/architecture/debugger-runtime.md 新增 Request / Error Correlation 章节，flux commit `6e94d9c4b`）
 - [x] 按 nop-entropy 证据合同归档 spec 运行输出；命令固定为 `pnpm --filter @nop-chaos/flux-test-server exec flux-test run tests/e2e/flux/<spec>.flux-spec.ts`（以 Phase 2 实际 spec 路径为准，manifest.invocation.command 记录该命令与退出码）。新 spec 按 flux 仓台账规则登记（`check:e2e-flake-ledger` 范围），并确认 `pnpm verify` 门禁链对 e2e 的覆盖口径（若 verify 不含 test:flux，则 verify + 单 spec 命令两条证据并列登记）。（实际命令经 node dist/cli.js --spec 直跑；台账 runs-index 由 runner 自动登记）
 
 Exit Criteria:

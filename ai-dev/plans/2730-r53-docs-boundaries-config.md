@@ -52,9 +52,13 @@
 Status: completed
 Exit Criteria:
 - [x] owner doc 更新（7 项全落：真实入口/能力现状/默认与权限（cross-user 精确口径
-      reconcile）/可回放与副作用/脱敏锚点核实（kernel.ts:144）/预算上限/运行说明节）；
+      reconcile）/可回放与副作用/脱敏（锚点核实且已落 doc 文本：redactData in-page，
+      flux-test-driver kernel）/预算上限/运行说明节 + ERP app 外部仓来源声明）；
       grep 清零：已全链路(0)、零开销(0)、绝不中断→静默降级、:41 R2.3 接续→已实证表述。
-      link check 2 errors 为 2698/2713 既有 plan 链接（非本 plan 文件，历史基线）。
+      link check：STRICT_EXIT=0 达成——①本 plan 引入的 owner doc plan-2728 链接
+      （docs-for-ai→ai-dev boundary）改为非链接文本 + 启动命令内联；②顺手修复既有
+      基线 broken links（e2e-testing.md:76 flux-guide、2698/2713/2723 计划相对路径
+      → 仓限定文本）；scan-doc-redundancy 棘轮 0。
 - [x] 新用户可复现命令原文（doc 运行节逐条 copy-paste，plan 存证）：
       ①宿主启动：见 plan 2728 现状盘点命令（quarkus-run.jar 全行）；
       ②开录制（WS）：attach → `record.start {recordingSessionId}` → 取 UUID；
@@ -63,7 +67,7 @@ Exit Criteria:
       ⑤回放：`mutation{ ReplayDriver__replay(bundleDir:"<dir>") }`；
       closure audit 按命令实跑一遍（命令已在 R4.x/R5.x 各证据包实跑）。
 ### Phase 2：link check + doc-gates + closure audit + roadmap 勾选 + completed
-Status: in progress
+Status: in progress（gates 达成，audit 复审请求已发）
 Exit Criteria:
 - [ ] check-doc-links --strict 0 错；doc-gates 棘轮不增；closure audit PASS。
 

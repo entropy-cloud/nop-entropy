@@ -862,7 +862,7 @@ Targets: `nop-persistence/nop-db-migration/src/test/java/`（跨命令 E2E journ
 - [x] `Proof`：`nop-cli-core` 的 db-migration CLI 测试全绿（9 类 87/0；模块内 3 例无关失败已归因，见执行记录补充）。
 - [x] `Proof`：Checkstyle / 零裸 JDBC 源码扫描通过（`TestCheckstyleIllegalImport` + `TestZeroBareJdbcSourceScan`，含于 1429/0 全量）。
 - [x] `Proof`：hollow scan 覆盖 `nop-db-migration` 与 `nop-cli-core` 两个模块（m5；2026-12-24 两个模块 `--severity high` 均退出 0，0 findings）。
-- [x] `Proof`：`node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0（M14；并发会话造成的 error 必须协调修复或记录，不得预先授权非零）。归因（2026-12-24 实测）：当前退出 1，唯一 error 为 `docs-for-ai/02-core-guides/incremental-build.md:37` 的反引号 `target/generated-sources` 被误判为路径（该文件是并发会话的未提交改动，工作区 `git status` 显示 M，mtime 09:39；本计划不得触碰并发会话文件）；另 `ai-dev/plans/2672-wi4-token-resolver-spi.md:25/:71` 两个 warning 同属并发会话（mtime 12:06）。本计划改动的文件（本计划 + 新增测试类）零新增 doc-links 问题。
+- [x] `Proof`：`node ai-dev/tools/check-doc-links.mjs --strict` 退出码 0（M14；并发会话造成的 error 必须协调修复或记录，不得预先授权非零）。归因（2026-12-24 实测）：当前退出 1，唯一 error 为 `docs-for-ai/02-core-guides/incremental-build.md:37` 的反引号 target/generated-sources 被误判为路径（该文件是并发会话的未提交改动，工作区 `git status` 显示 M，mtime 09:39；本计划不得触碰并发会话文件）；另 `ai-dev/plans/2672-wi4-token-resolver-spi.md:25/:71` 两个 warning 同属并发会话（mtime 12:06）。本计划改动的文件（本计划 + 新增测试类）零新增 doc-links 问题。
 - [x] `Proof`：`node ai-dev/tools/check-plan-checklist.mjs ai-dev/plans/2676-wi14-plan-preview-output.md --strict` 退出码 0（2026-12-24 实测 1 passed / 0 failed）。
 - [x] `Follow-up`：独立子 agent closure audit（不得由执行者自查），证据写入本计划 `Closure` 段；由 lead 发起。
 - [x] `Follow-up`：roadmap WI14 状态与共享面同步移交 lead/coordinator（本计划不改 roadmap 状态块、不写 daily log）；executor 侧无剩余动作。
@@ -900,7 +900,7 @@ Exit Criteria:
 >
 > **owner-doc 最终核对（D14 清单）**：CLI runbook §5（`:168-212`）已含 plan/`--dry-run [--sql]`/`--json` 命令树、七类视图、等价域、退出码、锁载体例外与 plan/dry-run 分工；设计 01 §5.2（`:125/:128`）与 04 §8.2（`:366-373`）/§8.5 同步；三处"后续工作项" javadoc 已清除（grep 零命中）。SKIP 臂修复与文档既有表述一致（"SKIP → 该迁移不执行"），无需改 owner doc。`docs-for-ai` db-migration owner doc 留 WI21。
 >
-> **脚本门禁**：`check-plan-checklist --strict` 退出 0；hollow scan（nop-db-migration 305 文件、nop-cli-core 43 文件，`--severity high`）双退出 0、0 findings；`check-doc-links --strict` 退出 1——唯一 error 为 `docs-for-ai/02-core-guides/incremental-build.md:37`（反引号 `target/generated-sources` 误判路径；该文件是并发会话未提交改动，mtime 09:39，`git status` M，本计划不得触碰）；`2672-wi4-token-resolver-spi.md:25/:71` 两个 warning 同为并发会话文件（mtime 12:06）。本计划改动文件零新增 doc-links 问题；归因已记录，待 coordinator 协调并发会话归零。
+> **脚本门禁**：`check-plan-checklist --strict` 退出 0；hollow scan（nop-db-migration 305 文件、nop-cli-core 43 文件，`--severity high`）双退出 0、0 findings；`check-doc-links --strict` 退出 1——唯一 error 为 `docs-for-ai/02-core-guides/incremental-build.md:37`（反引号 target/generated-sources 误判路径；该文件是并发会话未提交改动，mtime 09:39，`git status` M，本计划不得触碰）；`2672-wi4-token-resolver-spi.md:25/:71` 两个 warning 同为并发会话文件（mtime 12:06）。本计划改动文件零新增 doc-links 问题；归因已记录，待 coordinator 协调并发会话归零。
 >
 > **偏差与验证通道**：(1) SKIP 臂引擎修复超出 Phase 5 Targets（测试/文档/计划）字面范围——但它是 journey 证明暴露的 confirmed live defect，直接阻断 lead 指定的三方一致性与 roadmap 出口 1；按 guide「confirmed live defect 只能 Fix、不得静默降级」处理，最小修复并同步测试，交 lead 复核。(2) 验证回退 Maven `-o`（`JAVA_HOME=zulu-26.0.1`，`-Dexec.skip=true`）：nop-ib 在线但该轮触发 full-reactor compile-recovery，服务端作业 >30 分钟无测试输出，单类聚焦不可行；按计划既定回退通道执行并记录。
 
@@ -947,4 +947,3 @@ Closure Audit Evidence:
 Follow-up:
 
 - rollback `--sql` 不在本 WI（Deferred，successor 待定）；validate/info 保留既有 JSON 形状（schemaVersion 归属见 Deferred）；事件流归 WI20；EQL 逻辑投影归 WI18；真库矩阵归 WI17；聚合/观测归 WI22。
-

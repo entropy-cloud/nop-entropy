@@ -48,7 +48,7 @@ From running service `~/nop-dist/nop-ib`, logs `~/nop-ib/nop-ib.log` + `nop-ib.l
 
 - R1/R2 root-cause fixes (record-only backlog rows, §3.4).
 - Windows rolling log (documented divergence: Windows keeps `>>nop-ib.log 2>&1`).
-- Live service redeploy (`bin/package-ib.sh` + restart is a separate operator
+- Live service redeploy (`nop-tools/nop-ib/bin/package-ib.sh` + restart is a separate operator
   step after merge).
 
 ## Current Baseline
@@ -67,16 +67,16 @@ From running service `~/nop-dist/nop-ib`, logs `~/nop-ib/nop-ib.log` + `nop-ib.l
 | Timeout enforcement | same `runClass`: watchdog fires at `forkTimeoutMs`; protocol poll deadline `forkTimeoutMs + 30_000L` at `:674-675`; classification `deathReason()` `:713-723` → `WorkerTimeoutException` (deterministic, never retried) |
 | forkTimeout source | `runtime/IbTimeouts.java:54-71` — `forkTimeout()` = sysprop `nop.ib.forkTimeoutSeconds` (default 300) clamped by `maxForkTimeoutSeconds()` (`nop.ib.maxForkTimeoutSeconds`, default 1800). Flows into `TestConfig.load()` (`cli/TestConfig.java:57`, per-module override `test.forkTimeoutSeconds` at `:105-113`) → `JUnitWorkerPool` ctor (`JUnitWorkerPool.java:50-66`, `>0 ? v : 300_000`) |
 | Worker budget | `cli/TestCommand.java:61-75` — `nop.ib.workerBudget` default `max(4, 4×cores)` (64 on 16 cores); observed 8 is per-job compression (`workerBudget(override)` `:73-75`); semaphore + fair share `:393-394`; cap `:1146` |
-| State persistence layout | per-project repo dir `.nop-ib/` (`model/ModelStore.java:22 STATE_DIR=".nop-ib"`); existing state files: `model.json`, `last-run.json` (`cli/RunLog.java:62`), `last-failed.json` (`cli/RerunFailedStore.java:44`), `forks.pids` (`runtime/ProcessTracker.java:52`); crash-safe atomic write helper `util/AtomicFiles.java` |
+| State persistence layout | per-project repo dir `.nop-ib/` (`model/ModelStore.java:22 STATE_DIR=".nop-ib"`); existing state files: `model.json`, `last-run.json` (`cli/RunLog.java:62`), `last-failed.json` (`cli/RerunFailedStore.java:44`), `forks.pids` (`runtime/ProcessTracker.java:52`); crash-safe atomic write helper `nop-tools/nop-ib/src/main/java/.../util/AtomicFiles.java`（nop-ib 仓） |
 | Fork stdout capture | `JUnitWorkerPool.java:577-598` — stdout pump consumes worker stdout via `BoundedLines` (16MB/line cap); **non-protocol lines are silently dropped** → per-test stdout does NOT reach the service log. Service-log pollution comes from: thread dumps (`System.err` at `:662-666`), stderr tails (`:721-722`, 4KB tail), fork-launch classpath strings in `cmdPrefix()` (`:786-890`) |
 | logback template | **inline heredoc** in `nop-tools/nop-ib/bin/package-ib.sh:135-143` (no standalone template file); `start.sh` (also heredoc, `package-ib.sh:77-100`) rotates `nop-ib.log` >100MB only at startup; Windows line `:415` appends `>> nop-ib.log` |
-| Result payload | `cli/TestCommand.java` — `TestRun` records; `TestRun.skipped(moduleId, reason)` pattern already exists (`:417, :674, :681`); JSON via `JsonOut`; per-class results parsed from runner protocol responses in `runClass()` |
+| Result payload | `nop-tools/nop-ib/src/main/java/.../cli/TestCommand.java`（nop-ib 仓） — `TestRun` records; `TestRun.skipped(moduleId, reason)` pattern already exists (`:417, :674, :681`); JSON via `JsonOut`; per-class results parsed from runner protocol responses in `runClass()` |
 
 ## 3. Design
 
 ### 3.1 Per-class quarantine (Priority 1)
 
-New `junit/QuarantineStore.java`, state file `<repoRoot>/.nop-ib/test-quarantine.json`
+New `nop-tools/nop-ib/src/main/java/.../junit/QuarantineStore.java`（nop-ib 仓）, state file `<repoRoot>/.nop-ib/test-quarantine.json`
 (same STATE_DIR convention, written via `AtomicFiles`).
 
 - **Trip rule**: N hard watchdog kills (`WorkerTimeoutException` path only —
@@ -110,7 +110,7 @@ New `junit/QuarantineStore.java`, state file `<repoRoot>/.nop-ib/test-quarantine
 
 ### 3.2 Adaptive fork timeout (Priority 2)
 
-New `junit/ForkBudgetStore.java`, same `.nop-ib/` dir
+New `nop-tools/nop-ib/src/main/java/.../junit/ForkBudgetStore.java`（nop-ib 仓）, same `.nop-ib/` dir
 (`test-fork-budget.json`), or one JSON with two sections if cleaner.
 
 - Per `moduleArtifactId + testClass` (key `moduleArtifactId + "|" + testClass`
@@ -228,7 +228,7 @@ Add to plan (and to a `nop-ib` backlog note if one exists in ai-dev):
       `--quarantine-reset` / `nop.ib.quarantineReset` pattern)
 - [ ] T8 Record-only notes R1/R2
 - [ ] T9 `ai-dev/logs/` completion entry + update `~/nop-ib` dist via
-      `bin/package-ib.sh` after merge (deployment step, separate from commit)
+      `nop-tools/nop-ib/bin/package-ib.sh` after merge (deployment step, separate from commit)
 
 ## 5. Tests
 
@@ -359,12 +359,12 @@ operator step — live service untouched.
 
 ### Implementation summary
 
-- T1 `junit/QuarantineStore.java` (new): `.nop-ib/test-quarantine.json`,
+- T1 `nop-tools/nop-ib/src/main/java/.../junit/QuarantineStore.java`（nop-ib 仓） (new): `.nop-ib/test-quarantine.json`,
   N=3 / 30d window (sysprops `nop.ib.quarantine.threshold` / `.windowDays`),
   skip-not-fail, per-kill evidence (ts/elapsedMs/dump ≤8KB, last 5 kept),
   `NOP_IB_QUARANTINE=off` + `nop.ib.quarantine=off` bypass, `reset(regex)`,
   static per-repoRoot lock (C-5), AtomicFiles persistence.
-- T2 `junit/ForkBudgetStore.java` (new): `.nop-ib/test-fork-budget.json`,
+- T2 `nop-tools/nop-ib/src/main/java/.../junit/ForkBudgetStore.java`（nop-ib 仓） (new): `.nop-ib/test-fork-budget.json`,
   key `moduleArtifactId|testClass`, budget =
   clamp(maxObserved×safetyFactor(`nop.ib.forkTimeoutSafetyFactor`, 3.0),
   floor, maxForkTimeout ceiling); 7d observation window + fast-green decay
@@ -374,7 +374,7 @@ operator step — live service untouched.
   differential rerun path (C-7), success observation + quarantine green reset.
 - T3 evidence: elapsedMs + pre-kill thread dump (kill #1 of window only,
   C-3) stored in quarantine record; watchdog kill line carries kill #.
-- T4 `bin/logback-service.xml` (new real template, RollingFileAppender
+- T4 `nop-tools/nop-ib/bin/logback-service.xml`（nop-ib 仓） (new real template, RollingFileAppender
   100MB × 5 gz, totalSizeCap 500MB, root → FILE only); `package-ib.sh`
   ships the template (heredoc removed); start.sh: stdout → `/dev/null`,
   stderr → separate bounded `nop-ib.err.log` (10MB startup rotation) —

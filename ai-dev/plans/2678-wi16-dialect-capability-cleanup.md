@@ -13,16 +13,16 @@
 
 > 以下为本 plan 起草时对 live repo 的复验结论（2026-12-24，含对 lead 底账的修正，见第 2/3 条）。
 
-1. **`DdlSyntax` 是死代码**：`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/executor/DdlSyntax.java`（225 行）在 main 中零外部引用（仅类自身定义/私有构造出现）；WI15 Phase 3 已把 render 侧 DDL 文本全部迁到 nop-orm xlib（`ddl.xlib:594`、`ddl_mysql.xlib:5` 注释明示「取代迁移侧 DdlSyntax」）。`getName().toLowerCase()` 在 nop-db-migration main 全模块只剩这一处（`DdlSyntax.java:57`）。
-2. **`DropIndexHandler` 已无名字分支（修正 lead 底账）**：`render/DropIndexHandler.java` 全文无 `dropIndexNeedsOnTable`；DDL 经 `DdlSqlCreator.dropIndex` → xlib `DropIndex` 标签（`ddl.xlib:484-495`）。`dropIndexNeedsOnTable(IDialect)` 现只存在于死代码 `DdlSyntax.java:153` 内部，随 Phase 1 一并消亡，无需能力位。
+1. **`DdlSyntax` 是死代码**：nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/executor/DdlSyntax.java（225 行）在 main 中零外部引用（仅类自身定义/私有构造出现）；WI15 Phase 3 已把 render 侧 DDL 文本全部迁到 nop-orm xlib（`ddl.xlib:594`、`ddl_mysql.xlib:5` 注释明示「取代迁移侧 DdlSyntax」）。`getName().toLowerCase()` 在 nop-db-migration main 全模块只剩这一处（`DdlSyntax.java:57`）。
+2. **`DropIndexHandler` 已无名字分支（修正 lead 底账）**：`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/DropIndexHandler.java` 全文无 `dropIndexNeedsOnTable`；DDL 经 `DdlSqlCreator.dropIndex` → xlib `DropIndex` 标签（`ddl.xlib:484-495`）。`dropIndexNeedsOnTable(IDialect)` 现只存在于死代码 `DdlSyntax.java:153` 内部，随 Phase 1 一并消亡，无需能力位。
 3. **名字分支残余共两处，均在 WI10 门禁 DEBT 桶登记为 WI16-owned**：`nop-persistence/nop-db-migration/src/test/java/io/nop/db/migration/core/TestDialectNameBranchBoundary.java` 的 `debt()` 表（:236-269）含三个 WI16 `DebtEntry`：
-   - `executor/DdlSyntax.java`（family/名字族集合，:248-256）；
-   - `render/RenameColumnHandler.java`（**lead 底账未列**：`SUPPORTED_DIALECTS` 精确名集合 `{mysql,mariadb,postgresql,oracle,h2,duckdb}` + `checkDialectSupported` 的 `getName().toLowerCase()`（`RenameColumnHandler.java:56-58,130-139`），:257-263）；
-   - `render/AlterColumnHandler.java`（`FULL_DEFINITION_DIALECT_PREFIXES={mysql,mariadb,oracle,mssql}` 前缀匹配 + `isFullDefinitionDialect`（`AlterColumnHandler.java:55,164-175`），:264-269）。
+   - executor/DdlSyntax.java（family/名字族集合，:248-256）；
+   - `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/RenameColumnHandler.java`（**lead 底账未列**：`SUPPORTED_DIALECTS` 精确名集合 `{mysql,mariadb,postgresql,oracle,h2,duckdb}` + `checkDialectSupported` 的 `getName().toLowerCase()`（`RenameColumnHandler.java:56-58,130-139`），:257-263）；
+   - `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/AlterColumnHandler.java`（`FULL_DEFINITION_DIALECT_PREFIXES={mysql,mariadb,oracle,mssql}` 前缀匹配 + `isFullDefinitionDialect`（`AlterColumnHandler.java:55,164-175`），:264-269）。
    门禁语义：DEBT 只减不增、`ALLOWED_BY_DESIGN` 不变。
 4. **能力位基础设施就绪（WI5/WI12 交付）**：`nop-kernel/nop-xdefs/src/main/resources/_vfs/nop/schema/orm/dialect.xdef` 的 `<features>` 元素（:93-112）声明约 35 个 boolean 特性（含 `supportDdlTransaction` :112）；生成物 `nop-persistence/nop-dao/src/main/java/io/nop/dao/dialect/model/_gen/` 共 **9** 个 `_gen` 文件（lead 底账写 8，实为 9：含 `_SqlNativeFunctionModel`）；方言文件 `nop-persistence/nop-dao/src/main/resources/_vfs/nop/dao/dialect/` 共 18 个 `*.dialect.xml`（**15 个生产方言**：`db2, dm, duckdb, es, h2, h2gis, mariadb, mssql, mysql, mysql5.7, oracle, oracle-reverse, postgis, postgresql, tdengine` + `default` 合并基线 + `geo-support`/`window-expr-support` 两个 mixin 片段，后三者非生产方言、不计入显式取值面）+ `selector` 目录；`h2.dialect.xml:35-41` 已有大量显式取值与实测注释先例。
 5. **官方重生成链路**：`nop-persistence/nop-dao/nop-ib.tasks.json` 的 `nop-dao-precompile` 任务（trigger `before-compile`，inputs 含 dialect.xdef 绝对路径，outputs `_gen/**`）——改 dialect.xdef 后经 nop-ib 服务 `compile --paths` 即触发 `CodeGenTask . precompile`，无需手改 `_gen`。
-6. **响亮失败路径已存在**：`render/RenderSupport.dialectUnsupported`（`RenderSupport.java:50-59`）抛 `ERR_DB_MIGRATION_DIALECT_UNSUPPORTED`，携带 `dialect/capability/changeId/version` 四参；render 侧 8 个 handler 已统一消费（如 `AlterColumnHandler.java:105`、`RenameColumnHandler.java:147`）。能力位一致性测试先例：`nop-dao/src/test/java/io/nop/dao/dialect/TestDialectDdlTransactionCapability.java`。
+6. **响亮失败路径已存在**：`render/RenderSupport.dialectUnsupported`（`RenderSupport.java:50-59`）抛 `ERR_DB_MIGRATION_DIALECT_UNSUPPORTED`，携带 `dialect/capability/changeId/version` 四参；render 侧 8 个 handler 已统一消费（如 `AlterColumnHandler.java:105`、`RenameColumnHandler.java:147`）。能力位一致性测试先例：`nop-persistence/nop-dao/src/test/java/io/nop/dao/dialect/TestDialectDdlTransactionCapability.java`。
 7. **测试基线**：WI15 收口时 nop-db-migration 1430 tests / 0 failures、nop-orm 514 / 0。直接引用 `DdlSyntax` 的测试有三处需随删除处置：`TestDdlSyntaxDefaultValue.java`（:50-85 多处调用）、`TestDialectNameBranchBoundary.java`（DEBT 表 + `assertCoverage` 的两条已知债务硬断言 `executor/DdlSyntax.java#family` 与 `render/RenameColumnHandler.java#checkDialectSupported`，:374-378——删 DEBT 条目必须同步删对应硬断言，否则类红）；`TestPhase4NegativeMatrix.java` 的 `dialectNa()` map（:353-357 两条 DdlSyntax 字符串字面量 reason）**被 `testDialectNaListMatchesThePlanAndCoversAllTypes` 消费**（类型覆盖断言 + reason 非空断言）——是 map 字面量不是纯注释，须更新 reason 文本，不能只当注释跳过。
 8. **门裁决**：G-1..G-9 全部裁决为 (a)（roadmap :76）；G-9 能力位取值纪律：真库 T3 通过前缺省 false，缺省值在 xdef 声明，T3 分别覆盖 true/false 两路径后才可翻转。
 9. **RenameColumn 在 WI15 已走 xlib（lead 要求核实的接线状态）**：`RenameColumnHandler.buildRenameColumnSql` → `DdlSqlCreator.renameColumn`（`nop-persistence/nop-orm/src/main/java/io/nop/orm/ddl/DdlSqlCreator.java:339-342`）→ `renderTag("RenameColumn")` → 基础 `ddl.xlib` 标签（`ddl.xlib:424-433`）。即 render 文本路径已是 xlib 单一事实；`SUPPORTED_DIALECTS`（`RenameColumnHandler.java:56-58`）**仍被引用**，作为 `validate`/`render`/`buildRenameColumnSql` 三处的 pre-check 名字门（`DdlSqlCreator.java:337` javadoc 明言「方言适配门由调用方用精确方言名集合先行判定」）。**方言覆盖现状**：`ddl_*.xlib` 中无任何 `RenameColumn` 覆盖（grep 全目录零命中），基础标签对所有方言渲染通用 `RENAME COLUMN` 文本——mysql5.7/mssql 等的「不支持」目前完全由 handler 名字门承担，xlib 层无类型化失败。因此 D4 方案 a 的工作量 = base 标签改最小实现形态 + 补各方言覆盖 + 删 handler 名字门，三者缺一不可（只删名字门会让未覆盖方言得到通用文本，即「看起来能跑的 SQL」回潮）。
@@ -49,7 +49,7 @@
 
 ### In Scope
 
-- 删除 `executor/DdlSyntax.java` 及其专属测试的处置。
+- 删除 executor/DdlSyntax.java 及其专属测试的处置。
 - `dialect.xdef` 新增能力位 `alterColumnRequiresFullDefinition`（命名裁定见 D2）+ 官方重生成 `_gen` + **15 个生产方言文件**（清单见 Current Baseline #4）+ `default` 基线的显式取值（mixin 片段不声明）。
 - `AlterColumnHandler.isFullDefinitionDialect` / `FULL_DEFINITION_DIALECT_PREFIXES` 删除，改读能力位。
 - `RenameColumnHandler.SUPPORTED_DIALECTS` 名字集合的收敛（载体见 D4）。
@@ -106,7 +106,7 @@
 
 ### D3 — `DropIndexHandler.dropIndexNeedsOnTable`：无分支，随死代码消亡（已核实）
 
-- live repo 中 `render/DropIndexHandler.java` 无任何名字判断；`dropIndexNeedsOnTable` 只在 `DdlSyntax.java:153`。**不需要新能力位，不需要 xlib 改动**——`ddl.xlib:484-495` 的 `DropIndex` 标签已表达「索引删除是否带表名」的方言差异，WI15 已接线。本 Decision 记录为核实结论，防执行者按 lead 旧底账去找不存在的方法。
+- live repo 中 `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/DropIndexHandler.java` 无任何名字判断；`dropIndexNeedsOnTable` 只在 `DdlSyntax.java:153`。**不需要新能力位，不需要 xlib 改动**——`ddl.xlib:484-495` 的 `DropIndex` 标签已表达「索引删除是否带表名」的方言差异，WI15 已接线。本 Decision 记录为核实结论，防执行者按 lead 旧底账去找不存在的方法。
 
 ### D4 — `RenameColumnHandler.SUPPORTED_DIALECTS`：xlib 模板路径收敛
 
@@ -148,14 +148,14 @@
 ### Phase 1 — 删除 `DdlSyntax` 死代码及其测试处置
 
 Status: completed
-Targets: `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/executor/DdlSyntax.java`（删除）、`src/test/java/io/nop/db/migration/executor/TestDdlSyntaxDefaultValue.java`、`src/test/java/io/nop/db/migration/core/TestPhase4NegativeMatrix.java`（注释）、`src/test/java/io/nop/db/migration/core/TestDialectNameBranchBoundary.java`（DdlSyntax DebtEntry）
+Targets: nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/executor/DdlSyntax.java（删除）、`src/test/java/io/nop/db/migration/executor/TestDdlSyntaxDefaultValue.java`、`src/test/java/io/nop/db/migration/core/TestPhase4NegativeMatrix.java`（注释）、`src/test/java/io/nop/db/migration/core/TestDialectNameBranchBoundary.java`（DdlSyntax DebtEntry）
 
 - Item Types: `Fix | Decision | Proof`
 
 - [x] 按 D1 裁定执行：删除 `DdlSyntax.java`；处置 `TestDdlSyntaxDefaultValue`（迁移等价语义断言或整类删除，记录裁定）（2026-12-24 执行者：逐断言核对见 D1③ 结果——typed 字面量断言迁入 `TestDdlSqlCreator.testTypedDefaultsRenderThroughDialectLiterals`（nop-orm xlib 金样，h2 实执行）；legacy 裸缺省透传/注入防护两断言迁入 `TestMigrationRendererPhase1`（live MigrationDdlAdapter 渲染路径，唯一断言）；alterColumn 同渲染器断言迁入 `TestMigrationRendererPhase1.testAlterColumnTypedNewDefaultRendersDialectLiteral`；类随删除）
 - [x] 更新 `TestPhase4NegativeMatrix.java` `dialectNa()` map 中的两条 DdlSyntax reason 字面量（:353-357，被 `testDialectNaListMatchesThePlanAndCoversAllTypes` 消费，非注释），使 grep `DdlSyntax` 在 `src/` 全树零命中（除 `TestDialectNameBranchBoundary` 尚存的 DEBT 行与 `assertCoverage` 硬断言——本 Phase 同步删除，见下条）（已改为 xlib 模板/能力位表述；Boundary 中三处 synthetic 负例 key 同步改为 SyntheticDebtProbe 占位名，断言强度不变）
 - [x] 删除 `TestDialectNameBranchBoundary.assertCoverage`（:374-378）中 `executor/DdlSyntax.java#family` 的硬断言（与 DEBT 条目删除同 commit；其余断言——文件数下限、whitelist 可观察断言——不得削弱）；RenameColumnHandler 同名硬断言归 Phase 4 与其 DEBT 条目一起删（RenameColumnHandler 硬断言保留未动）
-- [x] 从 `TestDialectNameBranchBoundary.debt()` 删除 `executor/DdlSyntax.java` 条目（:248-256 一带），确认门禁「只减不增」校验通过（运行该测试类全绿）（该类在 nop-db-migration 全模块两轮验证中均绿）
+- [x] 从 `TestDialectNameBranchBoundary.debt()` 删除 executor/DdlSyntax.java 条目（:248-256 一带），确认门禁「只减不增」校验通过（运行该测试类全绿）（该类在 nop-db-migration 全模块两轮验证中均绿）
 
 Exit Criteria:
 
@@ -196,7 +196,7 @@ Exit Criteria:
 ### Phase 3 — handler 接线：能力位替代名字分支 + 响亮失败统一
 
 Status: completed
-Targets: `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/AlterColumnHandler.java`、`render/RenameColumnHandler.java`（D4 方案 a 时另含 `nop-persistence/nop-orm/src/main/resources/_vfs/nop/orm/xlib/ddl/ddl.xlib` 与相关 `ddl_{dialect}.xlib` 覆盖）
+Targets: `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/AlterColumnHandler.java`、`nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/RenameColumnHandler.java`（D4 方案 a 时另含 `nop-persistence/nop-orm/src/main/resources/_vfs/nop/orm/xlib/ddl/ddl.xlib` 与相关 `ddl_{dialect}.xlib` 覆盖）
 
 - Item Types: `Fix | Decision | Proof`
 - 依赖：Phase 2（能力位/accessor 存在；方案 a 时 base 模板最小实现形态已裁定）。
@@ -231,7 +231,7 @@ Targets: `nop-persistence/nop-db-migration/src/test/java/io/nop/db/migration/cor
 - Item Types: `Proof | Feature`
 - 依赖：Phase 1、2、3 全部完成。
 
-- [x] 删除 `TestDialectNameBranchBoundary.debt()` 中 `render/AlterColumnHandler.java` 与 `render/RenameColumnHandler.java` 两个 DebtEntry（:257-269 一带），DEBT 表清空或仅余非 WI16 条目；`ALLOWED_BY_DESIGN` 不变；全类绿（Phase 3 注记核验：两项随 Phase 3 删除——`debt()` 现为空 LinkedHashMap、类 javadoc 写明「DEBT is empty since WI16 plan 2678 Phase 3 paid the last two entries」，`ALLOWED_BY_DESIGN` 未动；Phase 4 复验 live 源 + 全类绿）
+- [x] 删除 `TestDialectNameBranchBoundary.debt()` 中 `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/AlterColumnHandler.java` 与 `nop-persistence/nop-db-migration/src/main/java/io/nop/db/migration/render/RenameColumnHandler.java` 两个 DebtEntry（:257-269 一带），DEBT 表清空或仅余非 WI16 条目；`ALLOWED_BY_DESIGN` 不变；全类绿（Phase 3 注记核验：两项随 Phase 3 删除——`debt()` 现为空 LinkedHashMap、类 javadoc 写明「DEBT is empty since WI16 plan 2678 Phase 3 paid the last two entries」，`ALLOWED_BY_DESIGN` 未动；Phase 4 复验 live 源 + 全类绿）
 - [x] 删除 `TestDialectNameBranchBoundary.assertCoverage`（:374-378）中 `render/RenameColumnHandler.java#checkDialectSupported` 的硬断言（与上述 DEBT 条目删除同 Phase；其余断言不削弱）（Phase 3 注记核验：`assertCoverage` 现仅余文件数下限与 whitelist 可观察断言，无 RenameColumnHandler 引用；Phase 4 复验 live 源）
 - [x] 新增能力一致性测试（T2 子集，roadmap WI16 出口「能力一致性测试通过」）：枚举渲染器消费的能力位，断言每个可加载方言文件的模型中均有显式取值、且取值与 handler 行为分流一致（正例 + 负例各至少一条，参考 `TestDialectDdlTransactionCapability` 先例）（2026-12-25 执行者：新增 nop-db-migration `TestDialectCapabilityConsistency` 两用例——①资源面完整性 = 15 生产方言 + default + 2 mixin 且 mixin 不声明；②枚举 15 个可加载生产方言，合并模型取值逐方言等于 D2 矩阵（mysql5.7 继承 true）且 handler 分流一致：true 侧 6 方言缺 newType 类型化 DIALECT_UNSUPPORTED（负例）、false 侧有 xlib 覆盖的 4 方言渲染出 DDL（正例）、无覆盖的 5 方言在 xlib 层响亮失败绝不静默——两侧计数下限断言防枚举退化为平凡通过；raw XML 显式取值/未配置归一 false 的保守缺省负例由 nop-dao `TestDialectAlterColumnFullDefinitionCapability` 锁定（Phase 2 已建、Phase 4 复跑绿），不重复）
 - [x] 防回潮门禁用 gate test 扫描模式（`TestDialectNameBranchBoundary` 的 `call:dialect.getName()` 表达式扫描，不是弱字面 grep）：main 全树零新增 findings 断言进该测试或既有架构约束测试（既有 `testNoUnregisteredDialectNameBranch` 即承担：扫描 main 全树（断言 ≥200 文件 + 全量等值）+ `assertRegistry` 集合相等断言（任何新 finding 因 DEBT 已空必红）+ `assertCoverage` 可观察断言；DEBT 清零后全类绿即「零新增 findings」证据）
