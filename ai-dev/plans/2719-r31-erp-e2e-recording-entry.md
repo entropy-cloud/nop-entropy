@@ -111,6 +111,14 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       重试路径的 setState 风暴（attach 被拒 → 重连循环 → 每轮 setState）。下轮：
       (a) 用 dev 构建拿真实堆栈定位循环点；(b) 若确认为 nop-debugger 缺陷则立 ISSUE
       （gateway 连接失败不应无限 setState）并修；(c) 临时绕过：面板先无 gateway 渲染、
+- [ ] **双缺陷精确定位（spec68，2026-12-30）**：
+  1. **record.export 对 0 条目 SEALED 会话服务端挂死**——export rpc 10s+ 无响应（action 行停在
+     stop；客户端 rpc 无缺省超时）。修法：recorder assembler 空会话快速返回空 bundle 或显式
+     错误；客户端 recordRpc 补 rpcTimeoutMs 缺省。
+  2. **ERP 页面条目未流入录制会话（currentSeq=0）**——请求关联 wrapper 只拦 window.fetch，
+     ERP 业务栈（amis/flux ajax）疑走 XHR → 四头未注入 → 服务端 0 条目。修法：correlation
+     增加 XHR 拦截（XMLHttpRequest 包装）或业务栈 fetch 化确认。
+  两修完即四件套齐（start/stop/session/面板可见性已绿；export + 条目流为最后两环）。
       attach 失败降级（不影响 R3.1 控件验收路径的 gateway 正常场景）。
 - [ ] **React #185（max update depth）**：r31perr 捕获——Panel 独立 root 渲染触发无限更新
       循环（疑 gateway attach 失败重试 → 快照 setState 风暴；或双实例竞争）。对照 playground
