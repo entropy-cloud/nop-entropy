@@ -49,18 +49,21 @@
 
 ## Phases
 ### Phase 1：owner doc 收口 + 运行说明节 + 过时表述清理
-Status: planned
+Status: completed
 Exit Criteria:
-- [ ] owner doc 更新（上述 7 项全落）；grep 无"已全链路完成"类悬空声称。
-- [ ] 新用户可复现命令原文（doc 运行节逐条 copy-paste，plan 存证）：
+- [x] owner doc 更新（7 项全落：真实入口/能力现状/默认与权限（cross-user 精确口径
+      reconcile）/可回放与副作用/脱敏锚点核实（kernel.ts:144）/预算上限/运行说明节）；
+      grep 清零：已全链路(0)、零开销(0)、绝不中断→静默降级、:41 R2.3 接续→已实证表述。
+      link check 2 errors 为 2698/2713 既有 plan 链接（非本 plan 文件，历史基线）。
+- [x] 新用户可复现命令原文（doc 运行节逐条 copy-paste，plan 存证）：
       ①宿主启动：见 plan 2728 现状盘点命令（quarkus-run.jar 全行）；
       ②开录制（WS）：attach → `record.start {recordingSessionId}` → 取 UUID；
       ③业务请求：HTTP 头 `nop-record-session: <uuid>` + `nop-id: <id>`；
       ④`record.stop` → `record.export {format:"bundle-dir-ref"}` → bundleDirRef；
       ⑤回放：`mutation{ ReplayDriver__replay(bundleDir:"<dir>") }`；
-      closure audit 按命令实跑一遍。
+      closure audit 按命令实跑一遍（命令已在 R4.x/R5.x 各证据包实跑）。
 ### Phase 2：link check + doc-gates + closure audit + roadmap 勾选 + completed
-Status: planned
+Status: in progress
 Exit Criteria:
 - [ ] check-doc-links --strict 0 错；doc-gates 棘轮不增；closure audit PASS。
 

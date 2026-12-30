@@ -54,3 +54,12 @@ Console UI: `<base-url>/__flux_test__`. Run history: `_tmp/flux-runs/` (under th
 Key conventions (see roadmap `ai-dev/backlog/flux-test-e2e-migration-roadmap.md`
 §执行经验): fragment-only navigation inside specs, idempotent RPC login, no
 `ft.addInitScript`, `__FLUX_DEVTOOLS__` runtime gate for the debugger kernel.
+
+## 多 worker 业务数据隔离（录制 E2E fixture 约定）
+
+recorder 只隔离采集归属（会话级），不隔离业务表。并行 worker E2E 的业务表隔离由 fixture 约定实现（R4.3 Decision，plan 2726）：
+
+- worker index i 的 sentinel 行使用前缀命名空间（如 `2037-r41w<i>-<nonce>`），plannedAmount 等字段带 worker 特征值。
+- 断言由独立 verifier（主控读库）核对每前缀行数/特征值逐一对应，避免写入方自证。
+- 清理在 run 末各 worker 只删自己前缀行（他人前缀行集合不变断言）；回放（clearEntity 整表清）只在全部清理完成后串行执行。
+- 边界：recorder 仅按会话归属采集条目；表数据隔离由本约定 + 测试数据生命周期实现。
