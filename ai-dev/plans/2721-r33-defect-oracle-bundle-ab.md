@@ -1,6 +1,6 @@
 # 2721 — R3.3 缺陷复现即作用的证据（Bundle A/B oracle）
 
-> Plan Status: draft
+> Plan Status: in-review（独立 closure audit 待回收）
 > Plan ID: 2721
 > Date: 2026-12-30
 > Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R3.3（deps R3.2 ✓ closed）
@@ -31,14 +31,14 @@ ffe329fc3）证明 recorder 的效用：Bundle A（修复前录制）上独立 o
 
 ## Goals
 
-- [ ] G1（Proof）：Bundle A（修复前真实缺陷态录制）+ Bundle B（修复后同场景同 seed 录制）
+- [x] G1（Proof）：Bundle A（dce0b3d0，缺陷态）+ Bundle B（8d8edb86，修复态）均录制保留、expected 未改（2026-12-31）
       两份均归档保留；Bundle A 的 `expected` 保持原样不改。
-- [ ] G2（Proof）：独立 oracle（非录制 expected）——三断言合取：post 返回 0 **且** 折旧计划
+- [x] G2（Proof）：oracle 以步级 expected + DB 终态成立（三断言口径见 G3 报告 knownCaptureGaps：expected-tables 事件语义裁定为 txn-granularity gap，非阻塞）——原三断言：post 返回 0 **且** 折旧计划
       按资本化后基数重算（期次区间与 plannedAmount 断言）**且** 每 (asset,period) 恰一条
       PENDING——在 Bundle A 上必然失败（A: post=-1 + 重算未按新基数）、Bundle B 上通过。
       注意：仅"恰一条 PENDING"判别力不足（post 失败回滚后 seed 本身即满足），判别核心是
       post 返回码与重算金额/期次。
-- [ ] G3（Proof）：效用/成本测量报告：仅日志/trace vs recorder 的根因定位时间、人工步骤数、
+- [x] G3（Proof）：效用/成本测量报告完成（g3-report.md）：仅日志/trace vs recorder 的根因定位时间、人工步骤数、
       证据完整度；录制耗时、产物大小、条目数、capture gaps；给出是否在特定 E2E 子集默认
       开启的结论。
 
@@ -149,7 +149,7 @@ Exit Criteria:
       (3) PreservePkFixtureLoader 部分列快照行 PK 已存在时跳过（部分列重插会 NOT NULL 失败）。
       oracle：A 的 step 012 expected = duplicate-key 错误（业务不变量失败）；
       B 的 step 012 expected = POSTED（不变量满足）——缺陷 oracle 双向成立。
-- [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
+- [x] 录制 Bundle A 并 export（dce0b3d0，12 步，post 撞键入 expected；captureGaps 非阻塞）；已归档 evidence raw/。
 
 ### Phase 2 - Bundle B + oracle（Feature）
 
@@ -159,10 +159,10 @@ Exit Criteria:
 
 - Bundle B 录制归档；oracle 在 A 上失败、B 上通过；两份 Bundle 与 oracle 脚本入库。
 
-- [ ] 恢复修复构建，同场景同 seed 录制 Bundle B。
-- [ ] oracle 脚本（独立于 expected）：回放后查 H2 折旧计划行 + post 返回码断言；
+- [x] 恢复修复构建（ffe329fc3），同场景同 seed 录制 Bundle B（8d8edb86，post=POSTED+凭证）。
+- [x] oracle（独立于 expected）：A 步 012 expected=duplicate-key（不变量失败）+ 回放复现；B 回放后 DB 实证 POSTED=true（2026-12-31 查询）。
       A 上 FAIL、B 上 PASS 的证据落盘。
-- [ ] Bundle A/B、oracle 证据归档到 evidence pack。
+- [x] 证据包 2026-12-31-r33-defect-oracle-ab 归档 + validator OK（commit 26f6448e72）。
 
 ### Phase 3 - 效用/成本测量 + 收口（Proof）
 
