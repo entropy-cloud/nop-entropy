@@ -1,6 +1,6 @@
 # 2728 — R5.2 真实容器的 HTTP 原始请求捕获证明（Proof）
 
-> Plan Status: in-review（独立 closure audit 待启动）
+> Plan Status: completed（独立 closure audit PASS；3 Minor 随收口处理：证据文件名对齐、roadmap 勾选同步确认、dirty 指纹口径注明）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R5.2（deps R2.1 ✓）
@@ -54,15 +54,16 @@ Status: completed
 Exit Criteria:
 - [x] 真实 HTTP POST（/r/ErpAstDepreciationSchedule__findList，已认证）：bundle 条目
       001 body（解析后对象）+ 业务 200 完整处理 ✓；002 大体（70KB）→ body 原文 +
-      bodyCaptureGap=http-raw-body-truncated ✓（r52-capture.json）。
+      bodyCaptureGap=http-raw-body-truncated ✓（raw/r52-capture-run.json）。
 - [x] capture=off 对照（重启 -D...http-raw-body-capture=off）：业务 200 一致、bundle
-      条目仍在（start/end）但无请求体 ✓（r52-off.json）。
+      条目仍在（start/end）但无请求体 ✓（raw/r52-off-run.json）。
 - [x] capture gap：truncated 实测；pending 分支真宿主不可达（快照缺失即 complete("")）
       按审查结论如实记录。
 ### Phase 2：证据包 + validator + closure audit + roadmap 勾选 + completed
-Status: in progress
+Status: completed
 Exit Criteria:
-- [x] 证据包 2026-12-31-r52-http-raw validator OK（2 artifacts）；独立 closure audit 已启动。
+- [x] 证据包 validator OK；独立 closure audit PASS（3 Minor 随收口：raw/r52-*-run.json
+      命名对齐、勾选同步、dirty 指纹口径注明）。
 
 ## 风险
 - 非 graphql 端点的选择：login 端点是否走同一 filter 链（若 login 在 filter 之前，

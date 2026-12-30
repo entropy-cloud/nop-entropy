@@ -20,7 +20,7 @@
    "dirty": true,
    "dirtyPathsComplete": false,
    "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "provenanceNote": "r52 driver committed 502688017b; 共享 worktree 并行改动不属本 plan",
+   "provenanceNote": "r52 driver committed 502688017b; 共享 worktree 并行改动不属本 plan；dirty 指纹未采样（空哈希占位），共享 worktree 多 AI 并行改动不属本 plan 采样范围",
    "dirtyPaths": []
   },
   "app": {
@@ -29,7 +29,7 @@
    "dirty": true,
    "dirtyPathsComplete": false,
    "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "provenanceNote": "真实宿主 Quarkus HTTP；off 对照轮用 -Dnop.devtools.recorder.http-raw-body-capture=off",
+   "provenanceNote": "真实宿主 Quarkus HTTP；off 对照轮用 -Dnop.devtools.recorder.http-raw-body-capture=off；dirty 指纹未采样（空哈希占位），共享 worktree 多 AI 并行改动不属本 plan 采样范围",
    "dirtyPaths": []
   },
   "frontend": {
