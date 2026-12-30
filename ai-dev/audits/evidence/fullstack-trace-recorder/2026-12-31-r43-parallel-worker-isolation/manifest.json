@@ -1,0 +1,101 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r43-parallel-worker-isolation",
+ "title": "R4.3 parallel worker business data isolation — 8x2 rounds sentinel + independent verifier + serial replay (plan 2726)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T02:45:00+08:00",
+ "archivedAt": "2026-12-31T02:45:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "node nop-entropy-e2e/scripts/r43-parallel-worker-driver.mjs --base-url http://127.0.0.1:18119",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T02:44:00+08:00",
+  "finishedAt": "2026-12-31T02:45:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "6146fafa4c03e771fb6bf7a977432c34e8bcbace",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "r43 driver committed 6146fafa4c; 共享 worktree 并行改动不属本 plan",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "7d923f5edbd20394d587995ab9f8372f93ff96f5",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "单实例 ERP（quarkus.datasource.jdbc.max-size=20）",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "未触及 frontend"
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "r43-2round",
+  "testCaseId": "r43-parallel-worker-driver.mjs"
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r43-various"
+ },
+ "testSummary": [
+  {
+   "module": "nop-entropy-e2e/scripts",
+   "run": 1,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "recorder-table-isolation-boundary",
+   "kind": "other",
+   "description": "边界声明：recorder 只隔离采集归属（R4.1 已证），业务表隔离由前缀 fixture 约定（2037-r41w<i>-<nonce>）+ 测试数据生命周期清理实现；独立 verifier（主控读库）避免写入方自证；回放仅在每轮清理后串行执行（clearEntity 整表清等价安全）",
+   "artifactIds": [
+    "r43-2round-run"
+   ]
+  },
+  {
+   "id": "warming-token-401",
+   "kind": "other",
+   "description": "ERP warming 期 token 401：driver login 重试 + verify/cleanup 每次取新鲜 token 规避",
+   "artifactIds": [
+    "r43-2round-run"
+   ]
+  }
+ ],
+ "notes": "8 worker×2 轮全绿：verify allOk（每前缀行数+plannedAmount 逐一对应，主控独立读库）、并发清理不删他人（清理前后他前缀行集合不变）、串行回放 allMatched=true stepCount=3 captureGaps=0。worker index i ↔ 前缀 2037-r41w<i>-<nonce> 映射入口 = r43 driver per-worker 循环；ERP 启动配置不变；清理 = 测试数据生命周期最后步（各 worker 自身前缀 DELETE + 回放行清理）。",
+ "artifacts": [
+  {
+   "id": "r43-2round-run",
+   "storage": "repo",
+   "path": "raw/r43-2round-run.json",
+   "mediaType": "application/json",
+   "bytes": 4973,
+   "sha256": "b08982b0067360efaf7e58a2826d064706eeca0926cfb58a931f7bf549fcb7b8"
+  },
+  {
+   "id": "last-bundle-manifest",
+   "storage": "repo",
+   "path": "raw/last-bundle-manifest.json5",
+   "mediaType": "application/json5",
+   "bytes": 1131,
+   "sha256": "13f6a87812af61735ddca574efe3207c70afccbb28b8038bf431c610e0c78ec0"
+  }
+ ]
+}

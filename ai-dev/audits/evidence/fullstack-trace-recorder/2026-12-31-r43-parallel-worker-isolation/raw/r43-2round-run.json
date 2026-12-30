@@ -1,0 +1,187 @@
+{
+ "allGreen": true,
+ "report": [
+  {
+   "round": 1,
+   "nonce": "76694-1",
+   "verify": {
+    "round": 1,
+    "nonce": "76694-1",
+    "allOk": true,
+    "details": [
+     {
+      "worker": 0,
+      "prefix": "2037-r41w0-76694-1",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 1,
+      "prefix": "2037-r41w1-76694-1",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 2,
+      "prefix": "2037-r41w2-76694-1",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 3,
+      "prefix": "2037-r41w3-76694-1",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 4,
+      "prefix": "2037-r41w4-76694-1",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 5,
+      "prefix": "2037-r41w5-76694-1",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 6,
+      "prefix": "2037-r41w6-76694-1",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 7,
+      "prefix": "2037-r41w7-76694-1",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     }
+    ]
+   },
+   "cleanedCounts": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "othersUntouched": true,
+   "roundGreen": true,
+   "bundleDirs": [
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/80ac2c9c-6b9d-4b48-a98a-4ff2c1b35669",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/76ed1aa2-9b7e-4669-9ffc-8b43cc65593c",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/780830b4-22bd-4769-8399-66f015eab8b9",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/73c533b4-fcba-4a83-9ebf-034838179540",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/c1269cd3-e1a0-4023-a06b-d8e2627741ad",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/baed5e47-49b8-43fa-9ba4-85662295fb61",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/f240667c-9b32-408d-9ffc-62d21fa16f80",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/8ae21812-fbfe-4085-a0ea-0699b3f8c9cf"
+   ]
+  },
+  {
+   "round": 2,
+   "nonce": "78389-2",
+   "verify": {
+    "round": 2,
+    "nonce": "78389-2",
+    "allOk": true,
+    "details": [
+     {
+      "worker": 0,
+      "prefix": "2037-r41w0-78389-2",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 1,
+      "prefix": "2037-r41w1-78389-2",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 2,
+      "prefix": "2037-r41w2-78389-2",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 3,
+      "prefix": "2037-r41w3-78389-2",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 4,
+      "prefix": "2037-r41w4-78389-2",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 5,
+      "prefix": "2037-r41w5-78389-2",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 6,
+      "prefix": "2037-r41w6-78389-2",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     },
+     {
+      "worker": 7,
+      "prefix": "2037-r41w7-78389-2",
+      "expectedRows": 3,
+      "actualRows": 3,
+      "amountsMatch": true
+     }
+    ]
+   },
+   "cleanedCounts": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "othersUntouched": true,
+   "roundGreen": true,
+   "bundleDirs": [
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/a9e03e3b-3ab0-45df-a9ab-d27207c0ca92",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/c86205af-6d0f-4303-9e5b-35ccc6b5feaf",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/90da01ab-7c6e-4390-8932-b069375f10b1",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/0626c4cc-23b2-40da-a670-17b1975370be",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/067f9378-f7fe-4765-a16f-cedcbb183bb4",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/5b810a2f-38ef-44fc-80b1-acd27d218af2",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/5888666b-8399-43b3-b671-8309db3c2da9",
+    "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/bc7ee41b-33e7-476d-8ac7-77bc3a9b9514"
+   ]
+  }
+ ],
+ "replay": {
+  "exitCode": 0,
+  "tail": "[r32] OK allMatched=true stepCount=3 captureGaps=0\n"
+ }
+}

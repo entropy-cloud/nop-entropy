@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "bundleId": "7602eb8c-07e8-4535-8e22-b238ec5220ec",
+  "label": "c86205af-6d0f-4303-9e5b-35ccc6b5feaf",
+  "recordingSessionId": "c86205af-6d0f-4303-9e5b-35ccc6b5feaf",
+  "envFingerprint": {},
+  "authProfile": {},
+  "clockAnchor": {},
+  "metadata": {
+    "allowCrossUser": true
+  },
+  "layers": {
+    "frontend": false,
+    "backendFixture": false,
+    "backendSteps": true,
+    "e2eSpec": false
+  },
+  "redactionProof": {
+    "frontendApplied": false,
+    "backendApplied": true,
+    "ruleSetVersion": "builtin-1",
+    "maskedFieldCount": 0,
+    "maskedTableColumns": {},
+    "sensitiveColumnsFailClosed": true
+  },
+  "captureGaps": [],
+  "expectedTables": [
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstDepreciationSchedule.csv"
+  ],
+  "checksums": {
+    "causality.json": "a88d08a0efe3c46973381ed47a4909e8b647b8162e1f33be4e411b49e244ab90",
+    "vars-lineage.json5": "cc6b25825235c8e0f8ee2ab377f036cce2510b908d19d9d0a5eb14ab20d89fb9",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstDepreciationSchedule.csv": "8213d109492093528f4fc8e0f164c351eaa2c1d8fd012497391715e3a8e98e64"
+  }
+}

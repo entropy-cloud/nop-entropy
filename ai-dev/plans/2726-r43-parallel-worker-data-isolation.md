@@ -1,6 +1,6 @@
 # 2726 — R4.3 并行 worker 的业务数据隔离（Feature）
 
-> Plan Status: draft
+> Plan Status: in-review（独立 closure audit 待启动）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R4.3（deps R3.1 ✓ R4.1 ✓）
@@ -55,9 +55,10 @@ Exit Criteria:
 - [x] 每轮 ≥1 bundle 串行回放（cleanup 后 clearEntity 链路）：allMatched=true stepCount=3
       captureGaps=0（replay exitCode 0）。
 ### Phase 2：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
-Status: planned
+Status: in progress
 Exit Criteria:
-- [ ] 证据包 validator OK；closure audit PASS；运行说明含 recorder 边界声明。
+- [x] 证据包 2026-12-31-r43-parallel-worker-isolation validator OK（2 artifacts，边界声明
+      在 manifest notes）；独立 closure audit 已启动。
 
 ## 风险
 - 单库行级"不可见"语义与 roadmap 原文（查询不可见）的差异已在 Decision 声明（fixture

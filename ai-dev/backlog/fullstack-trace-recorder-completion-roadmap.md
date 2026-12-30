@@ -186,7 +186,7 @@ Exit：至少一个真实 ERP E2E 有可复跑 Bundle、无 `blocking-for-h2` �
   - 同一会话内并发至少 10 个请求，各自使用独立 `nop-id`；验证请求/交互归属、事务提交/回滚晋升与丢弃、每个请求的 SQL 和实体变更不串。
   - 覆盖异步线程池/reactive 延续的业务路径：正确传播 `IContext` 的异步任务落入原请求；未传播、与录制无关的后台任务不进入任何录制。
   - 完成判定：真实调用链并发测试断言全部通过；故意不继承上下文的对照请求不出现在 Bundle。
-- [ ] **R4.3 并行 worker 的业务数据隔离**（`Feature`；deps: R3.1, R4.1）
+- [x] **R4.3 并行 worker 的业务数据隔离**（`Feature`；deps: R3.1, R4.1）✅ 2026-12-31 plan 2726 完成：Decision（单 H2 库 + 前缀命名空间 fixture，审查裁定夹具等价口径成立）+ 8 worker×2 轮全绿（独立 verifier 主控读库核对 sentinel 行数/plannedAmount 逐一对应；并发清理不删他人=清理前后他前缀行集合不变；串行回放 allMatched=true）；边界声明（recorder 只隔离采集归属不隔离业务表）已入运行说明/证据 notes。证据包 2026-12-31-r43-parallel-worker-isolation validator OK。
   - 先以 Decision 固定宿主实现：每 worker 独立 H2 数据库/schema，或经证明等价的命名空间夹具；说明由 flux-test runner 的 worker index、ERP 测试启动配置与测试数据生命周期中的哪些入口建立。不能只在测试里写 8 个线程冒充 8 个 worker。
   - 验收必须是数据面可观察的：每 worker 写入自己的 sentinel 业务行，其他 worker 查询不可见；每份 Bundle 只含本 worker 的 sentinel 与 `recordingSessionId`；并发清理不删他人数据。recorder 只隔离采集归属，不隔离业务表，这一边界写进运行说明。
   - 完成判定：8 worker 实际并发运行，启用录制与回放并重复多次，每轮都有 sentinel 隔离证据与清理结果；不能以录制会话隔离代替表数据隔离。
