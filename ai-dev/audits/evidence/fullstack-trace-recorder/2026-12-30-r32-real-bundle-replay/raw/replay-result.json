@@ -1,0 +1,38 @@
+{
+  "allMatched": true,
+  "stepCount": 4,
+  "stepResults": [
+    {
+      "stepIndex": 0,
+      "requestId": "1",
+      "protocol": "rest",
+      "matched": true
+    },
+    {
+      "stepIndex": 1,
+      "requestId": "5",
+      "protocol": "rest",
+      "matched": true
+    },
+    {
+      "stepIndex": 2,
+      "requestId": "4",
+      "protocol": "rest",
+      "matched": true
+    },
+    {
+      "stepIndex": 3,
+      "requestId": "13",
+      "protocol": "rpc-proxy",
+      "matched": true
+    }
+  ],
+  "captureGaps": [
+    {
+      "kind": "fixture-loaded",
+      "severity": "info",
+      "detail": "rows=1"
+    }
+  ],
+  "extractedVars": {}
+}

@@ -1,0 +1,147 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-30-r32-real-bundle-replay",
+ "title": "R3.2 real-business-bundle deterministic replay proof (plan 2720)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-30T21:30:00+08:00",
+ "archivedAt": "2026-12-30T21:30:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "node nop-entropy-e2e/scripts/verify-r32-real-bundle-replay.mjs --base-url http://127.0.0.1:18119 --bundle-dir /Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/3fb02f41-e2f0-4a2c-b20a-d4a06b5efa20  # G2 drill exit 0: allMatched=true stepCount=4 captureGaps=1(info); bundle recorded by recording-panel.flux-spec on fresh ERP at nop-app-erp HEAD f3f0dae5c",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-30T21:29:30+08:00",
+  "finishedAt": "2026-12-30T21:29:45+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "95ece3645962bb31176775e0605be3aef69a0c7a",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "R3.2 recorder/replay fixes committed through 356de8c9c8+; 193 dirty paths are concurrent agents' unrelated edits, not part of this work",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "f3f0dae5cdb8ea0c2401d616eec97eedb5ac23a8",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "spec + ReplayDriver user-context fix committed at this HEAD (b8085efae, f3f0dae5c); ~1089 dirty paths are concurrent agents' unrelated edits",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "recorded",
+   "repo": "nop-chaos-next",
+   "commit": "7a878e9bdbb510968c3882aa8b1dfc78b0046147",
+   "reason": null
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "2026-12-30-recording-panel-spec142-143",
+  "testCaseId": "R3.1 recording panel entry (plan 2719) > real-page debugger controls start/stop recording"
+ },
+ "environment": {
+  "os": "macOS",
+  "arch": "arm64",
+  "jdk": "OpenJDK 26",
+  "nopIbVersion": null,
+  "nopIbJobId": null
+ },
+ "testSummary": [
+  {
+   "module": "nop-app-erp/tests/e2e/flux",
+   "run": 1,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  },
+  {
+   "module": "nop-entropy-e2e/scripts/verify-r32-real-bundle-replay.mjs",
+   "run": 1,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "rest-metadata-cross-race",
+   "kind": "other",
+   "description": "Recorder concurrent-capture race can cross REST step metadata (path/operationName) with the actually-executed doc/response; replay-side registers rest-step-metadata-crossed warn gap and skips such steps. Upstream entry-level race fix tracked as follow-up issue.",
+   "artifactIds": [
+    "bundle-manifest"
+   ]
+  },
+  {
+   "id": "fixture-loaded-info",
+   "kind": "other",
+   "description": "fixture rows loaded during replay (rows=1) — regeneration gap, not a capture defect.",
+   "artifactIds": [
+    "g2-replay-result"
+   ]
+  }
+ ],
+ "artifacts": [
+  {
+   "id": "bundle-manifest",
+   "storage": "repo",
+   "path": "raw/bundle-manifest.json5",
+   "mediaType": "application/json5",
+   "bytes": 1091,
+   "sha256": "cdc2e6a7bcb9a2cac897d219c3cd6d380d882101af590331d652111c5c6e3b14"
+  },
+  {
+   "id": "bundle-causality",
+   "storage": "repo",
+   "path": "raw/bundle-causality.json",
+   "mediaType": "application/json",
+   "bytes": 1022,
+   "sha256": "5ec009976b0dfba9c6d38c52ad0554f36e9ee80fac071be36682f8d7e7f6f7ed"
+  },
+  {
+   "id": "bundle-vars-lineage",
+   "storage": "repo",
+   "path": "raw/bundle-vars-lineage.json5",
+   "mediaType": "application/json5",
+   "bytes": 66,
+   "sha256": "37a5167b33b7975e2023c089a075dd63a8172b4fcdd36d7cdf2ed08d89b00201"
+  },
+  {
+   "id": "e2e-spec",
+   "storage": "repo",
+   "path": "raw/recording-panel.flux-spec.ts",
+   "mediaType": "text/plain",
+   "bytes": 7479,
+   "sha256": "cc0cf740b4a3ab17218fb8d54ffc1704cb3628a3c75e45733c4889acb1866751"
+  },
+  {
+   "id": "g2-verify-script",
+   "storage": "repo",
+   "path": "raw/verify-r32-real-bundle-replay.mjs",
+   "mediaType": "text/javascript",
+   "bytes": 2728,
+   "sha256": "797e43d862ff4715ed205682385e3bf8b59dafc3a8bd492ad04a700fa85bf18b"
+  },
+  {
+   "id": "g2-replay-result",
+   "storage": "repo",
+   "path": "raw/replay-result.json",
+   "mediaType": "application/json",
+   "bytes": 641,
+   "sha256": "68e021dd721ee8833e5052dd379f1eabfe9c6fe942a04a4d826bb804f491ccd6"
+  },
+  {
+   "id": "spec-and-drill-summary",
+   "storage": "repo",
+   "path": "raw/spec-summary.txt",
+   "mediaType": "text/plain",
+   "bytes": 236,
+   "sha256": "21842d73679cdd9c994d857d3afa7361ffe4f849a1e42b330976d079e27b60b2"
+  }
+ ]
+}

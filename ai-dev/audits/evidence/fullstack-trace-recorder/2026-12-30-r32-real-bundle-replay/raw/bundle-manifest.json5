@@ -1,0 +1,36 @@
+{
+  "formatVersion": 1,
+  "bundleId": "af932046-06c0-4d7d-92b7-4b3b6e63809d",
+  "label": "3fb02f41-e2f0-4a2c-b20a-d4a06b5efa20",
+  "recordingSessionId": "3fb02f41-e2f0-4a2c-b20a-d4a06b5efa20",
+  "envFingerprint": {},
+  "authProfile": {},
+  "clockAnchor": {},
+  "metadata": {
+    "allowCrossUser": true
+  },
+  "layers": {
+    "frontend": false,
+    "backendFixture": true,
+    "backendSteps": true,
+    "e2eSpec": false
+  },
+  "backendFixtureLoadMode": "preserve-pk",
+  "redactionProof": {
+    "frontendApplied": false,
+    "backendApplied": true,
+    "ruleSetVersion": "builtin-1",
+    "maskedFieldCount": 0,
+    "maskedTableColumns": {
+      "app.erp.md.dao.entity.ErpMdCurrency": 0
+    },
+    "sensitiveColumnsFailClosed": true
+  },
+  "captureGaps": [],
+  "expectedTables": [],
+  "checksums": {
+    "causality.json": "5ec009976b0dfba9c6d38c52ad0554f36e9ee80fac071be36682f8d7e7f6f7ed",
+    "vars-lineage.json5": "37a5167b33b7975e2023c089a075dd63a8172b4fcdd36d7cdf2ed08d89b00201",
+    "backend/fixture/manifest.json5": "edc161a94a84bc6db60b377f422becc9dbad9d15459d4e2300696a7e9efb1b54"
+  }
+}

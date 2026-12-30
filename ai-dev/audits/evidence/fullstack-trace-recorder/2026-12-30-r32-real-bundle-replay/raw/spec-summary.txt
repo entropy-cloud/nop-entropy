@@ -1,0 +1,3 @@
+✓ recording-panel.flux-spec.ts [slow] (passed, 29027ms)
+  ✓ R3.1 recording panel entry (plan 2719) › real-page debugger controls start/stop recording [slow] (27712.39990234375ms)
+[r32] OK allMatched=true stepCount=4 captureGaps=1
