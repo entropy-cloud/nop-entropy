@@ -241,6 +241,25 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         if (skipRolledBackStep(request, requestId, result))
             return;
 
+        // R3.2（plan 2720）：录制器并发捕获竞态会让 REST 步的 path/operationName 与实际
+        // 执行的 doc 操作不一致（如 findPage 元数据 + getDict doc/response，且真实必填参
+        // 丢失）——此类步不可忠实回放，登记 captureGap 并跳过，不污染 allMatched
+        if ("rest".equals(protocol) && request != null && request.get("query") instanceof String q) {
+            java.util.regex.Matcher docField = java.util.regex.Pattern.compile("(\\w+__\\w+)").matcher(q);
+            Object pathRef = request.get("path");
+            String pathOp = pathRef instanceof String ps && ps.contains("/")
+                    ? ps.substring(ps.lastIndexOf('/') + 1) : null;
+            if (docField.find() && pathOp != null && !docField.group(1).equals(pathOp)) {
+                Map<String, Object> gap = new LinkedHashMap<>();
+                gap.put("kind", "rest-step-metadata-crossed");
+                gap.put("severity", "warn");
+                gap.put("requestId", requestId);
+                gap.put("detail", Map.of("stepOp", pathOp, "docOp", docField.group(1)));
+                result.captureGaps().add(gap);
+                return;
+            }
+        }
+
         Object actualResponse;
         switch (protocol) {
             case "graphql":
@@ -301,13 +320,6 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
                     FileHelper.readText(responseFile, null));
             MatchPatternCompileConfig compileConfig = new MatchPatternCompileConfig();
             Object template = escapeUnknownAtPatterns(responsePayload.get("expectedResponse"), compileConfig);
-            java.util.List<String> atPaths = new java.util.ArrayList<>();
-            collectAtPaths(template, "$", atPaths);
-            try {
-                java.nio.file.Files.writeString(java.nio.file.Path.of("/tmp/r32-template-dump.json5"), String.valueOf(template));
-            } catch (Exception e2) {
-                /* debug */
-            }
             checkMatch(template, actualResponse, replayScope, requestId);
         }
 
