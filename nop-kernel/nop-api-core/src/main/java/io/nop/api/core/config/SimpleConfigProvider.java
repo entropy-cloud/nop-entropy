@@ -27,7 +27,7 @@ public class SimpleConfigProvider extends AbstractConfigProvider {
     @Override
     protected <T> DefaultConfigReference<T> makeConfigRef(SourceLocation loc, String varName, Class<T> clazz) {
         return (DefaultConfigReference<T>) usedRefs.computeIfAbsent(varName, key -> {
-            String prop = System.getProperty(varName);
+            String prop = ConfigPropertyAccess.getProperty(varName);
             DefaultConfigReference<T> valueRef = new DefaultConfigReference<>(loc, varName, clazz,
                     null, StaticValue.build(varName, clazz, prop));
             return valueRef;

@@ -7,6 +7,7 @@
  */
 package io.nop.config.source;
 
+import io.nop.api.core.config.ConfigPropertyAccess;
 import io.nop.api.core.util.SourceLocation;
 import io.nop.commons.util.StringHelper;
 import io.nop.commons.util.objects.ValueWithLocation;
@@ -22,6 +23,11 @@ public class EnvConfigSourceLoader implements IConfigSourceLoader {
 
     @Override
     public IConfigSource loadConfigSource(IConfigSource config) {
+        if (ConfigPropertyAccess.isIsolationEnabled()) {
+            // In isolated mode system properties already carry the env-derived baseline;
+            // reading JVM System.getenv() here would leak host-level env vars across loaders.
+            return new StaticConfigSource("env", new HashMap<>());
+        }
         Map<String, ValueWithLocation> ret = new HashMap<>();
         for (Map.Entry<String, String> entry : System.getenv().entrySet()) {
             String name = StringHelper.envToConfigVar(entry.getKey());

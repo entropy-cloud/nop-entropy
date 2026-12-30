@@ -9,6 +9,7 @@ package io.nop.core.initialize;
 
 import io.nop.api.core.ApiConfigs;
 import io.nop.api.core.config.AppConfig;
+import io.nop.api.core.config.ConfigPropertyAccess;
 import io.nop.api.core.convert.ConvertHelper;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.time.CoreMetrics;
@@ -300,7 +301,7 @@ public class CoreInitialization {
                 // 设置bootstrap.yaml文件中的参数到ConfigProvider中。这样ICoreInitializer插件执行的时候可以读取这些参数
                 for (Map.Entry<String, Object> entry : bootstrapConfig.entrySet()) {
                     // 如果明确通过命令行参数指定，则以该参数为准
-                    if (System.getProperty(entry.getKey()) != null)
+                    if (ConfigPropertyAccess.getProperty(entry.getKey()) != null)
                         continue;
 
                     String name = entry.getKey();
@@ -323,7 +324,7 @@ public class CoreInitialization {
     }
 
     public static String getBootstrapLocation() {
-        String path = System.getProperty(CoreConstants.CFG_CONFIG_BOOTSTRAP_LOCATION);
+        String path = ConfigPropertyAccess.getProperty(CoreConstants.CFG_CONFIG_BOOTSTRAP_LOCATION);
         if (StringHelper.isEmpty(path)) {
             path = System.getenv(CoreConstants.ENV_CONFIG_BOOTSTRAP__LOCATION);
         }

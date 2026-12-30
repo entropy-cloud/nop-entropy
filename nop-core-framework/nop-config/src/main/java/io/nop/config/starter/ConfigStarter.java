@@ -8,11 +8,15 @@
 package io.nop.config.starter;
 
 import io.nop.api.core.config.AppConfig;
+import io.nop.api.core.config.ConfigPropertyAccess;
+import io.nop.api.core.config.DefaultConfigReference;
 import io.nop.api.core.config.IConfigExecutor;
 import io.nop.api.core.config.IConfigProvider;
+import io.nop.api.core.config.IsolatedConfigContext;
 import io.nop.api.core.convert.ConvertHelper;
 import io.nop.api.core.exceptions.NopException;
 import io.nop.api.core.util.LogLevel;
+import io.nop.api.core.util.StaticValue;
 import io.nop.commons.crypto.impl.AESTextCipher;
 import io.nop.commons.lang.impl.Cancellable;
 import io.nop.commons.service.LifeCycleSupport;
@@ -60,7 +64,9 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static io.nop.api.core.ApiConfigs.CFG_PROFILE;
 import static io.nop.api.core.ApiConfigs.CFG_PROFILE_PARENT;
@@ -445,8 +451,19 @@ public class ConfigStarter extends LifeCycleSupport {
         // 通过getConfigReferences保留已经创建的ConfigReference对象
         IConfigValueEnhancer valueEnhancer = newValueEnhancer(configSource);
         IConfigProvider defaultProvider = AppConfig.getConfigProvider();
+        Map<String, DefaultConfigReference<?>> refs = defaultProvider.getConfigReferences();
+        Map<String, StaticValue<?>> staticValues = defaultProvider.getStaticConfigValues();
+        if (ConfigPropertyAccess.isIsolationEnabled() && IsolatedConfigContext.current() != null) {
+            // In isolated mode, inherited static snapshots from a previous provider must not
+            // carry another loader's config values; resample from the current view instead.
+            refs = new ConcurrentHashMap<>();
+            staticValues = new ConcurrentHashMap<>();
+            for (String name : IsolatedConfigContext.inheritableView().keySet()) {
+                staticValues.put(name, ConfigPropertyAccess.staticValueOf(name));
+            }
+        }
         this.configProvider = new DefaultConfigProvider(configSource, valueEnhancer,
-                defaultProvider.getConfigReferences(), defaultProvider.getStaticConfigValues());
+                refs, staticValues);
         AppConfig.registerConfigProvider(configProvider);
     }
 

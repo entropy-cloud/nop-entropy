@@ -47,8 +47,7 @@ public abstract class AbstractConfigProvider implements IConfigProvider {
     public <T> IConfigReference<T> getStaticConfigReference(String varName, Class<T> clazz, T defaultValue, SourceLocation loc) {
         IConfigReference<T> ref = getConfigReference(varName, clazz, defaultValue, loc);
         if (!staticValues.containsKey(varName)) {
-            String prop = System.getProperty(ref.getName());
-            staticValues.put(varName, StaticValue.valueOf(prop));
+            staticValues.put(varName, ConfigPropertyAccess.staticValueOf(ref.getName()));
         }
         return ref;
     }
@@ -68,7 +67,7 @@ public abstract class AbstractConfigProvider implements IConfigProvider {
         dirty = false;
         usedRefs.keySet().retainAll(staticValues.keySet());
         for (Map.Entry<String, StaticValue<?>> entry : staticValues.entrySet()) {
-            entry.setValue(StaticValue.valueOf(System.getProperty(entry.getKey())));
+            entry.setValue(ConfigPropertyAccess.staticValueOf(entry.getKey()));
         }
         for (DefaultConfigReference ref : usedRefs.values()) {
             StaticValue<?> value = staticValues.get(ref.getName());
@@ -100,7 +99,7 @@ public abstract class AbstractConfigProvider implements IConfigProvider {
         if (ref != null) {
             value = ref.get();
         } else {
-            value = System.getProperty(varName);
+            value = ConfigPropertyAccess.getProperty(varName);
         }
 
         if (value == null)
