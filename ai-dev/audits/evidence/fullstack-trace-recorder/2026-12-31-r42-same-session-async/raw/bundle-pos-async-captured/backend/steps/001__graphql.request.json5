@@ -1,0 +1,27 @@
+{
+  "protocol": "graphql",
+  "requestId": "1",
+  "operationName": "/graphql",
+  "request": {
+    "path": "/graphql",
+    "method": "POST",
+    "headers": {
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate",
+      "accept-language": "*",
+      "authorization": "***",
+      "connection": "keep-alive",
+      "content-length": "77",
+      "content-type": "application/json",
+      "host": "127.0.0.1:18119",
+      "nop-id": "r42-1798651861714jdh2pyhq2t",
+      "nop-record-session": "9356d11f-412c-44d8-9ca8-befd2c6147b2",
+      "sec-fetch-mode": "cors",
+      "user-agent": "node"
+    },
+    "query": "\nquery {\n  ReplayDriver__asyncTouchWithContext(period:\"2036-pos\")\n}\n\n",
+    "body": {
+      "query": "query{ ReplayDriver__asyncTouchWithContext(period:\"2036-pos\") }"
+    }
+  }
+}

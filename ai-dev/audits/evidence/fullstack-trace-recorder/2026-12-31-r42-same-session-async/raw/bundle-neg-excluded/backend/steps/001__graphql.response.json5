@@ -1,0 +1,12 @@
+{
+  "protocol": "graphql",
+  "requestId": "1",
+  "expectedResponse": {
+    "data": {
+      "ReplayDriver__asyncTouchNoContext": {
+        "id": "null",
+        "threadName": "r42-bare-thread"
+      }
+    }
+  }
+}

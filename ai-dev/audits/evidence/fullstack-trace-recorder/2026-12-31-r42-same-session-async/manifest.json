@@ -1,0 +1,133 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r42-same-session-async",
+ "title": "R4.2 same-session concurrency attribution + async context continuation + bare-thread exclusion (plan 2725)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T02:35:00+08:00",
+ "archivedAt": "2026-12-31T02:35:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "r42-same-session-driver.mjs --concurrency 10; ReplayDriver__asyncTouchWithContext/NoContext under recording",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T02:30:00+08:00",
+  "finishedAt": "2026-12-31T02:35:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "fda154189b0fb367b5a0db8f1be30be2ebeaf8ed",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "r42 driver script committed 156e08d104; 共享 worktree 并行改动不属本 plan",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "7d923f5edbd20394d587995ab9f8372f93ff96f5",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "ReplayDriverBizModel async fixtures committed 7d923f5ed",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "未触及 frontend"
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "r42-same-session",
+  "testCaseId": "r42-same-session-driver.mjs"
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r42-various"
+ },
+ "testSummary": [
+  {
+   "module": "nop-app-erp/tests/e2e/flux",
+   "run": 1,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "txnrolledback-not-in-recording",
+   "kind": "other",
+   "description": "UK 撞键请求在行入 buffer 前失败，录制 bundle 无 orm-change-discarded/txnRolledBack 标记；该标记由 FT3.1 单测（REQUIRES_NEW，TestRecordingFullChainE2E:620）与 R3.3 replay bundle 覆盖",
+   "artifactIds": [
+    "r42-same-session-run"
+   ]
+  },
+  {
+   "id": "raceloser-db-verified",
+   "kind": "other",
+   "description": "同 period 竞争者 DB 终态恰 1 行（败者插入回滚）已实证",
+   "artifactIds": [
+    "r42-same-session-run"
+   ]
+  }
+ ],
+ "notes": "Phase1: 同会话 10 并发（bundleSteps=23, requestIds 非空且两两互异）+ 同 UK 竞争者败者 DB 回滚。Phase2: 正例 asyncTouchWithContext（IContext Executor）异步 ORM 写被录制捕获（sql-trace serverSeq 落于请求步间）；负例 asyncTouchNoContext（裸线程最小 IContext）独立会话 0 sql-trace 条目（业务成功不入包）。",
+ "artifacts": [
+  {
+   "id": "r42-same-session-run",
+   "storage": "repo",
+   "path": "raw/r42-same-session-run.json",
+   "mediaType": "application/json",
+   "bytes": 1513,
+   "sha256": "2e74ae09afcbc8edcc74e535a1ae1cb415ed8c500332926acdf3d54f9d9e2d36"
+  },
+  {
+   "id": "r42-first-run",
+   "storage": "repo",
+   "path": "raw/r42-run1.json",
+   "mediaType": "application/json",
+   "bytes": 1513,
+   "sha256": "2e74ae09afcbc8edcc74e535a1ae1cb415ed8c500332926acdf3d54f9d9e2d36"
+  },
+  {
+   "id": "sql-trace-pos-captured",
+   "storage": "repo",
+   "path": "raw/sql-trace-pos-captured.json",
+   "mediaType": "application/json",
+   "bytes": 737,
+   "sha256": "8df1ad7a47febbf8c8b406d9b1329433b1addd73bd961e6a3ab13f54a98368dc"
+  },
+  {
+   "id": "sql-trace-neg-excluded",
+   "storage": "repo",
+   "path": "raw/sql-trace-neg-excluded.json",
+   "mediaType": "application/json",
+   "bytes": 249,
+   "sha256": "3a69f20d32f1a59e6e18e2cf16d577bc1f1453f6cf403582af671f44eb83f2e2"
+  },
+  {
+   "id": "bundle-pos-manifest",
+   "storage": "repo",
+   "path": "raw/bundle-pos-async-captured/manifest.json5",
+   "mediaType": "application/json5",
+   "bytes": 891,
+   "sha256": "6e4ca12b0c00b40779d564307a86b51ec36852347c89683ac1241af2013ebb79"
+  },
+  {
+   "id": "bundle-neg-manifest",
+   "storage": "repo",
+   "path": "raw/bundle-neg-excluded/manifest.json5",
+   "mediaType": "application/json5",
+   "bytes": 891,
+   "sha256": "f91dcce333f12e45629c00aba77fc313d7db805ca5ef65cee382b539599f884d"
+  }
+ ]
+}

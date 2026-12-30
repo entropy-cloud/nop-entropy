@@ -1,0 +1,7 @@
+{
+ "bundleId": "60581673-8f62-44c2-8e27-e005919db2b1",
+ "expectation": "neg-excluded",
+ "sqlTraceEntries": 0,
+ "entries": [],
+ "note": "sql-trace.jsonl 不存在/空 = 裸线程最小 IContext 的 ORM 写未进入录制（业务成功不入包）"
+}

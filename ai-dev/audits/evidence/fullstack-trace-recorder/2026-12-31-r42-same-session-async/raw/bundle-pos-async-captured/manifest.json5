@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "bundleId": "1e1502de-404d-4a81-89d8-8b9d7eb99620",
+  "label": "9356d11f-412c-44d8-9ca8-befd2c6147b2",
+  "recordingSessionId": "9356d11f-412c-44d8-9ca8-befd2c6147b2",
+  "envFingerprint": {},
+  "authProfile": {},
+  "clockAnchor": {},
+  "metadata": {
+    "allowCrossUser": true
+  },
+  "layers": {
+    "frontend": false,
+    "backendFixture": false,
+    "backendSteps": true,
+    "e2eSpec": false
+  },
+  "redactionProof": {
+    "frontendApplied": false,
+    "backendApplied": true,
+    "ruleSetVersion": "builtin-1",
+    "maskedFieldCount": 0,
+    "maskedTableColumns": {},
+    "sensitiveColumnsFailClosed": true
+  },
+  "captureGaps": [],
+  "expectedTables": [],
+  "checksums": {
+    "causality.json": "0aba0993034197f3126a34b06cfeaca3cad6ce78f1d82d0d77cd3be763643e8d",
+    "vars-lineage.json5": "37a5167b33b7975e2023c089a075dd63a8172b4fcdd36d7cdf2ed08d89b00201"
+  }
+}

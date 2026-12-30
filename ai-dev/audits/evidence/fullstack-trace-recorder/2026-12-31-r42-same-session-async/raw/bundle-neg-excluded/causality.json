@@ -1,0 +1,15 @@
+{
+  "interactions": [],
+  "apiCalls": [
+    {
+      "stepIndex": 0,
+      "requestId": "1",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 1,
+      "serverSeq": 1
+    }
+  ],
+  "dbOps": [],
+  "causalEdges": []
+}

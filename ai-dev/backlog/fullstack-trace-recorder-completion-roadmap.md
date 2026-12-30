@@ -182,7 +182,7 @@ Exit：至少一个真实 ERP E2E 有可复跑 Bundle、无 `blocking-for-h2` �
 - [x] **R4.1 多录制会话的真实 HTTP 并发隔离**（`Proof`；deps: R2）✅ 2026-12-31 plan 2724 完成：8 worker 独立 WS 并发录制（服务端 UUID recordingSessionId），每 bundle 条目全本会话 foreign=0（8/8 GREEN）；无录制头请求不入包黑盒实证；跨用户双口径实证（admin allowCrossUser 设计性放行 + fail-closed 负例单测 ownerMismatchIsSilentlyIgnored 190 tests 绿）。证据包 2026-12-31-r41-concurrent-isolation validator OK。
   - 至少 8 个并发 worker/浏览器会话同时录制，包含两个不同 `recordingSessionId`、同用户与跨用户场景、以及不携带录制头的普通业务请求；在真实 HTTP → GraphQL → ORM 路径上验证条目归属。
   - 完成判定：每会话 Bundle 无其他会话条目；无录制头/无权限请求不入包；`recordingSessionId` 不可跨用户冒用。
-- [ ] **R4.2 同会话并发请求、异步上下文与事务边界**（`Proof`；deps: R4.1）
+- [x] **R4.2 同会话并发请求、异步上下文与事务边界**（`Proof`；deps: R4.1）✅ 2026-12-31 plan 2725 完成：同会话 10 并发独立 nop-id 请求归属正确（bundleSteps=23 非空互异）+ 同 UK 竞争者败者 DB 回滚恰 1 行；异步正例（IContext Executor 提交的 ORM 写被录制捕获）+ 负例（裸线程最小 IContext 写 0 条目不入包，业务成功）黑盒实证。证据包 2026-12-31-r42-same-session-async validator OK（txnRolledBack 录制态标记缺口由 FT3.1 单测+R3.3 replay 覆盖，已登记 captureGap）。
   - 同一会话内并发至少 10 个请求，各自使用独立 `nop-id`；验证请求/交互归属、事务提交/回滚晋升与丢弃、每个请求的 SQL 和实体变更不串。
   - 覆盖异步线程池/reactive 延续的业务路径：正确传播 `IContext` 的异步任务落入原请求；未传播、与录制无关的后台任务不进入任何录制。
   - 完成判定：真实调用链并发测试断言全部通过；故意不继承上下文的对照请求不出现在 Bundle。
