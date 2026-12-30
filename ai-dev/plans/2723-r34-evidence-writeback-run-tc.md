@@ -70,6 +70,13 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
+- **Phase 1 当前状态（2026-12-31 00:4x）**：chaos 源 src/runner-spec.ts 已加 traceEvidence
+  采集（tsc dist ✓ 含条目逻辑）；cli.js 重建链路已打通（esbuild bundle + shebang/require/
+  __filename shim 三步修复）但**运行时仍报 `__filename is not defined`**（bundle 内某模块
+  在 shim 作用域外引用 CJS 全局，疑似 console/report 子 bundle 或 worker 路径）——下轮：
+  定位报错栈的确切模块（--enable-source-maps 或 grep __filename 在 bundle 中非 shim 的
+  引用点），或改用 CJS 格式打包（--format=cjs + .cjs 后缀，规避 ESM shim 全问题）。
+  spec 侧 helper（trace-evidence.ts）与 probe spec 已就绪，runner 打通后即可端到端验证。
 
 ### 3.3 失败看板（最小可验收形态）
 
