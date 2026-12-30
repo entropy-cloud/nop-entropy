@@ -1,6 +1,6 @@
 # 2725 — R4.2 同会话并发请求、异步上下文与事务边界
 
-> Plan Status: in-review（独立 closure audit 待启动）
+> Plan Status: completed（独立 closure audit 复审 PASS；残留 stale r42-run1.json 已删）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R4.2（deps R4.1 ✓）
@@ -65,9 +65,10 @@ Exit Criteria:
 - [x] 负例：asyncTouchNoContext 裸线程最小 IContext ORM 写 → 独立录制会话 neg-only
       bundle 0 sql-trace 条目（业务成功但不入包 ✓）。
 ### Phase 3：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
-Status: in progress
+Status: completed
 Exit Criteria:
-- [x] 证据包 2026-12-31-r42-same-session-async validator OK（6 artifacts）。
+- [x] 证据包 validator OK（6 artifacts）；独立 closure audit：第一轮 FAIL（2 Major+3 Minor）
+      → 修复 → 复审 PASS（1 Minor stale 文件已删）。
 
 ## 风险
 - 异步延续路径的选点：需找到 ERP/平台已有异步任务业务样例；若平台无现成样例，用
