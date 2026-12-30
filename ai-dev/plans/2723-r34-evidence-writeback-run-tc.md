@@ -70,6 +70,12 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
+- **Phase 1 残留精确定位（2026-12-31 02:0x）**：merge 块已移到 finalize 之后、且
+  console.error 打点（stderr 可达性已由 CLIMARK 验证）——r33-b（armed 录制）仍无 R34DBG
+  输出 → **守卫 `!abortedByCrash && !slot.crashed` 对带录制 spec 为 false**（finalize
+  也被跳过，sessionId 来自别处的增量写）。下轮：在 finally 内守卫前打点
+  abortedByCrash/slot.crashed 值，找 crashed=true 的来源（录制 export 的页面关闭/
+  reload 被记为 crash），修复 flag 或把 merge 移到 crash 判定之前的公共出口。
 - **Phase 1 残留（2026-12-31 01:5x）**：probe（无录制）路径 traceEvidence 回写 ✓；
   **带录制的 spec（r33-bundle-b）回写未触发**（R34DBG 打点未执行——带录制流程走了
   另一条 runner 分支或提前退出 merge 块，diagnostics 仅 sessionId）。下轮：在
