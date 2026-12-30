@@ -71,6 +71,13 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **#185 触发面裁定**：WS 端点 `/ws/devtools-gateway` 正确（design.md 宿主端点节）；token
+      走 attach 消息体（非握手）——握手应成功。#185（max update depth）只在 **gateway 有配置**
+      时出现（无 gateway 时面板正常渲染，spec32 实证）→ 高度指向 nop-debugger 网关连接失败/
+      重试路径的 setState 风暴（attach 被拒 → 重连循环 → 每轮 setState）。下轮：
+      (a) 用 dev 构建拿真实堆栈定位循环点；(b) 若确认为 nop-debugger 缺陷则立 ISSUE
+      （gateway 连接失败不应无限 setState）并修；(c) 临时绕过：面板先无 gateway 渲染、
+      attach 失败降级（不影响 R3.1 控件验收路径的 gateway 正常场景）。
 - [ ] **React #185（max update depth）**：r31perr 捕获——Panel 独立 root 渲染触发无限更新
       循环（疑 gateway attach 失败重试 → 快照 setState 风暴；或双实例竞争）。对照 playground
       （gateway+panel 正常）差异：我们的 createNopDebugger 传 token（playground 不传）。
