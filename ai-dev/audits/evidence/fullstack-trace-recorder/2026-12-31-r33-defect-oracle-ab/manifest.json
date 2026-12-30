@@ -1,87 +1,133 @@
 {
- "evidencePack": "fullstack-trace-recorder-r33-defect-oracle-ab",
- "date": "2026-12-31",
- "plan": "ai-dev/plans/2721-r33-defect-oracle-bundle-ab.md",
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r33-defect-oracle-ab",
+ "title": "R3.3 defect-oracle Bundle A/B drill (plan 2721): defect-state and fixed-state bundles both deterministically replayed",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T00:15:00+08:00",
+ "archivedAt": "2026-12-31T00:15:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "node nop-entropy-e2e/scripts/verify-r32-real-bundle-replay.mjs --base-url http://127.0.0.1:18119 --bundle-dir <bundleDir> --out <outDir>",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T00:00:00+08:00",
+  "finishedAt": "2026-12-31T00:09:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "0665f915861dab1746d480025cf54e860c57aa98",
+   "provenanceNote": "R3.3 replay fixes (RecordingBundlePlayer var-wildcard + PK-first, PreservePk partial-row skip) committed through 0346a325be+; 共享 worktree 其余并行改动不属本 plan",
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "dirtyPaths": [],
+   "dirty": true,
+   "dirtyPathsComplete": false
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "7c5d3106391f83c64381eb994c7a190ddc374d31",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "修复态构建含 ffe329fc3 恢复 + ReplayDriver resetEntitySequence/partial-row skip + r33-bundle-a/b.flux-spec.ts",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "本 drill 未触及 frontend；共享 worktree 其他 agent 改动不属本 plan 证据面"
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "2026-12-31-r33",
+  "testCaseId": "r33-bundle-a/r33-bundle-b"
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r33-various"
+ },
+ "testSummary": [
+  {
+   "module": "nop-app-erp/tests/e2e/flux",
+   "run": 1,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "expected-tables-txn-granularity",
+   "kind": "other",
+   "description": "expected tables 混用 DML 事件语义（A/U 行）与终态快照语义；record 侧 post 失败回滚整个生命周期时 A 行（DRAFT 中间态）与 replay 逐步提交终态不一致，已用主键先行匹配裁定；follow-up：区分事件表与终态表",
+   "artifactIds": [
+    "bundle-a-replay-log"
+   ]
+  },
+  {
+   "id": "replay-prep-manual",
+   "kind": "not-captured",
+   "description": "回放前需手工 clearEntity+resetEntitySequence 准备（bundle 元数据驱动的自动准备为 follow-up）",
+   "artifactIds": [
+    "bundle-a-replay-log",
+    "bundle-b-replay-log"
+   ]
+  }
+ ],
  "artifacts": [
   {
-   "id": "bundle-a-replay.log",
-   "storage": "git",
+   "id": "bundle-a-replay-log",
+   "storage": "repo",
    "path": "raw/bundle-a-replay.log",
    "mediaType": "text/plain",
    "bytes": 52,
    "sha256": "fdafbb8e152bf847342b1795aad2fe1e94a7b4ed263634f7678538d4c3826f70"
   },
   {
-   "id": "bundle-b-replay.log",
-   "storage": "git",
+   "id": "bundle-b-replay-log",
+   "storage": "repo",
    "path": "raw/bundle-b-replay.log",
    "mediaType": "text/plain",
    "bytes": 52,
    "sha256": "a5deb55e25834f076cd036786cf483d1a95dad49b0ed5528eab963c9de0bf3a9"
   },
   {
-   "id": "bundle-a-replay-result.json",
-   "storage": "git",
+   "id": "bundle-a-replay-result",
+   "storage": "repo",
    "path": "raw/bundle-a-replay-result.json",
    "mediaType": "application/json",
    "bytes": 1802,
    "sha256": "9f562ad0b416210c6181057a6eb4b8534d0bbaab645c1e95f4025d70da119c9b"
   },
   {
-   "id": "bundle-b-replay-result.json",
-   "storage": "git",
+   "id": "bundle-b-replay-result",
+   "storage": "repo",
    "path": "raw/bundle-b-replay-result.json",
    "mediaType": "application/json",
    "bytes": 1812,
    "sha256": "ca901412533a27f4a921ad308f350cd6037df3222d7f61be190a2586ab153376"
   },
   {
-   "id": "bundle-a-dce0b3d0-manifest",
-   "storage": "git",
+   "id": "bundle-a-manifest",
+   "storage": "repo",
    "path": "raw/bundle-a-dce0b3d0/manifest.json5",
    "mediaType": "application/json5",
    "bytes": 30827,
    "sha256": "65f6e24c273d50b9d1c350126f2fed27e80c185774e5d1293bee6ec99ed366d4"
   },
   {
-   "id": "bundle-b-8d8edb86-manifest",
-   "storage": "git",
+   "id": "bundle-b-manifest",
+   "storage": "repo",
    "path": "raw/bundle-b-8d8edb86/manifest.json5",
    "mediaType": "application/json5",
    "bytes": 57996,
    "sha256": "589f8251351594422a79452e0228e3b68dc36f23404e51feaee1d3bad2c0bed7"
-  }
- ],
- "repositories": [
-  {
-   "name": "nop-entropy",
-   "dirty": true,
-   "dirtyPathsComplete": false,
-   "provenanceNote": "共享 worktree，其他 agent 并行改动同时在册；本 plan 相关变更以 commit 列表为准"
-  },
-  {
-   "name": "nop-app-erp",
-   "dirty": true,
-   "dirtyPathsComplete": false,
-   "provenanceNote": "修复态构建含 ffe329fc3 恢复；录制 spec r33-bundle-a/b.flux-spec.ts"
-  }
- ],
- "invocations": [
-  {
-   "id": "bundle-a-replay",
-   "exitCode": 0,
-   "command": "verify-r32-real-bundle-replay.mjs --bundle-dir <bundleA>",
-   "startedAt": "2026-12-31T00:00:00+08:00",
-   "finishedAt": "2026-12-31T00:01:00+08:00",
-   "result": "allMatched=true"
-  },
-  {
-   "id": "bundle-b-replay",
-   "exitCode": 0,
-   "command": "verify-r32-real-bundle-replay.mjs --bundle-dir <bundleB>",
-   "startedAt": "2026-12-31T00:08:00+08:00",
-   "finishedAt": "2026-12-31T00:09:00+08:00",
-   "result": "allMatched=true"
   }
  ]
 }
