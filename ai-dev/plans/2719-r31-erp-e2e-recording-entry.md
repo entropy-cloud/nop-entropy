@@ -71,6 +71,11 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **独立 root 落地 + 残留问题**：imperative body 挂载 ✓（bye:null 不再被卸载；host div
+      常驻），controller 创建 ✓（api:true），但内层 Panel 渲染产出为空（mountLen 51 = 仅嵌套
+      testid div）。playground 对照：裸 `<panelState.panel/>` 无需 Provider 即渲染——差异在
+      packed mjs 的 React 复用/hook 绑定或渲染期异常被吞。下轮：mountFluxDebuggerPanel 加
+      window error 监听写 r31perr + inner root 包 ErrorBoundary，抓 Panel 首帧渲染异常。
 - [ ] **卸载根因确认 + 架构裁定**：r31bye cleanup 证实 shell 树重挂载（createRoot 同容器二次
       render 替换旧树）会卸载 tree 内面板——**裁定：面板改 body 直挂独立 React root，
       main.tsx 改命令式挂载（不进 Provider 树）**，与 shell 生命周期解耦（标准 devtools
