@@ -1,0 +1,137 @@
+{
+ "packCount": 22,
+ "packs": [
+  {
+   "pack": "2026-12-29-r01-baseline",
+   "title": "R0.1 recorder module baseline before fixes (183 tests / 9 failed)",
+   "artifacts": 4,
+   "gaps": 4
+  },
+  {
+   "pack": "2026-12-29-r11-erp-http-proof",
+   "title": "R1.1 real ERP HTTP save: SERVER to GraphQL/Biz/transaction SQL trace with and wi",
+   "artifacts": 24,
+   "gaps": 5
+  },
+  {
+   "pack": "2026-12-29-r11-focused-tests",
+   "title": "R1.1 fresh focused regressions through nop-ib: 297 tests, 0 failed/errors/skippe",
+   "artifacts": 65,
+   "gaps": 4
+  },
+  {
+   "pack": "2026-12-29-r11-focused-tests-v2",
+   "title": "R1.1 final focused regressions through nop-ib after closure-audit fixes: 299 tes",
+   "artifacts": 65,
+   "gaps": 4
+  },
+  {
+   "pack": "2026-12-29-r12-request-error-correlation-e2e",
+   "title": "R1.2 flux real-Chrome e2e: request correlation headers injected and js-exception",
+   "artifacts": 3,
+   "gaps": 2
+  },
+  {
+   "pack": "2026-12-29-r13-gettrace-erp-proof",
+   "title": "R1.3 real ERP HTTP save: DevTrace.getTrace restores the request's SERVER/graphql",
+   "artifacts": 5,
+   "gaps": 2
+  },
+  {
+   "pack": "2026-12-29-r14-error-trace-drill",
+   "title": "R1.4 real ERP page drill: browser api-failure record traceId restores SERVER/gra",
+   "artifacts": 7,
+   "gaps": 3
+  },
+  {
+   "pack": "2026-12-29-r21-recording-control-plane",
+   "title": "R2.1 recording control-plane proofs against the real ERP gateway (ws://127.0.0.1",
+   "artifacts": 9,
+   "gaps": 1
+  },
+  {
+   "pack": "2026-12-30-r22-record-resume",
+   "title": "R2.2 Phase 3 real-socket disconnect/resume drill: abrupt WS teardown moves the r",
+   "artifacts": 5,
+   "gaps": 1
+  },
+  {
+   "pack": "2026-12-30-r22-record-session-merge",
+   "title": "R2.2 real-browser drill: recording headers injected on page API calls, frontend ",
+   "artifacts": 7,
+   "gaps": 1
+  },
+  {
+   "pack": "2026-12-30-r23-roundtrip",
+   "title": "R2.3 replay roundtrip proof (plan 2717)",
+   "artifacts": 7,
+   "gaps": 0
+  },
+  {
+   "pack": "2026-12-30-r24-redaction",
+   "title": "R2.4 redaction acceptance proof (plan 2718)",
+   "artifacts": 4,
+   "gaps": 0
+  },
+  {
+   "pack": "2026-12-30-r31-erp-entry",
+   "title": "R3.1 ERP real-page recording entry proof (plan 2719)",
+   "artifacts": 6,
+   "gaps": 0
+  },
+  {
+   "pack": "2026-12-30-r32-real-bundle-replay",
+   "title": "R3.2 real-business-bundle deterministic replay proof (plan 2720)",
+   "artifacts": 7,
+   "gaps": 2
+  },
+  {
+   "pack": "2026-12-31-r33-defect-oracle-ab",
+   "title": "R3.3 defect-oracle Bundle A/B drill (plan 2721): defect-state and fixed-state bu",
+   "artifacts": 7,
+   "gaps": 3
+  },
+  {
+   "pack": "2026-12-31-r34-evidence-writeback",
+   "title": "R3.4 evidence writeback to RUN/TC — per-request traceEvidence entries + failureR",
+   "artifacts": 4,
+   "gaps": 2
+  },
+  {
+   "pack": "2026-12-31-r41-concurrent-isolation",
+   "title": "R4.1 concurrent recording isolation — 8-worker WS sessions with per-session bund",
+   "artifacts": 4,
+   "gaps": 3
+  },
+  {
+   "pack": "2026-12-31-r42-same-session-async",
+   "title": "R4.2 same-session concurrency attribution + async context continuation + bare-th",
+   "artifacts": 6,
+   "gaps": 2
+  },
+  {
+   "pack": "2026-12-31-r43-parallel-worker-isolation",
+   "title": "R4.3 parallel worker business data isolation — 8x2 rounds sentinel + independent",
+   "artifacts": 2,
+   "gaps": 2
+  },
+  {
+   "pack": "2026-12-31-r44-lifecycle",
+   "title": "R4.4 lifecycle/stop/draining/abort/resume/overflow/stale/leak blackbox proof (pl",
+   "artifacts": 5,
+   "gaps": 3
+  },
+  {
+   "pack": "2026-12-31-r51-panel-loop",
+   "title": "R5.1 test-console recording/replay entry — panel minimal loop + spanId fix (plan",
+   "artifacts": 2,
+   "gaps": 3
+  },
+  {
+   "pack": "2026-12-31-r52-http-raw",
+   "title": "R5.2 real Quarkus HTTP host http-raw body capture proof (plan 2728)",
+   "artifacts": 2,
+   "gaps": 3
+  }
+ ]
+}

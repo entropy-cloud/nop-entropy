@@ -1,0 +1,109 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r54-final",
+ "title": "R5.4 independent final audit — roadmap-complete verdict + evidence index (plan 2731)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T05:30:00+08:00",
+ "archivedAt": "2026-12-31T05:30:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "fresh subagent r54-final-audit per-WI verification + validator loop 22/22 + doc-links strict",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T05:20:00+08:00",
+  "finishedAt": "2026-12-31T05:30:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "7a43babaa1cde89be1bacd2567cbc5b74f3bc37e",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "路线图主线仓；22 证据包全量 validator OK；共享 worktree 并行改动不属本 plan",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "64b238dcefbe28255ed4c5282fdabbf26fe340f9",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "ERP E2E spec/fixtures（R3.1-R5.1 面板链）",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "panel 源在 flux 仓（各 WI 证据包 provenanceNote 已记 flux commits）"
+  }
+ },
+ "flux": {
+  "status": "notCaptured",
+  "reason": "R5.4 为审计汇总包——录制/回放实测在各 WI 证据包（22 包索引见 evidence-index）",
+  "runId": null,
+  "testCaseId": null
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r54-final"
+ },
+ "testSummary": [
+  {
+   "module": "evidence packs",
+   "run": 22,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "r52-retention-boundary",
+   "kind": "not-captured",
+   "description": "R5.2 live bundle 已清理不可补录，manifest notes 留存边界声明（审计条件式前置项 1）",
+   "artifactIds": [
+    "evidence-index"
+   ]
+  },
+  {
+   "id": "r32-residual-iss0003",
+   "kind": "other",
+   "description": "R3.2 三项残留登记 ISS-0003（显式 successor，non-blocking 优化项）（审计前置项 2）",
+   "artifactIds": [
+    "final-audit-verdict"
+   ]
+  }
+ ],
+ "notes": "R5.4 最终审计裁定 ROADMAP-COMPLETE（条件式→前置已处置）：逐项 WI 核验 PASS、反空壳（R4.1 8-worker 真实数据/R5.3 owner doc 一致）PASS、静默跳过无、live defect 均有修复/裁定、doc-links strict 0 error、证据索引 22/22 OK。审计人 r54-final-audit（fresh 只读）。",
+ "artifacts": [
+  {
+   "id": "evidence-index",
+   "storage": "repo",
+   "path": "raw/evidence-index.json",
+   "mediaType": "application/json",
+   "bytes": 3910,
+   "sha256": "2608f41ea2bbcf46c61de7b06e3cfcfa9bb3cbfc7b0de00ba6227173bd596021"
+  },
+  {
+   "id": "doc-links-strict",
+   "storage": "repo",
+   "path": "raw/doc-links-strict.log",
+   "mediaType": "text/markdown",
+   "bytes": 507,
+   "sha256": "0f16b6aaaf8c6c637f510d00a9333bf3c523c0aefefb8151c07dfd4b5f0725f2"
+  },
+  {
+   "id": "final-audit-verdict",
+   "storage": "repo",
+   "path": "raw/final-audit-verdict.md",
+   "mediaType": "text/markdown",
+   "bytes": 520,
+   "sha256": "c73c0828ce39caec7f4875da58508eafbf322a90ea678305e6475828aabbf2c2"
+  }
+ ]
+}

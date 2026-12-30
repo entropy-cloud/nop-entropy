@@ -1,6 +1,6 @@
 # 2731 — R5.4 独立最终审计与证据包（Proof）
 
-> Plan Status: in progress（fresh 子 agent 审计执行中）
+> Plan Status: completed（r54-final-audit 裁定 ROADMAP-COMPLETE（条件式）；前置 2 项处置：R5.2 留存边界声明 + ISS-0003 successor 登记 + 2719 status 归一）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R5.4（deps: 全部其他 WI ✓）
@@ -17,6 +17,7 @@
   roadmap 全部勾选（除 R5.4 自身）。
 
 ## Exit Criteria
-- [ ] fresh 审计通过（逐项 WI 核验 + 反空壳）。
-- [ ] 最终证据包归档 validator OK（汇总各 WI 证据包索引 + 基线输出 + 回放日志）。
-- [ ] roadmap 全勾（含 R5.4）；本文件 completed。
+- [x] fresh 审计通过（逐项 WI 核验 + 反空壳：R4.1 8-worker 真实数据/R5.3 owner doc 一致强证据；
+      R5.2 留存缺口如实登记 ISS 级边界）。
+- [x] 最终证据包 2026-12-31-r54-final validator OK（22 包索引 + doc-links strict 0 + 审计裁定）。
+- [x] roadmap 全勾（含 R5.4）；本文件 completed。

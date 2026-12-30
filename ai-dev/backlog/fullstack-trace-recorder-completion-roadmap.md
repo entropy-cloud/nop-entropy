@@ -211,7 +211,7 @@ Exit：8 worker 的真实并发录制与回放可重复通过；不会串会话�
   - 更新 recorder 设计/owner doc：真实入口、当前能力、默认关闭、权限、可回放范围、不可回放副作用、存储/保留、脱敏与预算；删除已被证据推翻的"已全链路完成"表述。
   - 形成运行说明：如何在一个 E2E 中开启录制、如何读 captureGaps、如何解释无 trace 的前端错误、worker 数据隔离要求。
   - 完成判定：新用户仅按 owner doc 和命令可复现一条录制与回放，文档中无悬空/过时声称。
-- [ ] **R5.4 独立最终审计与证据包**（`Proof`；deps: 除 R5.4 外的全部 R0–R5 工作项）
+- [x] **R5.4 独立最终审计与证据包**（`Proof`；deps: 除 R5.4 外的全部 R0–R5 工作项）✅ 2026-12-31 plan 2731 完成：fresh 子 agent（r54-final-audit）逐项核验 P0-P5 + 反空壳 + 静默跳过/live defect 检查 → **ROADMAP-COMPLETE（条件式）**；前置 2 项已处置（R5.2 留存边界声明入 manifest notes；R3.2 三项残留登记 ISS-0003 显式 successor；2719 status 残留归一）；最终证据包 2026-12-31-r54-final validator OK（22 包索引 + doc-links strict 0 + 审计裁定）。
   - fresh 子 agent 逐项核验 P0–P5 的完成判定、反空壳（真实调用链而非只存在类/类型）、无静默跳过、没有把 live defect 降级为 follow-up。
   - 归档一套最小证据包：基线测试输出、真实 ERP E2E 录制产物、离线回放日志、浏览器错误→trace 样本、8 worker 并发记录、开销数据和文档链接。记录执行命令、提交、日期与审计证据。
   - 完成判定：审计通过；本文件所有 WI 有证据勾选；未解决项只允许是已裁定 non-blocking 的优化/超范围项，并有明确 successor。

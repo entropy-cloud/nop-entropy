@@ -1,0 +1,18 @@
+exit=0
+21-40-45-561Z
+- **Files scanned**: 5438
+- **Total references**: 63828
+- **Valid references**: 57528
+- **Issues**: 0 (0 errors, 0 warnings)
+
+## Files with Issues
+
+| File | Type | Refs | Valid | Issues |
+|------|------|------|-------|--------|
+
+
+Output files:
+  JSON: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/_tmp/doc-link-check-2026-12-30T21-40-45-561Z.json
+  Markdown: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/_tmp/doc-link-check-2026-12-30T21-40-45-561Z.md
+
+No errors found.
