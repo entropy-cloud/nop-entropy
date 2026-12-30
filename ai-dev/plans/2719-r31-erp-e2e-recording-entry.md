@@ -71,6 +71,18 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+### Phase 2 GREEN（2026-12-30）
+
+- [x] **recording-panel.flux-spec.ts PASS**（runner in-page spec：flag→登录 seed→mount 轮询→
+      opener→recording-tab→真实点击 recording-start→session 断言→dashboards 业务导航→
+      recording-stop→controller API 断言；测试代码零 record.* RPC）。
+- [x] **根修复（nop-flux commit 52e902f9e）**：gateway snapshot() 引用稳定化（缓存 + publish
+      置脏）——GatewayInterceptSection 的 useSyncExternalStore(gateway.subscribe, gateway.snapshot)
+      每帧新对象触发 React #185 无限更新；ErrorBoundary componentStack 定位
+      GatewayInterceptSection/TimelineTab。nop-debugger vitest 459/459。
+- [x] 辅助修复：isFluxDebuggerEnabled localStorage fallback、imperative body 挂载（immune to
+      shell remount）、gateway token 通道、readShellToken。
+
 - [ ] **栈捕获进展**：r31pstack 拿到（vendor-react Uu/Hu 嵌套帧——React 嵌套更新递归，触发
       组件未现身；React 经 vite chunk（vendor-react-MdgM7jpE）而非 import map——dev React 需
       shell `--mode development` 构建且确认 define/分包生效后重跑（本轮尝试未生效，vendor
