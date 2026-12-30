@@ -22,10 +22,12 @@
 - runner：flux-test（--workers 并行能力待盘点——多 worker 时浏览器会话/端口/会话 id 分配）。
 
 ## 设计
-1. **并发录制驱动**：node 脚本（或 flux spec 多 worker）并发起 8 个浏览器上下文，
-   各自通过 debugger API start（不同 recordingSessionId：S1..S8）→ 同用户一半（owner
-   相同）、跨用户两个（不同 owner + 一例故意用他人 session id + 无 cross-user 声明 →
-   预期 fail-closed 拒绝）+ 若干无录制头的普通业务请求。
+1. **并发录制驱动（审查修订）**：node 脚本并发起 8 个浏览器上下文，**每 worker 独立
+   WS 连接**（同 WS 只能承载一个 ACTIVE），各自 start() 并采用**服务端返回的
+   recordingSessionId**贯穿 stop/export。场景矩阵：同用户多会话（owner 相同）、跨用户
+   会话（不同 owner）、HTTP 跨用户冒用（预期：静默不入包、业务成功）、WS append 冒用
+   （预期：异常拒收，params 留证）、无录制头普通请求（预期：不入包）。
+   run 前断言 activeSessionCount==0。
 2. **归属断言**：每会话 stop+export 后：
    - Bundle A_i 的 backend/steps 条目全部携带本会话 requestId/interactionId（无外来条目）；
    - 无录制头请求不出现在任何 bundle；
@@ -36,6 +38,7 @@
 ### Phase 1：并发驱动脚本 + 同用户 8 会话隔离证明
 Status: pending
 Exit Criteria:
+- [ ] run 前断言 activeSessionCount==0（残留会话清理/重启 ERP 留痕）。
 - [ ] 8 并发录制 run 脚本可重复执行；8 bundle 各自条目归属本会话（外来=0）。
 ### Phase 2：跨用户与无录制头场景
 Status: pending
@@ -46,7 +49,22 @@ Status: pending
 Exit Criteria:
 - [ ] 证据包 validator OK；closure audit PASS。
 
-## 风险
-- flux runner 的 worker/session 分配若不支持 8 并发浏览器，需在脚本层自行开 8 个
-  browser context（同登录用户）——录制归属靠 nop-record-session 头而非浏览器隔离。
-- 服务端 recorder 并发会话上限/端口冲突（gateway ws）——盘点 NopRecorderConfigs。
+## 风险（审查修订后定案）
+- **并发配额**：`CFG_RECORDER_MAX_ACTIVE_SESSIONS` 默认=8（NopRecorderConfigs.java:38-40，
+  超限抛 ERR_DEVTOOLS_RECORDER_TOO_MANY_SESSIONS）。8 会话恰打满配额 → run 前显式断言
+  `activeSessionCount==0`（若有残留会话先清理/重启 ERP），并在 run 记录中留存该断言。
+- **WS 会话绑定**：同一 debugger WS 会话同一时刻只能承载一个 ACTIVE 录制
+  （RecordingGatewaySpi.java:229 取最新 ACTIVE；appendClientEntries 按 gatewaySessionId
+  路由）→ 每 worker 必须独立 WS 连接 + 独立 start() 绑定。
+- **跨用户两路径契约分写**：HTTP 路径 doResolveSession owner 不匹配且无 crossUser 时
+  **静默返回 null**（RecordingHttpServerFilter.java:184-204）——业务请求正常执行、只是
+  不入包（预期：业务成功 + 无条目）；WS appendClientEntries 才抛异常拒收
+  （RecordingGatewaySpi.java:199-207，错误码复用 ERR_DEVTOOLS_RECORDER_INVALID_STATE，
+  拒收证据记录 exception params gatewaySessionId/ownerUserId）。
+- flux runner 的 worker/session 分配若不支持 8 并发浏览器，脚本层自行开 8 个 browser
+  context（同登录用户）——归属靠 nop-record-session 头而非浏览器隔离。
+- bundle 目录默认已按 sessionId 分离（RecordingGatewaySpi.java:266-268，
+  bundleDirPath==null → root/recordingSessionId；导出根越界 fail-closed :275-282）→
+  脚本不显式传 bundleDir。
+- recordingSessionId 由服务端 start() 生成并返回（:64-76）——每 worker 取返回的
+  sessionId 贯穿后续 stop/export 断言（非客户端自选）。
