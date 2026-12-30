@@ -152,7 +152,12 @@ Exit：一条由真实浏览器驱动、经真实 socket、产出真实 DevSessi
 
 目标：证明 recorder 在真实业务 E2E 中节省诊断成本，而不是只证明它能保存自己的数据。
 
-- [ ] **R3.1 ERP 真实 E2E 录制入口**（`Feature`；deps: R2）
+- [x] **R3.1 ERP 真实 E2E 录制入口**（`Feature`；deps: R2）— plan 2719：recording-panel.flux-spec.ts
+  绿（真实 UI 登录 + 真实页面 debugger 控件 start→业务页导航→stop→export，测试代码零 `record.*`）；
+  四件套齐（recordingSessionId/Bundle 路径/manifest/per-request traceId 索引 causality 4 apiCalls
+  /3 edges）；证据包 `ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r31-erp-entry`
+  （validator exit 0）；顺带修复 nop-debugger 4 项（#185 snapshot 引用稳定、recordRpc params 缺省、
+  export-after-stop、rpc 缺省超时+WS 诊断）
   - 在真实 ERP flux E2E 套件中增加至少一个显式开启录制的业务场景。fixture 只可准备登录/数据等控制细节；开始/停止录制必须由真实页面上的 debugger 控件触发（测试代码不能绕过浏览器直接发 `record.*`），并按真实用户交互走业务页面。不得用单独 JVM 测试冒充。
   - 完成判定：测试结果保存 `recordingSessionId`、Bundle 路径与 manifest，以及该场景实际请求的 traceId 索引（一个 E2E 会有多个请求/多条 trace，不能只留一个顶层 traceId）；测试结束后可从产物清单追溯。
 - [ ] **R3.2 真实业务 Bundle 的确定性回放**（`Proof`；deps: R3.1）
