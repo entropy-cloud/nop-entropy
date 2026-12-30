@@ -26,7 +26,7 @@ ffe329fc3）证明 recorder 的效用：Bundle A（修复前录制）上独立 o
   insert 先于 delete 执行 → 撞键 → post/reverse 返回 -1。
 - 触发场景：对含折旧计划的资产提交（post）资本化维修单（ErpAstMaintenance 状态机 post →
   per-mutation processor）。
-- 已有页面：nop-app-erp `app-erp-all/_dump/nop-app/erp/ast/pages/ErpAstMaintenance/main.page.yaml`（状态机动作按钮）。
+- 已有页面：nop-app-erp 仓库 _dump 下的 ErpAstMaintenance main.page.yaml（状态机动作按钮）。
 - WI21 回归测试位于 module-assets/erp-ast-service（370t 绿，可作为 oracle 参考形态）。
 
 ## Goals
