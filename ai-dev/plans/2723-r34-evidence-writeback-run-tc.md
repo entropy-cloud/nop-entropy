@@ -60,12 +60,16 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
 
 ### 2.1 runner 源码定位（审查补充）
 
-- flux-test CLI 的**源码事实源**：`nop-frontend-support/nop-flux-test-support/src/main/
-  resources/META-INF/resources/test-support/flux-test-server/`（dist/*.js 为预构建产物，
-  仓内无 TS 源——dist 即源，允许在该目录内修改并重建 JAR）。
-- nop-app-erp 侧 `_tmp/flux-test-cli`、`_tmp/flux-test-support` 为 JAR 解包产物（禁手改）；
-  改动链：改 flux-test-server dist → 重建 nop-flux-test-support JAR → run-flux-test.sh
-  重新解包生效。
+- **源码事实源（执行期修正，2026-12-31 实证）**：`/Volumes/data2/app/nop-chaos-flux-wt/
+  nop-chaos-flux-master/packages/flux-test-server/`（TS 源 + tsc dist + esbuild 打包出
+  cli.js bundle）。`nop-flux-test-support` JAR 里的 flux-test-server/dist 与 cli.js 是
+  **打包副本**：cli.js 内嵌 runner-spec/spec-diagnostics（bundle 注释指向
+  nop-chaos-flux-wt），直接改 JAR 副本不生效（已实证 3 轮）。
+- 改动链（正解）：改 nop-chaos-flux-wt `packages/flux-test-server/src`（或 dist）→
+  pnpm build（tsc+esbuild 出新 cli.js）→ 同步 cli.js/dist 到 nop-frontend-support
+  resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
+- 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
+  实现，正式落地迁到 chaos 源后以源为准。
 
 ### 3.3 失败看板（最小可验收形态）
 
