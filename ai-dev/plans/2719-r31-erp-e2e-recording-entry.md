@@ -71,6 +71,11 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **React #185（max update depth）**：r31perr 捕获——Panel 独立 root 渲染触发无限更新
+      循环（疑 gateway attach 失败重试 → 快照 setState 风暴；或双实例竞争）。对照 playground
+      （gateway+panel 正常）差异：我们的 createNopDebugger 传 token（playground 不传）。
+      下轮：对照 playground 的 createNopDebugger 参数逐项对齐（去掉 token 试、比对 exposeAutomationApi
+      等）；若仍 #185 则在 nop-debugger 侧定位 attach 重试 setState 循环（可能为真 bug）。
 - [ ] **独立 root 落地 + 残留问题**：imperative body 挂载 ✓（bye:null 不再被卸载；host div
       常驻），controller 创建 ✓（api:true），但内层 Panel 渲染产出为空（mountLen 51 = 仅嵌套
       testid div）。playground 对照：裸 `<panelState.panel/>` 无需 Provider 即渲染——差异在
