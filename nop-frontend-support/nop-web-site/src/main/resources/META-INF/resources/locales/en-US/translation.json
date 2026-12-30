@@ -75,16 +75,27 @@
     "language": "Language",
     "loginSuccess": "Welcome back.",
     "loginFailed": "Unable to sign in.",
+    "requiredFields": "Please enter your username and password.",
     "logoutConfirm": "Are you sure you want to log out?",
     "logoutFailed": "Remote logout failed. Local sign-out has been completed.",
     "loggedOut": "You have been logged out.",
     "bootstrapFailed": "Unable to restore your session."
   },
   "login": {
-    "heroTitle": "Mall Picks — great deals every day.",
-    "heroDescription": "Brand sales · Flash deals · Newcomer offers.",
-    "cardDescription": "Sign in to Mall Picks to start shopping.",
+    "heroTitle": "Unified enterprise workspace",
+    "heroDescription": "Menu-driven · Role-aware · Adaptive themes.",
+    "cardDescription": "Enter your credentials to continue.",
     "demoHint": "",
+    "erp": {
+      "heroTitle": "ERP Operations Console",
+      "heroDescription": "Master data · Supply chain · Integrated finance, all in sync.",
+      "cardDescription": "Sign in to the ERP Operations Console to open your workspace."
+    },
+    "mall": {
+      "heroTitle": "Mall Picks — great deals every day.",
+      "heroDescription": "Brand sales · Flash deals · Newcomer offers.",
+      "cardDescription": "Sign in to Mall Picks to start shopping."
+    },
     "feature": {
       "layout": {
         "title": "Adaptive layout",
@@ -97,6 +108,20 @@
       "themes": {
         "title": "Theme tokens",
         "description": "Modern and glass visual styles with light, dark, and system modes."
+      },
+      "erp": {
+        "domains": {
+          "title": "Full business coverage",
+          "description": "Connect master data, procurement, sales, inventory, finance and manufacturing."
+        },
+        "workflow": {
+          "title": "Approval-to-posting loop",
+          "description": "Document approval, business posting and financial vouchers stay in sync."
+        },
+        "insights": {
+          "title": "Dashboards and reporting",
+          "description": "Domain-level operational metrics for timely management decisions."
+        }
       }
     }
   },

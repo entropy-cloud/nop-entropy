@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-8BhlS34s.js";import{i as t,n}from"./pkg-flux-async-gesture-math-Da1cBoUa-D3k1_Fd4.js";function r(e,n){return n.length===0?e:t(e,n)}function i(e){return e.panelAtTop?e.deltaY<=0||e.contentScrollTop>0:!1}function a(e,n,r){let i=Math.max(0,r-n);return t(e,[0,i])}function o(){return(o=e((()=>{n()})))()}export{r as i,o as n,i as r,a as t};

@@ -10,7 +10,7 @@ const require = (m) => ({
   'lucide-react': __req_lucide,
 })[m];
 
-// ../../../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/share-evidence.js
+// ../../nop-chaos-flux-wt/nop-chaos-flux-master/packages/nop-debugger/dist/share-evidence.js
 var SHARE_FORMAT = "flux-share-evidence";
 var SHARE_PROVENANCE_EXTENSION = "execution-provenance/v1";
 var SHARE_LIMITS = {

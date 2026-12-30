@@ -877,6 +877,45 @@
           "reason": "imageRef missing"
         }
       ]
+    },
+    {
+      "name": "correlate-spans-recording-spanid",
+      "schema": "https://nop-chaos.dev/schemas/devtools/methods.schema.json#/definitions/correlateSpansQueryResult",
+      "valid": [
+        {
+          "spans": [
+            {
+              "spanId": "rec-1-1",
+              "interactionId": "it-1",
+              "service": "NopAuthLoginBizModel",
+              "durationMs": 12
+            },
+            {
+              "spanId": "rec-1-2",
+              "interactionId": "it-1",
+              "service": "ReplayDriverBizModel",
+              "durationMs": 3,
+              "stepCount": 2
+            }
+          ],
+          "droppedSpanCount": 0
+        }
+      ],
+      "invalid": [
+        {
+          "sample": {
+            "droppedSpanCount": 0
+          },
+          "reason": "missing spans array (result requires spans; GatewaySpan items carry spanId=<recordingSessionId>-<n> per plan 2729)"
+        },
+        {
+          "sample": {
+            "spans": [],
+            "droppedSpanCount": "0"
+          },
+          "reason": "droppedSpanCount must be number"
+        }
+      ]
     }
   ]
 }

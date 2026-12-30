@@ -75,16 +75,27 @@
     "language": "语言",
     "loginSuccess": "欢迎回来。",
     "loginFailed": "登录失败。",
+    "requiredFields": "请输入用户名和密码。",
     "logoutConfirm": "确定要退出登录吗？",
     "logoutFailed": "登出请求失败，已执行本地退出。",
     "loggedOut": "已退出登录。",
     "bootstrapFailed": "无法恢复当前登录会话。"
   },
   "login": {
-    "heroTitle": "mall 优选，天天低价好物。",
-    "heroDescription": "品牌特卖 · 限时秒杀 · 新人专享优惠。",
-    "cardDescription": "登录 mall 优选，开始购物。",
+    "heroTitle": "统一的企业应用工作台",
+    "heroDescription": "菜单驱动 · 角色权限 · 自适应主题。",
+    "cardDescription": "请输入账号与密码以继续。",
     "demoHint": "",
+    "erp": {
+      "heroTitle": "ERP 管理控制台",
+      "heroDescription": "主数据 · 供应链 · 业财一体，全链路协同管控。",
+      "cardDescription": "登录 ERP 管理控制台，进入企业业务工作台。"
+    },
+    "mall": {
+      "heroTitle": "mall 优选，天天低价好物。",
+      "heroDescription": "品牌特卖 · 限时秒杀 · 新人专享优惠。",
+      "cardDescription": "登录 mall 优选，开始购物。"
+    },
     "feature": {
       "layout": {
         "title": "自适应布局",
@@ -97,6 +108,20 @@
       "themes": {
         "title": "主题 Token",
         "description": "支持 classic 与 glass 两套视觉风格，以及浅色、深色、系统模式。"
+      },
+      "erp": {
+        "domains": {
+          "title": "全业务域覆盖",
+          "description": "贯通主数据、采购、销售、库存、财务与生产制造。"
+        },
+        "workflow": {
+          "title": "审批与过账闭环",
+          "description": "单据审批、业务过账与财务凭证实时联动。"
+        },
+        "insights": {
+          "title": "经营看板与报表",
+          "description": "按业务域聚合指标，辅助管理者及时决策。"
+        }
       }
     }
   },
