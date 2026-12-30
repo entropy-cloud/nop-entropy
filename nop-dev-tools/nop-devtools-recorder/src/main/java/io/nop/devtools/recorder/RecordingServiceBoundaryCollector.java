@@ -54,6 +54,9 @@ public final class RecordingServiceBoundaryCollector {
             if (runtime == null)
                 return;
             Map<String, Object> span = new LinkedHashMap<>();
+            // R5.1（plan 2729）：补 spanId 产出（复用 RecordingOperationInvoker 的
+            // recordingSessionId-childSeq 生成口径），对齐 TS GatewaySpan.spanId 必填
+            span.put("spanId", recording.recordingSessionId() + "-" + recording.nextChildSeq());
             span.put("service", service);
             span.put("serviceMethod", serviceMethod);
             if (recording.requestId() != null)

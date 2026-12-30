@@ -63,7 +63,12 @@
 
 ## Phases
 ### Phase 1：面板功能补齐（时间轴联动/失败跳转/回放入口/gaps 显示）+ spanId 修复
-Status: planned
+Status: in progress
+> 进展（2026-12-31 02:4x）：spanId Java 侧产出已落地
+> （RecordingServiceBoundaryCollector.java——span.put("spanId", recordingSessionId +
+> "-" + nextChildSeq())，复用 RecordingOperationInvoker 生成口径）；nop-devtools-recorder
+> 编译+单测 ok:true（BUILD 整体失败为无关模块 nop-code-cli/service 既有失败，
+> 共享 worktree 噪音）。待做：面板三功能（flux 仓）+ 协议 fixture + 同步链重建。
 Exit Criteria:
 - [ ] 面板单测（vitest）+ 真实页面 flux spec：失败→时间轴→导出→回放闭环可见；
       不可用出口经 data-testid=recording-availability 可观测。
