@@ -116,7 +116,11 @@ public class ReplayEngineAdapter {
         }
 
         Object rawBody = request.get("body");
-        if (queryText != null && !queryText.contains("$data") && rawBody instanceof Map<?, ?> bodyMap
+        // GraphQL 协议步的 body 是 POST 信封（{query:"mutation...",variables:...}）而非
+        // REST 参数表——query 值为字符串且以 query/mutation 开头时跳过内联注入
+        boolean gqlEnvelope = rawBody instanceof Map<?, ?> bm0 && bm0.get("query") instanceof String qs0
+                && (qs0.trim().startsWith("query") || qs0.trim().startsWith("mutation"));
+        if (!gqlEnvelope && queryText != null && !queryText.contains("$data") && rawBody instanceof Map<?, ?> bodyMap
                 && !bodyMap.isEmpty() && (vars == null || vars.isEmpty())) {
             // REST body 键即 operation 参数（如 path=...）——直接内联为参数字面量
             // REST 层对 body 中操作未声明的键是宽容忽略的——回放内联参数需同语义：
@@ -133,7 +137,6 @@ public class ReplayEngineAdapter {
                 if (names != null)
                     declared = new java.util.HashSet<>(names);
             }
-                    + " declared=" + declared);
             StringBuilder args = new StringBuilder();
             for (Map.Entry<?, ?> en : bodyMap.entrySet()) {
                 if (declared != null && !declared.contains(String.valueOf(en.getKey())))
