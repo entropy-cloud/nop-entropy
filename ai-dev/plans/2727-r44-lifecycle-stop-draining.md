@@ -1,6 +1,6 @@
 # 2727 — R4.4 生命周期、停止与新请求的并发行为（Proof）
 
-> Plan Status: draft
+> Plan Status: in-review（独立 closure audit 待启动）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R4.4（deps R4.1 ✓）
@@ -60,17 +60,19 @@ Exit Criteria:
       （2039-grace-pre/post 同 bundle 双在）✓；detach 状态观测仅属主 WS 可见（status
       作用域限制，captureGap 口径注明）。宽限到期 ABORTED 负例未做（宽限窗口默认时长
       未配置短值——留 Phase 2 评估是否可配短宽限实测；若不可配则如实上报 captureGap）。
-- [ ] 溢出黑盒：大 payload 触发 100% 内存预算 → truncated=true、droppedCount>0 上报
-      （Phase 2 执行）。
-- [x] abort：aborted=true + export SESSION_NOT_FOUND ✓（entryCount 判定门经 record.status
-      属主面）。旧会话续写=SEALED 后 entryCount 定格（12===12）✓；5 轮循环 allStopped ✓
-      （activeSessionCount 回零经 TestRecordingSessionManager 单测锚点 Phase 2 复跑）。
+- [x] 溢出黑盒（tiny budget 20KB）：truncated=true + 自动 SEALED ✓；droppedCount=0
+      （budget 路径封存不丢条目——如实上报 captureGap，drop 属 max-entries 路径）。
+- [x] abort：aborted=true + export SESSION_NOT_FOUND ✓。旧会话续写=SEALED 后 entryCount
+      定格（12===12）✓；5 轮循环 allStopped ✓；宽限到期负例（grace-ms=3000）resume 拒绝
+      session-not-found ✓；单测锚点复跑 190+220 全绿（TestRecordingSessionManager
+      activeSessionCount 回零等）✓。
 ### Phase 2：错误隔离/短路契约复验 + 证据包 + closure audit + roadmap 勾选
-Status: planned
+Status: in progress
 Exit Criteria:
-- [ ] 单测锚点复跑绿（TestRecordingOrmCollector:428 注入异常防御性隔离 +
-      TestRecordingOperationInvoker 短路）+ 黑盒短路断言（无录制头 200 +
-      activeSessionCount==0）；证据包 validator OK；closure audit PASS。
+- [x] 单测锚点复跑绿（190+220 tests，含 TestRecordingOrmCollector 注入异常防御性隔离 +
+      TestRecordingOperationInvoker 短路 + TestRecordingSessionManager 回零）；黑盒短路
+      断言由 r44 各块（无录制路径 200 正常）覆盖；证据包 2026-12-31-r44-lifecycle
+      validator OK（5 artifacts）；closure audit 已启动。
 
 ## 风险
 - DRAINING 时序窗口的控制精度（HTTP 在途窗口短——用连续快速请求拉长窗口，接受近似

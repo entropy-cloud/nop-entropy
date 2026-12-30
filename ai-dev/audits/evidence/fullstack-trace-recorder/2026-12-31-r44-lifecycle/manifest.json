@@ -1,0 +1,133 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r44-lifecycle",
+ "title": "R4.4 lifecycle/stop/draining/abort/resume/overflow/stale/leak blackbox proof (plan 2727)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T03:10:00+08:00",
+ "archivedAt": "2026-12-31T03:10:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "r44-lifecycle-driver.mjs; overflow/grace probes with tiny budget+grace config; ib-run unit anchors",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T03:00:00+08:00",
+  "finishedAt": "2026-12-31T03:10:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "88e1e6fcb428c41324bc86ba499b6414a8a5b7e2",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "r44 driver committed 88e1e6fcb4; 共享 worktree 并行改动不属本 plan",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "7d923f5edbd20394d587995ab9f8372f93ff96f5",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "单实例 ERP；溢出/宽限探针用 memory-budget-bytes=20000 + detach-grace-ms=3000 配置",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "未触及 frontend"
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "r44-lifecycle",
+  "testCaseId": "r44-lifecycle-driver.mjs"
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r44-unit"
+ },
+ "testSummary": [
+  {
+   "module": "nop-devtools-recorder",
+   "run": 190,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "drain-timeout-force-seal",
+   "kind": "other",
+   "description": "stop 阻塞时长（5s）实为 drain-timeout-ms 强制封存语义——在途窗口保持满 5s，如实上报",
+   "artifactIds": [
+    "r44-lifecycle-run"
+   ]
+  },
+  {
+   "id": "status-owner-scope",
+   "kind": "other",
+   "description": "record.status 仅属主 WS 可见；跨 WS 观测为 session-not-found（作用域限制，非会话丢失）；resume 成功即证 detach 后存活",
+   "artifactIds": [
+    "r44-lifecycle-run"
+   ]
+  },
+  {
+   "id": "budget-seal-vs-drop",
+   "kind": "other",
+   "description": "预算 100% 路径自动封存不丢条目（droppedCount=0）；drop 计数属 max-entries 路径，本次未单独构造",
+   "artifactIds": [
+    "overflow-blackbox"
+   ]
+  }
+ ],
+ "notes": "DRAINING：空闲 stop 1-2ms vs 在途 stop 5031/20081ms（drain-timeout 强制封存语义）；resume+同 bundle 续写；abort→export SESSION_NOT_FOUND；旧会话 SEALED entryCount 定格；5 轮泄漏循环 allStopped；溢出 truncated=true 自动 SEALED；宽限到期 resume 拒绝；单测锚点 190+220 全绿（含 TestRecordingSessionManager activeSessionCount 回零）。",
+ "artifacts": [
+  {
+   "id": "r44-lifecycle-run",
+   "storage": "repo",
+   "path": "raw/r44-lifecycle-run.json",
+   "mediaType": "application/json",
+   "bytes": 944,
+   "sha256": "d1ba05d887a1910918ed733aa25c87ea818538103d64b69c015ffcabd3316846"
+  },
+  {
+   "id": "r44-tinybudget-run",
+   "storage": "repo",
+   "path": "raw/r44-lifecycle-tinybudget-run.json",
+   "mediaType": "application/json",
+   "bytes": 944,
+   "sha256": "1659e0603e4a90c3b6751bbe7a4a6da4c266a52625fbb34b77d2ad73482f930d"
+  },
+  {
+   "id": "overflow-blackbox",
+   "storage": "repo",
+   "path": "raw/overflow-blackbox.json",
+   "mediaType": "application/json",
+   "bytes": 348,
+   "sha256": "65944f186a125c38c226d66db68a11dfaa2b36b718eaf1fcd74b52d62c182eaf"
+  },
+  {
+   "id": "grace-expiry-negative",
+   "storage": "repo",
+   "path": "raw/grace-expiry-negative.json",
+   "mediaType": "application/json",
+   "bytes": 244,
+   "sha256": "68c06f1d59a58c1bc64a30d4d1a4d29085066cb113544e81573255f9ffa59476"
+  },
+  {
+   "id": "unit-anchors",
+   "storage": "repo",
+   "path": "raw/unit-anchors.log",
+   "mediaType": "text/plain",
+   "bytes": 11002,
+   "sha256": "4d9330d66ee26dac1049f95975c7195cb1befdca8d821e36e4edb6bfbddfdac5"
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "draining": {
+  "idleStopMs": 1,
+  "stopMs": 5031,
+  "stopBlockedVsIdle": true,
+  "bundleDir": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/cbae2790-8a1c-4f28-b117-bfc9de5ebd28",
+  "bundleStepsDuringWindow": 52,
+  "newRequestsAfterStop": 5,
+  "newRequestsHadErrors": 0,
+  "exportOk": true
+ },
+ "resumeGrace": {
+  "stateBefore": "{\"recordingSessionId\":\"2216c50a-5b45-417d-809d-015e446f8b30\",\"state\":\"ACTIVE\",\"currentSeq\"",
+  "resumed": true,
+  "sameBundleContinued": true,
+  "resumeError": null,
+  "detachStateNote": "状态观测仅属主 WS 可见；resume 成功即证 detach 后会话在宽限窗口内存活"
+ },
+ "abort": {
+  "aborted": true,
+  "exportAfterAbortNotFound": true,
+  "abortError": null
+ },
+ "staleSession": {
+  "stateSealed": true,
+  "entrySealed": "12",
+  "entryAfterStopRequest": "12",
+  "frozen": true
+ },
+ "leakLoops": {
+  "runs": 5,
+  "allStopped": true
+ },
+ "allGreen": true
+}

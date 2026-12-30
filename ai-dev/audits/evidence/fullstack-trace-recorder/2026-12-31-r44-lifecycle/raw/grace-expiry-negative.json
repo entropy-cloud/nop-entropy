@@ -1,0 +1,9 @@
+{
+ "probe": "grace-expiry negative",
+ "config": "nop.devtools.recorder.detach-grace-ms=3000",
+ "result": {
+  "detachClose": "GRACE window",
+  "resumeAfterExpiry": "session-not-found"
+ },
+ "note": "宽限到期会话中止，resume 拒绝 ✓"
+}

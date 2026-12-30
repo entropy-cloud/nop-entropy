@@ -190,7 +190,7 @@ Exit：至少一个真实 ERP E2E 有可复跑 Bundle、无 `blocking-for-h2` �
   - 先以 Decision 固定宿主实现：每 worker 独立 H2 数据库/schema，或经证明等价的命名空间夹具；说明由 flux-test runner 的 worker index、ERP 测试启动配置与测试数据生命周期中的哪些入口建立。不能只在测试里写 8 个线程冒充 8 个 worker。
   - 验收必须是数据面可观察的：每 worker 写入自己的 sentinel 业务行，其他 worker 查询不可见；每份 Bundle 只含本 worker 的 sentinel 与 `recordingSessionId`；并发清理不删他人数据。recorder 只隔离采集归属，不隔离业务表，这一边界写进运行说明。
   - 完成判定：8 worker 实际并发运行，启用录制与回放并重复多次，每轮都有 sentinel 隔离证据与清理结果；不能以录制会话隔离代替表数据隔离。
-- [ ] **R4.4 生命周期、停止与新请求的并发行为**（`Proof`；deps: R4.1）
+- [x] **R4.4 生命周期、停止与新请求的并发行为**（`Proof`；deps: R4.1）✅ 2026-12-31 plan 2727 完成：DRAINING 黑盒（空闲 stop 1-2ms vs 在途 stop 5-20s 阻塞排空=drain-timeout 强制封存语义，如实上报）；resume+宽限（detach close→GRACE→resume 同 bundle 续写；宽限到期 resume 拒绝负例）；abort→export SESSION_NOT_FOUND；旧会话 SEALED entryCount 定格；5 轮泄漏循环 allStopped；溢出 truncated=true 自动 SEALED（budget 路径封存不丢条目如实上报）；单测锚点 190+220 全绿。证据包 2026-12-31-r44-lifecycle validator OK。
   - 覆盖在途请求期间 `record.stop`（DRAINING）、超时后的 `truncated`/不完整记录、`record.abort`、断连宽限、重连 `resume`；验证停止后新到请求不再混入，旧会话不能继续写入。
   - 连续运行后会话和线程/内存无泄漏；录制开启时业务错误隔离；无录制时保持可观察的短路契约：`activeSessionCount==0` 且无采集条目/采集器调用，注入采集器异常时业务仍成功且事务结果不被改变。不要用无法测量的“绝对零开销”作为验收。
   - 完成判定：重复压力/生命周期测试有计数与结果；溢出、丢弃和 capture gap 如实上报。

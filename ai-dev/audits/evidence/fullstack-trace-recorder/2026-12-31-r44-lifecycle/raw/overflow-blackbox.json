@@ -1,0 +1,10 @@
+{
+ "probe": "memory-budget overflow blackbox",
+ "config": "nop.devtools.recorder.memory-budget-bytes=20000",
+ "result": {
+  "truncated": true,
+  "droppedCount": 0,
+  "state": "SEALED"
+ },
+ "note": "预算 100% 自动封存 truncated=true；droppedCount=0（budget 路径封存不丢条目，drop 计数属 max-entries 路径）——如实上报"
+}
