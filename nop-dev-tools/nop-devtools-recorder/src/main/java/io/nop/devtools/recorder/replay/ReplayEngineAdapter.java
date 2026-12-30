@@ -40,6 +40,31 @@ public class ReplayEngineAdapter {
         if (graphQLEngine == null)
             return null;
         String queryText = (String) request.get("query");
+        // R3.2（plan 2720）：真实 ERP REST 录制是原始 HTTP 形态（path/method/headers/body），
+        // 无规范化 query——走引擎的 Restful 单 operation 执行口（schema 解析 opType，
+        // body→ApiRequest.data），响应形态（status/code/data）与录制侧解包形态对齐。
+        if (queryText == null) {
+            Object path = request.get("path");
+            if (path == null)
+                path = request.get("operationName");
+            if (path instanceof String pathStr && pathStr.contains("/")) {
+                String opName = pathStr.substring(pathStr.lastIndexOf('/') + 1);
+                GraphQLRequestBean rpcBean = new GraphQLRequestBean();
+                IGraphQLExecutionContext ctx = graphQLEngine.newGraphQLContext(rpcBean);
+                if (contextCustomizer != null)
+                    contextCustomizer.accept(ctx);
+                ApiRequest<Object> apiRequest = new ApiRequest<>();
+                apiRequest.setData(request.get("body"));
+                graphQLEngine.initRpcContext(ctx, null, opName, apiRequest);
+                ApiResponse<?> response = io.nop.api.core.util.FutureHelper
+                        .syncGet(graphQLEngine.executeRpcAsync(ctx));
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("status", response.getStatus());
+                out.put("code", response.getCode());
+                out.put("data", response.getData());
+                return out;
+            }
+        }
         // R2.3（plan 2717）：/r/ REST 录制文档是普通化操作文本（无 $data 声明，载荷走
         // HTTP body→引擎 data 变量）。回放文档需显式携带：声明 $data 并在首个 biz 字段
         // 处注入 (data: $data)（JSON 类型实测可承接任意 map 载荷）
