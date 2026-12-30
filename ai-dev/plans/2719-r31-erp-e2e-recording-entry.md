@@ -71,6 +71,16 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **决定性埋点数据**：`d3="poll armed, enabled=true, ls=null, win=true"` + `token:true` +
+      `d2 缺失`——即 window flag boot 即 true（宿主自置），轮询活着，但 **mountPanel 从未进入**
+      → readShellToken 每 tick 返回 null → sessionStorage `auth:v2` 键存在但内容无 token
+      （spec 的 LoginApi__login fetch 疑未成功——响应 shape/凭据待证，r31login 埋点已加，
+      下轮读 catch diag 需补 login 键）。
+- [ ] **决定性埋点数据**：`d3="poll armed, enabled=true, ls=null, win=true"` + `token:true` +
+      `d2 缺失`——即 window flag boot 即 true（宿主自置），轮询活着，但 **mountPanel 从未进入**
+      → readShellToken 每 tick 返回 null → sessionStorage `auth:v2` 键存在但内容无 token
+      （spec 的 LoginApi__login fetch 疑未成功——响应 shape/凭据待证，r31login 埋点已加，
+      下轮读 catch diag 需补 login 键）。
 - [ ] **精确卡点**：面板打开成功（mountLen 11597、tabCount 5）、recording tab 点击可达，但
       RecordingTab 处于 `!snapshot` 分支（只有 recording-session 未开始占位，无 start 控件）——
       **controller 的 gateway WS attach 未完成**。疑点：attach fail-closed 需 token（R2.1 契约），
