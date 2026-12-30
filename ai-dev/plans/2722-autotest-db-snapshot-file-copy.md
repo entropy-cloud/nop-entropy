@@ -115,3 +115,25 @@ plan 2721（commit 3294595d3f）落地的是 `SCRIPT TO` SQL 文件 + `RUNSCRIPT
 - P1/P2 单测与集成：`mvn -o -pl nop-autotest/nop-autotest-core,nop-autotest/nop-autotest-junit test` → core 56/0F0E、junit 8/0F0E/6skip（OFF 缺省）；FILE_COPY 集成 3/3、SQL_REPLAY 3/3（enabled=true）独立绿。
 - P3 全绿；P4 erp assets OFF 31/32s vs FILE_COPY 58/60s（中位数 31.5s vs 59s），370/0F0E 双向；contract 184/0F0E；副本目录 0 残留；erp 仓零写集。
 - 文档链接与规范：`node ai-dev/tools/check-doc-links.mjs --strict`；doc redundancy 门禁检查见提交前记录。
+
+## Closure
+
+Closure Audit: **accepted** — Independent Closure Auditor `audit-2722`（独立于 draft reviewer `review-2722` 与执行人 `exec-2722`），2026-12-30，ownership=whole-files（审 `96bcc33dce` 14 files +1437/-29 整体，未改任何源码/日志/roadmap，仅追加本节）。
+
+Findings（实测证据）：
+- **F1（accepted，负结果按 AC3 口径成立，不 reject）**：G4/D6 预设的「测量+如实披露」已履行，OFF 中位数 31.5s vs FILE_COPY 59s（+87.3% 上升），执行与日志均明示未达成提速、模式保持缺省 OFF；不得改写为优化达成。审计独立复测（erp assets，冷/温快照）证实负结果稳定且可复现：
+  - 冷快照 FILE_COPY 两次 100.92s / 103.11s surefire（builder-commit=4、`CREATE TABLE` 13,080、370/0F0E），warm-hit FILE_COPY 一次 31.931s（builder-commit=0、370/0F0E）；OFF 两次 35.623s / 33.349s（85080 `CREATE TABLE`、370/0F0E）。冷启动 builder 4 fork 并行建库从 `file-copy.key`（18:46:22）到 4 次 `builder-commit-ok`（18:47:31–34）≈**72s 墙钟**，与 13080=3270×4（OFF 85080−13080 为每方法 DDL 消除）自洽；单次冷跑含偶发 82s 级测试类拖尾（fc1 `TestErpAstDepreciation` 82.36s / `TestErpAstSplitMerge` 81.85s），不属本项目缺陷，但说明 `+87.3%` 含环境噪声，后续对比应按冷/温快照分层记录。
+  - 根因「4 并行 surefire fork 各自独立 builder 建库」有 builder-commit=4 与 `CREATE TABLE` 13,080 vs 85,080 双证，自洽；非实现错误。
+- **F2（minor，follow-up 建议落 backlog）**：建议后续方向「跨 fork 共享只读 `<key>.mv.db` 快照固化（pre-build step / 文件锁单 builder）」落 `ai-dev/backlog/autotest-db-snapshot-optimization-roadmap.md` 的 WI-D 备注或新增 WI-E，并明确以冷快照分层测量为准。本轮闭审不改 roadmap（ownership=whole-files，仅计划 Closure 节）。
+- **F3（minor，残余配置语义差，非阻塞）**：`AutoTestDbSnapshotFileCopy.buildAndCommitSnapshot()` 无条件调用 `DataBaseSchemaInitializer.init()`（:196-197），而原生 `orm-defaults.beans.xml:97-102` 用 `if-property nop.orm.init-database-schema`（缺省 false，见 `OrmConfigs.java:51-52`）门控；另外 `specifyQuerySpaces` 静态字段由 setter 赋值但 `init()` 本身不读它。当前 erp/平台实测 AC2 全量 schema 比对一致，故不阻塞；若未来在 `init-database-schema=false` 环境启用 FILE_COPY，builder 会比原生多建表（安全方向，但语义不完全等价），宜在后续 WI 加 `isPropertyTrue("nop.orm.init-database-schema")` 门控。
+- **F4（minor，物理残留差异，非泄漏）**：审计在 `$TMPDIR/nop-autotest-db-snapshot` 实测到 2 个残留文件：`<key>.mv.db` 与一个 `<key>-builder-<uuid>/builder.mv.db` 目录（前三字节头均为合法 `H:2`）；该目录为平台测试 `TestAutoTestDbSnapshotStore`/`TestAutoTestDbSnapshotFileCopy` 的提交前探针或异常builder临时目录，不在 erp `snap-FC*` 中（erp 独立快照目录审计实测仅 1 文件 `b02102a5/...mv.db`，副本目录 0 文件），与 Execution 清单「erp 快照目录单键单文件」吻合。提示 `buildAndCommitSnapshot()` 的 `deleteRecursively(tempDir)` 仅在 `commitBuilderFile` 成功/异常抛出后执行（:234-240），若 JVM 在 builder 建库中途被强杀会留 builder 临时目录（不影响副本无泄漏 AC4，但可在下轮把 builder 临时目录纳入孤儿清扫）。
+
+Auditor Re-run（2026-12-30，全部 exit 0）：
+- `mvn -o -pl nop-autotest/nop-autotest-core,nop-autotest/nop-autotest-junit test`（OFF 缺省）：core **56/0F0E/0skip**；junit **8/0F0E/6skip**（`TestDbSnapshotFileCopyLifecycle` 3 skip-by-assumption + `TestDbSnapshotLifecycle` 3 skip）——与 Execution 一致。
+- `mvn -o -pl nop-autotest/nop-autotest-junit test -Dtest=TestDbSnapshotFileCopyLifecycle -Dnop.autotest.db.snapshot.mode=FILE_COPY`：3/3，快照目录仅 1 文件、副本目录 0 文件。
+- `TestDbSnapshotLifecycle`（`-Dnop.autotest.db.snapshot.enabled=true` SQL_REPLAY）：3/3，`.sql` 单文件回归绿。
+- `node ai-dev/tools/check-doc-links.mjs --strict`：0 errors（16 warnings 属其他计划存量）；`node ai-dev/tools/check-plan-checklist.mjs ... --strict`：PASS。
+- erp 宿主 `git status --porcelain` 计数 1075→1075（零写集）；`git show --stat 96bcc33dce` 核对 14 files +1437/-29，核心 diff 审：Mode 缺省 OFF、hook 在 `configExecutionMode()` 后/`initBeans()` 前、URL base 不带 `.mv.db`、绝不对活库 SHUTDOWN/拷贝、`SHUTDOWN`+Hikari close 后删副本、WARN+登记不复用 `quietlyDelete()`、MVStore `H:2,block` 头校验、pid 归属+90min 孤儿清扫，均落实。
+
+AC 逐条裁决：AC1 缺省零变化 PASS；AC2 全量 schema 比对+0F0E PASS；AC3 测量与如实披露（+87.3% 不得虚报）PASS；AC4 无泄漏（副本 0 残留/快照目录 erp 单键单文件/删除失败 WARN 不吞）PASS；AC5 平台绿+erp 零写集 PASS。
+
