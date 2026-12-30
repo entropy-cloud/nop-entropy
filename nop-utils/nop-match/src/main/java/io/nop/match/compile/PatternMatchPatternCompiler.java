@@ -35,6 +35,7 @@ import java.util.Map;
 import static io.nop.match.MatchConstants.MATCH_ALL_PATTERN;
 import static io.nop.match.MatchConstants.NAME_PATTERN;
 import static io.nop.match.MatchErrors.ARG_PATTERN;
+import static io.nop.match.MatchErrors.ARG_PATTERN_NAME;
 import static io.nop.match.MatchErrors.ERR_MATCH_UNKNOWN_PATTERN;
 
 public class PatternMatchPatternCompiler implements IMatchPatternCompiler {
@@ -145,7 +146,7 @@ public class PatternMatchPatternCompiler implements IMatchPatternCompiler {
     IMatchPatternCompiler requireCompiler(SourceLocation loc, String pattern, MatchPatternCompileConfig config) {
         IMatchPatternCompiler compiler = config.getRegistry().getCompiler(pattern);
         if (compiler == null)
-            throw new NopException(ERR_MATCH_UNKNOWN_PATTERN).loc(loc).param(ARG_PATTERN, pattern);
+            throw new NopException(ERR_MATCH_UNKNOWN_PATTERN).loc(loc).param(ARG_PATTERN_NAME, pattern);
         return compiler;
     }
 }

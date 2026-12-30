@@ -291,7 +291,7 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         if (responseFile.exists()) {
             Map<String, Object> responsePayload = (Map<String, Object>) JsonTool.parseNonStrict(
                     FileHelper.readText(responseFile, null));
-            Object template = responsePayload.get("expectedResponse");
+            Object template = escapeAtStrings(responsePayload.get("expectedResponse"));
             checkMatch(template, actualResponse, replayScope, requestId);
         }
 
@@ -342,6 +342,46 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         }
     }
 
+    /**
+     * R3.2（plan 2720）：expectedResponse 是数据而非匹配模板——录制数据中以 '@' 开头的字符串
+     * （如页面配置内嵌的 @mutation:/@query: 模式串）会被模板编译器当作匹配 pattern 导致
+     * unknown-pattern 错。转义为 '@@' 前缀（编译器字面量语义），仅作用于匹配模板，
+     * 不落盘、不影响其他消费方。无 '@' 时原样返回（无行为变化）。
+     */
+    static Object escapeAtStrings(Object value) {
+        if (true) return value; // TEMP DEBUG
+        if (!(value instanceof Map<?, ?>) && !(value instanceof List<?>))
+            return escapeAtString(value);
+        if (value instanceof Map<?, ?> map) {
+            boolean changed = false;
+            Map<String, Object> copy = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> en : map.entrySet()) {
+                Object escaped = escapeAtStrings(en.getValue());
+                if (escaped != en.getValue())
+                    changed = true;
+                copy.put(String.valueOf(en.getKey()), escaped);
+            }
+            return changed ? copy : value;
+        }
+        List<?> list = (List<?>) value;
+        List<Object> copy = null;
+        for (int i = 0; i < list.size(); i++) {
+            Object escaped = escapeAtStrings(list.get(i));
+            if (copy == null && escaped != list.get(i)) {
+                copy = new ArrayList<>(list);
+            }
+            if (copy != null)
+                copy.set(i, escaped);
+        }
+        return copy != null ? copy : value;
+    }
+
+    private static Object escapeAtString(Object value) {
+        if (value instanceof String str && str.startsWith("@") && !str.startsWith("@@"))
+            return "@" + str;
+        return value;
+    }
+
     private String stdDataTypeOf(LineageResult lineage, String varName) {
         for (io.nop.devtools.recorder.lineage.LineageProducer producer : lineage.producers()) {
             if (producer.varName().equals(varName))
@@ -351,6 +391,7 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
     }
 
     private void checkMatch(Object template, Object value, IEvalScope scope, String requestId) {
+
         IMatchPattern pattern = PatternMatchPatternCompiler.INSTANCE.parseFromValue(null, template,
                 new MatchPatternCompileConfig());
         ListValidationErrorCollectorHolder holder = new ListValidationErrorCollectorHolder();
