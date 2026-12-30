@@ -70,7 +70,7 @@
       "mediaType": "application/json5",
       "bytes": 1091,
       "sha256": "f1975a013ec920b435c2d4bae1f93ca4f262eb9fe2c38985fd8ce8475d1ae3f0",
-      "note": "bundleId(recordingSessionId) 4ae17efe-0ce8-4f0d-a0e6-778ce768d926"
+      "description": "bundleId(recordingSessionId) 4ae17efe-0ce8-4f0d-a0e6-778ce768d926"
     },
     {
       "id": "bundle-causality",
@@ -79,7 +79,7 @@
       "mediaType": "application/json",
       "bytes": 1022,
       "sha256": "90d4e93e47525e27545f17836a8e9226a583ee5443fc4de16bbf5fd982bbf534",
-      "note": "NON-EMPTY: 4 apiCalls (rest /r/PageProvider__getPage etc), 3 causal edges — per-request traceId index satisfied"
+      "description": "NON-EMPTY: 4 apiCalls (rest /r/PageProvider__getPage etc), 3 causal edges — per-request traceId index satisfied"
     },
     {
       "id": "bundle-vars-lineage",
