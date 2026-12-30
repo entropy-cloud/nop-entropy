@@ -90,6 +90,12 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       （probe 页面未登录，#/auth/login）。下轮：先登录（_shared RPC 登录法）再探 mount；
       或将 mount 移至无条件渲染层（main.tsx Provider 树内，App 外——auth 无关面），配合
       jsdom 组件测试。
+- [ ] **本轮裁定（注入方式）**：手搓 launcher 脚本的 CDP `addScriptToEvaluateOnNewDocument`
+      注入在 shell boot reload（CDP target churn）下**不可靠**——同一探针两次运行一次 flag 命中
+      一次 undefined，直接解释了此前"面板时有时无"的假象；且 enable 检查只读 window flag
+      （无 localStorage/URL 变体）。**R3.1 E2E 必须走 flux-test runner spec harness**
+      （其 settle/注入机制就是为该 reload churn 设计的），弃用手搓 launcher 探针。
+      flag 埋点：mount 调试埋点（r31dbg）已部署，spec 里经 runner 注入后即可观测。
 - [ ] **本轮新增事实**：served entry 已换新（index-BTVhBkhf，mount 移至 main.tsx auth 无关层），
       loaded chunk host-flux-runtime-JcsFyohl 确认含 mount+埋点+controller id；isFluxDebuggerEnabled
       编译体兼读 window flag 与 localStorage（均未设置 localStorage，window flag=true 应命中）；
