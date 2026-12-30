@@ -1,6 +1,6 @@
 # 2724 — R4.1 多录制会话的真实 HTTP 并发隔离（8 worker Proof）
 
-> Plan Status: in-review（独立 closure audit 待启动）
+> Plan Status: completed（独立 closure audit PASS；1 Major 反证解释 + 3 Minor 已随收口处理）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R4.1（deps R2 ✓）
@@ -51,9 +51,14 @@ Exit Criteria:
       单测 ownerMismatchIsSilentlyIgnored 覆盖（190 tests 绿）；无录制头请求不入包黑盒实证
       （p2-run1：002 cross-user 含入、003 no-header 排除）。
 ### Phase 3：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
-Status: in progress
+Status: completed
 Exit Criteria:
-- [x] 证据包 2026-12-31-r41-concurrent-isolation validator OK（4 artifacts）。
+- [x] 证据包 validator OK（4 artifacts）；独立 closure audit PASS（1 Major：negative-blackbox 反证
+      已定位根因——gateway 对持权限属主覆写 allowCrossUser=true（DevToolsGatewayHandler.java
+      :383-390），admin 属主下黑盒负例不可构造 by design，fail-closed 负例由单测覆盖；
+      3 Minor：roadmap 勾选时点、脚本入库（r41-phase2-crossuser.mjs 已补提交）、
+      chaos spec-loader 外部锚点绝对路径 /Volumes/data2/app/nop-chaos-flux-wt/nop-chaos-flux-master/
+      packages/flux-test-server/src/spec-loader.ts 已注明）。
 
 ## 风险（审查修订后定案）
 - **并发配额**：`CFG_RECORDER_MAX_ACTIVE_SESSIONS` 默认=8（NopRecorderConfigs.java:38-40，

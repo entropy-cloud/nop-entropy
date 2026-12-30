@@ -73,9 +73,10 @@
   {
    "id": "admin-crossuser-by-design",
    "kind": "other",
-   "description": "admin（nop）拥有的会话因持有 devtools:record:cross-user 权限位，跨用户写入被设计性放行（FT4.3 allowCrossUser）；fail-closed 负例由单测 ownerMismatchIsSilentlyIgnored 覆盖（190 tests 绿）",
+   "description": "admin（nop）拥有的会话因持有 devtools:record:cross-user 权限位，跨用户写入被设计性放行（FT4.3 allowCrossUser）；**黑盒 negative run（p2-run3）的反证已定位根因**：gateway record.start 对持权限属主无条件覆写 options.allowCrossUser=true（DevToolsGatewayHandler.java:383-390），客户端显式 false 被忽略——admin 属主下黑盒负例不可构造（by design）；fail-closed 负例由单测 ownerMismatchIsSilentlyIgnored 覆盖（190 tests 绿）。非 admin 属主需授予 devtools:record 角色，留作 R4.3/R5.3 的角色配置面。",
    "artifactIds": [
     "crossuser-admin-included",
+    "crossuser-negative-blackbox",
     "unit-test-owner-mismatch"
    ]
   },
