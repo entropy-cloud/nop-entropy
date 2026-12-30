@@ -77,6 +77,14 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       （probe 页面未登录，#/auth/login）。下轮：先登录（_shared RPC 登录法）再探 mount；
       或将 mount 移至无条件渲染层（main.tsx Provider 树内，App 外——auth 无关面），配合
       jsdom 组件测试。
+- [ ] **本轮新增事实**：served entry 已换新（index-BTVhBkhf，mount 移至 main.tsx auth 无关层），
+      loaded chunk host-flux-runtime-JcsFyohl 确认含 mount+埋点+controller id；isFluxDebuggerEnabled
+      编译体兼读 window flag 与 localStorage（均未设置 localStorage，window flag=true 应命中）；
+      但 r31dbg effect 日志仍未出现且错误捕获为空。效应与树均验证在位，唯一未排除项：
+      addScriptToEvaluateOnNewDocument 在该 CDP 会话中对 hash 路由 SPA 的执行时机/顺序。
+      下轮候选：(a) 改用 localStorage flag（`window.localStorage.setItem('__FLUX_DEVTOOLS__','true')`
+      形态，按 Me() 的 localStorage 分支核验键名/值）；(b) jsdom 组件测试单独验证 effect；
+      (c) 用 flux-test runner 的 spec harness（自带 console 桥）复测。
 - [ ] **调试中（React #321 已修，面板仍未出现）**：live probe（`_tmp/r31-probe.mjs`，initScripts
       经 CDP 注入 flag+gateway）实证：flag=true（boolean）、host-flux-runtime chunk（含 mount 组件
       testid）已加载、mjs 200 且 NopDebuggerPanel/createNopDebugger 可用、shell 已 boot（#/auth/login），
