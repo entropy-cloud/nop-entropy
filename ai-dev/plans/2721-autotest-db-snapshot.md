@@ -122,3 +122,11 @@ b02102a5/b02102a55a6e7e...5f44.sql     492032B （erp assets 模块键；contrac
 
 - owner doc 归位：本计划 Execution 为过程记录；测试基建使用说明随代码 javadoc（dbsnapshot 包类注释承载 sysprop/目录/清理语义），docs-for-ai 测试指南未改动（特性默认关闭、面向平台开发者，避免把实验性开关写入规范性用户文档；如后续转正再补 docs-for-ai/02-core-guides/testing.md）。
 - nop-entropy 提交显式 pathspec（新代码 4 类 + junit 接线 3 文件 + 平台单测 2 文件 + orm 测试模型/_module + 本计划文档）；erp 宿主写集为零（`git status --porcelain` 计数前后一致 435→435，仅并行脏面）。
+
+## Closure（独立闭审 audit-2721，2026-12-30）
+
+- **结论：accepted**（G1-G3 全达成 + G4 正确性/无泄漏达成、wall-time 目标为诚实负结果，处置正确）。ownership=whole-files。
+- 写集核对：`git show --stat 3294595d3f` = 12 files +1292/-1，12 个路径在工作区零漂移（无提交后改动）；并行脏面（188 处 M，含 ai-dev/）全部未混入提交。opt-in 缺省 false（`AutoTestDbSnapshotConfigs.isEnabled`=`Boolean.getBoolean`，`NopTestConfigProcessor` 仅 enabled 分支附加 DB_CLOSE_DELAY+arm）；导出窗确在 `JunitAutoTestCase.init()` 的 initBeans()/initDao() 之间（未改平台公共类）；restore 前置与 teardown 均走 `SHUTDOWN IMMEDIATELY`（`Store.destroyDb`）；清理三档（同前缀分片失配 purging/7d 年龄/200MB LRU）+ 10min 宽限与 D4 一致。
+- 独立复跑：`./mvnw -pl nop-autotest/nop-autotest-core,nop-autotest/nop-autotest-junit test` EXIT=0，surefire 汇总 core **47/0F0E/0skip**、junit **5/0F0E/3 skipped**（3 skip=Assumption 未启用跳过，与 Execution C 一致）。
+- 物理证据抽验：`$TMPDIR/nop-autotest-db-snapshot/` 实存 2 分片各 1 文件——820e4409…208B（平台自测键）、b02102a5…492032B（erp 键），与 Execution D 清单逐字节吻合（AC-4）。erp 数字内部自洽：270=2×135（每方法 restore 前置 destroy + teardown shutdown 各 1）；export-ok=0 与快照已存在于上一轮 ON 运行相容；OFF/ON 双向 0F0E。erp 仓零写集声明未复跑全量（记录自洽 + 产物侧证据吻合），按计划口径接受。
+- 负结果裁决：G4 wall-time 下降被实测推翻已在 Execution B-5/D 如实落档根因（H2 内联索引使原生 DDL ≈ 快于 RUNSCRIPT 重建 + 每方法 destroy/重连开销），特性保持缺省关闭、对现状零影响——符合计划诚实口径，不构成 reject 事由。**follow-up 建议：SCRIPT 产物瘦身（去冗余 CREATE INDEX/SET 语句）作为候选项落 coordinator 的后续 backlog**，仅在更大 schema/更慢介质场景立项复测，v1 不开启。
