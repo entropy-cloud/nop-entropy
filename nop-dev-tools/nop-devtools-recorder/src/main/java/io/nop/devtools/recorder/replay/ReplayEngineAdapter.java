@@ -49,12 +49,19 @@ public class ReplayEngineAdapter {
                 path = request.get("operationName");
             if (path instanceof String pathStr && pathStr.contains("/")) {
                 String opName = pathStr.substring(pathStr.lastIndexOf('/') + 1);
+                // newGraphQLContext 需要非空 query（仅用于解析建上下文，实际文档由
+                // initRpcContext→initForReturnType 重建）
                 GraphQLRequestBean rpcBean = new GraphQLRequestBean();
+                rpcBean.setQuery("query{PageProvider__getPage}");
                 IGraphQLExecutionContext ctx = graphQLEngine.newGraphQLContext(rpcBean);
                 if (contextCustomizer != null)
                     contextCustomizer.accept(ctx);
+                Object body = request.get("body");
+                if (body == null)
+                    body = request.get("data");
+                System.err.println("[R32DBG-ADP] rpcOp=" + opName + " body=" + (body == null ? "null" : body.getClass().getName() + ":" + String.valueOf(body).substring(0, Math.min(80, String.valueOf(body).length()))));
                 ApiRequest<Object> apiRequest = new ApiRequest<>();
-                apiRequest.setData(request.get("body"));
+                apiRequest.setData(body);
                 graphQLEngine.initRpcContext(ctx, null, opName, apiRequest);
                 ApiResponse<?> response = io.nop.api.core.util.FutureHelper
                         .syncGet(graphQLEngine.executeRpcAsync(ctx));
@@ -69,11 +76,85 @@ public class ReplayEngineAdapter {
         // HTTP body→引擎 data 变量）。回放文档需显式携带：声明 $data 并在首个 biz 字段
         // 处注入 (data: $data)（JSON 类型实测可承接任意 map 载荷）
         Map<String, Object> vars = (Map<String, Object>) request.get("variables");
+        // R3.2（plan 2720）：真实 ERP REST 录制的 query 是无参普通化文本（如
+        // "query { PageProvider__getPage }"），参数只存在于原始 HTTP body。回放时将 body
+        // 包装为 $data 变量注入首个 biz 字段（与 R2.3 的 variables.data 形态对齐）。
+        String opField0 = null;
+        Object opRef0 = request.get("operationName");
+        if (opRef0 == null)
+            opRef0 = request.get("path");
+        if (opRef0 instanceof String os0 && os0.contains("/"))
+            opField0 = os0.substring(os0.lastIndexOf('/') + 1);
+
+        Object rawBody = request.get("body");
+        if (queryText != null && !queryText.contains("$data") && rawBody instanceof Map<?, ?> bodyMap
+                && !bodyMap.isEmpty() && (vars == null || vars.isEmpty())) {
+            // REST body 键即 operation 参数（如 path=...）——直接内联为参数字面量
+            // REST 层对 body 中操作未声明的键是宽容忽略的——回放内联参数需同语义：
+            // 仅注入 schema 声明的参数（否则 GraphQL 侧硬报 no-defined-param）
+            io.nop.graphql.core.ast.GraphQLFieldDefinition opDef = null;
+            try {
+                opDef = graphQLEngine.getOperationDefinition(null, opField0);
+            } catch (Exception e) {
+                /* schema 解析失败时退化为全部注入 */
+            }
+            java.util.Set<String> declared = null;
+            if (opDef != null) {
+                java.util.List<String> names = opDef.getArgNames();
+                if (names != null)
+                    declared = new java.util.HashSet<>(names);
+            }
+            StringBuilder args = new StringBuilder();
+            for (Map.Entry<?, ?> en : bodyMap.entrySet()) {
+                if (declared != null && !declared.contains(String.valueOf(en.getKey())))
+                    continue;
+                if (args.length() > 0)
+                    args.append(", ");
+                Object argVal = en.getValue();
+                // 录制侧部分嵌套参数是 JSON 字符串（如 query:"{\"limit\":10}"）——已是
+                // GraphQL 字面量则原样内联，其余走 JSON 序列化
+                if (argVal instanceof String str && (str.startsWith("{") || str.startsWith("["))) {
+                    // 录制侧 JSON 字符串可能带反斜杠转义（如 {\"limit\":10}）——先反转为纯字面量
+                    String literal = str.contains("\\") ? str.replace("\\\"","\"").replace("\\n","\n").replace("\\\\","\\") : str;
+                    args.append(en.getKey()).append(": ").append(literal);
+                } else {
+                    // JSON 对象字面量的键带引号，GraphQL 入参对象要求键为裸标识符
+                    String literal = io.nop.core.lang.json.JsonTool.serialize(argVal, false);
+                    literal = literal.replaceAll("([{,]\\s*)\"(\\w+)\"\\s*:", "$1$2:");
+                    args.append(en.getKey()).append(": ").append(literal);
+                }
+            }
+            // 参数注入目标字段：录制的普通化 doc 可能聚合多个字段（页面批量加载），
+            // 以 operationName 对应的字段为准，而非 doc 中首个字段
+            String opField = null;
+            Object opRef = request.get("operationName");
+            if (opRef == null)
+                opRef = request.get("path");
+            if (opRef instanceof String os && os.contains("/"))
+                opField = os.substring(os.lastIndexOf('/') + 1);
+            if (opField == null || opField.isEmpty() || !queryText.contains(opField))
+                opField = null;
+            if (opField != null) {
+                String injected = queryText.replaceFirst("(?s)(" + opField + ")",
+                        "$1(" + java.util.regex.Matcher.quoteReplacement(args.toString()) + ")");
+                if (!injected.equals(queryText))
+                    queryText = injected;
+                else
+                    queryText = queryText.replaceFirst("(?s)(\\w+__\\w+)",
+                            "$1(" + java.util.regex.Matcher.quoteReplacement(args.toString()) + ")");
+            } else {
+                queryText = queryText.replaceFirst("(?s)(\\w+__\\w+)",
+                        "$1(" + java.util.regex.Matcher.quoteReplacement(args.toString()) + ")");
+            }
+            queryText = queryText.replaceFirst("(?s)((query|mutation)\\s*)\\{",
+                    "$1{");
+        }
         if (queryText != null && !queryText.contains("$data") && vars != null && vars.containsKey("data")) {
-            queryText = queryText.replaceFirst("(?s)(mutation\\s*)\\{",
+            queryText = queryText.replaceFirst("(?s)((query|mutation)\\s*)\\{",
                     "$1(" + java.util.regex.Matcher.quoteReplacement("$data") + ": JSON) {");
-            queryText = queryText.replaceFirst("(?s)(\\w+__\\w+)\\s*\\{",
-                    "$1(data: " + java.util.regex.Matcher.quoteReplacement("$data") + ") {");
+            // 首个 biz 字段可能无选择集（如 "query { Op__x }"），不强依赖后随 '{'
+            queryText = queryText.replaceFirst("(?s)(\\w+__\\w+)",
+                    "$1(data: " + java.util.regex.Matcher.quoteReplacement("$data") + ")");
         }
         GraphQLRequestBean bean = new GraphQLRequestBean();
         bean.setQuery(queryText);

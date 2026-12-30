@@ -258,8 +258,15 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
                         : engineAdapter.executeGraphqlOrRest(request, true);
                 break;
             case "rpc-proxy":
-                actualResponse = engineAdapter == null ? null
-                        : engineAdapter.executeRpcProxy(request);
+                // R3.2（plan 2720）：携带普通化 query 的 rpc-proxy 步（页面经 /px/* 代理的
+                // GraphQL 查询）直接经引擎回放；仅无 query 的原始 RPC 才走 rpcInvoker
+                if (request != null && request.get("query") instanceof String q && !q.isBlank()) {
+                    actualResponse = engineAdapter == null ? null
+                            : engineAdapter.executeGraphqlOrRest(request);
+                } else {
+                    actualResponse = engineAdapter == null ? null
+                            : engineAdapter.executeRpcProxy(request);
+                }
                 break;
             case "http-raw": {
                 Map<String, Object> gap = new LinkedHashMap<>();
