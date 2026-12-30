@@ -71,6 +71,12 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **精确卡点**：面板打开成功（mountLen 11597、tabCount 5）、recording tab 点击可达，但
+      RecordingTab 处于 `!snapshot` 分支（只有 recording-session 未开始占位，无 start 控件）——
+      **controller 的 gateway WS attach 未完成**。疑点：attach fail-closed 需 token（R2.1 契约），
+      而 mount 创建 controller 时未传 shell 会话 token。下轮：确认 nop-debugger GatewayClient 的
+      token 来源（playground 传法 / sessionStorage auth:v2 自动读取），mount 处补传或等 shell
+      登录后创建 controller（login 前置），再点 start。
 - [ ] **进展**：mount 确认（flag:true mount:true，浮窗"打开调试器"按钮在 DOM）；spec 已加点击
       浮窗 opener → recording-tab 可见断言——当前失败点移到打开后 recording-tab 仍不可见
       （面板默认 tab 非 recording 或 drawer 打开语义待核——对照 playground DevToolsHost 默认
