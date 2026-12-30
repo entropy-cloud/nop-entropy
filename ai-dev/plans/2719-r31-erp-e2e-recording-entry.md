@@ -71,6 +71,10 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **进展**：mount 确认（flag:true mount:true，浮窗"打开调试器"按钮在 DOM）；spec 已加点击
+      浮窗 opener → recording-tab 可见断言——当前失败点移到打开后 recording-tab 仍不可见
+      （面板默认 tab 非 recording 或 drawer 打开语义待核——对照 playground DevToolsHost 默认
+      tab 状态）。
 - [ ] **Phase 2 spec 实跑中**：`recording-panel.flux-spec.ts`（flux runner in-page spec，晚置位
       flag + mount 有界轮询 + recording-tab 真实控件点击）——当前失败于 `recording-start`
       不可见（疑：面板 tab 需先激活 recording-tab；testid 齐备）。下轮：检查面板默认 tab 状态、
