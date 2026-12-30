@@ -1,0 +1,54 @@
+# 2725 — R4.2 同会话并发请求、异步上下文与事务边界
+
+> Plan Status: draft
+> Date: 2026-12-31
+> Last Reviewed: 2026-12-31（draft，待对抗审查）
+> Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R4.2（deps R4.1 ✓）
+> Owner: lead（goal-driven）
+
+## Goals / Non-Goals
+- Goals：同一录制会话内并发 ≥10 个请求（各自独立 nop-id），验证请求/交互归属、事务
+  提交/回滚不串、每请求 SQL/实体变更不串；异步线程池延续路径正确传播 IContext 的任务
+  落入原请求录制；未传播/与录制无关的后台任务不进入任何录制。
+- Non-Goals：多录制会话隔离（R4.1 ✓）；worker 数据隔离（R4.3）；生命周期/停止（R4.4）。
+
+## 现状盘点
+- 会话归属：请求按 nop-record-session 头路由（R4.1 实证）；同会话并发请求的服务端归属
+  机制 = RecordingContext per-request（RecordingHttpServerFilter 按 HTTP 请求粒度装配）。
+- 异步延续：nop 平台 IContext 传播机制（ContextAsyncCollector / runnable 包装）——需盘点
+  recorder 在异步线程上的采集延续（RecordingGraphQLLogger/RecordingOrmCollector 的
+  线程绑定）。
+- 事务边界：R2.x 已有回滚步记录（txnRolledBack 标记实证于 R3.3 bundle）。
+
+## 设计
+1. **同会话 ≥10 并发请求**：录制会话内并发发 10 个独立 nop-id 的 GraphQL mutation
+   （各自写不同期次的 schedule 行），全部 200 且 bundle 中 10 条步骤逐一对应（nop-id
+   匹配）；其中混入 1 个必失败请求（rollback）→ bundle 中该步带回滚标记且不影响他步。
+2. **异步延续**：选定一个真实业务路径在异步线程上延续（如 @BizModel 内
+   ContextAsyncCollector.runWithParentContext / 或平台已有的异步任务测试模式）——
+   断言异步部分的 SQL 条目落入原请求录制；对照：未传播后台任务（新线程裸跑 ORM 写）
+   不进入任何录制（条目数不变）。
+3. **事务晋升/丢弃**：并发请求各自的 txnGroup 隔离（日志 txnId 各异）；回滚请求的
+   实体变更不落库且 bundle 中该步标 truncated/rolled-back。
+
+## Phases
+### Phase 1：同会话 ≥10 并发请求 + 回滚隔离
+Status: pending
+Exit Criteria:
+- [ ] 10 并发独立 nop-id 请求全部归属正确（bundle 10+ 步逐一 nop-id 匹配）。
+- [ ] 混入回滚请求：该步回滚标记 + 其他步不受影响 + DB 终态正确。
+### Phase 2：异步上下文延续与后台任务排除
+Status: pending
+Exit Criteria:
+- [ ] 传播 IContext 的异步任务条目落入原请求录制（真实业务路径）。
+- [ ] 未传播后台任务不进入任何录制（对照断言）。
+### Phase 3：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
+Status: pending
+Exit Criteria:
+- [ ] 证据包 validator OK；closure audit PASS。
+
+## 风险
+- 异步延续路径的选点：需找到 ERP/平台已有异步任务业务样例；若平台无现成样例，用
+  NopTask/定时任务或自建 @BizModel 异步方法（CoreFunctionContext.runAsParent?）——
+  先盘点平台 IContext 传播工具（ContextAsyncCollector）。
+- 并发请求的 nop-id 匹配依赖 recorder 按 nop-id 记录（R2 已有 client-seq 机制）。
