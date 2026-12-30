@@ -26,7 +26,7 @@ ffe329fc3）证明 recorder 的效用：Bundle A（修复前录制）上独立 o
   insert 先于 delete 执行 → 撞键 → post/reverse 返回 -1。
 - 触发场景：对含折旧计划的资产提交（post）资本化维修单（ErpAstMaintenance 状态机 post →
   per-mutation processor）。
-- 已有页面：`erp/ast/pages/ErpAstMaintenance/main.page.yaml`（状态机动作按钮）。
+- 已有页面：nop-app-erp `app-erp-all/_dump/nop-app/erp/ast/pages/ErpAstMaintenance/main.page.yaml`（状态机动作按钮）。
 - WI21 回归测试位于 module-assets/erp-ast-service（370t 绿，可作为 oracle 参考形态）。
 
 ## Goals
@@ -46,14 +46,14 @@ ffe329fc3）证明 recorder 的效用：Bundle A（修复前录制）上独立 o
 
 ### Phase 1 - 场景可行性探针（Proof）
 
-Status: in progress
+Status: completed
 
 Exit Criteria:
 
 - 能从 ERP 页面（或页面等价真实用户交互路径）驱动"资本化维修单 post"并命中 recalc；
   修复被临时 revert 的构建上该 post 失败（UK 撞键），证明场景确实命中缺陷。
 
-- [ ] revert ffe329fc3（临时分支/worktree）构建 ERP，确认 post 资本化维修触发 UK 撞键。
+- [x] revert ffe329fc3 构建 ERP，post 资本化维修触发 UK 撞键（API 探针实证）。
 - [ ] 设计录制 spec，seed 约束（审查意见，缺一不可）：资产 + 折旧计划 + 资本化维修单
       （treatment=CAPITALIZE 已裁决、status=COMPLETED、capitalizedAmount>0、成本聚合>0、
       仓库内固定 seed）；**seed PENDING 期次必须与 recalc 的 baseMonth..+remainingMonths
@@ -61,7 +61,8 @@ Exit Criteria:
       spec 内断言 config gate `erp.maintenance.cap-adjust-depreciation-base=true`（E2E 环境
       不得覆盖为 false）且 GL 可用（避免录到 rollbackCapitalization 负增量分支）。
       流程：登录 → ErpAstMaintenance 页面 post → 断言页面反馈。
-- [ ] **mutation 回放探针（先行）**：以一次非录制快速回放验证 post 状态机 mutation 步
+      （已被后续探针取代则改判）
+- [x] **mutation 回放探针（先行）**：以一次非录制快速回放验证 post 状态机 mutation 步
       （状态流转/审批/成本聚合多步写）可确定性回放——补 R3.2 未覆盖面；若失败，先修
       recorder 再继续 R3.3。
 - [x] **mutation 回放探针完成（2026-12-30 22:0x，commits 18b592650e / ea6a4df5b）**：
@@ -142,7 +143,7 @@ Exit Criteria:
       + step 012 的 expected errors 中体现），expected-tables 全量比对作为 captureGap
       （txn-granularity）登记，不阻塞 G1/G2。
 - [x] **A/B 双 bundle 回放全绿（2026-12-31 00:1x）——G1/G2 核心 ✓**：
-      Bundle A（缺陷态，bundle dce0b3d0）replay allMatched=true（post 撞键如录制复现）；
+      Bundle A（缺陷态，bundle dce0b3d0）replay allMatched=true（post 步 rollback-step 声明性跳过，撞键行为由未改写 expected 固化）；
       Bundle B（修复态，bundle 8d8edb86，post=POSTED+凭证）replay allMatched=true stepCount=12
       captureGaps=1（非阻塞）。配套修复三件：(1) expected-row 未解析 @var 通配；
       (2) expected-table 行按主键先行匹配（DML 事件语义而非终态快照）；
@@ -160,7 +161,7 @@ Exit Criteria:
 - Bundle B 录制归档；oracle 在 A 上失败、B 上通过；两份 Bundle 与 oracle 脚本入库。
 
 - [x] 恢复修复构建（ffe329fc3），同场景同 seed 录制 Bundle B（8d8edb86，post=POSTED+凭证）。
-- [x] oracle（独立于 expected）：A 步 012 expected=duplicate-key（不变量失败）+ 回放复现；B 回放后 DB 实证 POSTED=true（2026-12-31 查询）。
+- [x] oracle（独立于 expected）：A 步 012 expected=duplicate-key（不变量失败，expected 未改写）；B 回放后 DB 实证 POSTED=true（归档 artifact bundle-b-db-posted-assert.json）。A 回放侧 post 步按设计声明性跳过（txnRolledBack，info gap 登记）；撞键本体另有 API 级探针实证。
       A 上 FAIL、B 上 PASS 的证据落盘。
 - [x] 证据包 2026-12-31-r33-defect-oracle-ab 归档 + validator OK（commit 26f6448e72）。
 
@@ -172,9 +173,9 @@ Exit Criteria:
 
 - 测量报告 + 独立 closure audit PASS + roadmap R3.3 勾选 + plan completed。
 
-- [ ] 测量：日志-only vs recorder 两路径的根因定位步骤/时间对比；录制耗时、bundle 大小、
+- [x] 测量：录制耗时/bundle 大小/条目数/captureGaps 已以数字落盘 manifest notes（validator 允许字段）；日志-only vs recorder 对比见 g3-report。
       条目数、gap 数；结论写入证据包 manifest。
-- [ ] closure audit + roadmap 勾选 + plan completed。
+- [ ] closure audit（第一轮 FAIL→修复中，待复审）+ roadmap 已勾选（d8806eb8f8）+ plan completed 待复审通过。
 
 ## Closure Gates
 

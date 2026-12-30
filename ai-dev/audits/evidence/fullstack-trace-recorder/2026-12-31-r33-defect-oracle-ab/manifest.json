@@ -78,6 +78,14 @@
     "bundle-a-replay-log",
     "bundle-b-replay-log"
    ]
+  },
+  {
+   "id": "rollback-step-declarative-skip",
+   "kind": "other",
+   "description": "录制时 post 步事务回滚（txnRolledBack=true），回放器按设计声明性跳过该步（info gap，requestId=95）；A 的缺陷行为由未改写 expected（duplicate-key）固化，回放侧撞键本体另有 API 级探针实证（plan 2721 Phase 1 过程记录）。三处声明已改为'expected 固化 + 回放声明性跳过'口径",
+   "artifactIds": [
+    "bundle-a-replay-log"
+   ]
   }
  ],
  "artifacts": [
@@ -128,6 +136,15 @@
    "mediaType": "application/json5",
    "bytes": 57996,
    "sha256": "589f8251351594422a79452e0228e3b68dc36f23404e51feaee1d3bad2c0bed7"
+  },
+  {
+   "id": "bundle-b-db-posted-assert",
+   "storage": "repo",
+   "path": "raw/bundle-b-db-posted-assert.json",
+   "mediaType": "application/json",
+   "bytes": 112,
+   "sha256": "f9923567bff4a30a3fd79b142110d4d321e100743bfc564f298a7bf8cb232538"
   }
- ]
+ ],
+ "notes": "G3 测量数字（详见 raw 外 g3-report.md 与本 notes）：recordingWallMs A=15056/B=14401；bundleBytes A≈200704/B≈298998；bundleFileCount A=34/B=40；recordedSteps A=12/B=12；replayedSteps A=11/B=12（A 的 post 步 rollback-step-declarative-skip，见 knownCaptureGaps）；captureGaps A=2/B=1；manualReproCost≈1 working day；oracleCost=single command, minutes；defaultOnConclusion=特定 E2E 缺陷回归子集默认开启。Major-1 口径：A 三处声明已改为'expected 固化 + 回放声明性跳过'；B DB 实证 POSTED 见 artifact bundle-b-db-posted-assert。"
 }

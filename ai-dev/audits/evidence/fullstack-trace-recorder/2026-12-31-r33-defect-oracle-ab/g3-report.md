@@ -2,8 +2,7 @@
 
 ## 结论
 
-缺陷 oracle Bundle A/B 钻取成立：缺陷态 bundle 回放确定性复现 UK 撞键（allMatched=true，
-step 012 expected = duplicate-key），修复态 bundle 回放确定性验证 POSTED（allMatched=true，
+缺陷 oracle Bundle A/B 钻取成立：缺陷态 bundle 回放 allMatched=true（post 步因录制时事务回滚被声明性跳过，撞键行为由未改写 expected 固化；撞键本体另有 API 级探针实证），修复态 bundle 回放确定性验证 POSTED（allMatched=true，
 DB 实证 posted=true）。回放式 oracle 相对手工复现的价值：**单命令、分钟级、可重复**。
 
 ## 成本测量
