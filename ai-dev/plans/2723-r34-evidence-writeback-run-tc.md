@@ -4,6 +4,12 @@
 > Date: 2026-12-31
 > Roadmap: fullstack-trace-recorder-completion-roadmap.md R3.4（deps: R1.3 ✓, R3.1 ✓）
 > Owner: lead（goal-driven）
+> Last Reviewed: 2026-12-31（对抗审查 1 轮：2 Major + 3 Minor 已吸收，见 §6）
+> Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R3.4；现状盘点证据 nop-app-erp/_tmp/flux-runs/*/results.json、nop-frontend-support/nop-flux-test-support/.../flux-test-server/dist/
+
+## Goals / Non-Goals
+- Goals：runner 写回 per-request traceEvidence 条目；失败请求定位口径可判；failure-board 直达命令。
+- Non-Goals：不做测试控制台 UI（归 R5.1）；不改 trace 采集本体（R1.x 已交付）；不做 report-only 回放模式。
 
 ## 1. 目标（roadmap 原文口径）
 
@@ -25,10 +31,18 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
 
 ## 3. 设计
 
-### 3.1 关联条目采集（runner 侧，node）
+### 3.1 关联条目采集（审查定案：spec 侧统一封装 + runner 汇聚）
 
-- flux runner 在每个 spec 的页内 XHR 拦截层（或 runner 收集钩子）读取每个请求的
-  响应头 `traceparent` + 请求序号，生成条目 `{requestId, traceId, interactionId}`。
+- **定案**：spec 侧统一封装（r33 spec 已有 runGql 形态——扩展公共 helper：每次业务
+  XHR 读取响应头 `traceparent` 与本地 interactionId 序号，登记到
+  `window.__fluxTraceEvidence` 数组；spec 内全部业务请求必须经封装，db-reset/login 等
+  基础请求可标 `interactionKind: infra`）。runner 侧从页面汇聚该数组写入 results.json。
+- traceparent 服务端回传已实证存在：`ContextHttpServerFilter.java:57-59`（响应头）+
+  `DevToolsCorsFilter.java:70`（CORS 暴露）；ERP flux 页与后端同源，不受 exposeHeaders
+  限制（审查确认）。
+- requestId 口径：页内裸 XHR 不带 `nop-id` → requestId 多为 null（trace-observability-design
+  规定 requestId 仅来自入站 nop-id）——条目 requestId 显式 null 不可伪造，定位以
+  traceId/interactionId 为准。
 - `recordingSessionId`：取 diagnostics.sessionId；`bundleRef`：录制窗口内导出的 bundle
   目录相对引用（有录制时）。
 - 写入 `results.json` 的 tests[] 顶层字段 `traceEvidence: [...]`（无 trace/录制的请求
@@ -36,15 +50,26 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
 
 ### 3.2 失败请求定位
 
-- 失败 test：条目按 interactionId/时序对齐断言失败点，`failureRequest` 字段指向失败
-  请求的条目（多请求 run 定位到具体失败请求）。
+- 失败 test：`failureRequest` 判定口径（可判）：断言失败时取**失败前最后一个业务 XHR**
+  （interactionKind 非 infra 的最大 interactionId）条目；若失败与任何请求无关（如 setup
+  断言），failureRequest=null 且写 unavailableReason=no-request-correlation。验收时多请求
+  spec 需能定位到指定失败请求（Phase 2 演证）。
 - 直达命令（测试记录 → 证据）：
   - trace：`DevTrace__getTrace(traceId)`（HTTP 调用示例写入 run 记录 evidenceHints）。
   - 录制时间轴：bundle 路径 + `backend/steps/` 步骤列表（已有）。
 
+### 2.1 runner 源码定位（审查补充）
+
+- flux-test CLI 的**源码事实源**：`nop-frontend-support/nop-flux-test-support/src/main/
+  resources/META-INF/resources/test-support/flux-test-server/`（dist/*.js 为预构建产物，
+  仓内无 TS 源——dist 即源，允许在该目录内修改并重建 JAR）。
+- nop-app-erp 侧 `_tmp/flux-test-cli`、`_tmp/flux-test-support` 为 JAR 解包产物（禁手改）；
+  改动链：改 flux-test-server dist → 重建 nop-flux-test-support JAR → run-flux-test.sh
+  重新解包生效。
+
 ### 3.3 失败看板（最小可验收形态）
 
-- `nop-entropy-e2e/scripts/r34-failure-board.mjs`：读 flux-runs/*/results.json，输出
+- `nop-entropy-e2e/scripts/r34-failure-board.mjs`：读 `--runs-dir`（默认 nop-app-erp _tmp/flux-runs，参数化）下的 results.json，输出
   失败 run 列表 + 每个失败 test 的 failureRequest 条目 + trace/bundle 直达命令；
   无证据的显示 unavailable 原因。
 
@@ -53,9 +78,13 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
 ### Phase 1：条目采集与写回（runner）
 Status: pending
 Exit Criteria:
+- [ ] 实证 diagnostics.sessionId（debugger API 会话 id）与录制 session/bundle 目录一致
+      （与 nop-record-session 头或 bundle 目录比对）。
 - [ ] runner 在真实 ERP E2E（r33 spec 或专设 spec）写出 traceEvidence 条目（含 traceparent
       读取）；录制窗口内 bundleRef 正确。
 - [ ] 无 trace 场景（非录制、无 traceparent）显式 unavailableReason。
+- [ ] failureRequest 判定口径实现：失败前最后一个业务 XHR；无关联时 unavailableReason
+      （no-request-correlation）；requestId 缺失显式 null（nop-id-missing 不伪造）。
 
 ### Phase 2：真实失败 run 演证
 Status: pending
@@ -77,3 +106,11 @@ Exit Criteria:
   为 DevTrace findTraces(errorCode) 按时窗对齐（口径降级为时序对齐条目）。
 - runner 是 node 侧（nop-entropy-e2e + nop-app-erp scripts），改动跨仓（nop-entropy-e2e
   runner 与 nop-app-erp spec）——提交策略沿用 git add 具体文件。
+
+## 6. 审查记录
+
+- 2026-12-31 对抗审查 1 轮（r34-plan-review）：无 Blocker；2 Major（failureRequest 口径
+  不可判 → §3.2 可判规则 + Phase 1 退出标准；runner 源码事实源未定位 → §2.1）+ 3 Minor
+  （采集实现定案 §3.1；requestId null 口径 §3.1；guide 必填头 + --runs-dir）全部吸收。
+  traceparent 服务端回传与同源可读性由审查者实证（ContextHttpServerFilter.java:57-59、
+  DevToolsCorsFilter.java:70）。
