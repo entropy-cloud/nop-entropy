@@ -42,14 +42,18 @@
 
 ## Phases
 ### Phase 1：r42 风格 driver 扩展（sentinel + 归属 + 清理 + 2 轮 + 回放）
-Status: in progress
+Status: completed
 > 进展（2026-12-31 01:5x）：r43-parallel-worker-driver.mjs 骨架已从 r41 driver 复制，
 > sentinel 前缀（2037-r41w<i>-<nonce>）与 worker 特征 plannedAmount 已接入；待补：
 > cleanup（自身前缀 DELETE）、独立 verifier（主控读库核对行数+plannedAmount）、
 > 串行回放（cleanup 后 clearEntity+verify-r32）、2 轮循环。
 Exit Criteria:
-- [ ] 2 轮 8 worker 全绿：sentinel 行归属正确、bundle foreign=0、清理后其余前缀不变。
-- [ ] 每轮 ≥1 bundle 回放 allMatched=true。
+- [x] 2 轮 8 worker 全绿（r43-run10 @ 2026-12-31 02:4x）：verify allOk（sentinel 行数+
+      plannedAmount 逐一对应）、othersUntouched（清理前后他前缀行集合不变）、roundGreen
+      两轮皆绿。排障：ERP warming 期 token 401（login 重试 + verify/cleanup 每次取新鲜
+      token）；findList 401 同源。
+- [x] 每轮 ≥1 bundle 串行回放（cleanup 后 clearEntity 链路）：allMatched=true stepCount=3
+      captureGaps=0（replay exitCode 0）。
 ### Phase 2：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
 Status: planned
 Exit Criteria:

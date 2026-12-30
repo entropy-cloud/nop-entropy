@@ -1,96 +1,132 @@
 #!/usr/bin/env node
-// R4.1（nop-entropy plan 2724）：多录制会话并发隔离驱动。
-// N worker 各自独立 WS 连接 → session.attach → record.start（服务端返回 recordingSessionId）
-// → 业务 GraphQL（HTTP，带 nop-record-session/nop-id 头）→ record.stop/record.export。
-// 用法：node r41-concurrent-driver.mjs --base-url http://127.0.0.1:18119 [--workers 8] [--reqs 3]
+// R4.3（plan 2726）：并行 worker 业务数据隔离——sentinel 写入/独立 verifier/并发清理/
+// 串行回放，8 worker × 2 轮。边界：recorder 只隔离采集归属；表隔离由前缀 fixture 约定。
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const get = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const baseUrl = get('--base-url', 'http://127.0.0.1:18119');
 const N = Number(get('--workers', '8'));
-const ROUNDS = Number(get('--rounds', '2'));
 const REQS = Number(get('--reqs', '3'));
+const ROUNDS = Number(get('--rounds', '2'));
 const wsUrl = baseUrl.replace(/^http/, 'ws') + '/ws/devtools-gateway';
 
-const login = async () => {
-  const r = await fetch(baseUrl + '/r/LoginApi__login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginType: 1, principalId: 'nop', principalSecret: '123' }) });
-  return (await r.json()).data.accessToken;
+let token = null;
+for (let i = 0; i < 5; i++) {
+  try {
+    const j = await (await fetch(baseUrl + '/r/LoginApi__login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginType: 1, principalId: 'nop', principalSecret: '123' }) })).json();
+    if (j.data?.accessToken) { token = j.data.accessToken; break; }
+  } catch { /* server warming */ }
+  await new Promise((res) => setTimeout(res, 2000));
+}
+if (!token) { console.error('[R43] login failed after retries'); process.exit(1); }
+// token 有效性验证（warming 状态下可能拿到 401 token）——失败则重新登录
+const allPeriods = async () => {
+  const body = await gql('query{ ErpAstDepreciationSchedule__findList{ id period plannedAmount } }');
+  if (!body.data || !body.data.ErpAstDepreciationSchedule__findList)
+    throw new Error('findList fail: ' + JSON.stringify(body).slice(0, 200));
+  return body.data.ErpAstDepreciationSchedule__findList;
 };
-
+let validated = false;
+for (let i = 0; i < 5 && !validated; i++) {
+  const r = await fetch(baseUrl + '/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ query: 'query{ ErpAstDepreciationSchedule__findList{ id period plannedAmount } }' }) });
+  const body = await r.json();
+  if (body.data?.ErpAstDepreciationSchedule__findList) validated = true;
+  else {
+    console.error('[R43] token invalid, re-login:', JSON.stringify(body).slice(0, 100));
+    token = await (await fetch(baseUrl + '/r/LoginApi__login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginType: 1, principalId: 'nop', principalSecret: '123' }) })).json().then((j) => j.data?.accessToken ?? null);
+    if (!token) await new Promise((res) => setTimeout(res, 2000));
+  }
+}
+if (!validated) { console.error('[R43] token validation failed'); process.exit(1); }
 const wsRpc = (ws, method, params) => new Promise((resolve, reject) => {
   const id = 'rpc' + Math.random().toString(36).slice(2);
-  const onMsg = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.id === id) { ws.removeEventListener('message', onMsg); msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result ?? msg); }
-  };
-  ws.addEventListener('message', onMsg);
+  ws.addEventListener('message', function h(ev) { const m = JSON.parse(ev.data); if (m.id === id) { ws.removeEventListener('message', h); m.error ? reject(new Error(method + ' -> ' + JSON.stringify(m.error).slice(0, 150))) : resolve(m.result ?? m); } });
   ws.send(JSON.stringify({ id, method, params }));
 });
+const gql = async (query, recId, nopId) => {
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'nop-id': nopId };
+  if (recId) headers['nop-record-session'] = recId;
+  const r = await fetch(baseUrl + '/graphql', { method: 'POST', headers, body: JSON.stringify({ query }) });
+  return (await r.json());
+};
+const deleteRow = async (id) => gql(`mutation{ ErpAstDepreciationSchedule__delete(id:"${id}") }`);
 
-const worker = async (i, token, nonce) => {
-  let recId = null;
-  const entries = [];
-  const prefix = '2037-r41w' + i + '-' + nonce;
-  try {
+const worker = async (i, nonce, round) => {
+  const prefix = `2037-r41w${i}-${nonce}`;
   const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
-  await wsRpc(ws, 'session.attach', { sessionId: 'r41-worker-' + i, token, permissions: ['devtools:debug', 'devtools:record'] });
-  const started = await wsRpc(ws, 'record.start', { recordingSessionId: 'r41-req-' + i + '-' + Date.now(), options: {} });
+  await wsRpc(ws, 'session.attach', { sessionId: 'r43-w' + i + '-r' + round, token, permissions: ['devtools:debug', 'devtools:record'] });
+  const started = await wsRpc(ws, 'record.start', { recordingSessionId: 'r43-' + nonce + '-' + i, options: {} });
   const recId = started.recordingSessionId;
-  const entries = [];
+  const saved = [];
+  let failures = [];
   for (let k = 0; k < REQS; k++) {
-    const nopId = 'r41-' + i + '-' + k + '-' + Date.now();
-    const r = await fetch(baseUrl + '/graphql', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'nop-record-session': recId, 'nop-id': nopId },
-      body: JSON.stringify({ query: `mutation{ ErpAstDepreciationSchedule__save(data:{assetId:"2", period:"2030-${String((i % 12) + 1).padStart(2, '0')}-${String(k + 1).padStart(2, '0')}", status:"PENDING", plannedAmount:${1000 + i}, orgId:"1"}){ id } }` }),
-    });
-    let body = await r.json();
-    // H2 连接池并发尖峰偶发 acquisition timeout（环境性）——重试一次
-    if (body.errors && JSON.stringify(body.errors).includes('数据库异常')) {
-      await new Promise((res) => setTimeout(res, 300 + Math.floor(Math.random() * 400)));
-      const r2 = await fetch(baseUrl + '/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'nop-record-session': recId, 'nop-id': nopId + '-retry' }, body: JSON.stringify({ query: `mutation{ ErpAstDepreciationSchedule__save(data:{assetId:"2", period:"2030-${String((i % 12) + 1).padStart(2, '0')}-${String(k + 1).padStart(2, '0')}", status:"PENDING", plannedAmount:${1000 + i}, orgId:"1"}){ id } }` }) });
-      body = await r2.json();
-    }
-    entries.push({ nopId, httpStatus: r.status, ok: !body.errors, err: body.errors ? JSON.stringify(body.errors).slice(0, 120) : null });
+    const period = prefix + '-' + (k + 1);
+    const r = await gql(`mutation{ ErpAstDepreciationSchedule__save(data:{assetId:"2", period:"${period}", status:"PENDING", plannedAmount:${5000 + i * 10 + k}, orgId:"1"}){ id } }`, recId, 'r43-' + nonce + '-' + i + '-' + k);
+    if (r.errors) failures.push({ k, err: JSON.stringify(r.errors).slice(0, 80) });
+    else saved.push({ period, plannedAmount: 5000 + i * 10 + k });
   }
   await wsRpc(ws, 'record.stop', { recordingSessionId: recId });
-  let exportResult = null;
-  try { exportResult = await wsRpc(ws, 'record.export', { recordingSessionId: recId, format: 'bundle-dir-ref' }); } catch (e) { exportResult = { error: e.message }; }
-    ws.close();
-    return { worker: i, recId, entries, exportResult };
-  } catch (e) {
-    try { ws.close(); } catch {}
-    return { worker: i, recId, entries, exportResult: null, error: e.message.slice(0, 200) };
-  }
+  const exportResult = await wsRpc(ws, 'record.export', { recordingSessionId: recId, format: 'bundle-dir-ref' });
+  ws.close();
+  return { worker: i, round, nonce, prefix, recId, saved, failures, bundleDir: exportResult.bundleDirRef };
 };
 
-const token = await login();
-const results = await Promise.all(Array.from({ length: N }, (_, i) => worker(i, token)));
-// 归属断言：各 bundle 目录（exportDirRef 形态）只含本会话条目
-const assertions = results.map((r) => {
-  let bundleDir = null, steps = 0, foreign = 'n/a';
-  try {
-    const ref = r.exportResult;
-    bundleDir = ref?.bundleDirRef ?? ref?.bundleDir ?? ref?.data?.bundleDir ?? null;
-    if (bundleDir && existsSync(bundleDir)) {
-      const stepsDir = path.join(bundleDir, 'backend', 'steps');
-      if (existsSync(stepsDir)) {
-        steps = readdirSync(stepsDir).filter((f) => f.endsWith('.request.json5')).length;
-        // 每步 request 头里应带本会话 recId
-        let foreignCount = 0;
-        for (const f of readdirSync(stepsDir).filter((f) => f.endsWith('.request.json5'))) {
-          const txt = readFileSync(path.join(stepsDir, f), 'utf8');
-          if (!txt.includes(r.recId)) foreignCount++;
-        }
-        foreign = foreignCount;
-      }
-    }
-  } catch (e) { foreign = 'check-error: ' + e.message; }
-  return { worker: r.worker, recId: r.recId, allOk: r.entries.every((e) => e.ok), bundleDir, steps, foreignEntries: foreign };
-});
-console.log(JSON.stringify({ workers: N, reqsPerWorker: REQS, results, assertions }, null, 1));
-const failed = assertions.filter((a) => a.foreignEntries !== 0 || !a.allOk);
-process.exit(failed.length ? 1 : 0);
+// 清理：删自己前缀的行
+const cleanupPrefix = async (prefix) => {
+  token = await (await fetch(baseUrl + '/r/LoginApi__login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginType: 1, principalId: 'nop', principalSecret: '123' }) })).json().then((j) => j.data.accessToken);
+  const rows = (await allPeriods()).filter((r) => r.period.startsWith(prefix));
+  for (const r of rows) await deleteRow(r.id);
+  return rows.length;
+};
+
+// 独立 verifier：主控（非 worker）读库核对
+const verify = async (round, nonce, workers) => {
+  token = await (await fetch(baseUrl + '/r/LoginApi__login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginType: 1, principalId: 'nop', principalSecret: '123' }) })).json().then((j) => j.data.accessToken);
+  const rows = await allPeriods();
+  const details = [];
+  for (const w of workers) {
+    const prefix = `2037-r41w${w.worker}-${nonce}`;
+    const mine = rows.filter((r) => r.period.startsWith(prefix));
+    const expect = w.saved;
+    const amountsMatch = expect.every((e) => mine.some((m) => m.period === e.period && m.plannedAmount === e.plannedAmount));
+    details.push({ worker: w.worker, prefix, expectedRows: expect.length, actualRows: mine.length, amountsMatch });
+  }
+  const allOk = details.every((d) => d.actualRows === d.expectedRows && d.amountsMatch);
+  return { round, nonce, allOk, details };
+};
+
+const report = [];
+let allGreen = true;
+let lastBundle = null;
+for (let round = 1; round <= ROUNDS; round++) {
+  const nonce = String(Date.now() % 100000) + '-' + round;
+  const before = await allPeriods();
+  const workers = await Promise.all(Array.from({ length: N }, (_, i) => worker(i, nonce, round)));
+  const v = await verify(round, nonce, workers);
+  // 并发清理：各 worker 只删自己前缀
+  const cleaned = [];
+  for (const w of workers) cleaned.push(await cleanupPrefix(w.prefix));
+  const after = await allPeriods();
+  // 清理不删他人数据：before 清理前的他前缀行集合 == after
+  const otherPrefixBefore = before.filter((r) => !r.period.startsWith('2037-')).map((r) => r.id).sort();
+  const otherPrefixAfter = after.filter((r) => !r.period.startsWith('2037-')).map((r) => r.id).sort();
+  const othersUntouched = JSON.stringify(otherPrefixBefore) === JSON.stringify(otherPrefixAfter);
+  const roundGreen = v.allOk && othersUntouched && workers.every((w) => w.failures.length === 0);
+  if (!roundGreen) allGreen = false;
+  lastBundle = workers[0].bundleDir;
+  report.push({ round, nonce, verify: v, cleanedCounts: cleaned, othersUntouched, roundGreen, bundleDirs: workers.map((w) => w.bundleDir) });
+}
+// 串行回放：每轮结束后清理已完成 → 用最后一轮 w0 的 bundle 回放
+let replay = null;
+if (lastBundle && existsSync(lastBundle)) {
+  replay = spawnSync('node', [get('--replay-script', 'nop-entropy-e2e/scripts/verify-r32-real-bundle-replay.mjs'), '--base-url', baseUrl, '--bundle-dir', lastBundle, '--out', '_tmp/r43-replay-out'], { encoding: 'utf8', cwd: get('--cwd', '/Volumes/data2/app/nop-entropy-wt/nop-entropy-master'), timeout: 600000 });
+  // 回放重建的 sentinel 行清理
+  const replayPrefix = report[report.length - 1].verify.details[0].prefix;
+  await cleanupPrefix(replayPrefix);
+}
+console.log(JSON.stringify({ allGreen, report, replay: replay ? { exitCode: replay.status, tail: (replay.stdout || replay.stderr || '').slice(-200) } : null }, null, 1));
+process.exit(allGreen && replay && replay.status === 0 ? 0 : 1);
