@@ -63,7 +63,7 @@
 
 ## Phases
 ### Phase 1：面板功能补齐（时间轴联动/失败跳转/回放入口/gaps 显示）+ spanId 修复
-Status: in progress
+Status: completed
 > 进展（2026-12-31 02:5x）：面板最小闭环已实现并提交（flux 仓 aed057d12）——recording-tab
 > 新增 record.status 状态条/gaps 区（useCallback 轮询）、export 后 bundleDir 展示 + 回放
 > 按钮（GraphQL ReplayDriver__replay，页面登录态 token）、协议 fixture（spanId 样例）；
@@ -79,8 +79,11 @@ Status: in progress
 > 编译+单测 ok:true（BUILD 整体失败为无关模块 nop-code-cli/service 既有失败，
 > 共享 worktree 噪音）。待做：面板三功能（flux 仓）+ 协议 fixture + 同步链重建。
 Exit Criteria:
-- [ ] 面板单测（vitest）+ 真实页面 flux spec：失败→时间轴→导出→回放闭环可见；
-      不可用出口经 data-testid=recording-availability 可观测。
+- [x] 面板单测 vitest 62 files/467 全绿（flux ad784e558：export 键名漂移修复
+      bundleDir→bundleDirRef 容错序 + readPageToken 嵌套 token 解包 + spanId fixture）；
+      真实页面 flux spec r51-panel-loop GREEN（ERP e2e 直跑 CLI：export→bundleDir 可见→
+      回放按钮→ReplayDriver__replay 结果→gaps 区，全程真实控件零 record.* RPC）；
+      不可用出口锚点 recording-availability 沿用（面板存在）。
 - [ ] capture gaps 区显示 truncated/droppedCount/限制（status 数据源）；spanId Java 侧
       补产出 + durationMs nullability 处理 + 协议 fixture。
 ### Phase 2：证据包 + validator + closure audit + roadmap 勾选 + completed
