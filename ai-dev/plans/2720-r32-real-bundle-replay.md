@@ -92,6 +92,13 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       绑定 doc/response/args）；(b) 回放侧对 doc 与 metadata 不一致的步登记 captureGap 并跳过
       严格匹配。另：本轮临时启用了 -Dnop.graphql.schema-introspection.enabled=true（RPC 分支
       newGraphQLContext 占位 query 所需），若改用 ParsedGraphQLRequest 直构则可去除。
+- [x] **录制竞态修复 + 精准转义（2026-12-30 20:4x，commit d56cb555a4）**：
+      (1) assembler attachResultPayload 按 serverSeq 精确关联 + 路径一致守卫的最近步回退
+      （并发下载荷不再并错步）；(2) player 转义升级为**registry 感知**：仅对无编译器的
+      @-串字面量化（@var: 合法模式保留）——此前粗放转义曾把 @var: 打成字面量导致 2 个
+      player 测试 creator-null NPE（已定位并修复，190/0 绿）。下轮：install + ERP 部署 +
+      probe 验证 001-004 全匹配（allMatched=true）；注意运行期仍需
+      -Dnop.graphql.schema-introspection.enabled=true（RPC 分支占位 query 依赖）。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
