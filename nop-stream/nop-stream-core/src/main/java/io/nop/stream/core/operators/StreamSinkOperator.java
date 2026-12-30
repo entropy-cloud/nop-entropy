@@ -24,6 +24,7 @@ import io.nop.stream.core.exceptions.StreamException;
 import io.nop.stream.core.common.state.CheckpointListener;
 import io.nop.stream.core.streamrecord.StreamRecord;
 import io.nop.stream.core.streamrecord.watermark.Watermark;
+import io.nop.stream.core.streamrecord.watermark.WatermarkStatus;
 
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_ROW_KIND;
 import static io.nop.stream.core.exceptions.NopStreamErrors.ARG_TYPE_NAME;
@@ -106,6 +107,16 @@ public class StreamSinkOperator<IN> extends AbstractUdfStreamOperator<Void, Sink
         if (timeServiceManager != null) {
             timeServiceManager.advanceWatermark(mark);
         }
+    }
+
+    @Override
+    public void processWatermarkStatus(WatermarkStatus watermarkStatus) {
+        // Sink is the chain tail: absorb the idle/active status like processWatermark
+        // absorbs watermarks — the gate's idle-merge logic already consumed it. The
+        // inherited AbstractStreamOperator implementation forwards to `output`, which
+        // is legitimately null for a SINK-role tail, so an IDLE status emitted by an
+        // upstream source (AR-9 withIdleness / markAsTemporarilyIdle) crashed the
+        // sink task with a bare NPE (audit 2026-12-30).
     }
 
     @Override

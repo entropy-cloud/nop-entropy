@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -79,6 +80,9 @@ public class StreamOpsHttpServer {
     private final io.nop.stream.runtime.taskmanager.TaskManager taskManager;
 
     private HttpServer httpServer;
+    private java.util.concurrent.ExecutorService httpExecutor;
+    /** Dedicated executor for terminal stop (DRAIN/SUSPEND) processing — see start(). */
+    private java.util.concurrent.ExecutorService lifecycleExecutor;
     private PrometheusMeterRegistry prometheusRegistry;
 
     public StreamOpsHttpServer(StreamOpsConfig config, IOpsJobRegistry jobRegistry) {
@@ -124,8 +128,17 @@ public class StreamOpsHttpServer {
         }
 
         httpServer = HttpServer.create(new InetSocketAddress(config.getBindAddress(), config.getPort()), 0);
-        httpServer.setExecutor(Executors.newFixedThreadPool(4,
-                NopStreamThreadFactory.named("stream-ops-http")));
+        // Audit 2026-12-30 (runtime finding 8): terminal stop (DRAIN/SUSPEND) blocks a
+        // worker for up to the whole terminal-savepoint timeout. The 4 shared threads
+        // must stay free for /metrics + /jobs + the keyed-state query (Prometheus
+        // scraping must not starve exactly during incidents), so lifecycle-heavy
+        // stop requests run on a dedicated executor; the documented synchronous
+        // response contract (200 + 作业摘要) is unchanged.
+        httpExecutor = Executors.newFixedThreadPool(4,
+                NopStreamThreadFactory.named("stream-ops-http"));
+        lifecycleExecutor = Executors.newFixedThreadPool(2,
+                NopStreamThreadFactory.named("stream-ops-lifecycle"));
+        httpServer.setExecutor(httpExecutor);
         // F-09b: the auth guard is enforced at EVERY entry point — /metrics, /jobs and
         // the catch-all below (a guard on only some endpoints would be a bypass).
         httpServer.createContext("/metrics", ex -> {
@@ -166,7 +179,13 @@ public class StreamOpsHttpServer {
         }
         String header = exchange.getRequestHeaders().getFirst("Authorization");
         String expected = "Bearer " + config.getAuthToken();
-        if (expected.equals(header)) {
+        // Audit 2026-12-30 (runtime finding 6): constant-time comparison — the plain
+        // equals() early-exits on the first mismatched char, letting a network-adjacent
+        // attacker recover the token byte-by-byte via response timing on the
+        // non-loopback bind face (the one that REQUIRES the token).
+        if (header != null && MessageDigest.isEqual(
+                expected.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                header.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
             return true;
         }
         sendError(exchange, 401, "UNAUTHORIZED",
@@ -180,6 +199,17 @@ public class StreamOpsHttpServer {
         if (httpServer != null) {
             httpServer.stop(0);
             httpServer = null;
+        }
+        // Audit 2026-12-30 (runtime finding 5): JDK HttpServer does NOT own the
+        // executor set via setExecutor — the pre-fix stop leaked 4 parked daemon
+        // threads per stop/start cycle. Shut both pools down with the server.
+        if (httpExecutor != null) {
+            httpExecutor.shutdownNow();
+            httpExecutor = null;
+        }
+        if (lifecycleExecutor != null) {
+            lifecycleExecutor.shutdownNow();
+            lifecycleExecutor = null;
         }
         if (prometheusRegistry != null) {
             StreamMetricsRegistries.removeMember(prometheusRegistry);
@@ -475,7 +505,30 @@ public class StreamOpsHttpServer {
             return;
         }
         try {
-            io.nop.stream.runtime.coordinator.JobCoordinator coordinator = jobManager.stop(jobId, mode);
+            // Audit 2026-12-30 (runtime finding 8): DRAIN/SUSPEND block for up to the
+            // whole terminal-savepoint timeout — run them on the dedicated lifecycle
+            // executor so the shared 4-thread pool keeps serving /metrics, /jobs and
+            // the keyed-state query during the wait. The synchronous response contract
+            // (200 + 作业摘要) is unchanged; the HTTP thread still awaits the result.
+            java.util.concurrent.Future<io.nop.stream.runtime.coordinator.JobCoordinator> stopFuture;
+            if (lifecycleExecutor != null
+                    && mode != io.nop.stream.core.checkpoint.JobTerminationMode.CANCEL) {
+                stopFuture = lifecycleExecutor.submit(() -> jobManager.stop(jobId, mode));
+            } else {
+                stopFuture = java.util.concurrent.CompletableFuture.completedFuture(
+                        jobManager.stop(jobId, mode));
+            }
+            io.nop.stream.runtime.coordinator.JobCoordinator coordinator;
+            try {
+                coordinator = stopFuture.get();
+            } catch (java.util.concurrent.ExecutionException ee) {
+                Throwable cause = ee.getCause();
+                if (cause instanceof StreamException) {
+                    throw (StreamException) cause;
+                }
+                throw (cause instanceof RuntimeException runtimeEx)
+                        ? runtimeEx : new IllegalStateException("terminal stop failed", cause);
+            }
             if (coordinator == null) {
                 sendError(exchange, 404, "JOB_NOT_FOUND", "Unknown jobId '" + jobId + "'");
                 return;
@@ -487,6 +540,11 @@ public class StreamOpsHttpServer {
             // the recovery completes (millisecond-scale window).
             boolean stateConflict = NopStreamErrors.ERR_STREAM_ILLEGAL_HEALTH_TRANSITION.getErrorCode().equals(e.getErrorCode());
             sendError(exchange, stateConflict ? 409 : 400, stateConflict ? "JOB_STATE_CONFLICT" : "STOP_REJECTED", String.valueOf(e));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            sendError(exchange, 500, "STOP_INTERRUPTED", "stop processing interrupted");
+        } catch (RuntimeException e) {
+            sendError(exchange, 500, "STOP_FAILED", "terminal stop failed: " + e);
         }
     }
 

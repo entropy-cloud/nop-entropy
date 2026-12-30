@@ -40,6 +40,8 @@ GraphIR/Provider 已是当前装配与执行消费模型，但以下产品契约
 3. **SUSPEND 恢复的 `SKIP_GAP` 数据策略当前仅支持 `CollectionReplayableSource`**：其余 REPLAYABLE source 恢复即 typed 拒绝（详见「SUSPEND 数据语义」节）。
 4. **CEP `bufferedEvents` 计数在 restore 后从 0 起算**：该计数器为 transient，不低计恢复的 event-queue backlog（守卫弱化非误杀；match-buffer 超限 fail-fast 的观测口径在恢复后仅覆盖新到事件）（CepOperator.java:206-209）。
 5. **CEP elementQueue 单桶同质性假设**：容器值快照按首元素类名记录元素类型（`ContainerValueCodec.encode` 单类型启发式）；单 pattern 单 IN 类型下成立，多态/异构桶内非首元素恢复降级 JSON-native + WARN（不保证逐元素类型）。
+6. **source `shardable` 声明为原始 boolean（watch-only）**：`GraphSourceSpec.shardable` 无法区分「显式 FALSE」与 DSL v1 的盲写 false（normalizer 对全部 source 统一 stamp false，WI5 shardable 声明面引入前该盲写无法移除），故装配期 `false→未声明` 折叠；DSL 单写 source 的并行度防线由能力探测门（`ParallelismCheckable` fail-fast）承担。程序化 `GraphIRBuilder` 显式 `setShardable(false)` 的强制归 WI5 tri-state 声明面（涉及 canonical JSON/指纹升位，随声明面一并收口）。该声明值**参与** `GraphIRFingerprint` sources 面——指纹投影先行于强制面是本条如实声明的现状。
+7. **CEP 条件判定缓存冻结窗（watch-only）**：`NFA.computeNextStates` 内 `LazyVerdictCache` 按条件身份缓存 (状态×事件) 判定并与 `findFinalStateAfterProceed` 共享——对读 `ctx.currentProcessingTime()` 等时间敏感条件的迭代式条件，单事件内两次求值可能取到首判（Flink 为每次 fresh 求值）。确定性纯条件（文档化常见形态）不受影响；时间敏感条件场景归 successor（缓存收窄至 `createDecisionGraph` 或时间敏感豁免）。
 
 ## 定时器异常语义（fail-fast）
 

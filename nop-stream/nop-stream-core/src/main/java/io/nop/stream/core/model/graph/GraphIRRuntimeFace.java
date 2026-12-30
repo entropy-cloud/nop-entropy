@@ -42,10 +42,23 @@ public final class GraphIRRuntimeFace {
     }
 
     public static GraphIR derive(GraphIR ir) {
+        // Explicit user declarations are authoritative: derive NEVER mutates a
+        // user-declared state (the pre-fix computeIfAbsent-then-overwrite hijacked
+        // scope/owner of same-named declarations) and NEVER silently dedupes
+        // duplicate user names (the pre-fix put-seeding last-wins collapsed two
+        // same-named declarations with different schemas, making the documented
+        // validateStateDecls duplicate-name typed-fail unreachable through the
+        // pipeline — audit 2026-12-30). Duplicates are preserved in the output so
+        // the authoritative validator (always invoked right after derive at the
+        // three sanctioned entries) typed-fails on them.
         Map<String, GraphStateDecl> byName = new LinkedHashMap<>();
+        java.util.Set<String> userDeclaredNames = new java.util.HashSet<>();
+        List<GraphStateDecl> userStates = new ArrayList<>();
         if (ir.getStates() != null) {
             for (GraphStateDecl d : ir.getStates()) {
-                byName.put(d.getName(), d);
+                userStates.add(d);
+                userDeclaredNames.add(d.getName());
+                byName.putIfAbsent(d.getName(), d);
             }
         }
 
@@ -53,17 +66,17 @@ public final class GraphIRRuntimeFace {
         boolean hasKeyedState = false;
         boolean hasCommitState = false;
 
+        List<GraphStateDecl> frameworkStates = new ArrayList<>();
+
         if (ir.getSources() != null) {
             for (GraphSourceSpec src : ir.getSources()) {
                 hasOperatorState = true;
-                GraphStateDecl enumerator = ensure(byName, src.getId() + "-enumerator-state");
-                enumerator.setScope(GraphStateScope.ENUMERATOR.name());
-                enumerator.setKind("MAP");
-                enumerator.setOwner(src.getId());
-                GraphStateDecl reader = ensure(byName, src.getId() + "-reader-state");
-                reader.setScope(GraphStateScope.READER.name());
-                reader.setKind("MAP");
-                reader.setOwner(src.getId());
+                configureFrameworkState(ensureFrameworkState(frameworkStates, byName,
+                        src.getId() + "-enumerator-state"), userDeclaredNames,
+                        GraphStateScope.ENUMERATOR, "MAP", src.getId());
+                configureFrameworkState(ensureFrameworkState(frameworkStates, byName,
+                        src.getId() + "-reader-state"), userDeclaredNames,
+                        GraphStateScope.READER, "MAP", src.getId());
             }
         }
 
@@ -75,19 +88,22 @@ public final class GraphIRRuntimeFace {
                 }
                 hasOperatorState = true;
                 String name = node.getId() + "-" + family;
-                GraphStateDecl decl = ensure(byName, name);
-                decl.setOwner(node.getId());
-                switch (family) {
-                    case "keyed-state" -> {
-                        decl.setScope(GraphStateScope.KEYED.name());
-                        hasKeyedState = true;
+                GraphStateDecl decl = ensureFrameworkState(frameworkStates, byName, name);
+                if (!userDeclaredNames.contains(name)) {
+                    decl.setOwner(node.getId());
+                    switch (family) {
+                        case "keyed-state" -> {
+                            decl.setScope(GraphStateScope.KEYED.name());
+                            hasKeyedState = true;
+                        }
+                        case "join-state" -> {
+                            decl.setScope(GraphStateScope.KEYED.name());
+                            hasKeyedState = true;
+                        }
+                        default -> decl.setScope(GraphStateScope.OPERATOR.name());
                     }
-                    case "join-state" -> {
-                        decl.setScope(GraphStateScope.KEYED.name());
-                        hasKeyedState = true;
-                    }
-                    default -> decl.setScope(GraphStateScope.OPERATOR.name());
                 }
+                // the node reference backfill always applies (bidirectional closure)
                 if (!node.getStates().contains(name)) {
                     node.getStates().add(name);
                 }
@@ -102,14 +118,14 @@ public final class GraphIRRuntimeFace {
                 }
                 hasOperatorState = true;
                 hasCommitState = true;
-                GraphStateDecl decl = ensure(byName, sink.getId() + "-commit-state");
-                decl.setScope(GraphStateScope.PARTICIPANT.name());
-                decl.setKind("VALUE");
-                decl.setOwner(sink.getId());
+                configureFrameworkState(ensureFrameworkState(frameworkStates, byName,
+                        sink.getId() + "-commit-state"), userDeclaredNames,
+                        GraphStateScope.PARTICIPANT, "VALUE", sink.getId());
             }
         }
 
-        List<GraphStateDecl> states = new ArrayList<>(byName.values());
+        List<GraphStateDecl> states = new ArrayList<>(userStates);
+        states.addAll(frameworkStates);
         states.sort((a, b) -> a.getName().compareTo(b.getName()));
         ir.setStates(states);
 
@@ -150,13 +166,42 @@ public final class GraphIRRuntimeFace {
         return out;
     }
 
-    private static GraphStateDecl ensure(Map<String, GraphStateDecl> byName, String name) {
-        return byName.computeIfAbsent(name, n -> {
-            GraphStateDecl d = new GraphStateDecl();
-            d.setName(n);
-            d.setKind("MAP");
-            return d;
-        });
+    /**
+     * Framework-declared state accessor. A name already declared by the user is
+     * left UNTOUCHED (explicit declaration wins — same rule as GraphIRBuilder's
+     * "explicit overrides still win" contract): no framework duplicate is created
+     * and no scope/owner/kind is overwritten. The framework decl object is created
+     * only when the name is not user-declared.
+     */
+    private static GraphStateDecl ensureFrameworkState(List<GraphStateDecl> frameworkStates,
+                                                       Map<String, GraphStateDecl> byName, String name) {
+        GraphStateDecl existing = byName.get(name);
+        if (existing != null) {
+            return existing;
+        }
+        GraphStateDecl d = new GraphStateDecl();
+        d.setName(name);
+        d.setKind("MAP");
+        frameworkStates.add(d);
+        byName.put(name, d);
+        return d;
+    }
+
+    /**
+     * Applies the framework's scope/kind/owner to a FRAMEWORK-declared state. A
+     * user-declared same-named entry is deliberately left untouched — an incomplete
+     * explicit declaration fails the contract validation (fail-closed), it is never
+     * silently repaired here.
+     */
+    private static void configureFrameworkState(GraphStateDecl decl,
+                                                java.util.Set<String> userDeclaredNames,
+                                                GraphStateScope scope, String kind, String owner) {
+        if (userDeclaredNames.contains(decl.getName())) {
+            return;
+        }
+        decl.setScope(scope.name());
+        decl.setKind(kind);
+        decl.setOwner(owner);
     }
 
     /**

@@ -45,6 +45,7 @@ import io.nop.stream.cep.NopCepConfigs;
 import io.nop.stream.cep.configuration.SharedBufferCacheConfig;
 import io.nop.stream.cep.functions.PatternProcessFunction;
 import io.nop.stream.cep.functions.TimedOutPartialMatchHandler;
+import io.nop.stream.cep.nfa.ComputationState;
 import io.nop.stream.cep.nfa.NFA;
 import io.nop.stream.cep.nfa.NFAState;
 import io.nop.stream.cep.nfa.aftermatch.AfterMatchSkipStrategy;
@@ -369,7 +370,14 @@ public class CepOperator<IN, KEY, OUT>
                     inputSerializer,
                     isProcessingTime,
                     serializationRoundTripCopy(nfaFactory),
-                    comparator,
+                    // Audit 2026-12-30 (CEP finding 2): the comparator was passed by
+                    // REFERENCE while nfaFactory/userFunction got private copies — a
+                    // stateful user EventComparator (consumed by sort()) would be shared
+                    // by all subtasks (cross-thread mutation, nondeterministic bucket
+                    // ordering), contradicting the per-subtask-private-copy doctrine this
+                    // provider documents. Same round-trip isolation as the other
+                    // user-supplied objects; non-serializable comparators fail typed.
+                    serializationRoundTripCopy(comparator),
                     afterMatchSkipStrategy,
                     serializationRoundTripCopy(getUserFunction()),
                     lateDataOutputTag,
@@ -1164,6 +1172,54 @@ public class CepOperator<IN, KEY, OUT>
     }
 
     /**
+     * Re-arms the CURRENT key's per-state window timers at their ENFORCED deadlines
+     * after a drain consumed the (earlier) registered guesses.
+     *
+     * <p>Per-state (PREVIOUS_AND_CURRENT) window timers are registered at
+     * {@code matchStartTimestamp + windowTime} (processElement, only on a new start
+     * partial match), but {@link NFA#advanceTime} enforces
+     * {@code previousTimestamp + windowTime} per live computation state — a deadline
+     * that moves FORWARD with every taken event. Because the guess always fires at or
+     * before the enforced deadline (previous event timestamp >= start timestamp in
+     * both clocks), recomputing the live deadlines here at every fire keeps the
+     * ledger routing the key until the real deadline arrives, so quiet keys still
+     * reach their timeout and release their SharedBuffer state.
+     *
+     * <p>States whose windowTime equals the global within window are skipped (the
+     * global first/last timer, registered at the self-consistent start-based
+     * deadline, already covers them) — mirroring the registration-side guard.
+     */
+    private void rearmWindowTimersForKey(NFAState nfaState, long drainedUpTo) {
+        Map<String, Long> windowTimes = nfa.getWindowTimes();
+        if (windowTimes == null || windowTimes.isEmpty()) {
+            return;
+        }
+        long globalWindow = nfa.getWindowTime();
+        TreeSet<Long> futureDeadlines = null;
+        for (ComputationState state : nfaState.getPartialMatches()) {
+            // family-resolved lookup (see NFA.windowTimeForState) — the live state's
+            // bare looping name may not be the windowTimes key
+            Long stateWindowTime = NFA.windowTimeForState(windowTimes, state.getCurrentStateName());
+            if (stateWindowTime == null || stateWindowTime <= 0 || stateWindowTime == globalWindow) {
+                continue;
+            }
+            long enforcedDeadline = state.getPreviousTimestamp() + stateWindowTime;
+            if (enforcedDeadline > drainedUpTo) {
+                if (futureDeadlines == null) {
+                    futureDeadlines = new TreeSet<>();
+                }
+                futureDeadlines.add(enforcedDeadline);
+            }
+        }
+        if (futureDeadlines == null) {
+            return;
+        }
+        Object key = currentRegistrationKey();
+        TreeSet<Long> timers = registeredEventTimeTimersByKey.computeIfAbsent(key, k -> new TreeSet<>());
+        timers.addAll(futureDeadlines);
+    }
+
+    /**
      * Key-stable snapshot of the per-key timer ledger. The watermark-drain path no
      * longer goes through here (plan 2279 Q1b: {@link #processWatermark} collects
      * due keys by live iteration); this shallow map copy now only serves
@@ -1267,6 +1323,18 @@ public class CepOperator<IN, KEY, OUT>
             TreeSet<Long> timers = registeredEventTimeTimersByKey.get(key);
             if (timers != null) {
                 timers.removeIf(timer -> timer <= time);
+                // Audit 2026-12-30 (CEP finding 1): a fired per-state (PREVIOUS_AND_CURRENT)
+                // window timer was registered at the match-START guess (start + w), while
+                // NFA.advanceTime enforces the TRUE deadline (previousTimestamp + w, which
+                // is >= the guess because the previous event's timestamp >= the start
+                // event's). The pre-fix removeIf dropped the entry even though the enforced
+                // deadline had not arrived yet, and since processWatermark selects due keys
+                // ONLY from this ledger, a quiet key never saw advanceTime again — the
+                // per-state timeout never fired and the match's SharedBuffer entries +
+                // partial match leaked in keyed state forever. Recompute the live enforced
+                // deadlines from the (already advanced) NFA state and re-arm every still-
+                // future one so the ledger keeps routing the key until the real deadline.
+                rearmWindowTimersForKey(nfaState, time);
                 // R6 CEP-01 (plan 2326): chain-re-arm the NEXT pending timer for
                 // this key. The drain consumed everything due at `time`, but the
                 // ledger may still hold LATER buckets whose wall-clock registration
@@ -1325,6 +1393,18 @@ public class CepOperator<IN, KEY, OUT>
             TreeSet<Long> timers = registeredEventTimeTimersByKey.get(key);
             if (timers != null) {
                 timers.removeIf(timer -> timer <= time);
+                // Audit 2026-12-30 (CEP finding 1): a fired per-state (PREVIOUS_AND_CURRENT)
+                // window timer was registered at the match-START guess (start + w), while
+                // NFA.advanceTime enforces the TRUE deadline (previousTimestamp + w, which
+                // is >= the guess because the previous event's timestamp >= the start
+                // event's). The pre-fix removeIf dropped the entry even though the enforced
+                // deadline had not arrived yet, and since processWatermark selects due keys
+                // ONLY from this ledger, a quiet key never saw advanceTime again — the
+                // per-state timeout never fired and the match's SharedBuffer entries +
+                // partial match leaked in keyed state forever. Recompute the live enforced
+                // deadlines from the (already advanced) NFA state and re-arm every still-
+                // future one so the ledger keeps routing the key until the real deadline.
+                rearmWindowTimersForKey(nfaState, time);
                 // R6 CEP-01 (plan 2326): chain-re-arm the NEXT pending timer for
                 // this key. The drain consumed everything due at `time`, but the
                 // ledger may still hold LATER buckets whose wall-clock registration

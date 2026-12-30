@@ -361,4 +361,66 @@ class TestEpochManifestPersistence {
         assertNull(loaded.getGraphIRFingerprint(),
                 "absent field = legacy manifest, gate skip is by design");
     }
+
+    /**
+     * Audit 2026-12-30 (runtime SerDe gate): the manifest side now carries the same
+     * ST-06 corruption gate the .checkpoint body got — an existing but truncated/
+     * unparseable/identity-missing manifest must answer a typed corruption failure
+     * (never fold into null → "no durable checkpoint" → silent cold start of a
+     * stateful job), while a genuinely absent store stays null.
+     */
+    @Test
+    void truncatedLatestManifestFailsTypedInsteadOfSilentColdStart() throws Exception {
+        EpochManifest manifest = createTestManifest("job-1", "pipe-1", 300L);
+        storage.storeEpochManifest("job-1", "pipe-1", manifest);
+
+        // Simulate a torn/partial non-atomic move: corrupt the newest manifest bytes
+        // on disk (half-written JSON — parses as nothing).
+        Path jobDir = tempDir.resolve("job-1").resolve("pipe-1");
+        try (java.util.stream.Stream<Path> files = java.nio.file.Files.list(jobDir)) {
+            Path manifestFile = files.filter(p -> p.toString().endsWith(".epoch"))
+                    .findFirst().orElseThrow();
+            java.nio.file.Files.write(manifestFile,
+                    "{\"epochId\":300,\"jobId\":\"job-1\",\"pipeli".getBytes(
+                            java.nio.charset.StandardCharsets.UTF_8));
+        }
+
+        io.nop.stream.core.exceptions.StreamException corrupt = assertThrows(
+                io.nop.stream.core.exceptions.StreamException.class,
+                () -> storage.loadLatestEpochManifest("job-1", "pipe-1"),
+                "an existing but truncated manifest must fail typed, not fold into"
+                        + " 'no durable checkpoint' (silent cold start)");
+        assertTrue(String.valueOf(corrupt.getParams().get("detail"))
+                        .contains("not a valid JSON object"),
+                () -> "typed corruption detail expected, got: "
+                        + corrupt.getParams().get("detail"));
+    }
+
+    @Test
+    void manifestMissingIdentityFieldsFailsTyped() {
+        // valid JSON whose jobId/pipelineId were lost to a truncation window
+        String json = "{\"formatVersion\":2,\"epochId\":300,\"timestamp\":123}";
+        byte[] data = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        io.nop.stream.core.exceptions.StreamException corrupt = assertThrows(
+                io.nop.stream.core.exceptions.StreamException.class,
+                () -> CheckpointSerDe.deserializeEpochManifest(data),
+                "a manifest missing its identity fields must fail typed");
+        String detail = String.valueOf(corrupt.getParams().get("detail"));
+        assertTrue(detail.contains("missing required identity fields")
+                        && detail.contains("jobId") && detail.contains("pipelineId"),
+                () -> "missing-field detail expected, got: " + detail);
+    }
+
+    @Test
+    void emptyManifestBytesFailTyped() {
+        io.nop.stream.core.exceptions.StreamException corrupt = assertThrows(
+                io.nop.stream.core.exceptions.StreamException.class,
+                () -> CheckpointSerDe.deserializeEpochManifest(new byte[0]),
+                "a 0-byte manifest record is corruption, not an absent store");
+        assertTrue(String.valueOf(corrupt.getParams().get("detail")).contains("empty"),
+                () -> "typed corruption detail expected, got: "
+                        + corrupt.getParams().get("detail"));
+        // genuinely absent store stays null
+        assertNull(CheckpointSerDe.deserializeEpochManifest(null));
+    }
 }

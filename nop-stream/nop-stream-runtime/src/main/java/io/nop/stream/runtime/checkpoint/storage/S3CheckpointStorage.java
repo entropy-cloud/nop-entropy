@@ -278,7 +278,11 @@ public class S3CheckpointStorage implements ICheckpointStorage {
         for (String key : listKeys(jobPrefix(jobId), ".checkpoint")) {
             out.add(loadCheckpointObject(key));
         }
-        out.sort(Comparator.comparingLong(CompletedCheckpoint::getCheckpointId));
+        // RetentionCleaner contract (shared with LocalFile/JDBC): newest first
+        // (checkpointId DESC) — indices >= maxRetained are the OLDEST rows. The
+        // previous ascending sort inverted the contract and made retention delete
+        // the newest checkpoints (silent multi-epoch rollback after restart).
+        out.sort(Comparator.comparingLong(CompletedCheckpoint::getCheckpointId).reversed());
         return out;
     }
 

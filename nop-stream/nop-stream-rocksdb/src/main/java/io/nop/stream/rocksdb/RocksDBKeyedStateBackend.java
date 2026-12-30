@@ -544,6 +544,13 @@ public class RocksDBKeyedStateBackend<K> implements IInternalStateBackend<K> {
                                      KeyGroupRange range) throws RocksDBException {
         ColumnFamilyHandle dstCf = getOrCreateColumnFamily(cfName);
         int copied = 0;
+        // Audit 2026-12-30 (rocksdb finding 6): restore semantics are REPLACE, matching
+        // the full-JSON path (clearAllStates + states.clear()). The pre-fix incremental
+        // branch only put() — a backend instance restored twice (warm re-restore without
+        // process restart) resurrected entries DELETED between the two checkpoints,
+        // because the range copy never touches keys the newer checkpoint no longer
+        // contains. Clear the target range (whole CF when range == null) before copying.
+        deleteExistingRange(dstCf, range);
         try (RocksIterator it = src.newIterator(srcCf)) {
             if (range != null) {
                 byte[] startPrefix = int32BigEndian(range.getStartKeyGroup());
@@ -568,6 +575,42 @@ public class RocksDBKeyedStateBackend<K> implements IInternalStateBackend<K> {
             }
         }
         return copied;
+    }
+
+    /**
+     * Audit 2026-12-30 (rocksdb finding 6): clears the destination entries the restore
+     * will REPLACE — the whole column family when {@code range == null}, the key-group
+     * range's entries otherwise. Key-by-key collect-then-delete (no RocksDB range-delete
+     * dependency on the native build); the scan is the same cost class as the copy
+     * itself and restore is an off-hot-path operation.
+     */
+    private void deleteExistingRange(ColumnFamilyHandle dstCf, KeyGroupRange range)
+            throws RocksDBException {
+        List<byte[]> doomed = new ArrayList<>();
+        try (RocksIterator it = db.newIterator(dstCf)) {
+            if (range != null) {
+                byte[] startPrefix = int32BigEndian(range.getStartKeyGroup());
+                byte[] endPrefix = int32BigEndian(range.getEndKeyGroup());
+                for (it.seek(startPrefix); it.isValid(); it.next()) {
+                    byte[] key = it.key();
+                    if (compareBytes(key, endPrefix) >= 0) {
+                        break;
+                    }
+                    int keyGroupId = readInt32BE(key, 0);
+                    if (!range.contains(keyGroupId)) {
+                        continue;
+                    }
+                    doomed.add(key);
+                }
+            } else {
+                for (it.seekToFirst(); it.isValid(); it.next()) {
+                    doomed.add(it.key());
+                }
+            }
+        }
+        for (byte[] key : doomed) {
+            db.delete(dstCf, key);
+        }
     }
 
     private static byte[] int32BigEndian(int value) {

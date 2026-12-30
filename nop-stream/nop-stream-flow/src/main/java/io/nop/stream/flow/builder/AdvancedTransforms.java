@@ -508,6 +508,52 @@ final class AdvancedTransforms {
             long gap = parseDurationMillis(strategy.getDuration());
             return io.nop.stream.core.windowing.assigners.EventTimeSessionWindows.withGap(gap);
         }
+        // Audit 2026-12-30 (flow finding 1): the IR launch face (StreamJobBuilder.assignerFor)
+        // accepts the TUMBLE/HOP/SESSION vocabulary, so a model that normalizes on the
+        // IR path used to throw ERR_STREAM_REF_UNKNOWN on the legacy builder path (the
+        // dual-path equivalence test itself declares windowFnId="TUMBLE"). Accept the
+        // same vocabulary here with identical config requirements — one grammar, two
+        // spellings, both faces.
+        String upperFnId = windowFnId.toUpperCase(java.util.Locale.ROOT);
+        if (upperFnId.equals("TUMBLE")) {
+            if (strategy.getDuration() == null)
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ARG_NAME, "duration")
+                        .param(ARG_DETAIL, "windowingStrategies: windowFnId="
+                                + windowFnId + " requires a duration declaration (e.g. duration=\"2s\")")
+                        .loc(t.getLocation());
+            long millis = parseDurationMillis(strategy.getDuration());
+            return io.nop.stream.core.windowing.assigners.TumblingEventTimeWindows.of(millis);
+        }
+        if (upperFnId.equals("HOP")) {
+            if (strategy.getDuration() == null || strategy.getSlide() == null)
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ARG_NAME, "slide")
+                        .param(ARG_DETAIL, "windowingStrategies: windowFnId="
+                                + windowFnId + " requires duration (size) and slide declarations")
+                        .loc(t.getLocation());
+            long size = parseDurationMillis(strategy.getDuration());
+            long slide = parseDurationMillis(strategy.getSlide());
+            if (slide <= 0 || slide > size) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ARG_NAME, "slide")
+                        .param(ARG_DETAIL, "windowingStrategies: slide (" + slide
+                                + "ms) must be positive and not exceed the window size ("
+                                + size + "ms)")
+                        .loc(t.getLocation());
+            }
+            return io.nop.stream.core.windowing.assigners.SlidingEventTimeWindows.of(size, slide);
+        }
+        if (upperFnId.equals("SESSION")) {
+            if (strategy.getDuration() == null)
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_ARG_NAME, "duration")
+                        .param(ARG_DETAIL, "windowingStrategies: windowFnId="
+                                + windowFnId + " requires a gap duration declaration")
+                        .loc(t.getLocation());
+            long gap = parseDurationMillis(strategy.getDuration());
+            return io.nop.stream.core.windowing.assigners.EventTimeSessionWindows.withGap(gap);
+        }
         // A small builtin catalog for backward compatibility (legacy ids without duration).
         switch (windowFnId) {
             case "tumbling-global":

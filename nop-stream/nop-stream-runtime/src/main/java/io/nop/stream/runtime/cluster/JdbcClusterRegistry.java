@@ -405,6 +405,35 @@ public class JdbcClusterRegistry implements ClusterRegistry {
         return deleted;
     }
 
+    /**
+     * Audit 2026-12-30 (runtime finding 4): registry-level view of jobs that have a
+     * registered coordinator — ANY hosting process, not just this JVM. The
+     * assignment-ledger TTL cleanup previously derived its active-job protection set
+     * from the LOCAL OpsJobManager map only, so in a multi-process deployment sharing
+     * the registry, another process's sweeper deleted assignment rows of jobs this
+     * process was actively hosting (breaking attempt-history preservation and seeding
+     * {@code seedAttemptCountersFromRegistryLocked} from partial history on
+     * re-activation). Consumers union this set with their local running jobs — the
+     * extra rows for jobs whose coordinator process died without a takeover only
+     * DELAY cleanup (宁长勿短 discipline), they never delete live rows.
+     */
+    public java.util.Set<String> listCoordinatorJobIds() {
+        if (!coordinatorTableExists()) {
+            return java.util.Set.of();
+        }
+        SQL sql = SQL.begin().name("listCoordinatorJobIds").querySpace(querySpace)
+                .sql("SELECT job_id FROM " + COORDINATOR_TABLE)
+                .end();
+        java.util.Set<String> jobIds = new java.util.HashSet<>();
+        jdbcTemplate.executeQuery(sql, dataSet -> {
+            for (IDataRow row : dataSet) {
+                jobIds.add(row.getString(0));
+            }
+            return null;
+        });
+        return jobIds;
+    }
+
     private static String placeholders(int n) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < n; i++) {

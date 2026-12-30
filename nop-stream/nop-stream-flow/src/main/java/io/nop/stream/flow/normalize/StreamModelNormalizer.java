@@ -397,36 +397,80 @@ public final class StreamModelNormalizer {
             }
         });
 
-        // X→keyBy 上游边按边 id 排序处理（多上游 keyBy 的展开确定性；常规单上游无影响）
-        List<String> fanOutEdgeIds = new ArrayList<>();
+        // Audit 2026-12-30 (flow finding 2): a keyBy with NO incoming edge used to have
+        // its outgoing edges silently dropped in keyByConsumerEdgeIds without ever being
+        // expanded — the downstream lost its input entirely and the failure surfaced
+        // later as the unrelated "stream endpoint not mapped to a vertex". Typed-reject
+        // the malformed shape here (Path A cannot construct it either).
+        for (String keyById : ctx.keyByExprs.keySet()) {
+            boolean hasIncoming = false;
+            for (XNode e : ctx.edges.values()) {
+                if (keyById.equals(e.attrText("to"))) {
+                    hasIncoming = true;
+                    break;
+                }
+            }
+            if (!hasIncoming) {
+                throw invalidArg("normalize: keyBy " + keyById
+                        + " has no incoming edge — a keyBy declares the partitioning of its"
+                        + " upstream data and must be fed by an edge (chain tails are legal,"
+                        + " root keyBy nodes are not)");
+            }
+        }
+
+        // 边分类（审计 2026-12-30，flow finding 2：keyBy 链传递摊平）：
+        //   physical-fanout：to 是 keyBy 且 from 不是 keyBy —— 唯一的物理数据边，
+        //     跨 keyBy 链传递展开到全部末端非 keyBy 消费者（deep-most keyExpr 胜出，
+        //     与 Path A 的 re-keyBy 语义一致）；
+        //   chain-intermediate / keyBy-consumer：from 是 keyBy —— 声明边，丢弃
+        //     （保留分区/元数据 typed 检查）；
+        //   plain：与 keyBy 无关，原样保留。
+        List<String> physicalFanOutEdgeIds = new ArrayList<>();
         List<String> plainEdgeIds = new ArrayList<>();
         List<String> keyByConsumerEdgeIds = new ArrayList<>();
         ctx.edges.forEach((id, e) -> {
             String to = e.attrText("to");
             String from = e.attrText("from");
-            if (ctx.keyByExprs.containsKey(to)) {
-                fanOutEdgeIds.add(id);
-            } else if (ctx.keyByExprs.containsKey(from)) {
+            boolean toIsKeyBy = ctx.keyByExprs.containsKey(to);
+            boolean fromIsKeyBy = ctx.keyByExprs.containsKey(from);
+            if (toIsKeyBy && !fromIsKeyBy) {
+                physicalFanOutEdgeIds.add(id);
+            } else if (fromIsKeyBy) {
                 keyByConsumerEdgeIds.add(id);
             } else {
                 plainEdgeIds.add(id);
             }
         });
-        java.util.Collections.sort(fanOutEdgeIds);
+        java.util.Collections.sort(physicalFanOutEdgeIds);
 
-        for (String id : fanOutEdgeIds) {
+        for (String id : physicalFanOutEdgeIds) {
             XNode e = ctx.edges.get(id);
             String from = e.attrText("from");
             String to = e.attrText("to");
-            // X→keyBy：按 keyBy 的每个下游展开为 HASH 摊平边（downstream id 序，
-            // 首边保留原 id，派生 id 冲突 fail-fast）
-            java.util.TreeSet<String> downs = keyByDownstream.get(to);
-            if (downs == null || downs.isEmpty())
+            // X→keyBy：跨 keyBy 链展开到全部末端消费者（downstream id 序确定性，
+            // 首边保留原 id，派生 id 冲突 fail-fast）。链上最深 keyBy 的 keyExpr
+            // 胜出——re-keyBy 覆盖上游 keying，与 Path A 的 KeyedStream.rekeyBy 语义一致
+            List<String[]> terminals = new ArrayList<>(); // [terminalId, keyExpr]
+            resolveKeyByTerminals(ctx, keyByDownstream, to, to, ctx.keyByExprs.get(to),
+                    new java.util.LinkedHashSet<>(), terminals);
+            if (terminals.isEmpty()) {
                 throw invalidArg("normalize: keyBy " + to
                         + " has no outgoing edge");
-            String keyExpr = ctx.keyByExprs.get(to);
+            }
+            java.util.Set<String> seenTerminals = new java.util.HashSet<>();
+            for (String[] terminal : terminals) {
+                if (!seenTerminals.add(terminal[0])) {
+                    throw invalidArg("normalize: keyBy " + to
+                            + " reaches terminal consumer " + terminal[0]
+                            + " through multiple keyBy chain paths with diverging key"
+                            + " expressions — the derived HASH edge would be ambiguous;"
+                            + " restructure the declaration so each consumer has one chain path");
+                }
+            }
             int i = 0;
-            for (String down : downs) {
+            for (String[] terminal : terminals) {
+                String down = terminal[0];
+                String keyExpr = terminal[1];
                 String edgeId = i == 0 ? id : id + "@" + down;
                 if (i > 0 && ctx.edges.containsKey(edgeId))
                     throw invalidArg("normalize: derived edge id "
@@ -443,8 +487,9 @@ public final class StreamModelNormalizer {
             XNode e = ctx.edges.get(id);
             String from = e.attrText("from");
             String to = e.attrText("to");
-            // keyBy→Y 边本身丢弃（并入上游展开边）。E3 R2 M2 (WI8)：该边上声明的
-            // 非 FORWARD 分区会被静默丢弃——typed reject，绝不静默降级
+            // keyBy→Y（含 keyBy→keyBy 链中间边）边本身丢弃（并入上游展开边）。
+            // E3 R2 M2 (WI8)：该边上声明的非 FORWARD 分区会被静默丢弃——typed reject，
+            // 绝不静默降级
             String declared = e.attrText("partition", "FORWARD");
             if (!"FORWARD".equalsIgnoreCase(declared)) {
                 throw invalidArg("normalize: edge " + id
@@ -468,6 +513,44 @@ public final class StreamModelNormalizer {
             XNode e = ctx.edges.get(id);
             ctx.resolvedEdges.put(id, new String[]{e.attrText("from"), e.attrText("to")});
             ctx.resolvedEdgeMeta.put(id, e);
+        }
+    }
+
+    /**
+     * Audit 2026-12-30 (flow finding 2): resolves the terminal non-keyBy consumers
+     * reachable from a keyBy node across chained keyBy declarations
+     * ({@code X → K1 → K2 → Y}). Chained keyBy previously produced an IR referencing
+     * the intermediate keyBy id as a stream endpoint — an invalid graph the compiler
+     * only reported later as "stream endpoint not mapped to a vertex" (Path A accepts
+     * re-keyBy, so the dual-path contract was broken). Each terminal carries the
+     * deepest keyBy's keyExpr on its path (re-keyBy overrides the upstream keying).
+     * A keyBy cycle is a typed grammar error, never a silent drop.
+     */
+    private static void resolveKeyByTerminals(NormalizeCtx ctx,
+                                              Map<String, java.util.TreeSet<String>> keyByDownstream,
+                                              String originKeyBy, String current, String pathKeyExpr,
+                                              java.util.Set<String> visited,
+                                              List<String[]> terminals) {
+        if (!visited.add(current)) {
+            throw invalidArg("normalize: keyBy chain reaches " + current
+                    + " twice (cycle through keyBy nodes starting at " + originKeyBy
+                    + ") — keyBy chains must be acyclic");
+        }
+        java.util.TreeSet<String> downs = keyByDownstream.get(current);
+        if (downs == null || downs.isEmpty()) {
+            // chain tail with no consumer: the origin keyBy expands to nothing —
+            // the caller typed-rejects an empty terminal set
+            return;
+        }
+        String deepestKeyExpr = ctx.keyByExprs.containsKey(current)
+                ? ctx.keyByExprs.get(current) : pathKeyExpr;
+        for (String down : downs) {
+            if (ctx.keyByExprs.containsKey(down)) {
+                resolveKeyByTerminals(ctx, keyByDownstream, originKeyBy, down,
+                        deepestKeyExpr, visited, terminals);
+            } else {
+                terminals.add(new String[]{down, deepestKeyExpr});
+            }
         }
     }
 
@@ -501,9 +584,21 @@ public final class StreamModelNormalizer {
             if (ins.size() != 1)
                 throw invalidArg("normalize: window " + winId
                         + " must have exactly one input, found " + ins.size());
-            // WindowSpec 内联绑定到消费者
-            ctx.virtualWindowSpecs.put(consumer,
-                    inlineWindow(ctx, winNode.attrText("strategyRef"), winNode));
+            // WindowSpec 内联绑定到消费者（audit 2026-12-30, flow finding 3：两个
+            // <window> 各自合法（恰一入边/恰一 aggregate 消费者），但指向同一
+            // aggregate 时 put 的 last-wins 曾静默以第二个窗口语义覆盖第一个——
+            // Path A 对双上游 aggregate 是 typed reject，IR 面必须同样响亮）
+            io.nop.stream.core.model.graph.WindowSpec inlined =
+                    inlineWindow(ctx, winNode.attrText("strategyRef"), winNode);
+            io.nop.stream.core.model.graph.WindowSpec prior =
+                    ctx.virtualWindowSpecs.putIfAbsent(consumer, inlined);
+            if (prior != null) {
+                throw invalidArg("normalize: aggregate/reduce consumer " + consumer
+                        + " is fed by two <window> declarations (" + prior.getType()
+                        + " and " + inlined.getType()
+                        + ") — one windowed consumer must bind exactly one window spec;"
+                        + " declare a single <window> or split the consumers");
+            }
             // 入边改写为直连消费者（保留边 id 与其 HASH keyExpr 关联）
             String inEdgeId = ins.get(0);
             String[] inEdge = ctx.resolvedEdges.get(inEdgeId);
@@ -774,6 +869,20 @@ public final class StreamModelNormalizer {
             if (in.size() != 1)
                 throw invalidArg("normalize: sink " + id
                         + " must have exactly one incoming edge, got " + in.size());
+            // Audit 2026-12-30 (flow finding 5): a tag edge into a sink used to pass
+            // normalize and silently deliver ONLY tag-matched records to the sink (the
+            // compiler stamps outputTagId on the JobEdge) — the main stream never
+            // reached it. Path A typed-rejects tag edges into sinks; the IR face must
+            // answer the same. Sink-side side-output consumption belongs to the Java
+            // API getSideOutput(tag) view.
+            XNode inEdgeMeta = ctx.resolvedEdgeMeta.get(in.get(0));
+            if (inEdgeMeta != null && inEdgeMeta.attrText("outputTag") != null) {
+                throw invalidArg("normalize: sink " + id
+                        + " is fed by an outputTag edge (tag=" + inEdgeMeta.attrText("outputTag")
+                        + ") — a tag channel can only feed a single-input transform"
+                        + " (map/filter/flatMap/process/custom); consume side outputs in a"
+                        + " sink via the Java API getSideOutput(tag) view instead");
+            }
             s.setInput(in.get(0));
             ctx.sinks.add(s);
         });

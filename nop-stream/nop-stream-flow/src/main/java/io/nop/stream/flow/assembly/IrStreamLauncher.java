@@ -561,19 +561,21 @@ public final class IrStreamLauncher {
     private static Object resolveOrNull(AssemblyContext ctx, String ref, Class<?> expected) {
         try {
             return ctx.getFunctionResolver().resolve(ref, expected);
-        } catch (io.nop.api.core.exceptions.NopException e) {
-            // resolver contract: a typed NopException means "not found / type
-            // mismatch" — the caller (WindowTriggerCatalog) renders its own typed
-            // unknown-declaration failure over the null
-            return null;
         } catch (Exception e) {
-            // anything else is an unexpected resolver failure — keep the cause,
-            // never fold it into "not found" (that would misdirect diagnosis)
-            throw new io.nop.stream.core.exceptions.StreamException(
-                    io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_INVALID_ARG, e)
-                    .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL,
-                            "resolver failed while resolving ref '" + ref + "' as "
-                                    + expected.getName() + ": " + e);
+            // Bean-shadow probe semantics (audit 2026-12-30 regression fix): the
+            // FunctionResolver interface has no `contains` primitive — "not found"
+            // is ONLY signaled by throwing, and resolver implementations differ in
+            // the exception TYPE they use for it (production BeanContainer throws
+            // NopException; AssemblyContext lambdas may throw IllegalArgumentException).
+            // WindowTriggerCatalog resolves BEAN-FIRST precisely to let directory
+            // grammar ids ("count:2") fail the bean probe and fall through to the
+            // catalog, so ANY probe failure must fold to null here — the catalog
+            // then renders its own typed unknown-declaration failure for genuinely
+            // unknown ids (no silent fallback exists downstream). The e11c9387ed
+            // "rethrow unexpected failures" shape broke exactly this probe: a raw
+            // IllegalArgumentException from a lambda resolver exploded before the
+            // catalog ever saw the id (4 fdp4 tests + MinimalJobE2E red).
+            return null;
         }
     }
 

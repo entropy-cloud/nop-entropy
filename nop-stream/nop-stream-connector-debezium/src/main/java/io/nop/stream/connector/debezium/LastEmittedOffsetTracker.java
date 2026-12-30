@@ -154,11 +154,49 @@ public class LastEmittedOffsetTracker implements Serializable {
         }
         String fileA = String.valueOf(a.get("file"));
         String fileB = String.valueOf(b.get("file"));
-        int byFile = fileA.compareTo(fileB);
+        int byFile = compareBinlogFiles(fileA, fileB);
         if (byFile != 0) {
             return byFile < 0 ? a : b;
         }
         return ((Number) a.get("pos")).longValue() <= ((Number) b.get("pos")).longValue() ? a : b;
+    }
+
+    /**
+     * Audit 2026-12-30 (connector finding 7): binlog file names compare NUMERICALLY by
+     * their trailing suffix — the pre-fix lexicographic compare said
+     * {@code mysql-bin.9 > mysql-bin.10}, so the "conservative numeric minimum" merge
+     * selected the NEWER file for non-zero-padded legacy naming and restore resumed
+     * PAST records still in the older file (silent loss — exactly what this tracker
+     * exists to prevent). Zero-padded default naming ({@code binlog.000009}) compares
+     * identically under both schemes; non-numeric suffixes fall back to string compare.
+     */
+    static int compareBinlogFiles(String fileA, String fileB) {
+        String suffixA = numericSuffix(fileA);
+        String suffixB = numericSuffix(fileB);
+        if (suffixA != null && suffixB != null) {
+            String prefixA = fileA.substring(0, fileA.length() - suffixA.length());
+            String prefixB = fileB.substring(0, fileB.length() - suffixB.length());
+            int byPrefix = prefixA.compareTo(prefixB);
+            if (byPrefix != 0) {
+                return byPrefix;
+            }
+            return Long.compare(Long.parseLong(suffixA), Long.parseLong(suffixB));
+        }
+        return fileA.compareTo(fileB);
+    }
+
+    private static String numericSuffix(String file) {
+        int i = file.lastIndexOf('.');
+        if (i < 0 || i == file.length() - 1) {
+            return null;
+        }
+        String suffix = file.substring(i + 1);
+        for (int j = 0; j < suffix.length(); j++) {
+            if (!Character.isDigit(suffix.charAt(j))) {
+                return null;
+            }
+        }
+        return suffix;
     }
 
     /**

@@ -9,6 +9,7 @@ package io.nop.stream.core.source;
 
 import io.nop.stream.core.common.functions.source.SourceConsistencyCapability;
 import io.nop.stream.core.common.functions.source.SourceFunction;
+import io.nop.stream.core.common.functions.source.SubtaskShardedSourceFunction;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -168,5 +169,61 @@ public class TestRateLimitedSourceFunction {
                 }.getSourceConsistency(),
                 "sanity: the interface default capability is BEST_EFFORT (the WI15-noted "
                         + "asymmetry vs the xdef's AT_LEAST_ONCE parse default)");
+    }
+
+    interface ShardedSource extends SourceFunction<String>,
+            io.nop.stream.core.common.functions.source.SubtaskShardedSourceFunction<String> {
+    }
+
+    static class ShardedListSource implements ShardedSource {
+        private static final long serialVersionUID = 1L;
+        volatile boolean cancelled;
+
+        @Override
+        public void run(SourceContext<String> ctx) {
+        }
+
+        @Override
+        public void cancel() {
+            cancelled = true;
+        }
+
+        @Override
+        public void validateParallelism(int parallelism) {
+            // sharded sources accept any parallelism
+        }
+
+        @Override
+        public SubtaskShardedSourceFunction<String> forSubtaskIndex(int subtaskIndex) {
+            return this;
+        }
+    }
+
+    @Test
+    public void forSubtaskIndexGivesEachCopyItsOwnLimiterInstance() {
+        // Audit 2026-12-30: SourceRateLimiter token state is plain unsynchronized
+        // mutable fields — sharing ONE limiter across N per-subtask copies raced
+        // (aggregate rate exceeded the cap; drifted negative balances stalled the
+        // source). Each copy must carry its own limiter with the same configured
+        // rates.
+        SourceRateLimiter limiter = new SourceRateLimiter(50, 800);
+        RateLimitedSourceFunction<String> wrapper =
+                new RateLimitedSourceFunction<>(new ShardedListSource(), limiter);
+        @SuppressWarnings("unchecked")
+        RateLimitedSourceFunction<String> copy0 =
+                (RateLimitedSourceFunction<String>) wrapper.forSubtaskIndex(0);
+        @SuppressWarnings("unchecked")
+        RateLimitedSourceFunction<String> copy1 =
+                (RateLimitedSourceFunction<String>) wrapper.forSubtaskIndex(1);
+
+        assertTrue(copy0.getLimiter() != wrapper.getLimiter(),
+                "subtask copy must own its own limiter instance");
+        assertTrue(copy1.getLimiter() != wrapper.getLimiter(),
+                "each subtask copy must own its own limiter instance");
+        assertTrue(copy0.getLimiter() != copy1.getLimiter(),
+                "subtask copies must not share a limiter instance");
+        assertEquals(50L, copy0.getLimiter().getRowsPerSecond());
+        assertEquals(800L, copy1.getLimiter().getBytesPerSecond(),
+                "per-copy limiter keeps the declared rates");
     }
 }

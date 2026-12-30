@@ -310,13 +310,14 @@ public class NFA<T> {
 
         for (ComputationState computationState : nfaState.getPartialMatches()) {
             String currentStateName = computationState.getCurrentStateName();
+            Long stateWindowTime = windowTimeForState(windowTimes, currentStateName);
             boolean isTimeoutForPreviousEvent =
-                    windowTimes.containsKey(currentStateName)
+                    stateWindowTime != null
                             && isStateTimedOut(
                             computationState,
                             timestamp,
                             computationState.getPreviousTimestamp(),
-                            windowTimes.get(currentStateName));
+                            stateWindowTime);
             boolean isTimeoutForFirstEvent =
                     isStateTimedOut(
                             computationState,
@@ -347,8 +348,7 @@ public class NFA<T> {
                                     timedOutPattern,
                                     isTimeoutForPreviousEvent
                                             ? computationState.getPreviousTimestamp()
-                                            + windowTimes.get(
-                                            computationState.getCurrentStateName())
+                                            + stateWindowTime
                                             : computationState.getStartTimestamp() + windowTime));
                 }
 
@@ -391,6 +391,46 @@ public class NFA<T> {
         nfaState.setNewPartialMatches(newPartialMatches);
 
         sharedBufferAccessor.advanceTime(timestamp);
+    }
+
+    /**
+     * Audit 2026-12-30 (CEP finding 1, deep face): resolves the per-state
+     * (PREVIOUS_AND_CURRENT) window time for a LIVE computation state name.
+     *
+     * <p>The compiler registers windowTimes only for the state names whose unique
+     * internal name happens to carry the {@code ":"} delimiter (createState's
+     * {@code times.getWindowSize()} branch is gated on
+     * {@code name.contains(STATE_NAME_DELIM)} — a naming-order artifact). For a
+     * {@code oneOrMore(Duration)} pattern the FIRST-created state keeps the bare
+     * pattern name ("a") and the later one gets "a:1" — so a match that has taken
+     * its first loop element sits in the bare-named looping state whose window was
+     * never registered, and the exact-name lookup used to miss it: the per-iteration
+     * deadline was never enforced (missed timeout + SharedBuffer/partial-match leak
+     * for quiet keys). All members of one pattern's name family carry the SAME
+     * window declaration, so resolving by the family (name before the first
+     * delimiter) is value-unambiguous. Public static: the operator-side timer
+     * ledger re-arm uses the same resolution.
+     */
+    public static Long windowTimeForState(Map<String, Long> windowTimes, String stateName) {
+        if (windowTimes == null || stateName == null) {
+            return null;
+        }
+        Long exact = windowTimes.get(stateName);
+        if (exact != null) {
+            return exact;
+        }
+        String family = familyOf(stateName);
+        for (Map.Entry<String, Long> entry : windowTimes.entrySet()) {
+            if (familyOf(entry.getKey()).equals(family)) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    private static String familyOf(String stateName) {
+        int delim = stateName.indexOf(':');
+        return delim >= 0 ? stateName.substring(0, delim) : stateName;
     }
 
     private boolean isStateTimedOut(

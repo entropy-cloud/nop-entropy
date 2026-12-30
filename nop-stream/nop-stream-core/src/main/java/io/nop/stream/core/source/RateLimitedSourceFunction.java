@@ -69,10 +69,17 @@ public class RateLimitedSourceFunction<T>
         if (!(delegate instanceof io.nop.stream.core.common.functions.source.SubtaskShardedSourceFunction)) {
             return this;
         }
+        // Each subtask copy gets its OWN limiter instance (matching the per-reader
+        // budget semantics of the connector-level rate limits — FileSourceReader /
+        // KafkaSourceFunction each construct one per subtask): SourceRateLimiter's
+        // token state is plain unsynchronized mutable fields, so sharing one instance
+        // across N subtask threads lost updates (aggregate rate exceeded the declared
+        // cap) and could stall the source on a drifted negative token balance
+        // (audit 2026-12-30).
         return new RateLimitedSourceFunction<>(
                 ((io.nop.stream.core.common.functions.source.SubtaskShardedSourceFunction<T>) delegate)
                         .forSubtaskIndex(subtaskIndex),
-                limiter);
+                new SourceRateLimiter(limiter.getRowsPerSecond(), limiter.getBytesPerSecond()));
     }
 
     @Override

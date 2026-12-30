@@ -18,6 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * list index, so reusing one printer for a second print + drain round produced XPL
  * that referenced undeclared {@code __eN} locals. The printer now stores (name, code)
  * pairs so every drain round is self-consistent.
+ *
+ * <p>Assembly contract (from the printer javadocs): the drained {@code let} prologue
+ * belongs BEFORE the expression it serves, and {@code compileSimpleExpr} only accepts
+ * a pure expression — statement-level bindings are only legal in xpl template bodies.
+ * The runnable (evaluated) round therefore uses the statement-free
+ * {@link SqlScalarXplPrinter#drainBindingsInline(String)} path (the one keyBy
+ * assembly points consume), while the let-prologue path is pinned textually.
  */
 public class TestSqlScalarXplPrinterReuse {
 
@@ -35,24 +42,34 @@ public class TestSqlScalarXplPrinterReuse {
                 .newChildScope(java.util.Collections.singletonMap("event", record)));
     }
 
-    /** Every referenced __eN in a drained body must be declared by a let. */
-    private static void assertAllTempsDeclared(String body) {
-        Pattern declared = Pattern.compile("let (__e\\d+) =");
-        Pattern referenced = Pattern.compile("\\b(__e\\d+)\\b");
+    /**
+     * Every {@code __eN} referenced by {@code expr} — or chained inside the let
+     * codes themselves — must be declared by a {@code let} in the prologue.
+     */
+    private static void assertAllTempsDeclared(String expr, String lets) {
+        Pattern declaredPattern = Pattern.compile("let (__e\\d+) =");
+        Pattern refPattern = Pattern.compile("\\b(__e\\d+)\\b");
         java.util.Set<String> declaredNames = new java.util.HashSet<>();
-        Matcher dm = declared.matcher(body);
+        Matcher dm = declaredPattern.matcher(lets);
         while (dm.find()) {
             declaredNames.add(dm.group(1));
         }
-        Matcher rm = referenced.matcher(body);
         java.util.Set<String> undeclared = new java.util.LinkedHashSet<>();
-        while (rm.find()) {
-            if (!declaredNames.contains(rm.group(1))) {
-                undeclared.add(rm.group(1));
+        Matcher em = refPattern.matcher(expr);
+        while (em.find()) {
+            if (!declaredNames.contains(em.group(1))) {
+                undeclared.add(em.group(1));
+            }
+        }
+        Matcher cm = refPattern.matcher(lets);
+        while (cm.find()) {
+            if (!declaredNames.contains(cm.group(1))) {
+                undeclared.add(cm.group(1));
             }
         }
         assertTrue(undeclared.isEmpty(),
-                "drained body references undeclared temps " + undeclared + " in: " + body);
+                "drained round references undeclared temps " + undeclared
+                        + "\nexpr: " + expr + "\nlets:\n" + lets);
     }
 
     @Test
@@ -62,18 +79,28 @@ public class TestSqlScalarXplPrinterReuse {
         rec.put("amount", 1);
 
         SqlScalarXplPrinter printer = newPrinter();
-
         SqlExpr ast = EqlExprSupport.parseExpr(EXPR);
 
-        String body1 = printer.print(ast) + printer.drainBindings();
-        assertAllTempsDeclared(body1);
-        Object r1 = eval(body1, rec);
+        // Round 1: let-prologue assembly, checked textually (prologue order is
+        // "after imports, before the return statement" in an xpl template body —
+        // not compilable via compileSimpleExpr, which takes a pure expression).
+        String expr1 = printer.print(ast);
+        String lets1 = printer.drainBindings();
+        assertAllTempsDeclared(expr1, lets1);
 
-        // Second round on the SAME printer instance (pre-fix: temps were named with
-        // the stale counter but emitted with fresh list indices -> undeclared locals).
-        String body2 = printer.print(ast) + printer.drainBindings();
-        assertAllTempsDeclared(body2);
-        Object r2 = eval(body2, rec);
+        // Round 2 on the SAME printer instance (pre-fix: temps were named with
+        // the stale counter but emitted with fresh list indices -> undeclared
+        // locals in the second round).
+        String expr2 = printer.print(ast);
+        String lets2 = printer.drainBindings();
+        assertAllTempsDeclared(expr2, lets2);
+
+        // Semantic rounds via the statement-free inline path (keyBy assembly):
+        // must stay equivalent across reuse and keep 3VL short-circuit semantics.
+        String inline1 = printer.drainBindingsInline(printer.print(ast));
+        Object r1 = eval(inline1, rec);
+        String inline2 = printer.drainBindingsInline(printer.print(ast));
+        Object r2 = eval(inline2, rec);
 
         assertEquals(r1, r2, "printer reuse must produce equivalent bodies");
         assertEquals(Boolean.FALSE, r2, "3VL AND must stay short-circuit false");

@@ -199,7 +199,9 @@ public class CheckpointSerDe {
             throw corruptCheckpointRecord(map, missingFields, "checkpoint record is missing required fields");
         }
         String checkpointTypeName = (String) map.get("checkpointType");
-        CheckpointType checkpointType = checkpointTypeName != null ? CheckpointType.valueOf(checkpointTypeName) : CheckpointType.CHECKPOINT;
+        CheckpointType checkpointType = checkpointTypeName != null
+                ? parseCheckpointType(map, checkpointTypeName)
+                : CheckpointType.CHECKPOINT;
         Boolean restored = (Boolean) map.get("restored");
 
         Map<String, Object> taskStatesMap = map.get("taskStates") instanceof Map
@@ -487,13 +489,32 @@ public class CheckpointSerDe {
     }
 
     public static EpochManifest deserializeEpochManifest(byte[] data) {
-        if (data == null || data.length == 0) {
+        if (data == null) {
             return null;
         }
+        if (data.length == 0) {
+            // Audit 2026-12-30 (runtime SerDe gate, mirrors the body-path ST-06):
+            // an existing-but-empty manifest record is corruption (truncated write),
+            // not an absent store — callers pass non-null bytes only when the file/row
+            // exists. Folding it into null silently cold-starts a stateful job.
+            throw corruptCheckpointRecord(null, java.util.List.of("epochId", "jobId", "pipelineId"),
+                    "epoch manifest record is empty (0 bytes)");
+        }
         String json = new String(data, StandardCharsets.UTF_8);
-        Map<String, Object> map = JsonTool.parseMap(json);
+        Map<String, Object> map;
+        try {
+            map = JsonTool.parseMap(json);
+        } catch (Exception parseFailure) {
+            // ST-06 parity: an existing but unparseable manifest is corruption, not
+            // an empty store — fail loud (typed) instead of folding into "no durable
+            // checkpoint → fresh start", and don't let a raw parse exception escape
+            // untyped (audit 2026-12-30).
+            throw corruptCheckpointRecord(null, java.util.List.of("epochId", "jobId", "pipelineId"),
+                    "epoch manifest record is not a valid JSON object: " + parseFailure);
+        }
         if (map == null) {
-            return null;
+            throw corruptCheckpointRecord(null, java.util.List.of("epochId", "jobId", "pipelineId"),
+                    "epoch manifest record is not a JSON object");
         }
 
         int formatVersion = detectFormatVersion(map);
@@ -506,6 +527,25 @@ public class CheckpointSerDe {
         String jobId = (String) map.get("jobId");
         String pipelineId = (String) map.get("pipelineId");
         long timestamp = map.get("timestamp") instanceof Number ? ((Number) map.get("timestamp")).longValue() : 0;
+
+        // ST-06: a manifest that exists but lacks its required identity fields is
+        // corruption — returning defaults (-1 / null) used to flow into restore
+        // matching as a ghost "no identity" record instead of a typed failure.
+        java.util.List<String> missingFields = new java.util.ArrayList<>(3);
+        if (epochId < 0) {
+            missingFields.add("epochId");
+        }
+        if (jobId == null) {
+            missingFields.add("jobId");
+        }
+        if (pipelineId == null) {
+            missingFields.add("pipelineId");
+        }
+        if (!missingFields.isEmpty()) {
+            throw corruptCheckpointRecord(map, missingFields,
+                    "epoch manifest record is missing required identity fields: "
+                            + String.join(", ", missingFields));
+        }
 
         // Read-side version semantics. Envelope above current = future format we
         // cannot interpret — fail fast. The manifest-level
@@ -524,10 +564,12 @@ public class CheckpointSerDe {
         String storedChecksum = verifyManifestChecksum(map);
 
         String checkpointTypeName = (String) map.get("checkpointType");
-        CheckpointType checkpointType = checkpointTypeName != null ? CheckpointType.valueOf(checkpointTypeName) : null;
+        CheckpointType checkpointType = checkpointTypeName != null
+                ? parseCheckpointType(map, checkpointTypeName)
+                : null;
 
         String stateName = (String) map.get("state");
-        EpochState epochState = stateName != null ? EpochState.valueOf(stateName) : null;
+        EpochState epochState = stateName != null ? parseEpochState(map, stateName) : null;
 
         Map<TaskLocation, TaskStateSnapshot> taskSnapshots =
                 deserializeTaskSnapshots(map, jobId, pipelineId);
@@ -696,12 +738,45 @@ public class CheckpointSerDe {
     }
 
     /**
+     * Typed enum/cast resolution for corrupt documents (audit 2026-12-30): the same
+     * class converts every structural anomaly into {@code ERR_STREAM_CHECKPOINT_*}
+     * typed failures — an unknown enum constant (format written by a newer minor) or
+     * a wrongly-typed field in a tampered/truncated document must answer through the
+     * same discipline, not as a bare {@link IllegalArgumentException}/
+     * {@link ClassCastException} without jobId/epoch context.
+     */
+    private static CheckpointType parseCheckpointType(Map<String, Object> map, String name) {
+        try {
+            return CheckpointType.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw corruptCheckpointRecord(map, java.util.List.of("checkpointType"),
+                    "unknown checkpointType '" + name + "' — the record was written by an"
+                            + " incompatible version or is corrupted");
+        }
+    }
+
+    private static EpochState parseEpochState(Map<String, Object> map, String name) {
+        try {
+            return EpochState.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw corruptCheckpointRecord(map, java.util.List.of("state"),
+                    "unknown epoch state '" + name + "' — the record was written by an"
+                            + " incompatible version or is corrupted");
+        }
+    }
+
+    /**
      * Deserializes the {@code segments} field into {@link StateSegmentDescriptor}s
      * (schemaVersion defaults to 1 when absent/non-numeric). Absent field → empty list.
      */
     private static java.util.List<StateSegmentDescriptor> deserializeSegments(Map<String, Object> map) {
         java.util.List<StateSegmentDescriptor> segments = new java.util.ArrayList<>();
-        java.util.List<Map<String, Object>> segmentsList = (java.util.List<Map<String, Object>>) map.get("segments");
+        Object raw = map.get("segments");
+        if (raw != null && !(raw instanceof java.util.List)) {
+            throw corruptCheckpointRecord(map, java.util.List.of("segments"),
+                    "segments field is not a list (got " + raw.getClass().getName() + ")");
+        }
+        java.util.List<Map<String, Object>> segmentsList = (java.util.List<Map<String, Object>>) raw;
         if (segmentsList != null) {
             for (Map<String, Object> segMap : segmentsList) {
                 segments.add(new StateSegmentDescriptor(

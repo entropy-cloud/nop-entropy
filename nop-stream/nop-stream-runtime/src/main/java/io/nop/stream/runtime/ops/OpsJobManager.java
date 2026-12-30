@@ -527,6 +527,13 @@ public class OpsJobManager implements IOpsJobRegistry, AutoCloseable {
                 activeJobs.add(e.getKey());
             }
         }
+        // Audit 2026-12-30 (runtime finding 4): the local map alone is BLIND to jobs
+        // hosted by other processes sharing the registry — the pre-fix sweeper deleted
+        // their old assignment rows (attempt-history loss; partial-history seeding on
+        // re-activation). Union with the registry-level coordinator view so the
+        // active-job hard protection spans every hosting process. Stale rows for
+        // dead coordinators only delay cleanup (宁长勿短), never delete live rows.
+        activeJobs.addAll(((JdbcClusterRegistry) clusterRegistry).listCoordinatorJobIds());
         Set<String> terminalJobs = new java.util.HashSet<>(terminalAt.keySet());
         terminalJobs.removeAll(activeJobs);
         long ttlCutoff = 0;

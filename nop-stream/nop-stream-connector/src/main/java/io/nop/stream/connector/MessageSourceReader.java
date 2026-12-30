@@ -189,6 +189,19 @@ public class MessageSourceReader<T> implements SourceReader<T, MessageTopicSplit
         }
         @SuppressWarnings("unchecked")
         T typed = value == NullValueMarker.INSTANCE ? null : (T) value;
+        if (typed == null) {
+            // Audit 2026-12-30 (connector finding 4): defensive parity with the
+            // collect-side null rejection — collect(null) now fails typed before the
+            // queue, so a NullValueMarker can only appear here from a non-collect
+            // path (or legacy queue contents). Optional.of(null) used to crash
+            // pollNext with a bare NPE; answer typed instead.
+            throw new StreamException(ERR_STREAM_INVALID_ARG)
+                    .param(ARG_DETAIL, "message source queue carried a null record marker"
+                            + " (subtask="
+                            + (context == null ? "?" : String.valueOf(context.getSubtaskIndex()))
+                            + ") — null payloads cannot flow through the FLIP-27 reader"
+                            + " envelope");
+        }
         return Optional.of(typed);
     }
 
@@ -323,6 +336,21 @@ public class MessageSourceReader<T> implements SourceReader<T, MessageTopicSplit
 
         @Override
         public void collect(T element) {
+            // Audit 2026-12-30 (connector finding 4): a null payload previously rode the
+            // NullValueMarker marshalling into the queue and then crashed pollNext with a
+            // bare Optional.of(null) NPE — an untyped crash-loop (restart replays the same
+            // record). Reject at the SOURCE of the problem instead: typed failure with
+            // producer guidance, riding the same first-error channel as the byte-envelope
+            // rejection above. Null payloads have no working path (the unwrap cannot
+            // express them through Optional) — fail loud, never silent-skip.
+            if (element == null) {
+                throw new StreamException(ERR_STREAM_INVALID_ARG)
+                        .param(ARG_DETAIL, "message source emitted a null record (subtask="
+                                + (context == null ? "?" : String.valueOf(context.getSubtaskIndex()))
+                                + ") — null payloads cannot flow through the FLIP-27 reader"
+                                + " envelope; drop the record or map it to a typed tombstone"
+                                + " value at the producer");
+            }
             // CRA 8.43 R4-03 W-12: per-record byte envelope — reject BEFORE the
             // put (the queue stays clean); typed failure rides the bridge's
             // existing first-error channel (runner failure → pollNext typed).
@@ -330,7 +358,7 @@ public class MessageSourceReader<T> implements SourceReader<T, MessageTopicSplit
             // visibly with guidance, same contract as the file connector's
             // maxLineBytes ("fail fast instead of buffering an unbounded
             // line").
-            if (element != null && measureRecordBytes(element) > maxRecordBytes) {
+            if (measureRecordBytes(element) > maxRecordBytes) {
                 throw new StreamException(ERR_STREAM_INVALID_ARG)
                         .param(ARG_DETAIL, "message source record exceeds maxRecordBytes: "
                                 + measureRecordBytes(element) + " > " + maxRecordBytes
@@ -342,7 +370,7 @@ public class MessageSourceReader<T> implements SourceReader<T, MessageTopicSplit
             }
             try {
                 // blocking put = legacy synchronous-collect backpressure parity
-                queue.put(element == null ? NullValueMarker.INSTANCE : element);
+                queue.put(element);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw (StreamException) new StreamException(ERR_STREAM_JOB_EXECUTE_FAILED, e)

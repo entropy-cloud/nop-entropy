@@ -350,7 +350,7 @@ public class StreamJobBuilder {
                 io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?> src =
                         (io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?>) resolved;
                 return fnCtx -> new io.nop.stream.core.operators.SourceReaderOperator<>(src,
-                        Math.abs(spec.getId().hashCode()));
+                        sourceCoordinatorKey(spec.getId()));
             }
             throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
                     "source '" + spec.getId() + "' "
@@ -405,7 +405,7 @@ public class StreamJobBuilder {
         if (endpoint instanceof io.nop.stream.core.source.Source) {
             io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?> src =
                     (io.nop.stream.core.source.Source<Object, ? extends io.nop.stream.core.source.SourceSplit, ?>) endpoint;
-            return fnCtx -> new io.nop.stream.core.operators.SourceReaderOperator<>(src, Math.abs(spec.getId().hashCode()));
+            return fnCtx -> new io.nop.stream.core.operators.SourceReaderOperator<>(src, sourceCoordinatorKey(spec.getId()));
         }
         throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
                 "source '" + spec.getId() + "' connector '" + spec.getConnector()
@@ -768,7 +768,23 @@ public class StreamJobBuilder {
         }
     }
 
-    /** IR WindowSpec type/config → event-time assigner instance (declarative mapping). */    private io.nop.stream.core.windowing.assigners.WindowAssigner assignerFor(
+    /**
+     * Audit 2026-12-30 (model finding 7): numeric coordinator identity derived from the
+     * source spec id. {@code Math.abs(hashCode)} returned a NEGATIVE key for ids hashing
+     * to {@link Integer#MIN_VALUE} (abs is a total no-op there), and the plain hashCode
+     * collides with operator-vertex numeric ids far more often than a mixed hash. The
+     * golden-ratio mixing spreads the value into the low-collision region; collisions
+     * across source spec ids remain theoretically possible (32-bit space) but are no
+     * longer biased. The registry is in-process only, so the value change has no
+     * cross-version persistence impact.
+     */
+    static int sourceCoordinatorKey(String specId) {
+        int h = specId.hashCode() * 0x9E3779B9;
+        return h == Integer.MIN_VALUE ? 0x7FFFFFFF : Math.abs(h);
+    }
+
+    /** IR WindowSpec type/config → event-time assigner instance (declarative mapping). */
+    private io.nop.stream.core.windowing.assigners.WindowAssigner assignerFor(
             io.nop.stream.core.model.graph.WindowSpec spec) {
         String type = spec.getType() == null ? "TUMBLE" : spec.getType();
         String upper = type.toUpperCase();
@@ -778,8 +794,15 @@ public class StreamJobBuilder {
         // F-nop-stream-core-part1-05: both session faces read the same gap source
         // (gap wins; size is the legacy fallback). The previous split (SESSION=gap,
         // SESSION-EVENT-TIME=size) silently produced gap=0 for size-declared
-        // SESSION windows.
-        long gap = durationMillis(cfg.get("gap"), cfg.get("size"));
+        // SESSION windows. Audit 2026-12-30: duration is the final fallback so a
+        // SESSION + duration declaration resolves like the builder path (duration=gap).
+        Object gapSource = cfg.get("gap") != null ? cfg.get("gap")
+                : (cfg.get("size") != null ? cfg.get("size") : cfg.get("duration"));
+        long gap = durationMillis(gapSource, null);
+        // Audit 2026-12-30 (flow finding 1): guard the parameterized faces with the
+        // same config requirements the legacy builder path enforces (resolveWindowAssigner)
+        // — a missing duration/slide must type-fail here, not build a zero-size window.
+        requireWindowConfig(upper, size, slide);
         io.nop.stream.core.windowing.assigners.WindowAssigner assigner;
         switch (upper) {
             case "TUMBLE":
@@ -789,12 +812,31 @@ public class StreamJobBuilder {
                 assigner = io.nop.stream.core.windowing.assigners.SlidingEventTimeWindows.of(size, slide);
                 break;
             case "SESSION":
+                if (gap <= 0) {
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                            "window type 'SESSION' requires a positive gap duration (got "
+                                    + gap + "ms)");
+                }
                 assigner = io.nop.stream.core.windowing.assigners.EventTimeSessionWindows.withGap(gap);
                 break;
             case "TUMBLING-EVENT-TIME":
                 // canonical parameterized windowFnId surface (same semantics as the
                 // legacy resolveWindowAssigner mapping — WI26/WI10 names)
                 assigner = io.nop.stream.core.windowing.assigners.TumblingEventTimeWindows.of(size);
+                break;
+            case "TUMBLING-EVENT-TIME-1S":
+            case "TUMBLING-EVENT-TIME-5S":
+                // legacy frozen whitelist ids — must resolve on BOTH faces (the IR
+                // face previously fell into the bean-resolution default and failed
+                // typed on a model the builder path accepts)
+                if (cfg.get("duration") != null) {
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                            "windowFnId '" + type + "' cannot be combined with a duration"
+                                    + " declaration (declare windowFnId=\"tumbling-event-time\""
+                                    + " + duration instead)");
+                }
+                assigner = io.nop.stream.core.windowing.assigners.TumblingEventTimeWindows.of(
+                        upper.endsWith("1S") ? 1000L : 5000L);
                 break;
             case "SLIDING-EVENT-TIME":
                 assigner = io.nop.stream.core.windowing.assigners.SlidingEventTimeWindows.of(size, slide);
@@ -815,6 +857,44 @@ public class StreamJobBuilder {
                                 io.nop.stream.core.windowing.assigners.WindowAssigner.class);
         }
         return assigner;
+    }
+
+    /**
+     * Audit 2026-12-30 (flow finding 1): the IR face must enforce the same
+     * parameterized-window config requirements as the legacy builder path —
+     * missing duration (tumble) or slide (hop) previously built a zero-size
+     * window silently.
+     */
+    private static void requireWindowConfig(String upper, long size, long slide) {
+        switch (upper) {
+            case "TUMBLE":
+            case "TUMBLING-EVENT-TIME":
+            case "SESSION-EVENT-TIME":
+                if (size <= 0) {
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                            "window type '" + upper + "' requires a positive duration"
+                                    + " declaration (got " + size + "ms)");
+                }
+                break;
+            case "HOP":
+            case "SLIDING-EVENT-TIME":
+                if (size <= 0 || slide <= 0) {
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                            "window type '" + upper + "' requires positive duration (size)"
+                                    + " and slide declarations (got size=" + size + "ms, slide="
+                                    + slide + "ms)");
+                }
+                if (slide > size) {
+                    throw new StreamException(ERR_STREAM_INVALID_ARG).param(ARG_DETAIL,
+                            "window type '" + upper + "': slide (" + slide
+                                    + "ms) must not exceed the window size (" + size + "ms)");
+                }
+                break;
+            default:
+                // SESSION's gap source is distinct (gap wins, size fallback) — validated
+                // in its own switch branch; legacy whitelist / bean refs validated by
+                // their own branches.
+        }
     }
 
     @SuppressWarnings("unchecked")

@@ -1150,6 +1150,12 @@ public class CheckpointCoordinator {
         if (!leaderActive) {
             if (pendingCheckpoints.remove(checkpointId, pending)) {
                 standbyDiscardedCheckpoints.incrementAndGet();
+                // Bookkeeping parity with every other terminal path (complete/fail/abort):
+                // the trigger-side increment at line ~753 must be unwound here too. The
+                // pre-fix discard leaked one pending count per degraded checkpoint;
+                // with maxConcurrentCheckpoints=1 that wedged the trigger gate on
+                // REJECTED_MAX_CONCURRENT permanently after leadership re-grant.
+                decrementPendingCheckpointCount();
                 LOG.warn("Discarding checkpoint {} for job {}: the coordinator degraded to standby "
                         + "before persist completion - no commit fan-out (second-writer guard)",
                         checkpointId, jobId);

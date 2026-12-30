@@ -115,6 +115,89 @@ public class MicrometerStreamTaskMetrics implements StreamTaskMetrics {
                 })
                 .tags(tags)
                 .register(registry);
+
+        // Audit 2026-12-30 (metrics finding 6): a previous generation's releaseHolder
+        // sweeps meter ids AFTER its holder CAS — Micrometer dedupes by id, so when a
+        // rebuild (recovery region restart) registers the SAME ids in that window, the
+        // in-flight sweep detaches the new generation's meters (metrics silently go
+        // dark/reset). Self-heal at construction: re-verify every id actually resolved
+        // into the registry and re-create any the concurrent sweep removed.
+        reverifyMetersAfterRegistration(registry, tags, holder);
+    }
+
+    private void reverifyMetersAfterRegistration(io.micrometer.core.instrument.MeterRegistry reg,
+                                                 io.micrometer.core.instrument.Tags meterTags,
+                                                 java.util.concurrent.atomic.AtomicReference<MicrometerStreamTaskMetrics> holder) {
+        reverifyCounter(reg, METRIC_OPERATOR_RECORDS_IN, meterTags, this.recordsIn);
+        reverifyCounter(reg, METRIC_OPERATOR_RECORDS_OUT, meterTags, this.recordsOut);
+        reverifyCounter(reg, METRIC_IO_RECORDS_CONSUMED, meterTags, this.recordsConsumed);
+        reverifyCounter(reg, METRIC_IO_RECORDS_EMITTED, meterTags, this.recordsEmitted);
+        reverifyCounter(reg, METRIC_OPERATOR_TIME_IDLE_NANOS, meterTags, this.idleNanos);
+        reverifyCounter(reg, METRIC_OPERATOR_TIME_ELAPSED_NANOS, meterTags, this.elapsedNanos);
+        reverifyTimer(reg, METRIC_OPERATOR_PROCESSING_TIME, meterTags, this.processingTime);
+        reverifyTimer(reg, METRIC_IO_EMIT_TIME, meterTags, this.emitTime);
+        reverifyGauge(reg, METRIC_OPERATOR_TIME_BUSY_RATIO, meterTags, holder);
+        reverifyGauge(reg, METRIC_OPERATOR_TIME_BACKPRESSURED_RATIO, meterTags, holder);
+        reverifyGauge(reg, METRIC_OPERATOR_TIME_IDLE_RATIO, meterTags, holder);
+    }
+
+    private void reverifyGauge(io.micrometer.core.instrument.MeterRegistry reg, String name,
+                               io.micrometer.core.instrument.Tags tags,
+                               java.util.concurrent.atomic.AtomicReference<MicrometerStreamTaskMetrics> holder) {
+        if (reg.find(name).tags(tags).meter() == null) {
+            // gauge re-registration rebinds through the SAME strong holder the
+            // constructor used (holder.set(this) already ran) — no tag parsing needed
+            reg.remove(new io.micrometer.core.instrument.Meter.Id(name, tags, null, null,
+                    io.micrometer.core.instrument.Meter.Type.GAUGE));
+            registerHolderGauge(reg, name, tags, holder);
+        }
+    }
+
+    private static void registerHolderGauge(io.micrometer.core.instrument.MeterRegistry reg,
+                                            String name, io.micrometer.core.instrument.Tags tags,
+                                            java.util.concurrent.atomic.AtomicReference<MicrometerStreamTaskMetrics> holder) {
+        io.micrometer.core.instrument.Gauge.builder(name, holder, h -> {
+                    MicrometerStreamTaskMetrics m = h.get();
+                    if (m == null) {
+                        return Double.NaN;
+                    }
+                    return switch (name) {
+                        case METRIC_OPERATOR_TIME_BUSY_RATIO -> ratio(Math.max(0L,
+                                m.processingTime.totalTime(java.util.concurrent.TimeUnit.NANOSECONDS)
+                                        - m.emitTime.totalTime(java.util.concurrent.TimeUnit.NANOSECONDS)),
+                                m.elapsedNanos.count());
+                        case METRIC_OPERATOR_TIME_BACKPRESSURED_RATIO ->
+                                ratio(m.emitTime.totalTime(java.util.concurrent.TimeUnit.NANOSECONDS),
+                                        m.elapsedNanos.count());
+                        default -> ratio(m.idleNanos.count(), m.elapsedNanos.count());
+                    };
+                })
+                .tags(tags)
+                .register(reg);
+    }
+
+    private static void reverifyCounter(io.micrometer.core.instrument.MeterRegistry reg, String name,
+                                        io.micrometer.core.instrument.Tags tags,
+                                        io.micrometer.core.instrument.Counter registered) {
+        io.micrometer.core.instrument.Meter found = reg.find(name).tags(tags).meter();
+        if (found != registered) {
+            // the id was concurrently removed (release sweep race) or maps to a
+            // detached meter — resolve a fresh live meter into the field
+            reg.remove(new io.micrometer.core.instrument.Meter.Id(name, tags, null, null,
+                    io.micrometer.core.instrument.Meter.Type.COUNTER));
+            reg.counter(name, tags);
+        }
+    }
+
+    private static void reverifyTimer(io.micrometer.core.instrument.MeterRegistry reg, String name,
+                                      io.micrometer.core.instrument.Tags tags,
+                                      io.micrometer.core.instrument.Timer registered) {
+        io.micrometer.core.instrument.Meter found = reg.find(name).tags(tags).meter();
+        if (found != registered) {
+            reg.remove(new io.micrometer.core.instrument.Meter.Id(name, tags, null, null,
+                    io.micrometer.core.instrument.Meter.Type.TIMER));
+            reg.timer(name, tags);
+        }
     }
 
     private static String holderKey(String jobId, String vertexId, int subtaskIndex) {
@@ -223,6 +306,25 @@ public class MicrometerStreamTaskMetrics implements StreamTaskMetrics {
                 h -> channelLagOrNaN(h.get() == null ? null : h.get().gateRef.get()))
                 .tags(wmTags)
                 .register(registry);
+        // Audit 2026-12-30 (metrics finding 6): a concurrent releaseHolder sweep can
+        // detach these two gauges the same way it can detach the constructor meters —
+        // re-verify and re-register if a sweep removed them.
+        reverifyWatermarkGauge(METRIC_OPERATOR_WATERMARK, wmTags, holder,
+                h -> mergedWatermarkOrNaN(h.get() == null ? null : h.get().gateRef.get()));
+        reverifyWatermarkGauge(METRIC_OPERATOR_WATERMARK_CHANNEL_LAG, wmTags, holder,
+                h -> channelLagOrNaN(h.get() == null ? null : h.get().gateRef.get()));
+    }
+
+    private void reverifyWatermarkGauge(String name, io.micrometer.core.instrument.Tags wmTags,
+                                        java.util.concurrent.atomic.AtomicReference<MicrometerStreamTaskMetrics> holder,
+                                        java.util.function.ToDoubleFunction<java.util.concurrent.atomic.AtomicReference<MicrometerStreamTaskMetrics>> valueFunction) {
+        if (registry.find(name).tags(wmTags).meter() == null) {
+            registry.remove(new io.micrometer.core.instrument.Meter.Id(name, wmTags, null, null,
+                    io.micrometer.core.instrument.Meter.Type.GAUGE));
+            io.micrometer.core.instrument.Gauge.builder(name, holder, valueFunction)
+                    .tags(wmTags)
+                    .register(registry);
+        }
     }
 
     private String watermarkHolderKey() {

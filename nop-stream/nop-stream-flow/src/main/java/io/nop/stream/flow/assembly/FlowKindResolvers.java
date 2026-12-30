@@ -569,6 +569,11 @@ public final class FlowKindResolvers {
             newStreamById.put(st.getId(), st);
         }
         boolean changed = false;
+        // Audit 2026-12-30 (flow finding 9): durable-state decls owned by rewritten
+        // cep nodes are retargeted per channel into this list.
+        List<io.nop.stream.core.model.graph.GraphStateDecl> rewrittenStateDecls =
+                new ArrayList<>();
+        java.util.Set<String> rewrittenOwnerIds = new java.util.HashSet<>();
         for (Map.Entry<String, java.util.List<io.nop.stream.core.model.graph.GraphPatternSpec>> en
                 : byOperator.entrySet()) {
             java.util.List<io.nop.stream.core.model.graph.GraphPatternSpec> entries = en.getValue();
@@ -580,6 +585,7 @@ public final class FlowKindResolvers {
                 continue;
             }
             changed = true;
+            rewrittenOwnerIds.add(cep.getId());
             List<io.nop.stream.core.model.graph.GraphStream> ins =
                     incoming.getOrDefault(cep.getId(), List.of());
             if (ins.size() != 1) {
@@ -644,6 +650,41 @@ public final class FlowKindResolvers {
                     outIds.add(out.getId());
                 }
                 clone.setOutputs(outIds);
+                // Audit 2026-12-30 (flow finding 9): the clone previously dropped
+                // keying/participant/shardable/parallelismLocked AND its durable-state
+                // declarations — leaving `cep1-pattern-state` (owner=cep1) pointing at a
+                // node that no longer exists (a dangling-owner IR shape the module's own
+                // validateStateDecls typed-fails on) while each expanded node carried no
+                // state declaration for a stateful kind. Retarget the owned decls per
+                // channel and keep the node facets on the clone.
+                clone.setKeying(cep.getKeying());
+                clone.setParticipant(cep.isParticipant());
+                clone.setShardable(cep.getShardable());
+                clone.setParallelismLocked(cep.isParallelismLocked());
+                List<String> cloneStateRefs = new ArrayList<>();
+                if (ir.getStates() != null) {
+                    String ownerPrefix = cep.getId() + "-";
+                    for (io.nop.stream.core.model.graph.GraphStateDecl decl : ir.getStates()) {
+                        if (cep.getId().equals(decl.getOwner())) {
+                            String newName = newNodeId
+                                    + decl.getName().substring(ownerPrefix.length() - 1);
+                            io.nop.stream.core.model.graph.GraphStateDecl retargeted =
+                                    new io.nop.stream.core.model.graph.GraphStateDecl();
+                            retargeted.setName(newName);
+                            retargeted.setKind(decl.getKind());
+                            retargeted.setScope(decl.getScope());
+                            retargeted.setOwner(newNodeId);
+                            retargeted.setKeySchema(decl.getKeySchema());
+                            retargeted.setValueSchema(decl.getValueSchema());
+                            retargeted.setTtlMs(decl.getTtlMs());
+                            if (rewrittenStateDecls != null) {
+                                rewrittenStateDecls.add(retargeted);
+                            }
+                            cloneStateRefs.add(newName);
+                        }
+                    }
+                }
+                clone.setStates(cloneStateRefs);
                 newOperators.remove(cep);
                 newOperators.add(clone);
                 // input edge copy（首 entry 保留原 id，后续 channel@ 派生）
@@ -704,7 +745,20 @@ public final class FlowKindResolvers {
         rewritten.setSources(ir.getSources());
         rewritten.setSinks(ir.getSinks());
         rewritten.setPatterns(newPatterns);
-        rewritten.setStates(ir.getStates());
+        // Audit 2026-12-30 (flow finding 9): drop the rewritten cep nodes' owned decls
+        // (their owners no longer exist — dangling owner) and install the per-channel
+        // retargeted decls, canonical name order.
+        List<io.nop.stream.core.model.graph.GraphStateDecl> newStates = new ArrayList<>();
+        if (ir.getStates() != null) {
+            for (io.nop.stream.core.model.graph.GraphStateDecl decl : ir.getStates()) {
+                if (!rewrittenOwnerIds.contains(decl.getOwner())) {
+                    newStates.add(decl);
+                }
+            }
+        }
+        newStates.addAll(rewrittenStateDecls);
+        newStates.sort((a, b) -> a.getName().compareTo(b.getName()));
+        rewritten.setStates(newStates);
         rewritten.setRequirements(ir.getRequirements());
         rewritten.setLifecycle(ir.getLifecycle());
         return rewritten;

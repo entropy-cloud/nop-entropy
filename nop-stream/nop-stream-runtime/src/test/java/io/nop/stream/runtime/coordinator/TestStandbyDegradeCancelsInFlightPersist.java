@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -206,6 +207,25 @@ class TestStandbyDegradeCancelsInFlightPersist {
         assertFalse(commitFanoutSeen.get(),
                 "standby degrade must cancel the in-flight checkpoint: persist completing "
                         + "after the degrade must not fan out participant commits (C7-011 second-writer)");
+
+        // Bookkeeping parity (audit 2026-12-30): the standby-discard path must unwind
+        // the trigger-side pending count like every other terminal path. The pre-fix
+        // leak wedged the trigger gate on REJECTED_MAX_CONCURRENT forever after
+        // leadership re-grant (maxConcurrentCheckpoints=1).
+        long drainDeadline = System.currentTimeMillis() + 5_000;
+        while (checkpointCoordinator.getNumberOfPendingCheckpoints() != 0
+                && System.currentTimeMillis() < drainDeadline) {
+            Thread.sleep(10);
+        }
+        assertEquals(0, checkpointCoordinator.getNumberOfPendingCheckpoints(),
+                "standby-discard must decrement the pending checkpoint count (no wedge after re-grant)");
+
+        // After re-grant the coordinator must be able to trigger checkpoints again.
+        elector.grantLeadership(2L);
+        assertTrue(coordinator.isActive());
+        PendingCheckpoint reTriggered = coordinator.triggerCheckpoint();
+        assertNotNull(reTriggered,
+                "post-discard re-grant must not wedge the trigger gate (REJECTED_MAX_CONCURRENT)");
     }
 
     @Test

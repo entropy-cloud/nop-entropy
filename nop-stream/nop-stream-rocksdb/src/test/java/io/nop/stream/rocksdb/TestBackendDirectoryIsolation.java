@@ -98,6 +98,18 @@ class TestBackendDirectoryIsolation {
         java.nio.file.Files.writeString(root.resolve("inst-7/MANIFEST-000001"), "x");
         java.nio.file.Files.writeString(root.resolve("not-an-inst-dir/user-file.txt"), "keep");
 
+        // Simulate a PRE-RESTART orphan: canSafelyReclaim's claim-vs-reclaim race
+        // guard skips any inst-N dir whose mtime is >= the reclaiming JVM's start
+        // (it may belong to a concurrent claimer that has not created its LOCK
+        // file yet). Backdate the orphan past any plausible process start so the
+        // fixture matches the "leftover from an older run" scenario the guard
+        // is designed to reclaim.
+        java.nio.file.Files.getFileAttributeView(root.resolve("inst-7"),
+                java.nio.file.attribute.BasicFileAttributeView.class).setTimes(
+                java.nio.file.attribute.FileTime.fromMillis(
+                        System.currentTimeMillis() - java.time.Duration.ofDays(365).toMillis()),
+                null, null);
+
         // Live backend (in-JVM) under the SAME root: its inst dir must survive cleanup.
         RocksDBStateBackend liveFactory = new RocksDBStateBackend(root.toString(), 4, null);
         RocksDBKeyedStateBackend<String> live = (RocksDBKeyedStateBackend<String>)

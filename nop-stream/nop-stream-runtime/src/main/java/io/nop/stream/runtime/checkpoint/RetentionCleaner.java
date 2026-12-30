@@ -177,6 +177,13 @@ class RetentionCleaner {
         int maxRetained = config.getMaxRetainedCheckpoints();
         try {
             List<CompletedCheckpoint> allCheckpoints = checkpointStorage.getAllCheckpoints(jobId);
+            // Defense in depth: the deletion logic below indexes ASSUMING newest-first
+            // ordering (LocalFile/JDBC return checkpointId DESC). A storage backend that
+            // returns a different order must never turn retention into a newest-first
+            // deleter — re-sort here so the "indices >= maxRetained are the oldest"
+            // invariant holds regardless of backend behavior (S3 ordering divergence,
+            // audit 2026-12-30).
+            allCheckpoints.sort((a, b) -> Long.compare(b.getCheckpointId(), a.getCheckpointId()));
             if (allCheckpoints.size() > maxRetained) {
                 for (int i = maxRetained; i < allCheckpoints.size(); i++) {
                     CompletedCheckpoint old = allCheckpoints.get(i);

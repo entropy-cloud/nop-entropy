@@ -76,7 +76,11 @@ class TestS3CheckpointStorage {
 
         List<CompletedCheckpoint> all = storage.getAllCheckpoints("job-1");
         assertEquals(3, all.size());
-        assertEquals(1L, all.get(0).getCheckpointId(), "ascending checkpointId order");
+        // newest-first (checkpointId DESC) — same contract as LocalFile/JDBC; the
+        // RetentionCleaner deletes indices >= maxRetained assuming oldest-last
+        assertEquals(3L, all.get(0).getCheckpointId(), "descending checkpointId order");
+        assertEquals(1L, all.get(all.size() - 1).getCheckpointId(),
+                "oldest checkpoint at the tail");
 
         List<CompletedCheckpoint> latest2 = storage.getLatestCheckpoints("job-1", 2);
         assertEquals(2, latest2.size());

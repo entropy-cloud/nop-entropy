@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  *
  * <p>枚举 VFS 中 {@code /nop/dao/dialect/*.dialect.xml} 全部资源，逐个 try-load：
  * 可加载方言断言模型函数表与运行时 accessor 双向一致；同时重建能力矩阵快照并与
- * {@code ai-dev/audits/eql-wi0/dialect-capability-matrix.json} 逐字节比对，drift 即 fail。
+ * {@code ai-dev/archived/audits/2026-10/eql-wi0/dialect-capability-matrix.json} 逐字节比对，drift 即 fail。
  * 棘轮规则：新增方言 / 函数不同步快照时本测试转红。
  *
  * <p>不依赖真实数据库（零 DataSource），初始化照 {@link TestDialectWriteIndex} 先例。
@@ -57,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 public class TestDialectCapabilityMatrix {
     static final String DIALECT_DIR = "/nop/dao/dialect";
     static final String DIALECT_SUFFIX = ".dialect.xml";
-    static final String SNAPSHOT_REL_PATH = "ai-dev/audits/eql-wi0/dialect-capability-matrix.json";
+    static final String SNAPSHOT_REL_PATH = "ai-dev/archived/audits/2026-10/eql-wi0/dialect-capability-matrix.json";
     static final String UPDATE_SNAPSHOT_PROP = "nop.dao.matrix.updateSnapshot";
 
     /**

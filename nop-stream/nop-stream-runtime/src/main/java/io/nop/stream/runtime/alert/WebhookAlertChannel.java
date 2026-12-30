@@ -20,7 +20,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
@@ -64,7 +63,17 @@ public class WebhookAlertChannel implements IAlertChannel {
      * nop-job 时可外置触发（successor 候选）。
      */
     private final java.util.concurrent.ExecutorService deliveryExecutor;
-    private final List<AlertEvent> delivered = new CopyOnWriteArrayList<>();
+    /**
+     * Delivered-alert observability ring, bounded (audit 2026-12-30, runtime finding 7):
+     * the pre-fix CopyOnWriteArrayList grew for the process lifetime — every delivered
+     * alert (JOB_DEGRADED / recovery storms in a flapping cluster) appended a full
+     * message event and never evicted (unbounded memory + growing COW copy cost).
+     * Oldest entries drop past {@link #DELIVERED_HISTORY_CAP}; consumers only assert
+     * emptiness/recent membership, which the ring preserves. Guarded by {@code this}
+     * via synchronized accessors — the delivery thread writes, tests read.
+     */
+    private final List<AlertEvent> delivered = new java.util.ArrayList<>();
+    private static final int DELIVERED_HISTORY_CAP = 100;
 
     public WebhookAlertChannel(String url) {
         this(url, DEFAULT_TIMEOUT_MS, DEFAULT_RETRIES);
@@ -126,9 +135,16 @@ public class WebhookAlertChannel implements IAlertChannel {
         }
     }
 
-    /** Delivered alerts (test observability). */
-    public List<AlertEvent> getDelivered() {
-        return delivered;
+    /** Delivered alerts (bounded ring snapshot, test observability). */
+    public synchronized List<AlertEvent> getDelivered() {
+        return new java.util.ArrayList<>(delivered);
+    }
+
+    private synchronized void recordDelivered(AlertEvent event) {
+        delivered.add(event);
+        while (delivered.size() > DELIVERED_HISTORY_CAP) {
+            delivered.remove(0);
+        }
     }
 
     public void close() {
@@ -177,7 +193,7 @@ public class WebhookAlertChannel implements IAlertChannel {
                 HttpResponse<String> response =
                         client.send(request, HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                    delivered.add(event);
+                    recordDelivered(event);
                     return;
                 }
                 LOG.warn("webhook alert delivery attempt {}/{} returned {} for job {} (type={})",

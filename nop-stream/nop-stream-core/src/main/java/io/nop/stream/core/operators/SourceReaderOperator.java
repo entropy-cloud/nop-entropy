@@ -276,11 +276,23 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
         channel.setOnSplitsDelivered(new java.util.function.Consumer<List<SourceSplit>>() {
             @Override
             public void accept(List<SourceSplit> splits) {
-                SourceReader r = getReaderRaw();
-                if (r != null) {
-                    r.addSplits(splits);
-                } else {
-                    preOpenSplits.addAll(splits);
+                // Audit 2026-12-30 (data-plane finding 2): the buffer-vs-deliver decision
+                // MUST be atomic with flushPreOpenSplits' drain. The pre-fix check-then-act
+                // allowed: callback reads null reader → open() creates the reader, flushes
+                // the (empty) buffer, starts the reader → callback resumes and addAll()s
+                // into a buffer nothing ever drains again. The coordinator had already
+                // cleared its pendingSplits (drainPending clears BEFORE the callback), so
+                // those splits were silently lost. The coordinator-side channel.deliver
+                // runs on the enumerator thread; blocking it here for the duration of
+                // open()'s flush window is bounded and lock-order safe (this monitor is
+                // never held while entering another monitor).
+                synchronized (preOpenSplits) {
+                    SourceReader r = getReaderRaw();
+                    if (r != null) {
+                        r.addSplits(splits);
+                    } else {
+                        preOpenSplits.addAll(splits);
+                    }
                 }
             }
         });
@@ -313,7 +325,14 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
             bridgeChannelToReader((LocalSourceCoordinator.ReaderChannel<?>) assignmentProxy);
         }
         flushRestoredSplits();
-        flushPreOpenSplits();
+        synchronized (preOpenSplits) {
+            // Flush under the same monitor the delivery callbacks use for their
+            // buffer-vs-deliver decision: a callback either buffered before this
+            // block (drained by the flush below) or observes the non-null reader
+            // and delivers directly. No split can land in the buffer after the
+            // last flush (audit 2026-12-30, data-plane finding 2).
+            flushPreOpenSplits();
+        }
 
         this.reader.start();
         LOG.debug("SourceReaderOperator opened: source={}, vertex={}, subtask={}/{}",
@@ -375,12 +394,17 @@ public class SourceReaderOperator<OUT> extends AbstractStreamOperator<OUT>
         channel.setOnSplitsDelivered(new java.util.function.Consumer<List<X>>() {
             @Override
             public void accept(List<X> splits) {
-                SourceReader r = getReaderRaw();
-                if (r != null) {
-                    r.addSplits(splits);
-                } else {
-                    // Should not happen post-open, but defensive.
-                    preOpenSplits.addAll(splits);
+                // Same atomic decision shape as the wire-time callback (audit
+                // 2026-12-30, data-plane finding 2).
+                synchronized (preOpenSplits) {
+                    SourceReader r = getReaderRaw();
+                    if (r != null) {
+                        r.addSplits(splits);
+                    } else {
+                        // Should not happen post-open (open() publishes the reader and
+                        // drains the buffer under this monitor), but defensive.
+                        preOpenSplits.addAll(splits);
+                    }
                 }
             }
         });

@@ -147,4 +147,100 @@ public class TestGraphIRRuntimeFace {
                 .filter(d -> d.getName().equals("s-commit-state"))
                 .findFirst().orElse(null));
     }
+
+    /**
+     * Audit 2026-12-30 (model/IR finding 1): derive must never silently dedupe
+     * duplicate user state names — the pre-fix put-seeding collapsed two same-named
+     * declarations (last-wins, e.g. different valueSchema), making the documented
+     * validateStateDecls duplicate-name typed-fail unreachable through the pipeline.
+     * Duplicates must survive derive so the authoritative validator typed-fails.
+     */
+    @Test
+    public void duplicateUserStateNamesSurviveDeriveAndFailValidation() {
+        GraphIR ir = new GraphIR();
+        GraphStateDecl first = new GraphStateDecl();
+        first.setName("x-state");
+        first.setScope("KEYED");
+        first.setOwner("win");
+        ir.getStates().add(first);
+        GraphStateDecl second = new GraphStateDecl();
+        second.setName("x-state");
+        second.setScope("OPERATOR");
+        second.setOwner("win");
+        ir.getStates().add(second);
+
+        GraphIRRuntimeFace.derive(ir);
+
+        long occurrences = ir.getStates().stream()
+                .filter(d -> d.getName().equals("x-state")).count();
+        assertEquals(2, occurrences,
+                "derive must preserve BOTH duplicate declarations as validator evidence");
+
+        org.junit.jupiter.api.Assertions.assertThrows(io.nop.stream.core.exceptions.StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir),
+                "duplicate state decl name must type-fail through the derive path");
+    }
+
+    /**
+     * Audit 2026-12-30 (model/IR finding 1): derive must never mutate a
+     * user-declared state whose name collides with a framework-derived name —
+     * the pre-fix computeIfAbsent-then-overwrite hijacked scope/owner/kind.
+     */
+    @Test
+    public void userDeclaredFrameworkNamedStateIsNotHijacked() {
+        GraphIR ir = new GraphIR();
+        GraphNode agg = new GraphNode();
+        agg.setId("win");
+        agg.setKind("window-aggregate");
+        ir.getOperators().add(agg);
+
+        GraphStateDecl userDecl = new GraphStateDecl();
+        userDecl.setName("win-keyed-state");
+        userDecl.setScope("KEYED");
+        userDecl.setOwner("win");
+        ir.getStates().add(userDecl);
+
+        GraphIRRuntimeFace.derive(ir);
+
+        GraphStateDecl surviving = ir.getStates().stream()
+                .filter(d -> d.getName().equals("win-keyed-state"))
+                .reduce((a, b) -> {
+                    throw new AssertionError("framework decl must not duplicate a user-declared name");
+                })
+                .orElseThrow();
+        org.junit.jupiter.api.Assertions.assertSame(userDecl, surviving,
+                "the USER declaration object must survive (derive must not replace it)");
+        assertEquals("KEYED", surviving.getScope());
+        assertEquals("win", surviving.getOwner());
+        // node reference backfill still closes the bidirectional loop
+        assertTrue(agg.getStates().contains("win-keyed-state"),
+                "framework reference backfill applies to user-declared names too");
+        // complete user declaration must still pass the contract
+        GraphIRContracts.validateStateDecls(ir);
+    }
+
+    /**
+     * Incomplete user declaration colliding with a framework name must FAIL LOUD
+     * (no scope) instead of being silently repaired by derive — fail-closed is the
+     * documented contract for explicit declarations.
+     */
+    @Test
+    public void incompleteUserDeclaredFrameworkNamedStateFailsTyped() {
+        GraphIR ir = new GraphIR();
+        GraphNode agg = new GraphNode();
+        agg.setId("win");
+        agg.setKind("window-aggregate");
+        ir.getOperators().add(agg);
+
+        GraphStateDecl userDecl = new GraphStateDecl();
+        userDecl.setName("win-keyed-state");
+        userDecl.setOwner("win");
+        // scope deliberately missing
+        ir.getStates().add(userDecl);
+
+        GraphIRRuntimeFace.derive(ir);
+        org.junit.jupiter.api.Assertions.assertThrows(io.nop.stream.core.exceptions.StreamException.class,
+                () -> GraphIRContracts.validateStateDecls(ir),
+                "derive must not silently repair an incomplete explicit declaration");
+    }
 }

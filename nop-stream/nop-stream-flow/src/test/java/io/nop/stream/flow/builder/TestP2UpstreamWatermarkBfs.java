@@ -46,7 +46,7 @@ class TestP2UpstreamWatermarkBfs {
     void bfsTraversesExplicitEdgeTopology() {
         StreamModel withTaw = modelWithEdges("""
                 <source id="src"><source><![CDATA[ctx.emit(1)]]></source></source>
-                <timestampsAndWatermarks id="taw"><source><![CDATA[null]]></source></timestampsAndWatermarks>
+                <timestampsAndWatermarks id="taw" watermarkStrategyBean="wmBean"/>
                 <map id="mid"><source>event</source></map>
                 <cep id="cep1"/>
                 """);

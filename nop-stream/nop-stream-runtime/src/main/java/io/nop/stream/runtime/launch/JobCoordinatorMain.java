@@ -205,8 +205,30 @@ public final class JobCoordinatorMain {
                                 + "(id counter advanced past it)", restored.getCheckpointId(), jobId);
             }
         } catch (Exception e) {
-            LOG.warn("Failed to restore latest checkpoint view for job {} at {} — continuing fresh",
+            // Fail-closed parity with the manifest gate above and with OpsJobManager.submit
+            // (AR-10): a raw restore failure (corrupt body / SerDe skew — a DIFFERENT file
+            // than the manifest the gate validated) must not degrade the launch into a
+            // fresh-start coordinator while every TaskManager restores full epoch state
+            // from the same directory — the mixed-brain restart surfaces later as a
+            // leadership-activation rebuild failure. Terminal shutdown BEFORE the typed
+            // failure so a launch retry does not leak the coordinator's executors
+            // (F-nop-stream-runtime-09 shape).
+            LOG.error("Failed to restore latest checkpoint view for job {} at {} — failing the "
+                    + "launch (fail-closed; use reset-state only after an explicit operator decision)",
                     jobId, checkpointBaseDir, e);
+            try {
+                checkpointCoordinator.shutdown();
+            } catch (Exception shutdownEx) {
+                LOG.warn("Failed to shut down the checkpoint coordinator of job {} after a "
+                        + "restore failure at launch", jobId, shutdownEx);
+            }
+            throw new io.nop.stream.core.exceptions.StreamException(
+                    io.nop.stream.core.exceptions.NopStreamErrors.ERR_STREAM_CHECKPOINT_EXECUTOR_RESTORE_FAILED, e)
+                    .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_JOB_ID, jobId)
+                    .param(io.nop.stream.core.exceptions.NopStreamErrors.ARG_DETAIL,
+                            "restoreFromCheckpoint failed at JobCoordinatorMain launch for job " + jobId
+                                    + " (baseDir=" + checkpointBaseDir + "): "
+                                    + (e.getMessage() == null ? e.toString() : e.getMessage()));
         }
 
         // Wait for the expected TaskManagers to register.

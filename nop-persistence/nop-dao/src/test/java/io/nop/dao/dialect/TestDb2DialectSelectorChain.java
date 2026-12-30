@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * WI3 第 12 项：db2 selector 断链（先复现再修，按 WI0 快照三元组）。
  *
- * <p>断链事实（`ai-dev/audits/eql-wi0/dialect-capability-matrix.json` 的
+ * <p>断链事实（`ai-dev/archived/audits/2026-10/eql-wi0/dialect-capability-matrix.json` 的
  * `dialects.db2`：`loadable:false` + `nop.err.xlang.xdsl.missing-mandatory-child` +
  * `missingMandatoryChild: driverClassName`；selectors.DB2 → dialectName=db2 已注册）：
  * DB2 自动选择经 selector 命中 `db2` 后实例化失败。修法（裁定文档 §四）= 补 mandatory

@@ -119,7 +119,12 @@ public class CachingTableLookup implements ITableLookup, AutoCloseable {
     static final class Entry {
         /** Volatile: written by refresh workers, read by the task thread. */
         volatile Object value;
-        long loadNanos;
+        /**
+         * Volatile: refreshed by the background pool, read by the task thread for the
+         * TTL check — a stale read used to treat a refreshed entry as expired and issue
+         * a synchronous delegate query per record (audit 2026-12-30).
+         */
+        volatile long loadNanos;
 
         Entry(Object value, long loadNanos) {
             this.value = value;
