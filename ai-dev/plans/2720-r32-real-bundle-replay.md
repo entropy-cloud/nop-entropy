@@ -49,6 +49,13 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       顺修 ARG_PATTERN 占位符 bug。回放侧不动（匹配语义不弱化）。
 - [ ] 已知风险：rpc-proxy 步（泛名 operation）的匹配语义；findPage 分页/排序非确定性字段；
       dict 数据对 fixture 的依赖。
+- [ ] **进行中（2026-12-30 13:xx，跨代理争用受阻）**：player 侧 `escapeAtStrings`（模板仅转换
+      不落盘）+ R32DEBUG @-串收集埋点已就位（RecordingBundlePlayer），但 recorder 测试 fork 因
+      **nop-autotest-core 编译错误（他代理并行修改）**中止未跑成。此前判别实验混乱的教训：
+      ib fork 是整模块编译，其他代理的并行半成品会让本模块测试"莫名失败"（4 failed 的 NPE
+      stack 是 match 链，但对照实验互相矛盾——实际是编译态/源码态不一致）。下轮：等其他代理
+      nop-autotest-core 修好或单独跑 TestRecordingBundlePlayer fork，读 R32DEBUG 输出定位
+      模板中的 @-串，然后按裁定实施转义修复并全绿。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
