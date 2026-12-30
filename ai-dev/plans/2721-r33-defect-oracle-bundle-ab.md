@@ -1,0 +1,90 @@
+# 2721 — R3.3 缺陷复现即作用的证据（Bundle A/B oracle）
+
+> Plan Status: draft
+> Plan ID: 2721
+> Date: 2026-12-30
+> Roadmap: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R3.3（deps R3.2 ✓ closed）
+> Owner doc: module-assets/erp-ast-service ErpAstDepreciationScheduleRecalculateForCapitalizationMaintenanceProcessor + ai-dev/bugs（WI21 根因记录）
+
+## Purpose
+
+用真实 ERP 缺陷（WI21：资本化维修折旧重算 delete/insert 同 flush UK 撞键，fix commit
+ffe329fc3）证明 recorder 的效用：Bundle A（修复前录制）上独立 oracle 失败、Bundle B（修复后
+录制）通过，两份 Bundle 均保留；并量化 recorder 相对"仅看日志/trace"的效用与成本。
+
+## Non-Goals / Out Of Scope
+
+- 人为注入缺陷单独作为证据（只能补充，不能替代真实缺陷）。
+- 修复 WI21 以外的任何业务缺陷；不改旧 Bundle 的 expected。
+- R3.4 RUN/TC 回写。
+
+## Current Baseline
+
+- R3.2 closed（plan 2720）：录制→回放→allMatched 全链路可用；REST/rpc-proxy 步可忠实回放。
+- 真实缺陷：commit ffe329fc3（2026-12-30，WI21）——`ErpAstDepreciationScheduleRecalculateForCapitalizationMaintenanceProcessor`
+  recalc 的 delete PENDING 循环与 insert 同一 ORM flush，`UK_AST_DEPRECIATION_ASSET_PERIOD`
+  insert 先于 delete 执行 → 撞键 → post/reverse 返回 -1。
+- 触发场景：对含折旧计划的资产提交（post）资本化维修单（ErpAstMaintenance 状态机 post →
+  per-mutation processor）。
+- 已有页面：`erp/ast/pages/ErpAstMaintenance/main.page.yaml`（状态机动作按钮）。
+- WI21 回归测试位于 module-assets/erp-ast-service（370t 绿，可作为 oracle 参考形态）。
+
+## Goals
+
+- [ ] G1（Proof）：Bundle A（修复前真实缺陷态录制）+ Bundle B（修复后同场景同 seed 录制）
+      两份均归档保留；Bundle A 的 `expected` 保持原样不改。
+- [ ] G2（Proof）：独立 oracle（非录制 expected）——校验回放/执行后折旧计划每 (asset,period)
+      恰一条 PENDING 且 post 返回 0——在 Bundle A 上失败、Bundle B 上通过。
+- [ ] G3（Proof）：效用/成本测量报告：仅日志/trace vs recorder 的根因定位时间、人工步骤数、
+      证据完整度；录制耗时、产物大小、条目数、capture gaps；给出是否在特定 E2E 子集默认
+      开启的结论。
+
+## Scope / Phases
+
+### Phase 1 - 场景可行性探针（Proof）
+
+Status: in progress
+
+Exit Criteria:
+
+- 能从 ERP 页面（或页面等价真实用户交互路径）驱动"资本化维修单 post"并命中 recalc；
+  修复被临时 revert 的构建上该 post 失败（UK 撞键），证明场景确实命中缺陷。
+
+- [ ] revert ffe329fc3（临时分支/worktree）构建 ERP，确认 post 资本化维修触发 UK 撞键。
+- [ ] 设计录制 spec：seed（资产 + 折旧计划 + 资本化维修单，仓库内固定 seed）→ 登录 →
+      ErpAstMaintenance 页面 post → 断言页面反馈。
+- [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
+
+### Phase 2 - Bundle B + oracle（Feature）
+
+Status: pending
+
+Exit Criteria:
+
+- Bundle B 录制归档；oracle 在 A 上失败、B 上通过；两份 Bundle 与 oracle 脚本入库。
+
+- [ ] 恢复修复构建，同场景同 seed 录制 Bundle B。
+- [ ] oracle 脚本（独立于 expected）：回放后查 H2 折旧计划行 + post 返回码断言；
+      A 上 FAIL、B 上 PASS 的证据落盘。
+- [ ] Bundle A/B、oracle 证据归档到 evidence pack。
+
+### Phase 3 - 效用/成本测量 + 收口（Proof）
+
+Status: pending
+
+Exit Criteria:
+
+- 测量报告 + 独立 closure audit PASS + roadmap R3.3 勾选 + plan completed。
+
+- [ ] 测量：日志-only vs recorder 两路径的根因定位步骤/时间对比；录制耗时、bundle 大小、
+      条目数、gap 数；结论写入证据包 manifest。
+- [ ] closure audit + roadmap 勾选 + plan completed。
+
+## Known Risks
+
+- 页面驱动"资本化维修 post"依赖 seed 数据形态（资产须有折旧计划；维修单须为资本化类型）；
+  seed 设计可能需多轮迭代。
+- revert 修复构建与他 agent 的 module-assets 并行改动可能冲突——用独立 worktree/分支隔离。
+- 录制期间状态机动作可能产生非确定性时间字段（依赖 recorder 现有 volatile-key 剥离）。
+- Bundle A 的 expected 记录的是"缺陷行为"（-1/撞键），回放 A 时 expected 会按缺陷行为匹配；
+  oracle 独立判断业务不变式失败——这正是 A/B 设计的意义。
