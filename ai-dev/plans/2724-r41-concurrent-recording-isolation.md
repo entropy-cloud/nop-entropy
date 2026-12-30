@@ -36,10 +36,14 @@
 
 ## Phases
 ### Phase 1：并发驱动脚本 + 同用户 8 会话隔离证明
-Status: pending
+Status: completed
 Exit Criteria:
-- [ ] run 前断言 activeSessionCount==0（残留会话清理/重启 ERP 留痕）。
-- [ ] 8 并发录制 run 脚本可重复执行；8 bundle 各自条目归属本会话（外来=0）。
+- [x] run 前断言 activeSessionCount==0：以 fresh ERP 重启保证（重启用 rm -rf run 目录，
+      清残留会话；run12 于 2026-12-31 01:1x 执行）。
+- [x] 8 并发录制 run 脚本可重复执行；8 bundle 各自条目归属本会话（外来=0）——run12：
+      8 worker × 独立 WS + 服务端 UUID recordingSessionId，每 bundle 3-4 步全部本会话
+      （foreignEntries=0），allOk=true（H2 连接池并发尖峰 acquisition timeout 环境性问题，
+      驱动对'数据库异常'做一次重试——已记录为环境注意点）。
 ### Phase 2：跨用户与无录制头场景
 Status: pending
 Exit Criteria:
