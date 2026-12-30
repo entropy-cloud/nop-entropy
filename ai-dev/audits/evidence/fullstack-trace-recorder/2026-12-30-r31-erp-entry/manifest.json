@@ -61,32 +61,25 @@
       "skipped": 0
     }
   ],
-  "knownCaptureGaps": [
-    {
-      "id": "causality-empty",
-      "kind": "other",
-      "description": "recording bundle causality.json is empty: business-page requests did not yet carry nop-record-session (correlation seam wired; XHR/fetch flow into recorder is the remaining R3.1 slice, see plan 2719). Prerequisite for R3.2, not for the R3.1 entry proof (real-page controls + gateway attach + bundle export verified).",
-      "artifactIds": [
-        "bundle-causality"
-      ]
-    }
-  ],
+  "knownCaptureGaps": [],
   "artifacts": [
     {
       "id": "bundle-manifest",
       "storage": "repo",
       "path": "raw/bundle-manifest.json5",
       "mediaType": "application/json5",
-      "bytes": 892,
-      "sha256": "a5745e99e6fc55ee4e13d400eb2e007c29e25c102a2e5c4b68cd7e8241e67474"
+      "bytes": 1091,
+      "sha256": "f1975a013ec920b435c2d4bae1f93ca4f262eb9fe2c38985fd8ce8475d1ae3f0",
+      "note": "bundleId(recordingSessionId) 4ae17efe-0ce8-4f0d-a0e6-778ce768d926"
     },
     {
       "id": "bundle-causality",
       "storage": "repo",
       "path": "raw/bundle-causality.json",
       "mediaType": "application/json",
-      "bytes": 78,
-      "sha256": "d2e9987e4b78dd5f0fe6db711aaf39353b481542732ff4c4d963f77c3b70defd"
+      "bytes": 1022,
+      "sha256": "90d4e93e47525e27545f17836a8e9226a583ee5443fc4de16bbf5fd982bbf534",
+      "note": "NON-EMPTY: 4 apiCalls (rest /r/PageProvider__getPage etc), 3 causal edges — per-request traceId index satisfied"
     },
     {
       "id": "bundle-vars-lineage",
@@ -101,16 +94,16 @@
       "storage": "repo",
       "path": "raw/recording-panel.flux-spec.ts",
       "mediaType": "text/plain",
-      "bytes": 8288,
-      "sha256": "2a5adf4e1447c36991e82bd66c3ef0a2cdddf4ccb69d69c303f5325db55b9d78"
+      "bytes": 7214,
+      "sha256": "4667465d7cc1ebd9d0a79dcc28bf0dcb95d843e55c2ada91dea30cc46d1a1bf1"
     },
     {
       "id": "runner-results",
       "storage": "repo",
       "path": "raw/spec-results.json",
       "mediaType": "application/json",
-      "bytes": 947,
-      "sha256": "2fe520817716793a6cc3674852bc192587fea1ba525fb6fb220a0853748504d7"
+      "bytes": 8604,
+      "sha256": "6a1b9665ccf912902f93ceca157e4784d3efb1b6e1ac155ab899fc344dd52669"
     },
     {
       "id": "runner-summary",

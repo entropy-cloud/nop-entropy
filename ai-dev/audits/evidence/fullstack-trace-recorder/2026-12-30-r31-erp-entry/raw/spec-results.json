@@ -1,7 +1,7 @@
 {
-  "runId": "2026-12-30T04-33-04-133Z-recording-panel",
-  "startedAt": "2026-12-30T04:33:21.945Z",
-  "durationMs": 17469,
+  "runId": "2026-12-30T04-40-37-633Z-recording-panel",
+  "startedAt": "2026-12-30T04:41:05.845Z",
+  "durationMs": 28200,
   "baseUrl": "http://127.0.0.1:18119",
   "passed": 1,
   "failed": 0,
@@ -12,9 +12,9 @@
     {
       "spec": "recording-panel.flux-spec.ts",
       "status": "passed",
-      "durationMs": 17469,
+      "durationMs": 28200,
       "diagnostics": {
-        "sessionId": "erp-main-recording:my9n3aqx"
+        "sessionId": "nop-chaos-next:my9ndacr"
       },
       "assertions": {
         "passed": 0,
@@ -24,9 +24,128 @@
         {
           "title": "R3.1 recording panel entry (plan 2719) › real-page debugger controls start/stop recording",
           "status": "passed",
-          "durationMs": 14515.199951171875,
+          "durationMs": 27447.800048828125,
           "assertions": [],
-          "commands": []
+          "commands": [
+            {
+              "id": 17,
+              "kind": "action:end",
+              "summary": "ajax success",
+              "durationMs": 14,
+              "actionType": "ajax",
+              "children": []
+            },
+            {
+              "id": 16,
+              "kind": "api:end",
+              "summary": "GET @query:ErpMdMaterial__findPage?page=1&perPage=10 -> 0",
+              "durationMs": 9,
+              "detail": "response object | keys=total,page,items",
+              "result": "{\"total\":4,\"page\":1,\"items\":[{\"id\":\"1\",\"code\":\"MAT-001\",\"name\":\"ERP 标准型产品甲\",\"materialType\":\"FINISHED_PRODUCT\",\"materialType_label\":\"FINISHED_PRODUCT-产成品\",\"categoryId\":\"1\",\"uoMId\":\"1\",\"status\":\"ACTIVE\",\"status_label\":\"ACTIVE-启用\",\"costMethod\":\"MOVING_AVERAGE\",\"costMethod_label\":\"MOVING_AVERAGE-移动加权平均\",\"isBatchManaged\":false,\"isSerialManaged\":false,\"defaultWarehouseId\":\"1\",\"minStock\":100,\"maxStock\":5000,\"safetyStock\":200,\"leadTimeDays\":7,\"weight\":null,\"volume\":null,\"defaultTaxRateId\":\"1\",\"vatRate\":null,\"drawbackRate\":null,\"customsHS\":null,\"countryOfOrigin\":null,\"delVersion\":0,\"createdBy\":\"sys\",\"createTime\":\"2026-12-30 12:32:06\",\"updatedBy\":\"sys\",\"updateTime\":\"2026-12-30 12:32:06\",\"remark\":null,\"category\":{\"name\":\"成品分类\"},\"uoM\":{\"name\":\"个\"},\"defaultWarehouse\":{\"name\":\"主仓库\"},\"defaultTaxRate\":{\"name\":\"增值税 13%\"}},{\"id\":\"2\",\"code\":\"MAT-002\",\"name\":\"ERP 高端型产品乙\",\"materialType\":\"FINISHED_PRODUCT\",\"materialType_label\":\"FINISHED_PRODUCT-产成品\",\"categoryId\":\"1\",\"uoMId\":\"1\",\"status\":\"ACTIVE\",\"status_label\":\"ACTIVE-启用\",\"costMethod\":\"MOVING_AVERAGE\",\"costMethod_label\":\"MOVING_AVERAGE-移动加权平均\",\"isBatchManaged\":false,\"isSerialManaged\":false,\"defaultWarehouseId\":\"1\",\"minStock\":50,\"maxStock\":2000,\"safetyStock\":100,\"leadTimeDays\":14,\"weight\":null,\"volume\":null,\"defaultTaxRateId\":\"1\",\"vatRate\":null,\"drawbackRate\":null,\"customsHS\":null,\"countryOfOrigin\":null,\"delVersion\":0,\"createdBy\":\"sys\",\"createTime\":\"2026-12-30 12:32:06\",\"updatedBy\":\"sys\",\"updateTime\":\"2026-12-30 12:32:06\",\"remark\":null,\"category\":{\"name\":\"成品分类\"},\"uoM\":{\"name\":\"个\"},\"defaultWarehouse\":{\"name\":\"主仓库\"},\"defaultTaxRate\":{\"name\":\"增值税 13%\"}},{\"id\":\"3\",\"code\":\"MAT-003\",\"name\":\"原料 X 钢材\",\"materialType\":\"RAW_MATERIAL\",\"materialType_label\":\"RAW_MATERIAL-原材料\",\"categoryId\":\"2\",\"uoMId\":\"2\",\"status\":\"ACTIVE\",\"status_label\":\"ACTIVE-启用\",\"costMethod\":\"WEIGHTED_AVERAGE\",\"costMethod_label\":\"WEIGHTED_AVERAGE-全月一次加权平均\",\"isBatchManaged\":false,\"isSerialManaged\":false,\"defaultWarehouseId\":\"2\",\"minStock\":1000,\"maxStock\":50000,\"safetyStock\":2000,\"leadTimeDays\":30,\"weight\":null,\"volume\":null,\"defaultTaxRateId\":\"1\",\"vatRate\":null,\"drawbackRate\":null,\"customsHS\":null,\"countryOfOrigin\":null,\"delVersion\":0,\"createdBy\":\"sys\",\"createTime\":\"2026-12-30 12:32:06\",\"updatedBy\":\"sys\",\"updateTime\":\"2026-12-30 12:32:06\",\"remark\":null,\"category\":{\"name\":\"原材料分类\"},\"uoM\":{\"name\":\"千克\"},\"defaultWarehouse\":{\"name\":\"原料仓\"},\"defaultTaxRate\":{\"name\":\"增值税 13%\"}},{\"id\":\"4\",\"code\":\"MAT-004\",\"name\":\"标准包装纸箱\",\"materialType\":\"PACKAGING\",\"materialType_label\":\"PACKAGING-包装物\",\"categoryId\":\"3\",\"uoMId\":\"4\",\"status\":\"ACTIVE\",\"status_label\":\"ACTIVE-启用\",\"costMethod\":\"MOVING_AVERAGE\",\"costMethod_label\":\"MOVING_AVERAGE-移动加权平均\",\"isBatchManaged\":false,\"isSerialManaged\":false,\"defaultWarehouseId\":\"1\",\"minStock\":200,\"maxStock\":10000,\"safetyStock\":500,\"leadTimeDays\":3,\"weight\":null,\"volume\":null,\"defaultTaxRateId\":\"3\",\"vatRate\":null,\"drawbackRate\":null,\"customsHS\":null,\"countryOfOrigin\":null,\"delVersion\":0,\"createdBy\":\"sys\",\"createTime\":\"2026-12-30 12:32:06\",\"updatedBy\":\"sys\",\"updateTime\":\"2026-12-30 12:32:06\",\"remark\":null,\"category\":{\"name\":\"包装材料分类\"},\"uoM\":{\"name\":\"箱\"},\"defaultWarehouse\":{\"name\":\"主仓库\"},\"defaultTaxRate\":{\"name\":\"增值税 0%(免税)\"}}]}",
+              "children": []
+            },
+            {
+              "id": 15,
+              "kind": "api:start",
+              "summary": "GET @query:ErpMdMaterial__findPage?page=1&perPage=10",
+              "detail": "request started via fetcher wrapper",
+              "result": "{\"pagination\":{\"currentPage\":1,\"pageSize\":10},\"query\":{},\"sort\":{},\"filters\":{},\"selection\":[]}",
+              "children": []
+            },
+            {
+              "id": 14,
+              "kind": "action:start",
+              "summary": "ajax prepared",
+              "nodeId": "crud-grid",
+              "actionType": "ajax",
+              "path": "$.body",
+              "detail": "nodeId=crud-grid | path=$.body",
+              "children": []
+            },
+            {
+              "id": 13,
+              "kind": "state:snapshot",
+              "summary": "action scope snapshot (0 namespaces)",
+              "detail": "scopeId=root-action-scope | parentId=none",
+              "result": "{\"id\":\"root-action-scope\",\"namespaces\":[]}",
+              "children": []
+            },
+            {
+              "id": 12,
+              "kind": "compile:end",
+              "summary": "compile ready (1 root)",
+              "rendererType": "page",
+              "path": "$",
+              "detail": "type=page | path=$",
+              "children": []
+            },
+            {
+              "id": 11,
+              "kind": "compile:start",
+              "summary": "compile start (button)",
+              "children": []
+            },
+            {
+              "id": 10,
+              "kind": "compile:start",
+              "summary": "compile start (select)",
+              "children": []
+            },
+            {
+              "id": 9,
+              "kind": "compile:start",
+              "summary": "compile start (input-text)",
+              "children": []
+            },
+            {
+              "id": 8,
+              "kind": "compile:start",
+              "summary": "compile start (flex)",
+              "children": []
+            },
+            {
+              "id": 7,
+              "kind": "compile:start",
+              "summary": "compile start (form)",
+              "children": []
+            },
+            {
+              "id": 6,
+              "kind": "compile:start",
+              "summary": "compile start (button)",
+              "children": []
+            },
+            {
+              "id": 5,
+              "kind": "compile:start",
+              "summary": "compile start (text)",
+              "children": []
+            },
+            {
+              "id": 4,
+              "kind": "compile:start",
+              "summary": "compile start",
+              "children": []
+            },
+            {
+              "id": 3,
+              "kind": "compile:start",
+              "summary": "compile start (button)",
+              "children": []
+            },
+            {
+              "id": 2,
+              "kind": "compile:start",
+              "summary": "compile start (crud)",
+              "children": []
+            },
+            {
+              "id": 1,
+              "kind": "compile:start",
+              "summary": "compile start (page)",
+              "children": []
+            }
+          ]
         }
       ],
       "kernelAttach": {

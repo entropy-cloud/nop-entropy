@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
-  "bundleId": "64d6bdc3-caac-458f-afc5-18a8299e52a1",
-  "label": "58046a9c-996a-4a33-b3d1-537d75ebb0d8",
-  "recordingSessionId": "58046a9c-996a-4a33-b3d1-537d75ebb0d8",
+  "bundleId": "5a58f92e-7634-48f1-ba3b-530c409a059f",
+  "label": "4ae17efe-0ce8-4f0d-a0e6-778ce768d926",
+  "recordingSessionId": "4ae17efe-0ce8-4f0d-a0e6-778ce768d926",
   "envFingerprint": {},
   "authProfile": {},
   "clockAnchor": {},
@@ -11,22 +11,26 @@
   },
   "layers": {
     "frontend": false,
-    "backendFixture": false,
-    "backendSteps": false,
+    "backendFixture": true,
+    "backendSteps": true,
     "e2eSpec": false
   },
+  "backendFixtureLoadMode": "preserve-pk",
   "redactionProof": {
     "frontendApplied": false,
     "backendApplied": true,
     "ruleSetVersion": "builtin-1",
     "maskedFieldCount": 0,
-    "maskedTableColumns": {},
+    "maskedTableColumns": {
+      "app.erp.md.dao.entity.ErpMdCurrency": 0
+    },
     "sensitiveColumnsFailClosed": true
   },
   "captureGaps": [],
   "expectedTables": [],
   "checksums": {
-    "causality.json": "d2e9987e4b78dd5f0fe6db711aaf39353b481542732ff4c4d963f77c3b70defd",
-    "vars-lineage.json5": "37a5167b33b7975e2023c089a075dd63a8172b4fcdd36d7cdf2ed08d89b00201"
+    "causality.json": "90d4e93e47525e27545f17836a8e9226a583ee5443fc4de16bbf5fd982bbf534",
+    "vars-lineage.json5": "37a5167b33b7975e2023c089a075dd63a8172b4fcdd36d7cdf2ed08d89b00201",
+    "backend/fixture/manifest.json5": "807406950d7b59d0c283fc6e392ebde685c6b9780e78964d03f9d67c99ca5f79"
   }
 }

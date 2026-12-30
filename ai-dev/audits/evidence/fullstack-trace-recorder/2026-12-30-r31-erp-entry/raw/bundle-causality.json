@@ -1,6 +1,55 @@
 {
   "interactions": [],
-  "apiCalls": [],
+  "apiCalls": [
+    {
+      "stepIndex": 0,
+      "requestId": "1",
+      "protocol": "rest",
+      "operationName": "/r/PageProvider__getPage",
+      "clientSeq": 1,
+      "serverSeq": 1
+    },
+    {
+      "stepIndex": 1,
+      "requestId": "4",
+      "protocol": "rest",
+      "operationName": "/r/DictProvider__getDict",
+      "clientSeq": 2,
+      "serverSeq": 4
+    },
+    {
+      "stepIndex": 2,
+      "requestId": "5",
+      "protocol": "rest",
+      "operationName": "/r/ErpAstAsset__findPage",
+      "clientSeq": 3,
+      "serverSeq": 5
+    },
+    {
+      "stepIndex": 3,
+      "requestId": "13",
+      "protocol": "rpc-proxy",
+      "operationName": "rpc-proxy",
+      "clientSeq": 13,
+      "serverSeq": 13
+    }
+  ],
   "dbOps": [],
-  "causalEdges": []
+  "causalEdges": [
+    {
+      "from": 0,
+      "to": 1,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "kind": "lamport-barrier"
+    }
+  ]
 }
