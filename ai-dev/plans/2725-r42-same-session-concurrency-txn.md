@@ -49,19 +49,21 @@ Exit Criteria:
       （REQUIRES_NEW inner-commit/outer-rollback，TestRecordingFullChainE2E:620）与 R3.3
       replay bundle 实证覆盖。
 ### Phase 2：异步上下文延续与后台任务排除
-Status: in progress（fixture WIP）
-> 进展：ReplayDriverBizModel 已加 asyncTouchWithContext/asyncTouchNoContext 正负例
-> biz 方法（IContext Executor 提交 + 裸线程最小 IContext 对照），部署成功且方法执行
-> 正常（threadName 返回）——但 ORM 写未落库（row id null、行不在 DB；runInTransaction
-> 与 runInSession 两种写法均未生效）。下轮：排查 nop ORM 无事务/查询方法内的 session
-> save 生效条件（biz 方法事务上下文、flush/commit 语义），或改在 @BizMutation 内
-> 提交异步任务后等待；负例同框架。
+Status: completed
+> 结果（2026-12-31 02:3x）：正/负例 biz 方法落地并端到端验证——
+> 正例 asyncTouchWithContext（IContext Executor 提交，runInSession save+flush）：
+> 异步 ORM 写被录制捕获（bundle sql-trace entry serverSeq 落于两步之间，recordingSessionId
+> 匹配）；负例 asyncTouchNoContext（裸线程 attach 最小 IContext，无录制属性槽）：
+> 独立录制会话 neg-only 验证 bundle **0 sql-trace 条目**（业务成功但不入包 ✓）。
+> ORM 写不落库的中间问题 = 方法应为 runInSession(save+flush)（runInTransaction 在
+> @BizQuery 无事务包装时不生效）。Exit criteria 三项全部满足。
 Exit Criteria:
-- [ ] 盘点实证：从 IContext Executor / CallableWithContext / ContextTaskQueue /
-      QuarkusExecutorHelper 中选定触发方式并写明入口（谁调用 executor、何时触发）。
-- [ ] 正例：请求内提交的异步 ORM 写条目落入原请求录制（requestId/txnId 归属原请求）。
-- [ ] 负例：无 IContext 裸线程 ORM 写（new Thread fixture）→ 归属断言「该窗口内无任何
-      条目携带该任务的 requestId/txnId」（独立静止会话快照比对或 per-request 归属断言）。
+- [x] 盘点实证：选定 IContext Executor（IContext extends Executor，
+      ContextProvider.currentContext().execute）为触发方式（请求内提交、f.join 等待）。
+- [x] 正例：asyncTouchWithContext 异步 ORM 写被捕获（bundle sql-trace entry，归属该
+      录制会话，serverSeq 落于请求步之间）。
+- [x] 负例：asyncTouchNoContext 裸线程最小 IContext ORM 写 → 独立录制会话 neg-only
+      bundle 0 sql-trace 条目（业务成功但不入包 ✓）。
 ### Phase 3：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
 Status: pending
 Exit Criteria:
