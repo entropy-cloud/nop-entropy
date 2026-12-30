@@ -70,7 +70,14 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       按本机路径覆写执行（_tmp 副本，正式脚本路径修正留 owner 仓 follow-up）。
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
-- [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [x] **实跑证据（spec58/59）**：`kernelAttach {attached:true, gatewayConnected:true,
+      dropped:0}`；sessionId `erp-main-recording:my9l8n2l`；spec PASS×2。
+- [ ] **四件套缺口**：export 点击后服务端未落 `target/recording-bundles`（进程 cwd 下）——
+      recording.export 的 bundleDir 语义/失败原因待查（可能导出结果仅在 panel 文案）。下轮：
+      把 export 结果文本断言进 spec（bundle 路径非空），或经 controller API 直接读 export
+      返回值；补齐 Bundle 路径/manifest/traceId 索引后组装 evidence pack
+      （ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r31-erp-entry/）并过
+      check-fullstack-evidence.mjs。
 ### Phase 2 GREEN（2026-12-30）
 
 - [x] **recording-panel.flux-spec.ts PASS**（runner in-page spec：flag→登录 seed→mount 轮询→
