@@ -78,6 +78,12 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       （schema 解析 opType，无需选择集），响应 {status,code,data} 与录制解包形态对齐。
       编译干净。待下轮部署 ERP 验证 step 001 data=null 是否修通；module fork 在跨代理争用下
       出现 4 个 creator-null NPE（与 13:0x 争用期同签名），需在安静窗口重跑判别。
+- [x] **重大推进（2026-12-30 19:4x）**：REST body→内联参数注入落地（opName 定位字段、schema
+      声明参数过滤、JSON 字符串参数原样内联、键去引号），rpc-proxy 带 query 步改走引擎回放。
+      **step 001/002 已端到端匹配**。step 003 getDict 卡：注入 schema 声明的 query 参数后
+      验证仍报"没有定义参数[query]"——adapter 期 schema 视图与执行期验证视图不一致，
+      下轮核对 getDict 真实签名（Dict__getDict(name, locale?)）与录制 body 键来源
+      （HTTP 层忽略未知键 vs GraphQL 层硬校验），再决定按声明参数改名映射或丢弃。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
