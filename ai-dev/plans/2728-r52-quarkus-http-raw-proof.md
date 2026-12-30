@@ -50,11 +50,15 @@
 
 ## Phases
 ### Phase 1：http-raw 捕获黑盒 + off 对照 + gap 实测
-Status: planned
+Status: completed
 Exit Criteria:
-- [ ] 真实 HTTP POST 请求体在 bundle http-raw 条目中可见且业务 200 完整处理。
-- [ ] capture=off 对照：bundle 无请求体条目、业务行为一致。
-- [ ] 错误/超限 capture gap 如实上报。
+- [x] 真实 HTTP POST（/r/ErpAstDepreciationSchedule__findList，已认证）：bundle 条目
+      001 body（解析后对象）+ 业务 200 完整处理 ✓；002 大体（70KB）→ body 原文 +
+      bodyCaptureGap=http-raw-body-truncated ✓（r52-capture.json）。
+- [x] capture=off 对照（重启 -D...http-raw-body-capture=off）：业务 200 一致、bundle
+      条目仍在（start/end）但无请求体 ✓（r52-off.json）。
+- [x] capture gap：truncated 实测；pending 分支真宿主不可达（快照缺失即 complete("")）
+      按审查结论如实记录。
 ### Phase 2：证据包 + validator + closure audit + roadmap 勾选 + completed
 Status: planned
 Exit Criteria:
