@@ -49,7 +49,13 @@ Exit Criteria:
       （REQUIRES_NEW inner-commit/outer-rollback，TestRecordingFullChainE2E:620）与 R3.3
       replay bundle 实证覆盖。
 ### Phase 2：异步上下文延续与后台任务排除
-Status: pending
+Status: in progress（fixture WIP）
+> 进展：ReplayDriverBizModel 已加 asyncTouchWithContext/asyncTouchNoContext 正负例
+> biz 方法（IContext Executor 提交 + 裸线程最小 IContext 对照），部署成功且方法执行
+> 正常（threadName 返回）——但 ORM 写未落库（row id null、行不在 DB；runInTransaction
+> 与 runInSession 两种写法均未生效）。下轮：排查 nop ORM 无事务/查询方法内的 session
+> save 生效条件（biz 方法事务上下文、flush/commit 语义），或改在 @BizMutation 内
+> 提交异步任务后等待；负例同框架。
 Exit Criteria:
 - [ ] 盘点实证：从 IContext Executor / CallableWithContext / ContextTaskQueue /
       QuarkusExecutorHelper 中选定触发方式并写明入口（谁调用 executor、何时触发）。
