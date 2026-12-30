@@ -70,6 +70,11 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
+- **Phase 1 残留（2026-12-31 01:5x）**：probe（无录制）路径 traceEvidence 回写 ✓；
+  **带录制的 spec（r33-bundle-b）回写未触发**（R34DBG 打点未执行——带录制流程走了
+  另一条 runner 分支或提前退出 merge 块，diagnostics 仅 sessionId）。下轮：在
+  runner-spec 的录制分支（armed/stop 路径）同样接入 merge；或把 merge 提前到
+  finalize 之前的公共出口。
 - [x] **Phase 1 核心打通（2026-12-31 01:4x）**：根因闭环——cli.js 内嵌的 esbuild 经
       import() 以 ESM 评估（esbuildCommandAndArgs 的 install-check 引用 __filename →
       ReferenceError）。修复：loadEsbuild 首选 createRequire(...).require('esbuild')
