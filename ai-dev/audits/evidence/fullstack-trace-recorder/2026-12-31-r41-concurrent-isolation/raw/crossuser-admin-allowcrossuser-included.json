@@ -1,0 +1,20 @@
+w0 recordingSessionId: f2417438-349b-4e10-90c8-d22e520eb827
+{
+ "recId": "f2417438-349b-4e10-90c8-d22e520eb827",
+ "bundleDir": "/Volumes/data2/app/nop-app-erp/_tmp/r22-erp-run/target/recording-bundles/f2417438-349b-4e10-90c8-d22e520eb827",
+ "verdict": {
+  "w0BusinessOk": true,
+  "crossUserBusinessOk": true,
+  "noHeaderBusinessOk": true,
+  "bundleSteps": 2,
+  "foreignEntries": [
+   "002__graphql.request.json5"
+  ],
+  "isolationProven": false
+ },
+ "responses": {
+  "w0": 200,
+  "cross": 200,
+  "noHeader": 200
+ }
+}

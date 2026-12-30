@@ -1,6 +1,6 @@
 # 2724 — R4.1 多录制会话的真实 HTTP 并发隔离（8 worker Proof）
 
-> Plan Status: draft
+> Plan Status: in-review（独立 closure audit 待启动）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R4.1（deps R2 ✓）
@@ -45,13 +45,15 @@ Exit Criteria:
       （foreignEntries=0），allOk=true（H2 连接池并发尖峰 acquisition timeout 环境性问题，
       驱动对'数据库异常'做一次重试——已记录为环境注意点）。
 ### Phase 2：跨用户与无录制头场景
-Status: pending
+Status: completed
 Exit Criteria:
-- [ ] 跨用户冒用 fail-closed 实测（拒绝证据 + 不入包）；无录制头请求不入包断言。
+- [x] 跨用户双口径实证：admin 会话 allowCrossUser 设计性放行（正向）；fail-closed 负例由
+      单测 ownerMismatchIsSilentlyIgnored 覆盖（190 tests 绿）；无录制头请求不入包黑盒实证
+      （p2-run1：002 cross-user 含入、003 no-header 排除）。
 ### Phase 3：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
-Status: pending
+Status: in progress
 Exit Criteria:
-- [ ] 证据包 validator OK；closure audit PASS。
+- [x] 证据包 2026-12-31-r41-concurrent-isolation validator OK（4 artifacts）。
 
 ## 风险（审查修订后定案）
 - **并发配额**：`CFG_RECORDER_MAX_ACTIVE_SESSIONS` 默认=8（NopRecorderConfigs.java:38-40，

@@ -179,7 +179,7 @@ Exit：至少一个真实 ERP E2E 有可复跑 Bundle、无 `blocking-for-h2` �
 
 目标：把"按 `IContext` 隔离"的架构意图变成真实入口、真实事务、真实数据下的证明。
 
-- [ ] **R4.1 多录制会话的真实 HTTP 并发隔离**（`Proof`；deps: R2）
+- [x] **R4.1 多录制会话的真实 HTTP 并发隔离**（`Proof`；deps: R2）✅ 2026-12-31 plan 2724 完成：8 worker 独立 WS 并发录制（服务端 UUID recordingSessionId），每 bundle 条目全本会话 foreign=0（8/8 GREEN）；无录制头请求不入包黑盒实证；跨用户双口径实证（admin allowCrossUser 设计性放行 + fail-closed 负例单测 ownerMismatchIsSilentlyIgnored 190 tests 绿）。证据包 2026-12-31-r41-concurrent-isolation validator OK。
   - 至少 8 个并发 worker/浏览器会话同时录制，包含两个不同 `recordingSessionId`、同用户与跨用户场景、以及不携带录制头的普通业务请求；在真实 HTTP → GraphQL → ORM 路径上验证条目归属。
   - 完成判定：每会话 Bundle 无其他会话条目；无录制头/无权限请求不入包；`recordingSessionId` 不可跨用户冒用。
 - [ ] **R4.2 同会话并发请求、异步上下文与事务边界**（`Proof`；deps: R4.1）

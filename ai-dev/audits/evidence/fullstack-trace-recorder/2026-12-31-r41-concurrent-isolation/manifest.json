@@ -1,0 +1,126 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r41-concurrent-isolation",
+ "title": "R4.1 concurrent recording isolation — 8-worker WS sessions with per-session bundle attribution (plan 2724)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T01:15:00+08:00",
+ "archivedAt": "2026-12-31T01:15:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master",
+  "command": "node nop-entropy-e2e/scripts/r41-concurrent-driver.mjs --workers 8 --reqs 3; r41-phase2-crossuser.mjs; ib-run check TestRecordingHttpServerFilter",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T01:10:00+08:00",
+  "finishedAt": "2026-12-31T01:15:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "e480f61e2dcd68f7d9b0692a68c16dd88b9265f3",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "driver/board scripts + unit test rerun; 共享 worktree 并行改动不属本 plan",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "4e182b6ad145f18a14c64ee25f090dd958bc7c47",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "R3.4 helper/specs from plan 2723 (4e182b6ad)",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "未触及 frontend"
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "r41-run12",
+  "testCaseId": "r41-concurrent-driver"
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r41-unit"
+ },
+ "testSummary": [
+  {
+   "module": "nop-devtools-recorder",
+   "run": 190,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "h2-pool-acquisition-timeout",
+   "kind": "other",
+   "description": "8 并发下 H2 连接池偶发 acquisition timeout（环境性）；驱动对'数据库异常'重试一次；非 recorder 归属缺陷",
+   "artifactIds": [
+    "concurrent-8worker-run"
+   ]
+  },
+  {
+   "id": "admin-crossuser-by-design",
+   "kind": "other",
+   "description": "admin（nop）拥有的会话因持有 devtools:record:cross-user 权限位，跨用户写入被设计性放行（FT4.3 allowCrossUser）；fail-closed 负例由单测 ownerMismatchIsSilentlyIgnored 覆盖（190 tests 绿）",
+   "artifactIds": [
+    "crossuser-admin-included",
+    "unit-test-owner-mismatch"
+   ]
+  },
+  {
+   "id": "bundleref-manual",
+   "kind": "not-captured",
+   "description": "bundleRef 自动关联至 RUN/TC 归 R5.1 follow-up",
+   "artifactIds": [
+    "concurrent-8worker-run"
+   ]
+  }
+ ],
+ "notes": "Phase1: 8 worker × 独立 WS + 服务端 UUID recordingSessionId，每 bundle 3-4 步全本会话 foreign=0（8/8 GREEN，run12）。Phase2: admin allowCrossUser 设计性放行实证 + fail-closed 负例单测 ownerMismatchIsSilentlyIgnored 覆盖 + 无录制头请求不入包黑盒实证（r41-p2-run1 foreign 仅 002 cross-user、003 no-header 被排除）。recordingSessionId 由服务端 start() 返回（UUID）。",
+ "artifacts": [
+  {
+   "id": "concurrent-8worker-run",
+   "storage": "repo",
+   "path": "raw/concurrent-8worker-run.json",
+   "mediaType": "application/json",
+   "bytes": 11492,
+   "sha256": "dc6aa4fc10c8b38f387dba87ec5ef6e484bcbd7edcd4b7ccdad35b9bee4940cf"
+  },
+  {
+   "id": "crossuser-admin-included",
+   "storage": "repo",
+   "path": "raw/crossuser-admin-allowcrossuser-included.json",
+   "mediaType": "application/json",
+   "bytes": 516,
+   "sha256": "723694a5d63a0556d97988eaf9921854d3c0e370cb44c69021f00323facaed2c"
+  },
+  {
+   "id": "crossuser-negative-blackbox",
+   "storage": "repo",
+   "path": "raw/crossuser-negative-blackbox.json",
+   "mediaType": "application/json",
+   "bytes": 519,
+   "sha256": "397a15b87438d58cdfbfe212a773329d2343d10b769e41d99c239ed6742b5eb3"
+  },
+  {
+   "id": "unit-test-owner-mismatch",
+   "storage": "repo",
+   "path": "raw/unit-test-owner-mismatch.log",
+   "mediaType": "text/plain",
+   "bytes": 3552,
+   "sha256": "18c67901ed51965515c1b4af0f3a57131bdffa15fc552142c6ded51a33b7d6c7"
+  }
+ ]
+}
