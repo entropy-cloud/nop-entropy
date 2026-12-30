@@ -68,7 +68,8 @@ Status: in progress
 > 新增 record.status 状态条/gaps 区（useCallback 轮询）、export 后 bundleDir 展示 + 回放
 > 按钮（GraphQL ReplayDriver__replay，页面登录态 token）、协议 fixture（spanId 样例）；
 > vitest 9/9 绿（全套 467 绿 by impl agent）；lint 修复（i18next code 包裹、useCallback、
-> unused 清理）。spanId Java 侧已落地（77631e905d）。待做：同步链重建（panel bundle→
+> unused 清理）。spanId Java 侧已落地（77631e905d）。同步链已完成（02:5x：nop-debugger dist 重建 → pack-flux-extras → sync-site → entropy 三模块资源刷新 → mvn install → ERP lib jar 热替换+重启 → 运行中 ERP 已 serve 新 bundle 含 recording-status-bar/ReplayDriver__replay）。
+> 待做（剩余）：（panel bundle→
 > flux-test-support→mvn→ERP 解包）+ ERP 真实页面 flux spec + 协议 schema 层 spanId
 > （impl agent 报告：correlateSpansQueryResult.spans items 为裸 object，schema 层强制
 > 超出边界未动——如实登记）。
