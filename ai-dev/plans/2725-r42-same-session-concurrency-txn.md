@@ -15,33 +15,43 @@
 ## 现状盘点
 - 会话归属：请求按 nop-record-session 头路由（R4.1 实证）；同会话并发请求的服务端归属
   机制 = RecordingContext per-request（RecordingHttpServerFilter 按 HTTP 请求粒度装配）。
-- 异步延续：nop 平台 IContext 传播机制（ContextAsyncCollector / runnable 包装）——需盘点
-  recorder 在异步线程上的采集延续（RecordingGraphQLLogger/RecordingOrmCollector 的
-  线程绑定）。
+- 异步延续（审查修正后的真实工具）：`IContext extends Executor`
+  （nop-kernel/nop-api-core/src/main/java/io/nop/api/core/context/IContext.java:23）、
+  `CallableWithContext`（同目录:12）、`ContextTaskQueue`（同目录:22）、
+  `QuarkusExecutorHelper`（nop-quarkus/nop-quarkus-web/.../utils/QuarkusExecutorHelper.java，
+  仓内唯一实际使用点）。recorder 采集延续 = IContext 属性槽（ATTR_RECORDING_CONTEXT，
+  RecordingSlots.java:24）随 context 传播。
 - 事务边界：R2.x 已有回滚步记录（txnRolledBack 标记实证于 R3.3 bundle）。
 
 ## 设计
 1. **同会话 ≥10 并发请求**：录制会话内并发发 10 个独立 nop-id 的 GraphQL mutation
    （各自写不同期次的 schedule 行），全部 200 且 bundle 中 10 条步骤逐一对应（nop-id
    匹配）；其中混入 1 个必失败请求（rollback）→ bundle 中该步带回滚标记且不影响他步。
-2. **异步延续**：选定一个真实业务路径在异步线程上延续（如 @BizModel 内
-   ContextAsyncCollector.runWithParentContext / 或平台已有的异步任务测试模式）——
-   断言异步部分的 SQL 条目落入原请求录制；对照：未传播后台任务（新线程裸跑 ORM 写）
-   不进入任何录制（条目数不变）。
-3. **事务晋升/丢弃**：并发请求各自的 txnGroup 隔离（日志 txnId 各异）；回滚请求的
-   实体变更不落库且 bundle 中该步标 truncated/rolled-back。
+2. **异步延续（审查修正）**：Phase 2 前置盘点项——选点从 IContext Executor/
+   CallableWithContext/ContextTaskQueue/QuarkusExecutorHelper 中实证一个可用触发方式；
+   正例：请求内以 IContext Executor 提交异步 ORM 写 → 异步部分条目落入原请求录制；
+   负例：无 IContext 的裸线程执行 ORM 写（具体 fixture：new Thread { ormTemplate.save }）
+   → 归属断言为「该窗口内无任何条目携带该任务的 requestId/txnId」（或负例在独立静止
+   会话运行后比对快照——并发窗口的全局条目数天然漂移，不可作判据）。
+3. **事务晋升/丢弃**：并发请求各自 txnGroup 隔离；回滚请求的实体变更不落库且 bundle
+   该步 `txnRolledBack==true`（RecordingBundleAssembler.java:244-254 按 orm-change-discarded
+   txnId 匹配写入；truncated 属 R4.4 生命周期语义，不在本计划）。
 
 ## Phases
 ### Phase 1：同会话 ≥10 并发请求 + 回滚隔离
 Status: pending
 Exit Criteria:
-- [ ] 10 并发独立 nop-id 请求全部归属正确（bundle 10+ 步逐一 nop-id 匹配）。
-- [ ] 混入回滚请求：该步回滚标记 + 其他步不受影响 + DB 终态正确。
+- [ ] 10 并发独立 nop-id 请求全部归属正确（bundle 步骤 request.json5 的 requestIds
+      两两互异且**非空**——未携带 nop-id 时为 null 禁止兜底生成，RecordingContext.java:77）。
+- [ ] 混入回滚请求：该步 `txnRolledBack==true` + 其他步不受影响 + DB 终态正确。
 ### Phase 2：异步上下文延续与后台任务排除
 Status: pending
 Exit Criteria:
-- [ ] 传播 IContext 的异步任务条目落入原请求录制（真实业务路径）。
-- [ ] 未传播后台任务不进入任何录制（对照断言）。
+- [ ] 盘点实证：从 IContext Executor / CallableWithContext / ContextTaskQueue /
+      QuarkusExecutorHelper 中选定触发方式并写明入口（谁调用 executor、何时触发）。
+- [ ] 正例：请求内提交的异步 ORM 写条目落入原请求录制（requestId/txnId 归属原请求）。
+- [ ] 负例：无 IContext 裸线程 ORM 写（new Thread fixture）→ 归属断言「该窗口内无任何
+      条目携带该任务的 requestId/txnId」（独立静止会话快照比对或 per-request 归属断言）。
 ### Phase 3：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
 Status: pending
 Exit Criteria:
@@ -52,3 +62,11 @@ Exit Criteria:
   NopTask/定时任务或自建 @BizModel 异步方法（CoreFunctionContext.runAsParent?）——
   先盘点平台 IContext 传播工具（ContextAsyncCollector）。
 - 并发请求的 nop-id 匹配依赖 recorder 按 nop-id 记录（R2 已有 client-seq 机制）。
+
+## 审查记录
+- 2026-12-31 对抗审查 1 轮（r42-plan-review）：无 Blocker；3 Major（虚构类名 → 真实工具
+  IContext Executor/CallableWithContext/ContextTaskQueue/QuarkusExecutorHelper；异步选点
+  未实证 → Phase 2 前置盘点项 + 负例 fixture 明确；条目数漂移断言不可靠 → per-request
+  归属断言）+ 2 Minor（txnRolledBack 精确字段、requestId 非空互异断言）全部吸收。
+  并发安全盘点核实：LiveRecordingSession synchronized append/entriesSnapshot、
+  RecordingContext ConcurrentHashMap、OrmCollector buffers synchronized。
