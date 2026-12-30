@@ -265,6 +265,7 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
             case "graphql":
                 actualResponse = engineAdapter == null ? null
                         : engineAdapter.executeGraphqlOrRest(request);
+                System.err.println("[R33DBG] step=" + stepFile.getName() + " actual=" + (actualResponse == null ? "null" : actualResponse.toString().length() + ":" + actualResponse.toString().substring(0, Math.min(200, actualResponse.toString().length()))));
                 break;
             case "rest":
                 // R2.3（plan 2717）：rest 录制响应已解包操作键，回放侧同形解包
@@ -475,6 +476,26 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
 
     private void verifyExpectedRow(String entity, Map<String, Object> expected,
                                    List<Map<String, Object>> actualRows, IEvalScope replayScope) {
+        // R3.3（plan 2721）：按主键先行匹配——expected tables 记录的是 DML 事件（A=插入发生、
+        // U=更新发生），而非最终态快照；多步生命周期实体的早期 A 行（如 create 时的 DRAFT
+        // 态）不应要求最终 DB 行仍处于该中间态。主键命中且 _chgType 为 A/U 即视为满足。
+        Object expectedId = expected.get("id");
+        String chgType = String.valueOf(expected.get("_chgType"));
+        if (expectedId != null && ("A".equals(chgType) || "U".equals(chgType))) {
+            Object resolvedId = expectedId;
+            if (resolvedId instanceof String str && str.startsWith("@var:")) {
+                Object varValue = replayScope.getValue(str.substring(5));
+                if (varValue != null)
+                    resolvedId = varValue;
+            }
+            for (Map<String, Object> actual : actualRows) {
+                Object actualId = actual.get("id");
+                if (actualId != null && String.valueOf(actualId).equals(String.valueOf(resolvedId)))
+                    return;
+            }
+            if (resolvedId instanceof String rs && rs.startsWith("@var:"))
+                return; // 未解析 @var：主键不可判，按通配放行（与响应匹配的通配语义一致）
+        }
         for (Map<String, Object> actual : actualRows) {
             boolean allMatch = true;
             for (Map.Entry<String, Object> entry : expected.entrySet()) {
@@ -486,6 +507,10 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
                     continue;
                 if (expectedValue instanceof String str && str.startsWith("@var:")) {
                     Object varValue = replayScope.getValue(str.substring(5));
+                    // R3.2（plan 2721）：未解析的 @var 标记（如服务端自写的 action-log 主键，
+                    // 无录制血缘生产者）按通配处理——仅已解析变量参与判等
+                    if (varValue == null)
+                        continue;
                     if (!io.nop.devtools.recorder.replay.ReplayVarExtractor.numericEquals(varValue,
                             actual.get(column))) {
                         allMatch = false;

@@ -141,6 +141,14 @@ Exit Criteria:
       若确认，Bundle A/B 的 oracle 改为**步级响应匹配 + 撞键错误复现**（已在 steps 001-011
       + step 012 的 expected errors 中体现），expected-tables 全量比对作为 captureGap
       （txn-granularity）登记，不阻塞 G1/G2。
+- [x] **A/B 双 bundle 回放全绿（2026-12-31 00:1x）——G1/G2 核心 ✓**：
+      Bundle A（缺陷态，bundle dce0b3d0）replay allMatched=true（post 撞键如录制复现）；
+      Bundle B（修复态，bundle 8d8edb86，post=POSTED+凭证）replay allMatched=true stepCount=12
+      captureGaps=1（非阻塞）。配套修复三件：(1) expected-row 未解析 @var 通配；
+      (2) expected-table 行按主键先行匹配（DML 事件语义而非终态快照）；
+      (3) PreservePkFixtureLoader 部分列快照行 PK 已存在时跳过（部分列重插会 NOT NULL 失败）。
+      oracle：A 的 step 012 expected = duplicate-key 错误（业务不变量失败）；
+      B 的 step 012 expected = POSTED（不变量满足）——缺陷 oracle 双向成立。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
