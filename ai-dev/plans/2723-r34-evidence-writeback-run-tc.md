@@ -70,7 +70,13 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
-- **Phase 1 当前状态（2026-12-31 00:4x）**：chaos 源 src/runner-spec.ts 已加 traceEvidence
+- **Phase 1 阻塞更新（2026-12-31 01:0x）**：cli.js 恢复 HEAD 版 + 强制重解包后 probe 仍
+  `__filename is not defined`（0ms、spec bundle 编译期）。与 16:24 工作 run 的差异只剩
+  spec 内容（probe vs r33-b）与 round-96 删除的 `_tmp/flux-test-cli`（含独立 node_modules，
+  esbuild 可能原从该处解析）。下轮首查：(a) 观察失败点确切模块（NODE_OPTIONS=--stack-trace-limit
+  / 在 buildSpecBundle 前后打日志）；(b) 恢复 flux-test-cli 的 esbuild 解析路径或在
+  nop-app-erp 明确 esbuild 解析（FLUX_TEST_ESBUILD env 指向固定 esbuild 入口）。
+  原 Phase 1 状态：：chaos 源 src/runner-spec.ts 已加 traceEvidence
   采集（tsc dist ✓ 含条目逻辑）；cli.js 重建链路已打通（esbuild bundle + shebang/require/
   __filename shim 三步修复）但**运行时仍报 `__filename is not defined`**（bundle 内某模块
   在 shim 作用域外引用 CJS 全局，疑似 console/report 子 bundle 或 worker 路径）——下轮：
