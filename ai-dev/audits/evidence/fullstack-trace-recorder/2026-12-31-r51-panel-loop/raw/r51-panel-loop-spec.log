@@ -1,0 +1,5 @@
+run history: /Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-entropy-e2e/_tmp/flux-runs/2026-12-30T21-17-52-959Z-r51-panel-loop
+✓ r51-panel-loop.flux-spec.ts [slow] (passed, 19113ms)
+  ✓ R5.1 panel minimal loop (plan 2729) › export -> bundleDir visible -> replay -> result [slow] (18018.800048828125ms)
+
+1 passed, 0 failed, 1 total

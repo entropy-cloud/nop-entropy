@@ -1,0 +1,116 @@
+{
+ "schemaVersion": 1,
+ "evidenceId": "2026-12-31-r51-panel-loop",
+ "title": "R5.1 test-console recording/replay entry — panel minimal loop + spanId fix (plan 2729)",
+ "profile": "backend-http-integration-proof",
+ "capturedAt": "2026-12-31T05:15:00+08:00",
+ "archivedAt": "2026-12-31T05:15:00+08:00",
+ "invocation": {
+  "cwd": "/Volumes/data2/app/nop-entropy-wt/nop-entropy-master/nop-entropy-e2e",
+  "command": "flux-test-server/cli.js --spec nop-app-erp/tests/e2e/flux/r51-panel-loop.flux-spec.ts (real page controls, zero record.* RPC)",
+  "shell": "bash",
+  "exitCode": 0,
+  "startedAt": "2026-12-31T05:12:00+08:00",
+  "finishedAt": "2026-12-31T05:15:00+08:00"
+ },
+ "repositories": {
+  "backend": {
+   "repo": "nop-entropy",
+   "commit": "ea93ec05c5f134b7ae2be73e26b400083f752348",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "spanId Java output 77631e905d + sync-site assets ecfe49e3f5; 共享 worktree 并行改动不属本 planspanId Java output 77631e905d + sync-site assets ecfe49e3f5; 共享 worktree 并行改动不属本 plan",
+   "dirtyPaths": []
+  },
+  "app": {
+   "repo": "nop-app-erp",
+   "commit": "64b238dcefbe28255ed4c5282fdabbf26fe340f9",
+   "dirty": true,
+   "dirtyPathsComplete": false,
+   "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "provenanceNote": "r51-panel-loop.flux-spec.ts committed 64b238dce",
+   "dirtyPaths": []
+  },
+  "frontend": {
+   "status": "notCaptured",
+   "repo": null,
+   "commit": null,
+   "reason": "panel 源在 flux 仓 packages/nop-debugger（aed057d12/ad784e558，467 vitest 绿）；entropy frontend 模块仅资源同步（backend provenanceNote 已记）"
+  }
+ },
+ "flux": {
+  "status": "recorded",
+  "reason": null,
+  "runId": "r51-panel-loop",
+  "testCaseId": "r51-panel-loop.flux-spec.ts"
+ },
+ "environment": {
+  "os": "Darwin 27.0.0",
+  "arch": "arm64",
+  "jdk": "21",
+  "nopIbVersion": "nop-ib",
+  "nopIbJobId": "r51-spec"
+ },
+ "testSummary": [
+  {
+   "module": "nop-debugger (vitest)",
+   "run": 467,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  },
+  {
+   "module": "erp e2e flux",
+   "run": 1,
+   "failed": 0,
+   "errors": 0,
+   "skipped": 0
+  }
+ ],
+ "knownCaptureGaps": [
+  {
+   "id": "timeline-red-marking",
+   "kind": "not-captured",
+   "description": "时间轴失败标红沿用 gateway-failure-attribution 现状（最小闭环口径）；bundle-read 时间轴渲染为增强项未做",
+   "artifactIds": [
+    "r51-panel-loop-spec"
+   ]
+  },
+  {
+   "id": "grace-expiry-negative-r51",
+   "kind": "other",
+   "description": "span 产出受 interactionId!=null 门控——无 interactionId 时面板按 recording-availability 文案明示（不可用出口）",
+   "artifactIds": [
+    "r51-panel-loop-spec"
+   ]
+  },
+  {
+   "id": "protocol-schema-spans-loose",
+   "kind": "other",
+   "description": "correlateSpansQueryResult.spans items 为裸 object——spanId 必填仅 TS 类型层强制，协议 schema 层未收紧（如实登记）",
+   "artifactIds": [
+    "spanid-build"
+   ]
+  }
+ ],
+ "notes": "面板最小闭环：record.status 状态条/gaps 区 + export 后 bundleDirRef 展示 + 回放按钮（GraphQL ReplayDriver__replay，页面登录态）；spanId Java 侧产出（RecordingServiceBoundaryCollector）。真实页面 spec：export→bundleDir 可见→回放→结果，全程真实控件。同步链：nop-debugger dist→pack-flux-extras→sync-site→entropy 资源→mvn→ERP jar 热替换（bundleDirRef 服务端键名漂移修复 ad784e558 后全链复验）。",
+ "artifacts": [
+  {
+   "id": "r51-panel-loop-spec",
+   "storage": "repo",
+   "path": "raw/r51-panel-loop-spec.log",
+   "mediaType": "text/plain",
+   "bytes": 347,
+   "sha256": "435ba5280e507e04d05bc57033fbd36b98def09933126375e78b16c2af1c6b5f"
+  },
+  {
+   "id": "spanid-build",
+   "storage": "repo",
+   "path": "raw/spanid-build.log",
+   "mediaType": "text/plain",
+   "bytes": 36569,
+   "sha256": "c4f3f11393ff561f2ff7ed1ac392485e81c198bbe3c18951b15caa06de92641d"
+  }
+ ]
+}

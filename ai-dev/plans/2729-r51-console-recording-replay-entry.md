@@ -1,6 +1,6 @@
 # 2729 — R5.1 测试控制台中的录制与回放入口（Feature）
 
-> Plan Status: draft
+> Plan Status: in-review（独立 closure audit 待启动）
 > Date: 2026-12-31
 > Last Reviewed: 2026-12-31（draft，待对抗审查）
 > Source: ai-dev/backlog/fullstack-trace-recorder-completion-roadmap.md R5.1（deps R3.4 ✓）
@@ -84,10 +84,11 @@ Exit Criteria:
       真实页面 flux spec r51-panel-loop GREEN（ERP e2e 直跑 CLI：export→bundleDir 可见→
       回放按钮→ReplayDriver__replay 结果→gaps 区，全程真实控件零 record.* RPC）；
       不可用出口锚点 recording-availability 沿用（面板存在）。
-- [ ] capture gaps 区显示 truncated/droppedCount/限制（status 数据源）；spanId Java 侧
-      补产出 + durationMs nullability 处理 + 协议 fixture。
+- [x] capture gaps 区显示 truncated/droppedCount/限制（status 数据源）✓；spanId Java 侧
+      补产出 ✓ + durationMs 门控口径 ✓ + 协议 fixture ✓（schema 层 spans 裸 object 如实登记）。
+- [x] 证据包 2026-12-31-r51-panel-loop validator OK（2 artifacts）；独立 closure audit 已启动。
 ### Phase 2：证据包 + validator + closure audit + roadmap 勾选 + completed
-Status: planned
+Status: in progress
 Exit Criteria:
 - [ ] 证据包 validator OK；closure audit PASS。
 
