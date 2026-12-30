@@ -1,0 +1,3 @@
+id,code,name,orgId,assetId,maintenanceVisitId,status,capitalizedAmount,totalCostAmount,businessDate,currencyId,exchangeRate,reason,posted,reversed,amountSource,amountFunctional,delVersion,version,createdBy,createTime,updatedBy,updateTime,_chgType,treatment,postedAt,postedBy,approvedBy,approvedAt,remark
+@var:ErpAstMaintenance_id,R33-A-633890,r33 bundle a probe,2,2,,DRAFT,0,0,2026-12-30,1,1,,false,false,0,0,0,0,nop,*,nop,*,A,,,,,,
+100200,R33-A-633890,r33 bundle a probe,2,2,,COMPLETED,25000.0000,25000.0000,2026-12-30,1,1.00000000,,false,false,0.0000,0.0000,0,5,nop,*,nop,*,U,CAPITALIZE,,,1,2026-12-30 21:50:34.077,

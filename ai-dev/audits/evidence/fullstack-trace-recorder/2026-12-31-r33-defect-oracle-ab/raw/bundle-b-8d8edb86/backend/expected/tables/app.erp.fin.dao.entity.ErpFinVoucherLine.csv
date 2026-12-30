@@ -1,0 +1,2 @@
+id,voucherId,lineNo,subjectId,subjectCode,subjectName,dcDirection,debitAmount,creditAmount,currencyId,exchangeRate,amountSource,amountFunctional,acctSchemaId,memo,partnerId,departmentId,projectId,warehouseId,materialId,businessType,costCenterId,delVersion,version,createdBy,createTime,updatedBy,updateTime,_chgType
+@var:ErpFinVoucherLine_id,@var:ErpFinVoucher_id,2,2,1002,银行存款,CREDIT,0,25000.0000,1,1.00000000,25000.0000,25000.0000,1,,,,,,,MAINTENANCE_CAPITALIZATION,,0,0,nop,*,nop,*,A

@@ -1,0 +1,2 @@
+id,code,name,orgId,categoryId,acquisitionDate,currencyId,originalValue,currentValue,residualValue,depreciationMethod,depreciationRate,usefulLifeMonths,departmentId,locationId,employeeId,staffId,brandModel,status,delVersion,version,createdBy,createTime,updatedBy,updateTime,remark,accumulatedDepreciation,netBookValue,modelId,extFieldValues,_chgType
+2,AST-2026-002,演示用数控机床,2,2,2026-01-05,1,145000.0000,25000.0000,0.0000,STRAIGHT_LINE,0.016667,60,2,,,,DMG MORI CTX,IN_SERVICE,0,1,sys,*,nop,*,生产车间主设备,6000.0000,139000.0000,,,U

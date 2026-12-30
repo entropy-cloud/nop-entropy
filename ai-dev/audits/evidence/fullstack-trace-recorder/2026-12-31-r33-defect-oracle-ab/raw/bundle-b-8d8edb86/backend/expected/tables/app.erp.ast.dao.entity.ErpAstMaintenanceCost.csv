@@ -1,0 +1,3 @@
+id,maintenanceId,orgId,costType,amount,businessDate,currencyId,delVersion,version,createdBy,createTime,updatedBy,updateTime,_chgType
+@var:ErpAstMaintenanceCost_id,@var:ErpAstMaintenance_id,1,LABOR,15000,2026-07-15,1,0,0,nop,*,nop,*,A
+@var:ErpAstMaintenanceCost_id_2,@var:ErpAstMaintenance_id,1,SPARE_PART,10000,2026-07-15,1,0,0,nop,*,nop,*,A

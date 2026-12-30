@@ -1,0 +1,11 @@
+{
+  "protocol": "graphql",
+  "requestId": "20",
+  "expectedResponse": {
+    "data": {
+      "ErpAstDepreciationSchedule__save": {
+        "id": "@var:ErpAstDepreciationSchedule_id_3"
+      }
+    }
+  }
+}

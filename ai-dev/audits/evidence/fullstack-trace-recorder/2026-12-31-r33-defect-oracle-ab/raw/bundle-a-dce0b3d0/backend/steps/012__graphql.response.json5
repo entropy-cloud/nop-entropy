@@ -1,0 +1,16 @@
+{
+  "protocol": "graphql",
+  "requestId": "95",
+  "expectedResponse": {
+    "data": null,
+    "errors": [
+      {
+        "message": "数据库记录的键值冲突"
+      }
+    ],
+    "extensions": {
+      "nop-error-code": "nop.err.dao.sql.duplicate-key",
+      "nop-status": -1
+    }
+  }
+}

@@ -1,0 +1,860 @@
+{
+  "interactions": [],
+  "apiCalls": [
+    {
+      "stepIndex": 0,
+      "requestId": "1",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 1,
+      "serverSeq": 1
+    },
+    {
+      "stepIndex": 1,
+      "requestId": "13",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 2,
+      "serverSeq": 13
+    },
+    {
+      "stepIndex": 2,
+      "requestId": "20",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 3,
+      "serverSeq": 20
+    },
+    {
+      "stepIndex": 3,
+      "requestId": "27",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 4,
+      "serverSeq": 27
+    },
+    {
+      "stepIndex": 4,
+      "requestId": "37",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 5,
+      "serverSeq": 37
+    },
+    {
+      "stepIndex": 5,
+      "requestId": "43",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 6,
+      "serverSeq": 43
+    },
+    {
+      "stepIndex": 6,
+      "requestId": "49",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 7,
+      "serverSeq": 49
+    },
+    {
+      "stepIndex": 7,
+      "requestId": "61",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 8,
+      "serverSeq": 61
+    },
+    {
+      "stepIndex": 8,
+      "requestId": "69",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 9,
+      "serverSeq": 69
+    },
+    {
+      "stepIndex": 9,
+      "requestId": "82",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 10,
+      "serverSeq": 82
+    },
+    {
+      "stepIndex": 10,
+      "requestId": "89",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 11,
+      "serverSeq": 89
+    },
+    {
+      "stepIndex": 11,
+      "requestId": "95",
+      "protocol": "graphql",
+      "operationName": "/graphql",
+      "clientSeq": 12,
+      "serverSeq": 95
+    }
+  ],
+  "dbOps": [
+    {
+      "id": "db-0-0",
+      "stepIndex": 0,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "op": "insert"
+    },
+    {
+      "id": "db-1-1",
+      "stepIndex": 1,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "op": "insert"
+    },
+    {
+      "id": "db-2-2",
+      "stepIndex": 2,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "op": "insert"
+    },
+    {
+      "id": "db-3-3",
+      "stepIndex": 3,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "op": "insert"
+    },
+    {
+      "id": "db-4-4",
+      "stepIndex": 4,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "op": "update"
+    },
+    {
+      "id": "db-5-5",
+      "stepIndex": 5,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "op": "update"
+    },
+    {
+      "id": "db-6-6",
+      "stepIndex": 6,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenanceCost",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenanceCost#100200",
+      "op": "insert"
+    },
+    {
+      "id": "db-7-7",
+      "stepIndex": 7,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenanceCost",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenanceCost#100201",
+      "op": "insert"
+    },
+    {
+      "id": "db-8-8",
+      "stepIndex": 8,
+      "entity": "app.erp.ast.dao.entity.ErpAstAssetActionLog",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAssetActionLog#100300",
+      "op": "insert"
+    },
+    {
+      "id": "db-8-9",
+      "stepIndex": 8,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "op": "update"
+    },
+    {
+      "id": "db-9-10",
+      "stepIndex": 9,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "op": "update"
+    },
+    {
+      "id": "db-10-11",
+      "stepIndex": 10,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "op": "update"
+    },
+    {
+      "id": "db-11-12",
+      "stepIndex": 11,
+      "entity": "app.erp.fin.dao.entity.ErpFinVoucher",
+      "rowKey": "app.erp.fin.dao.entity.ErpFinVoucher#100400",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-13",
+      "stepIndex": 11,
+      "entity": "app.erp.fin.dao.entity.ErpFinVoucherBillR",
+      "rowKey": "app.erp.fin.dao.entity.ErpFinVoucherBillR#100600",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-14",
+      "stepIndex": 11,
+      "entity": "app.erp.fin.dao.entity.ErpFinVoucherLine",
+      "rowKey": "app.erp.fin.dao.entity.ErpFinVoucherLine#100500",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-15",
+      "stepIndex": 11,
+      "entity": "app.erp.fin.dao.entity.ErpFinVoucherLine",
+      "rowKey": "app.erp.fin.dao.entity.ErpFinVoucherLine#100501",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-16",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "op": "update"
+    },
+    {
+      "id": "db-11-17",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "op": "update"
+    },
+    {
+      "id": "db-11-18",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "op": "update"
+    },
+    {
+      "id": "db-11-19",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "op": "update"
+    },
+    {
+      "id": "db-11-20",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100003",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-21",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100004",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-22",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100005",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-23",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100006",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-24",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100007",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-25",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100008",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-26",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100009",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-27",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100010",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-28",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100011",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-29",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100012",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-30",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100013",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-31",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100014",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-32",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100015",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-33",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100016",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-34",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100017",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-35",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100018",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-36",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100019",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-37",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100020",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-38",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100021",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-39",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100022",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-40",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100023",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-41",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100024",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-42",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100025",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-43",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100026",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-44",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100027",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-45",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100028",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-46",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100029",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-47",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100030",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-48",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100031",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-49",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100032",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-50",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100033",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-51",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100034",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-52",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100035",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-53",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100036",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-54",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100037",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-55",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100038",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-56",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100039",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-57",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100040",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-58",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100041",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-59",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100042",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-60",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100043",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-61",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100044",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-62",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100045",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-63",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100046",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-64",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100047",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-65",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100048",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-66",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100049",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-67",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100050",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-68",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100051",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-69",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100052",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-70",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100053",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-71",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100054",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-72",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100055",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-73",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100056",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-74",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100057",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-75",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100058",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-76",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100059",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-77",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100060",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-78",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100061",
+      "op": "insert"
+    },
+    {
+      "id": "db-11-79",
+      "stepIndex": 11,
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "op": "update"
+    }
+  ],
+  "causalEdges": [
+    {
+      "from": 0,
+      "to": 1,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 10,
+      "to": 11,
+      "kind": "lamport-barrier"
+    },
+    {
+      "from": 0,
+      "to": 1,
+      "kind": "write-write"
+    },
+    {
+      "from": 0,
+      "to": 2,
+      "kind": "write-write"
+    },
+    {
+      "from": 0,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "kind": "write-write"
+    },
+    {
+      "from": 1,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 2,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "kind": "write-write"
+    },
+    {
+      "from": 3,
+      "to": 5,
+      "kind": "write-write"
+    },
+    {
+      "from": 3,
+      "to": 8,
+      "kind": "write-write"
+    },
+    {
+      "from": 3,
+      "to": 9,
+      "kind": "write-write"
+    },
+    {
+      "from": 3,
+      "to": 10,
+      "kind": "write-write"
+    },
+    {
+      "from": 3,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "kind": "write-write"
+    },
+    {
+      "from": 4,
+      "to": 8,
+      "kind": "write-write"
+    },
+    {
+      "from": 4,
+      "to": 9,
+      "kind": "write-write"
+    },
+    {
+      "from": 4,
+      "to": 10,
+      "kind": "write-write"
+    },
+    {
+      "from": 4,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 5,
+      "to": 8,
+      "kind": "write-write"
+    },
+    {
+      "from": 5,
+      "to": 9,
+      "kind": "write-write"
+    },
+    {
+      "from": 5,
+      "to": 10,
+      "kind": "write-write"
+    },
+    {
+      "from": 5,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "kind": "write-write"
+    },
+    {
+      "from": 8,
+      "to": 10,
+      "kind": "write-write"
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "kind": "write-write"
+    },
+    {
+      "from": 9,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 10,
+      "to": 11,
+      "kind": "write-write"
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "kind": "write-write"
+    }
+  ]
+}

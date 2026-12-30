@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "bundleName": "recording-fixture",
+  "snapshots": [
+    {
+      "name": "init",
+      "tables": [
+        {
+          "table": "app.erp.md.dao.entity.ErpMdCurrency",
+          "layer": "payload",
+          "loadOrder": 1,
+          "rowCount": 1,
+          "csv": "snapshots/init/app.erp.md.dao.entity.ErpMdCurrency.csv",
+          "sha256": "8356953869c2496516ad505b91a35cf9519179c0ea2723de90e6bd5a76e3a7c3",
+          "maskedColumns": [],
+          "source": "observed-session",
+          "captureGaps": 0,
+          "columnFingerprint": "e89c1722fecd0a4b2c0f1979114c14d69772a96957022da36f66a91302631427"
+        }
+      ]
+    }
+  ]
+}

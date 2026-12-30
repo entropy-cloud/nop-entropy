@@ -1,0 +1,11 @@
+{
+  "protocol": "graphql",
+  "requestId": "61",
+  "expectedResponse": {
+    "data": {
+      "ErpAstMaintenanceCost__save": {
+        "id": "@var:ErpAstMaintenanceCost_id_2"
+      }
+    }
+  }
+}

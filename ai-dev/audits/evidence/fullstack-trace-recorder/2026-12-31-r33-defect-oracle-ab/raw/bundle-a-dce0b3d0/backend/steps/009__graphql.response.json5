@@ -1,0 +1,12 @@
+{
+  "protocol": "graphql",
+  "requestId": "69",
+  "expectedResponse": {
+    "data": {
+      "ErpAstMaintenance__completeWork": {
+        "id": "@var:ErpAstMaintenance_id",
+        "status": "COMPLETED"
+      }
+    }
+  }
+}

@@ -1,0 +1,1638 @@
+{
+  "formatVersion": 1,
+  "bundleId": "bd7b8c1b-06fb-480d-aa4a-1a36b2d252c7",
+  "label": "8d8edb86-aa9c-442d-b789-8d164661b845",
+  "recordingSessionId": "8d8edb86-aa9c-442d-b789-8d164661b845",
+  "envFingerprint": {},
+  "authProfile": {},
+  "clockAnchor": {},
+  "metadata": {
+    "allowCrossUser": true
+  },
+  "layers": {
+    "frontend": false,
+    "backendFixture": true,
+    "backendSteps": true,
+    "e2eSpec": false
+  },
+  "backendFixtureLoadMode": "preserve-pk",
+  "redactionProof": {
+    "frontendApplied": false,
+    "backendApplied": true,
+    "ruleSetVersion": "builtin-1",
+    "maskedFieldCount": 0,
+    "maskedTableColumns": {
+      "app.erp.ast.dao.entity.ErpAstAsset": 0,
+      "app.erp.md.dao.entity.ErpMdAcctSchema": 0,
+      "app.erp.md.dao.entity.ErpMdCurrency": 0
+    },
+    "sensitiveColumnsFailClosed": true
+  },
+  "captureGaps": [
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "maintenanceVisitId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "treatment"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "capitalizedAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "totalCostAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reason"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reversed"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "remark"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "maintenanceVisitId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "treatment"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "capitalizedAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "totalCostAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reason"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reversed"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "remark"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "maintenanceVisitId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "treatment"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "capitalizedAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "totalCostAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reason"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reversed"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "remark"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "maintenanceVisitId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "treatment"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "capitalizedAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "totalCostAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reason"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reversed"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "remark"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "maintenanceVisitId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "treatment"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "capitalizedAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "totalCostAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reason"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reversed"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "remark"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "currentValue"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "residualValue"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "depreciationMethod"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "depreciationRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "usefulLifeMonths"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "departmentId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "locationId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "employeeId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "staffId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "brandModel"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "remark"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "accumulatedDepreciation"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "netBookValue"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "modelId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstAsset",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstAsset#2",
+      "missingColumn": "extFieldValues"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "actualAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "accumulatedDepreciation"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "netBookValue"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "executedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "voucherId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100000",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "actualAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "accumulatedDepreciation"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "netBookValue"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "executedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "voucherId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100001",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "actualAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "accumulatedDepreciation"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "netBookValue"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "executedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "voucherId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule#100002",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "maintenanceVisitId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "status"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "treatment"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "capitalizedAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "totalCostAmount"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "businessDate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "currencyId"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "exchangeRate"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reason"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "posted"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "postedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "approvedAt"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "reversed"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountSource"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "amountFunctional"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "delVersion"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "version"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createdBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "createTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updatedBy"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "updateTime"
+    },
+    {
+      "kind": "partial-before-image",
+      "severity": "warn",
+      "entity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "rowKey": "app.erp.ast.dao.entity.ErpAstMaintenance#100100",
+      "missingColumn": "remark"
+    }
+  ],
+  "expectedTables": [
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstAsset.csv",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstAssetActionLog.csv",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstDepreciationSchedule.csv",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstMaintenance.csv",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstMaintenanceCost.csv",
+    "backend/expected/tables/app.erp.fin.dao.entity.ErpFinVoucher.csv",
+    "backend/expected/tables/app.erp.fin.dao.entity.ErpFinVoucherBillR.csv",
+    "backend/expected/tables/app.erp.fin.dao.entity.ErpFinVoucherLine.csv"
+  ],
+  "checksums": {
+    "causality.json": "9f5dedaee238b679c09962cab9c8d9850b4bb688d6c5fc8b486119db500852aa",
+    "vars-lineage.json5": "c7553c881ddc3b29b8d42347e7ed64d951f79c9089548d8db62da2c218a35150",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstAsset.csv": "b769bc27fbf63d8dba646a0a20d785564976e8b936ec04e0b00d7486a10f8aec",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstAssetActionLog.csv": "c323155e252498c09307b558a408bab61bfb193d8443d34edd8d2e72ba0655b6",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstDepreciationSchedule.csv": "68dfa24dfa9d39a498f364419150e25b7c38db6f0966d5421142f989abc2ea4c",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstMaintenance.csv": "703e4d9dc45e45471a08d6cf123721afed7ee961aecd1ded7ff33f0e886a4d7d",
+    "backend/expected/tables/app.erp.ast.dao.entity.ErpAstMaintenanceCost.csv": "0339e7a6f39b80704661d862ac6d50e8b76c620fe4a31550fbe9752f2de896a5",
+    "backend/expected/tables/app.erp.fin.dao.entity.ErpFinVoucher.csv": "79e556b3b3dea18fdaf311bdc3a3b8fcadafb24cf42bf6ac7c429c4fe4a19ec6",
+    "backend/expected/tables/app.erp.fin.dao.entity.ErpFinVoucherBillR.csv": "f5b08ad75f8028a5208ab814234691615a12357b0b8bc54c1e7b9adecef0d3d9",
+    "backend/expected/tables/app.erp.fin.dao.entity.ErpFinVoucherLine.csv": "fc951f79f2b63129c6e22161ccc9405556caf0135701354b520a5a1faee033dc",
+    "backend/fixture/manifest.json5": "7e5796e9375b8d0494da93c0254c943a7e638fe3c04355a4e114df95bbc3309e"
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "producers": [
+    {
+      "varName": "ErpAstDepreciationSchedule_id",
+      "stdDataType": "STRING",
+      "sourceKind": "orm-insert",
+      "stepIndex": 0,
+      "originEntity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "originCol": "id",
+      "propName": "id",
+      "insertOrdinalInStep": 1,
+      "explicitVarName": null,
+      "responseJsonPaths": [
+        "data.ErpAstDepreciationSchedule__save.id"
+      ]
+    },
+    {
+      "varName": "ErpAstDepreciationSchedule_id_2",
+      "stdDataType": "STRING",
+      "sourceKind": "orm-insert",
+      "stepIndex": 1,
+      "originEntity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "originCol": "id",
+      "propName": "id",
+      "insertOrdinalInStep": 1,
+      "explicitVarName": null,
+      "responseJsonPaths": [
+        "data.ErpAstDepreciationSchedule__save.id"
+      ]
+    },
+    {
+      "varName": "ErpAstDepreciationSchedule_id_3",
+      "stdDataType": "STRING",
+      "sourceKind": "orm-insert",
+      "stepIndex": 2,
+      "originEntity": "app.erp.ast.dao.entity.ErpAstDepreciationSchedule",
+      "originCol": "id",
+      "propName": "id",
+      "insertOrdinalInStep": 1,
+      "explicitVarName": null,
+      "responseJsonPaths": [
+        "data.ErpAstDepreciationSchedule__save.id"
+      ]
+    },
+    {
+      "varName": "ErpAstMaintenance_id",
+      "stdDataType": "STRING",
+      "sourceKind": "orm-insert",
+      "stepIndex": 3,
+      "originEntity": "app.erp.ast.dao.entity.ErpAstMaintenance",
+      "originCol": "id",
+      "propName": "id",
+      "insertOrdinalInStep": 1,
+      "explicitVarName": null,
+      "responseJsonPaths": [
+        "data.ErpAstMaintenance__createMaintenance.id"
+      ]
+    },
+    {
+      "varName": "ErpAstMaintenanceCost_id",
+      "stdDataType": "STRING",
+      "sourceKind": "orm-insert",
+      "stepIndex": 6,
+      "originEntity": "app.erp.ast.dao.entity.ErpAstMaintenanceCost",
+      "originCol": "id",
+      "propName": "id",
+      "insertOrdinalInStep": 1,
+      "explicitVarName": null,
+      "responseJsonPaths": [
+        "data.ErpAstMaintenanceCost__save.id"
+      ]
+    },
+    {
+      "varName": "ErpAstMaintenanceCost_id_2",
+      "stdDataType": "STRING",
+      "sourceKind": "orm-insert",
+      "stepIndex": 7,
+      "originEntity": "app.erp.ast.dao.entity.ErpAstMaintenanceCost",
+      "originCol": "id",
+      "propName": "id",
+      "insertOrdinalInStep": 1,
+      "explicitVarName": null,
+      "responseJsonPaths": [
+        "data.ErpAstMaintenanceCost__save.id"
+      ]
+    },
+    {
+      "varName": "ErpAstAssetActionLog_id",
+      "stdDataType": "STRING",
+      "sourceKind": "orm-insert",
+      "stepIndex": 8,
+      "originEntity": "app.erp.ast.dao.entity.ErpAstAssetActionLog",
+      "originCol": "id",
+      "propName": "id",
+      "insertOrdinalInStep": 1,
+      "explicitVarName": null,
+      "responseJsonPaths": []
+    }
+  ],
+  "bindings": [
+    {
+      "path": "data.ErpAstDepreciationSchedule__save.id",
+      "varName": "ErpAstDepreciationSchedule_id",
+      "stepIndex": 0,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstDepreciationSchedule__save.id",
+      "varName": "ErpAstDepreciationSchedule_id_2",
+      "stepIndex": 1,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstDepreciationSchedule__save.id",
+      "varName": "ErpAstDepreciationSchedule_id_3",
+      "stepIndex": 2,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstMaintenance__createMaintenance.id",
+      "varName": "ErpAstMaintenance_id",
+      "stepIndex": 3,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstMaintenance__submit.id",
+      "varName": "ErpAstMaintenance_id",
+      "stepIndex": 4,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstMaintenance__startWork.id",
+      "varName": "ErpAstMaintenance_id",
+      "stepIndex": 5,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstMaintenanceCost__save.id",
+      "varName": "ErpAstMaintenanceCost_id",
+      "stepIndex": 6,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstMaintenanceCost__save.id",
+      "varName": "ErpAstMaintenanceCost_id_2",
+      "stepIndex": 7,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstMaintenance__completeWork.id",
+      "varName": "ErpAstMaintenance_id",
+      "stepIndex": 8,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstMaintenance__decideTreatment.id",
+      "varName": "ErpAstMaintenance_id",
+      "stepIndex": 9,
+      "kind": "response",
+      "stdDataType": "STRING"
+    },
+    {
+      "path": "data.ErpAstMaintenance__approve.id",
+      "varName": "ErpAstMaintenance_id",
+      "stepIndex": 10,
+      "kind": "response",
+      "stdDataType": "STRING"
+    }
+  ],
+  "ambiguityWarnings": []
+}

@@ -1,0 +1,2 @@
+id,voucherId,billType,billCode,businessType,delVersion,version,createdBy,createTime,updatedBy,updateTime,_chgType
+@var:ErpFinVoucherBillR_id,@var:ErpFinVoucher_id,MAINTENANCE_CAPITALIZATION,R33-B-889591,MAINTENANCE_CAPITALIZATION,0,0,nop,*,nop,*,A

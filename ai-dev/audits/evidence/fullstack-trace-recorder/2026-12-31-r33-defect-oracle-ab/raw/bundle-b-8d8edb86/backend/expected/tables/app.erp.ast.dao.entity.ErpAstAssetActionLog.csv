@@ -1,0 +1,2 @@
+id,assetId,eventType,fromStatus,toStatus,fromDepartmentId,toDepartmentId,fromLocationId,toLocationId,fromStaffId,toStaffId,refEntityName,refEntityId,summary,delVersion,version,createdBy,createTime,updatedBy,updateTime,_chgType
+@var:ErpAstAssetActionLog_id,2,MAINTENANCE,IN_SERVICE,IN_SERVICE,2,2,,,,,ErpAstMaintenance,100100,Maintenance completed (R33-B-889591),0,0,nop,*,nop,*,A

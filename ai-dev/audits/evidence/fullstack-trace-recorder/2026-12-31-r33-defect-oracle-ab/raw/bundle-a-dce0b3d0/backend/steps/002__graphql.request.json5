@@ -1,0 +1,37 @@
+{
+  "protocol": "graphql",
+  "requestId": "13",
+  "operationName": "/graphql",
+  "request": {
+    "path": "/graphql",
+    "method": "POST",
+    "headers": {
+      "accept": "*/*",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "accept-language": "zh-CN,zh;q=0.9",
+      "authorization": "***",
+      "connection": "keep-alive",
+      "content-length": "157",
+      "content-type": "application/json",
+      "cookie": "***",
+      "host": "127.0.0.1:18119",
+      "nop-client-seq": "2",
+      "nop-id": "a4a02319-9ac6-4b26-bb67-c23f65f3d3e0",
+      "nop-record-session": "dce0b3d0-9092-4731-8609-aa9ac90254a8",
+      "origin": "http://127.0.0.1:18119",
+      "referer": "http://127.0.0.1:18119/",
+      "sec-ch-ua": "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"",
+      "sec-ch-ua-mobile": "?0",
+      "sec-ch-ua-platform": "\"macOS\"",
+      "sec-fetch-dest": "empty",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-site": "same-origin",
+      "traceparent": "00-e8b097643f60d14831919bedcadd6c04-b45ce0d01df78bd5-01",
+      "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+    },
+    "query": "\nmutation {\n  ErpAstDepreciationSchedule__save(data:{ assetId:\"2\", period:\"2027-01\", status:\"PENDING\", \n      plannedAmount:1000, orgId:\"1\"}){\n    id\n  }\n}\n\n",
+    "body": {
+      "query": "mutation{ ErpAstDepreciationSchedule__save(data:{assetId:\"2\", period:\"2027-01\", status:\"PENDING\", plannedAmount:1000, orgId:\"1\"}){ id } }"
+    }
+  }
+}

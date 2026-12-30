@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "bundleName": "recording-fixture",
+  "snapshots": [
+    {
+      "name": "init",
+      "tables": [
+        {
+          "table": "app.erp.ast.dao.entity.ErpAstAsset",
+          "layer": "payload",
+          "loadOrder": 1,
+          "rowCount": 1,
+          "csv": "snapshots/init/app.erp.ast.dao.entity.ErpAstAsset.csv",
+          "sha256": "a1c920957682cdeb0d7b1cfcb243dafbda7b40d7de01ce37d108544eaabfb882",
+          "maskedColumns": [],
+          "source": "observed-session",
+          "captureGaps": 0,
+          "columnFingerprint": "efd72da6e0757bc0609a5374c40efdbcdcb36b2ea30a16f9eb055b1813457033"
+        },
+        {
+          "table": "app.erp.md.dao.entity.ErpMdAcctSchema",
+          "layer": "payload",
+          "loadOrder": 2,
+          "rowCount": 1,
+          "csv": "snapshots/init/app.erp.md.dao.entity.ErpMdAcctSchema.csv",
+          "sha256": "633a7987a9bd779cfb4c5220b9cc26e9f6c94101d197607d365fbdf0a20635a4",
+          "maskedColumns": [],
+          "source": "observed-session",
+          "captureGaps": 0,
+          "columnFingerprint": "6f6c4f8ae9369552b52cfbb56c0dd88db7327ce9f38a15a74ef2e115e066f37c"
+        },
+        {
+          "table": "app.erp.md.dao.entity.ErpMdCurrency",
+          "layer": "payload",
+          "loadOrder": 3,
+          "rowCount": 1,
+          "csv": "snapshots/init/app.erp.md.dao.entity.ErpMdCurrency.csv",
+          "sha256": "50ae53187b1442212489f607c9ba1162f422c9d52d34836ce8351e229b81dd73",
+          "maskedColumns": [],
+          "source": "observed-session",
+          "captureGaps": 0,
+          "columnFingerprint": "e89c1722fecd0a4b2c0f1979114c14d69772a96957022da36f66a91302631427"
+        }
+      ]
+    }
+  ]
+}

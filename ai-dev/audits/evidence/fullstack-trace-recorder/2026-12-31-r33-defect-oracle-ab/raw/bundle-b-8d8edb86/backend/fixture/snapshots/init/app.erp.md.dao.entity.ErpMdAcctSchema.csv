@@ -1,0 +1,2 @@
+id,code,name,orgId,nature,functionalCurrencyId,costingMethod,isAdjustCurrency,isPropagate,status,delVersion,version,createdBy,createTime,updatedBy,updateTime
+1,ACCT-FIN-01,财务账(法定账),2,FINANCIAL,1,MOVING_AVERAGE,true,false,ACTIVE,0,0,sys,2026-12-31 00:07:50.662,sys,2026-12-31 00:07:50.662

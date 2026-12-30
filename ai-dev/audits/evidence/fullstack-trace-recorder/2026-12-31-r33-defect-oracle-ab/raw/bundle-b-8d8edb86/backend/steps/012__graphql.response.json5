@@ -1,0 +1,13 @@
+{
+  "protocol": "graphql",
+  "requestId": "95",
+  "expectedResponse": {
+    "data": {
+      "ErpAstMaintenance__post": {
+        "id": "@var:ErpAstMaintenance_id",
+        "status": "POSTED",
+        "posted": true
+      }
+    }
+  }
+}

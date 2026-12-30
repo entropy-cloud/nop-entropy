@@ -1,0 +1,12 @@
+{
+  "protocol": "graphql",
+  "requestId": "43",
+  "expectedResponse": {
+    "data": {
+      "ErpAstMaintenance__startWork": {
+        "id": "@var:ErpAstMaintenance_id",
+        "status": "IN_PROGRESS"
+      }
+    }
+  }
+}

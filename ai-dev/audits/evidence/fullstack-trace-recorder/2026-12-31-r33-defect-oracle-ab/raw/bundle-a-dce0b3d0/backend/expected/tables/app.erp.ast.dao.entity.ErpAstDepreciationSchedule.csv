@@ -1,0 +1,4 @@
+id,assetId,orgId,period,plannedAmount,accumulatedDepreciation,status,posted,exchangeRate,amountSource,amountFunctional,delVersion,version,createdBy,createTime,updatedBy,updateTime,_chgType
+@var:ErpAstDepreciationSchedule_id,2,1,2026-12,1000,0,PENDING,false,1,0,0,0,0,nop,*,nop,*,A
+@var:ErpAstDepreciationSchedule_id_2,2,1,2027-01,1000,0,PENDING,false,1,0,0,0,0,nop,*,nop,*,A
+@var:ErpAstDepreciationSchedule_id_3,2,1,2027-02,1000,0,PENDING,false,1,0,0,0,0,nop,*,nop,*,A

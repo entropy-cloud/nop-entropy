@@ -1,0 +1,13 @@
+{
+  "protocol": "graphql",
+  "requestId": "82",
+  "expectedResponse": {
+    "data": {
+      "ErpAstMaintenance__decideTreatment": {
+        "id": "@var:ErpAstMaintenance_id",
+        "status": "COMPLETED",
+        "treatment": "CAPITALIZE"
+      }
+    }
+  }
+}

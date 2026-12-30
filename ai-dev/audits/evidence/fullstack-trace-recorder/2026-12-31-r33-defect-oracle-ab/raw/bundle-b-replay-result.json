@@ -1,0 +1,93 @@
+{
+  "allMatched": true,
+  "stepCount": 12,
+  "stepResults": [
+    {
+      "stepIndex": 0,
+      "requestId": "1",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 1,
+      "requestId": "13",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 2,
+      "requestId": "20",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 3,
+      "requestId": "27",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 4,
+      "requestId": "37",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 5,
+      "requestId": "43",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 6,
+      "requestId": "49",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 7,
+      "requestId": "61",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 8,
+      "requestId": "69",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 9,
+      "requestId": "82",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 10,
+      "requestId": "89",
+      "protocol": "graphql",
+      "matched": true
+    },
+    {
+      "stepIndex": 11,
+      "requestId": "95",
+      "protocol": "graphql",
+      "matched": true
+    }
+  ],
+  "captureGaps": [
+    {
+      "kind": "fixture-loaded",
+      "severity": "info",
+      "detail": "rows=3"
+    }
+  ],
+  "extractedVars": {
+    "ErpAstDepreciationSchedule_id": "100000",
+    "ErpAstDepreciationSchedule_id_2": "100001",
+    "ErpAstDepreciationSchedule_id_3": "100002",
+    "ErpAstMaintenance_id": "100100",
+    "ErpAstMaintenanceCost_id": "100200",
+    "ErpAstMaintenanceCost_id_2": "100201"
+  }
+}

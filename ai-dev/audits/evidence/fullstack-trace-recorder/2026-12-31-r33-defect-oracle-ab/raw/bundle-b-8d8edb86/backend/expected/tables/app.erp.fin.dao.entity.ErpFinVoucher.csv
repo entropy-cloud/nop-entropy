@@ -1,0 +1,2 @@
+id,code,voucherType,postingType,voucherDate,orgId,acctSchemaId,periodId,totalDebit,totalCredit,isReversed,docStatus,postedAt,delVersion,version,createdBy,createTime,updatedBy,updateTime,_chgType
+@var:ErpFinVoucher_id,PST-480-c26254dbb9824085884594bf4b3b0a28,TRANSFER,NORMAL,2026-12-31,2,1,2,25000.0000,25000.0000,false,POSTED,2026-12-31 00:08:09.697,0,0,nop,*,nop,*,A
