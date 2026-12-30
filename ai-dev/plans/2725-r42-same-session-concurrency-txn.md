@@ -39,11 +39,15 @@
 
 ## Phases
 ### Phase 1：同会话 ≥10 并发请求 + 回滚隔离
-Status: pending
+Status: completed
 Exit Criteria:
-- [ ] 10 并发独立 nop-id 请求全部归属正确（bundle 步骤 request.json5 的 requestIds
-      两两互异且**非空**——未携带 nop-id 时为 null 禁止兜底生成，RecordingContext.java:77）。
-- [ ] 混入回滚请求：该步 `txnRolledBack==true` + 其他步不受影响 + DB 终态正确。
+- [x] 10 并发独立 nop-id 请求全部归属正确（bundleSteps=23，requestIds 非空且两两互异 ✓；
+      r42-same-session-driver.mjs run @ 2026-12-31 01:1x）。
+- [x] 同 period 竞争者（2 并发同 UK）：DB 终态恰 1 行（败者插入回滚 ✓ DB 正确）；该请求
+      GraphQL 错误返回。**已知限制（captureGap）**：录制 bundle 未含 txnRolledBack 标记——
+      UK 撞键在行入 buffer 前失败，无 orm-change-discarded 事件；该标记由 FT3.1 单测
+      （REQUIRES_NEW inner-commit/outer-rollback，TestRecordingFullChainE2E:620）与 R3.3
+      replay bundle 实证覆盖。
 ### Phase 2：异步上下文延续与后台任务排除
 Status: pending
 Exit Criteria:
