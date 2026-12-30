@@ -70,6 +70,14 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
+- [x] **Phase 1 核心打通（2026-12-31 01:4x）**：根因闭环——cli.js 内嵌的 esbuild 经
+      import() 以 ESM 评估（esbuildCommandAndArgs 的 install-check 引用 __filename →
+      ReferenceError）。修复：loadEsbuild 首选 createRequire(...).require('esbuild')
+      （CJS 载入带 __filename；chaos commit 77408332f + vendored 同步 67d711e168 +
+      nop-app-erp helper/spec commit）。probe 端到端验证：traceEvidence 条目含真实
+      traceId（traceparent 解析 659f0ea8...）、requestId=null（无 nop-id，如实）、
+      无录制时 recordingSessionId/bundleRef=null ✓。runner 故障（__filename）解除。
+      待办：录制窗口内 sessionId/bundleRef 实证 + 失败路径 failureRequest 演证（Phase 2）。
 - **决定性证据（2026-12-31 01:3x）**：JAR 内 cli.js（5,509,132B）经 grep 实证**不含**
   esbuildCommandAndArgs；最新 run（16:33:08Z，marker 验证父进程加载的就是解包文件）的
   stack 仍引用 cli.js:9245 esbuildCommandAndArgs——**运行时加载的内容与 JAR/磁盘内容
