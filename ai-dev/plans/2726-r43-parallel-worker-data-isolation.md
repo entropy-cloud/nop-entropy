@@ -27,9 +27,13 @@
 ## 设计
 1. **sentinel 写入**：每 worker i 录制会话内写 sentinel 行（schedule period =
    `2037-r41w<i>-<nonce>`，plannedAmount=worker 特征值）+ 每次普通业务请求。
-2. **不可见断言**：worker j 查询 `period like 'r41w<i>%'` 应只看到自己的行——实际业务
-   面观察：查询全部行后按前缀断言归属（单库内"不可见"以查询过滤约定表达，与 fixture
-   边界一致；数据面可观察 = 各前缀行数与特征值逐一对应）。
+2. **不可见断言（审查修订：夹具等价口径 + 独立 verifier）**：共享表下裸查询物理可见，
+   "不可见"以夹具等价口径表达并加**独立 verifier**（run 结束后由主控脚本而非任何
+   worker 读库核对）：每前缀行数/plannedAmount 特征值/nonce 逐一对应、清理后他人前缀
+   行原样（行数+plannedAmount 双比对）——避免写入方自证循环。
+   入口说明（roadmap 要求）：worker index i ↔ 前缀 `2037-r41w<i>-<nonce>`（r41 driver
+   per-worker 循环内生成，worker index 即 i）；ERP 测试启动配置不变（单实例
+   max-size=20）；清理位于 run 末各 worker 的自身前缀 DELETE（测试数据生命周期最后步）。
 3. **Bundle 归属**：每 worker bundle 的步骤全部引用本 worker sentinel（period 前缀匹配）
    且 foreignEntries=0（R4.1 断言复用）。
 4. **并发清理**：run 末每 worker 只删自己前缀行（其余前缀行数不变断言）；重复 2 轮
@@ -38,12 +42,12 @@
 
 ## Phases
 ### Phase 1：r42 风格 driver 扩展（sentinel + 归属 + 清理 + 2 轮 + 回放）
-Status: pending
+Status: planned
 Exit Criteria:
 - [ ] 2 轮 8 worker 全绿：sentinel 行归属正确、bundle foreign=0、清理后其余前缀不变。
 - [ ] 每轮 ≥1 bundle 回放 allMatched=true。
 ### Phase 2：证据包 + validator + 独立 closure audit + roadmap 勾选 + completed
-Status: pending
+Status: planned
 Exit Criteria:
 - [ ] 证据包 validator OK；closure audit PASS；运行说明含 recorder 边界声明。
 
@@ -52,3 +56,15 @@ Exit Criteria:
   约定 + 数据面观察），若审查判定不等价则升级为多 H2 schema 宿主。
 - 回放链路对 R4.x bundle 的适用性（bundle 含 sentinel 步，回放需 clearEntity 同前缀——
   复用 R3.4 ReplayDriver clearEntity）。
+
+## Verification
+- 证据包：`ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-31-r43-parallel-worker-isolation/`
+- validator：`node ai-dev/tools/check-fullstack-evidence.mjs <evidence-dir>`
+- 运行说明落点：本 plan Decision 节 + 证据包 notes（recorder 边界声明）。
+- 驱动：`nop-entropy-e2e/scripts/r41-concurrent-driver.mjs` 扩展版（sentinel + 独立
+  verifier + 清理 + 串行回放）。
+
+## 审查记录
+- 2026-12-31 对抗审查 1 轮（r43-plan-review）：无 Blocker；2 Major（夹具等价口径+独立
+  verifier+入口说明；回放时序约束）+ 3 Minor（8×2 定案、Status 用词 planned、
+  Verification 节）全部吸收。
