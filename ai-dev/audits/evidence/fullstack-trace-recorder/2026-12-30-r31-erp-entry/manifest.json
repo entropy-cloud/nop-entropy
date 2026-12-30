@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "evidenceId": "2026-12-30-r31-erp-entry",
+  "title": "R3.1 ERP real-page recording entry proof (plan 2719)",
+  "profile": "backend-http-integration-proof",
+  "capturedAt": "2026-12-30T12:35:00+08:00",
+  "archivedAt": "2026-12-30T12:35:00+08:00",
+  "invocation": {
+    "cwd": "/Volumes/data2/app/nop-app-erp",
+    "command": "BASE_URL=http://127.0.0.1:18119 bash scripts/run-flux-test.sh --spec tests/e2e/flux/recording-panel.flux-spec.ts  # real-page debugger controls: login->mount->start->ErpAstAsset-main nav->stop->export; bundle 58046a9c-996a-4a33-b3d1-537d75ebb0d8 written under _tmp/r22-erp-run/target/recording-bundles",
+    "shell": "bash",
+    "exitCode": 0,
+    "startedAt": "2026-12-30T12:33:04+08:00",
+    "finishedAt": "2026-12-30T12:33:16+08:00"
+  },
+  "repositories": {
+    "backend": {
+      "repo": "nop-entropy",
+      "commit": "0804737575af6f4b44690370a8f84b1598ae090a",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenanceNote": "plan 2719 frontend support jars synced+installed at this HEAD (web-site/flux-debugger tracked)",
+      "dirtyPaths": []
+    },
+    "app": {
+      "repo": "nop-app-erp",
+      "commit": "a460e9b952cf9281f9c5a9c3dd3cd964f5f91348",
+      "dirty": false,
+      "dirtyPathsComplete": true,
+      "dirtyDiffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "provenanceNote": "spec + run at this HEAD",
+      "dirtyPaths": []
+    },
+    "frontend": {
+      "status": "recorded",
+      "repo": "nop-chaos-next",
+      "commit": "7a878e9bdbb510968c3882aa8b1dfc78b0046147",
+      "reason": null
+    }
+  },
+  "flux": {
+    "status": "recorded",
+    "reason": null,
+    "runId": "2026-12-30T04-33-04-133Z-recording-panel",
+    "testCaseId": "R3.1 recording panel entry (plan 2719) > real-page debugger controls start/stop recording"
+  },
+  "environment": {
+    "os": "macOS",
+    "arch": "arm64",
+    "jdk": "OpenJDK 26",
+    "nopIbVersion": null,
+    "nopIbJobId": null
+  },
+  "testSummary": [
+    {
+      "module": "nop-app-erp/tests/e2e/flux",
+      "run": 1,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  ],
+  "knownCaptureGaps": [
+    {
+      "id": "causality-empty",
+      "kind": "other",
+      "description": "recording bundle causality.json is empty: business-page requests did not yet carry nop-record-session (correlation seam wired; XHR/fetch flow into recorder is the remaining R3.1 slice, see plan 2719). Prerequisite for R3.2, not for the R3.1 entry proof (real-page controls + gateway attach + bundle export verified).",
+      "artifactIds": [
+        "bundle-causality"
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "bundle-manifest",
+      "storage": "repo",
+      "path": "raw/bundle-manifest.json5",
+      "mediaType": "application/json5",
+      "bytes": 892,
+      "sha256": "a5745e99e6fc55ee4e13d400eb2e007c29e25c102a2e5c4b68cd7e8241e67474"
+    },
+    {
+      "id": "bundle-causality",
+      "storage": "repo",
+      "path": "raw/bundle-causality.json",
+      "mediaType": "application/json",
+      "bytes": 78,
+      "sha256": "d2e9987e4b78dd5f0fe6db711aaf39353b481542732ff4c4d963f77c3b70defd"
+    },
+    {
+      "id": "bundle-vars-lineage",
+      "storage": "repo",
+      "path": "raw/bundle-vars-lineage.json5",
+      "mediaType": "application/json5",
+      "bytes": 66,
+      "sha256": "37a5167b33b7975e2023c089a075dd63a8172b4fcdd36d7cdf2ed08d89b00201"
+    },
+    {
+      "id": "e2e-spec",
+      "storage": "repo",
+      "path": "raw/recording-panel.flux-spec.ts",
+      "mediaType": "text/plain",
+      "bytes": 8288,
+      "sha256": "2a5adf4e1447c36991e82bd66c3ef0a2cdddf4ccb69d69c303f5325db55b9d78"
+    },
+    {
+      "id": "runner-results",
+      "storage": "repo",
+      "path": "raw/spec-results.json",
+      "mediaType": "application/json",
+      "bytes": 947,
+      "sha256": "2fe520817716793a6cc3674852bc192587fea1ba525fb6fb220a0853748504d7"
+    },
+    {
+      "id": "runner-summary",
+      "storage": "repo",
+      "path": "raw/runner-summary.txt",
+      "mediaType": "text/plain",
+      "bytes": 86,
+      "sha256": "494c870a807c9ce66dedef3448a41eb5fc5b3622b5db5626c64196e76dbcaac3"
+    }
+  ]
+}

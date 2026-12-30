@@ -1,0 +1,2 @@
+✓ recording-panel.flux-spec.ts [slow] (passed, 17469ms)
+1 passed, 0 failed, 1 total

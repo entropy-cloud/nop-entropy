@@ -1,0 +1,40 @@
+{
+  "runId": "2026-12-30T04-33-04-133Z-recording-panel",
+  "startedAt": "2026-12-30T04:33:21.945Z",
+  "durationMs": 17469,
+  "baseUrl": "http://127.0.0.1:18119",
+  "passed": 1,
+  "failed": 0,
+  "total": 1,
+  "exitCode": 0,
+  "mode": "spec",
+  "results": [
+    {
+      "spec": "recording-panel.flux-spec.ts",
+      "status": "passed",
+      "durationMs": 17469,
+      "diagnostics": {
+        "sessionId": "erp-main-recording:my9n3aqx"
+      },
+      "assertions": {
+        "passed": 0,
+        "failed": 0
+      },
+      "tests": [
+        {
+          "title": "R3.1 recording panel entry (plan 2719) › real-page debugger controls start/stop recording",
+          "status": "passed",
+          "durationMs": 14515.199951171875,
+          "assertions": [],
+          "commands": []
+        }
+      ],
+      "kernelAttach": {
+        "attached": true,
+        "gatewayConnected": true,
+        "dropped": 0
+      },
+      "visual": []
+    }
+  ]
+}
