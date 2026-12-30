@@ -305,7 +305,8 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
             Map<String, Object> responsePayload = (Map<String, Object>) JsonTool.parseNonStrict(
                     FileHelper.readText(responseFile, null));
             System.err.println("[R32DBG] exec done " + stepFile.getName());
-            Object template = escapeAtStrings(responsePayload.get("expectedResponse"));
+            MatchPatternCompileConfig compileConfig = new MatchPatternCompileConfig();
+            Object template = escapeUnknownAtPatterns(responsePayload.get("expectedResponse"), compileConfig);
             java.util.List<String> atPaths = new java.util.ArrayList<>();
             collectAtPaths(template, "$", atPaths);
             System.err.println("[R32DBG] escaped " + stepFile.getName() + " atPaths=" + atPaths);
@@ -370,16 +371,30 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
      * unknown-pattern 错。转义为 '@@' 前缀（编译器字面量语义），仅作用于匹配模板，
      * 不落盘、不影响其他消费方。无 '@' 时原样返回（无行为变化）。
      */
-    static Object escapeAtStrings(Object value) {
-        if (value instanceof CharSequence)
-            return escapeAtString(value);
+    /**
+     * R3.2（plan 2720）：expectedResponse 中以 '@' 开头的字符串仅在**无对应模式编译器**时
+     * 转义为 '@@' 字面量（如页面配置数据里的 @mutation:/@query: 模式串）；@var: 等合法
+     * 匹配模式保持原语义。
+     */
+    static Object escapeUnknownAtPatterns(Object value, MatchPatternCompileConfig config) {
+        if (value instanceof CharSequence cs) {
+            String str = cs.toString();
+            if (str.startsWith("@") && !str.startsWith("@@")) {
+                String name = str.length() > 1 ? str.substring(1) : "";
+                int colon = name.indexOf(':');
+                name = colon >= 0 ? name.substring(0, colon) : name;
+                if (config.getRegistry().getCompiler(name) == null)
+                    return "@" + str;
+            }
+            return value;
+        }
         if (!(value instanceof Map<?, ?>) && !(value instanceof List<?>))
             return value;
         if (value instanceof Map<?, ?> map) {
             boolean changed = false;
             Map<String, Object> copy = new LinkedHashMap<>();
             for (Map.Entry<?, ?> en : map.entrySet()) {
-                Object escaped = escapeAtStrings(en.getValue());
+                Object escaped = escapeUnknownAtPatterns(en.getValue(), config);
                 if (escaped != en.getValue())
                     changed = true;
                 copy.put(String.valueOf(en.getKey()), escaped);
@@ -389,7 +404,7 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
         List<?> list = (List<?>) value;
         List<Object> copy = null;
         for (int i = 0; i < list.size(); i++) {
-            Object escaped = escapeAtStrings(list.get(i));
+            Object escaped = escapeUnknownAtPatterns(list.get(i), config);
             if (copy == null && escaped != list.get(i)) {
                 copy = new ArrayList<>(list);
             }
@@ -397,16 +412,6 @@ public class RecordingBundlePlayer implements IRecordingBundlePlayer {
                 copy.set(i, escaped);
         }
         return copy != null ? copy : value;
-    }
-
-    private static Object escapeAtString(Object value) {
-        // json5 解析可能产出 StringSequence 等 CharSequence 包装——统一 toString 判定
-        if (value instanceof CharSequence) {
-            String str = value.toString();
-            if (str.startsWith("@") && !str.startsWith("@@"))
-                return "@" + str;
-        }
-        return value;
     }
 
     private String stdDataTypeOf(LineageResult lineage, String varName) {

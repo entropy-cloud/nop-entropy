@@ -190,7 +190,7 @@ public class RecordingBundleAssembler {
                 }
                 case "graphql-result":
                 case "rpc-result": {
-                    attachResultPayload(entry, steps, index, captureGaps);
+                    attachResultPayload(entry, steps, index, captureGaps, bySeq);
                     // 完成语条目可能自建新步骤
                     index = steps.size();
                     break;
@@ -289,12 +289,28 @@ public class RecordingBundleAssembler {
     }
 
     private void attachResultPayload(Map<String, Object> entry, List<RecordedStep> steps,
-                                     int index, List<Map<String, Object>> captureGaps) {
+                                     int index, List<Map<String, Object>> captureGaps,
+                                     Map<Long, RecordedStep> bySeq) {
         String kind = String.valueOf(entry.get("kind"));
         long serverSeq = toLong(entry.get("serverSeq"));
         boolean rpc = "rpc-result".equals(kind);
 
-        RecordedStep step = steps.isEmpty() ? null : steps.get(steps.size() - 1);
+        // R3.2（plan 2720）：并发请求下"取最近一步"会把载荷并到错误步骤（如 getDict 的
+        // query/response 并到尚无载荷的 findPage 步）——优先按 serverSeq 精确关联
+        RecordedStep step = bySeq.get(serverSeq);
+        if (step == null) {
+            // 无精确 seq 关联时仅当最近一步与本条目路径一致才合并（防止并发下载荷
+            // 并到别的操作步骤——如 getDict 载荷并到 findPage 步）
+            RecordedStep last = steps.isEmpty() ? null : steps.get(steps.size() - 1);
+            Object epath = entry.get("path");
+            if (last != null && epath != null) {
+                Object lpath = last.request() == null ? null : last.request().get("path");
+                if (epath.equals(lpath))
+                    step = last;
+            } else if (last != null && epath == null) {
+                step = last;
+            }
+        }
         boolean stepHasPayload = step != null
                 && (step.request().containsKey("query") || step.request().containsKey("data"));
         if (step == null || stepHasPayload) {
