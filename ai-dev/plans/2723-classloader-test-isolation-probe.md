@@ -111,7 +111,24 @@
 
 ## Closure
 
-（独立闭审人填写：accepted/rejected + findings + ownership=whole-files）
+Closure Audit: **accepted** — Independent Closure Auditor `audit-2723`（独立于 draft reviewer `review-2723` 与执行人 `exec-2723`），2026-12-30，ownership=whole-files（审 `bea260e403` 17 files +1783/-13 整体；除本节外不改任何文件）。
+
+Auditor Re-run（2026-12-30，全部 exit 0）：
+- 写集：`git show --stat bea260e403` = 17 files +1783/-13；`git diff-tree --name-status` 逐路径核对全部属 plan 2723（G1/G3 探针 5、G2 平台 config 8、pom/log/plan 3 + 新增 plan 1）；工作区并行脏面（大量 M/??，含 ai-dev/、db-migration、web-site 等）零混入提交。
+- G1/G3：`bash _tmp/2723-probe/run-probes.sh` 1 轮 + 独立连跑 4 轮，共 5 轮均 `G1_RESULT=PASS`、`G3_RESULT=PASS`：G1 每轮 `gc rounds=1 (max=3, timeoutMs=3000) unloaded=6/6`、`DriverManager residual own-loader=0/while reachable=0/after GC=0`、`connectionsTracked=0`；G3 每轮两 loader 均 `testsFound=1 succeeded=1 failed=0`、`clock=1700000000000 vs 1800000000000`、H2 mem UUID 各异、`tcclOk=true`、`driversBefore=1 deregistered=1 driversAfter=0`，`G3_HASH reuseHit=true ... gcRounds=1 unloaded=true`，`ownDriverResidual=0`（4 轮 totalMs=2251/1269/2024/1986，脚本轮 1692）。
+- G2：`./mvnw -o -pl nop-core-framework/nop-config test` → **62/0/0**（含 `TestIsolatedConfigContext` **3/0/0**）；额外回归 `./mvnw -o -pl nop-kernel/nop-api-core,nop-kernel/nop-core,nop-autotest/nop-autotest-junit test` → **229/0/0**、**643/0/0(2 skipped)**、**2/0/0**。
+- `node ai-dev/tools/check-doc-links.mjs --strict` → 1 error：`docs-for-ai/02-core-guides/e2e-testing.md:76` 指向不存在的 `flux-guide/13-testing.md`，在父提交 `356de8c9c8` 同位置已存在且本提交未触碰该文件/`check-doc-links.mjs`，属 pre-existing。
+
+Findings：
+- **F1（accepted，AC1-AC5 全达成）**：四处配置读取面按 `ConfigPropertyAccess` 统一门控（`AbstractConfigProvider.java:50,70,102`、`SimpleConfigProvider.java:30`、`SysPropertyConfigSourceLoader.java:26,32`、`ConfigStarter.java:454-464`、`CoreInitialization.java:304,327`、`EnvConfigSourceLoader.java:26-29`），无激活视图且开关缺省时逐条回落原 `System.getProperty/getProperties/getenv` 路径；diff 无无关注释/重构（仅两处 EOF 换行补齐）。`TestIsolatedConfigContext.java:27-47` 断言缺省 sysprop 读/SimpleConfigProvider/SysProperty loader/`assignConfigValue` fail-fast；`:50-91` 断言 4 处 + `reset()` 重采样 + `getBootstrapLocation()` 均读视图且 JVM sysprop 不被改写；`:94-186` 双线程 `CountDownLatch` 同步并行断言 `context-A|context-A|profile-A|context-A` 与 B 互不影响，退出后 `currentView()==null`——非恒真。destroy 契约核实为同 loader 反射 deregister + 连接跟踪关闭（`DestroyProbeHelper.java:428-442`、`DestroyProbe.java:127-138`）、分方法清栈（`DestroyProbe.java:85-144,186-188`）、TCCL 恢复与 `IsolatedConfigContext.clear()`（`DestroyProbe.java:98`、`G3Runner.java:171-174`）；TCCL 全程非空并指向当前 loader（`G3Runner.java:93,117`、`G3TargetTest.java:52-53`）。
+- **F2（minor，non-blocking，接入 WI 需补 hash 规范）**：D2 hash 规范（`plan:148`）列举 classpath/_vfs/META-INF/services/测试配置资源/sysprop-env 子集，**未含 `@NopTestProperty`/`@NopTestConfig` 静态注解值**，而 G4 条件 2（`plan:154`）明确要求注解差异纳入 hash 或保证注解相同的类同 hash；G3 实测 `G3TargetTest.java:25-26,45` 的 `expected=UNSET-A` 已被注解覆写，证据充分且诚实披露。建议后续 WI 把静态注解值纳入 hash 键并在 G4 接入设计中统一 D2 与条件 2。
+- **F3（minor，non-blocking，D4 残余 env 泄漏口）**：`EnvConfigSourceLoader.java:26-29` 在隔离态返回空 env 防宿主泄漏，但 `CoreInitialization.java:329,332` 的 `getBootstrapLocation()` 在视图无 `nop.config.bootstrap-location` 时仍回落 `System.getenv(ENV_CONFIG_BOOTSTRAP__LOCATION / ENV_CONFIG_BOOTSTRAP_LOCATION)`；宿主若设这两个 env 变量，隔离 loader 仍会读到宿主值。本轮 G3 视图显式注入 `nop.config.bootstrap-location`（`G3Runner.java:106`）未触发；后续 WI 应在隔离态一并对 env 回退门控。
+- **F4（minor，non-blocking，容量口径精度）**：G4 loader 池上限（`plan:151`）建议按「`2g / 单 loader 实测占用`」核定，但 G3 日志/探针未采集单 loader Metaspace 占用，仅记 `-Xmx8G -XX:MaxMetaspaceSize=2g` 下双 loader 稳定；该数字应标注为待后续 WI 实测，不得在接入评审中当作已测容量。另 `ConfigPropertyAccess.java:48-52` 的 `makeConfigReference` 无调用方（未用工具方法），不影响行为。
+- **偏离核验**：`IsolatedConfigContext` 实际 API 为 `run(view,...)/newView(hash)/runWithHash`（`IsolatedConfigContext.java:78-110`）而非计划 `run(hash, supplier)`，且 G3 用 `IClock` 代理 + `@NopTestConfig(useTestClock=false)`（`G3Runner.java:124-141`、`G3TargetTest.java:24`）替代 `TestClock`，均已在 Execution 偏离记录（`plan:130-134`）如实登记且理由成立（每 loader 独立可写拷贝视图、`TestClock` 全局单调时间无法固定按 loader 时间点）。
+
+AC 逐条裁决：AC1（≤3 轮 GC 6/6 回收 + DriverManager 零残留，可复现落档）PASS；AC2（缺省等价 + 仅 opt-in 分支 + 真实 `NopJunitExtension` 类并行两上下文隔离单测）PASS；AC3（双隔离 loader 并行真实 `G3TargetTest` 1F0E0S/侧、四向隔离 + hash 失配卸载零残留）PASS；AC4（G4 GO 受条件约束、证据实测、无预设）PASS；AC5（显式 pathspec 17 files、无并行脏面、不触碰 nop-ib 默认链与 erp 仓）PASS。
+
+Follow-up 承载建议：G4 接入属后续 WI（本计划 Non-Goals 明确）；建议将 F2（hash 纳入静态注解并对齐 D2）、F3（隔离态 env 回退门控）、F4（单 loader Metaspace 实测与池上限/LRU 核定）连同 G4 四条前置条件（全局默认并行互斥、Launcher 6.1.3 版本对齐、H2 连接 loader 内发起、进程级资源 hash 前缀化）落入新 roadmap 行/backlog WI，**本闭审不改 roadmap**。
 
 ## Execution
 
