@@ -84,6 +84,14 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       验证仍报"没有定义参数[query]"——adapter 期 schema 视图与执行期验证视图不一致，
       下轮核对 getDict 真实签名（Dict__getDict(name, locale?)）与录制 body 键来源
       （HTTP 层忽略未知键 vs GraphQL 层硬校验），再决定按声明参数改名映射或丢弃。
+- [x] **step 003 根因再定位（2026-12-30 20:0x）**：doc-based op 定位修复后 step 001/002 稳定
+      匹配。step 003 揭示**录制器缺陷**：并发页面加载下 REST 步捕获交叉——003 文件名/operationName
+      为 findPage，但 doc 是 getDict（资产状态）、response 也是 dict 数据、body 缺 dictName
+      （真实调用必传）。doc+response 自洽但 metadata 错乱，且回放 getDict() 因 dictName 必填
+      失败（field-null-arg）。**下轮选项**：(a) 修录制器并发捕获竞态（REST 步按 requestId 串行
+      绑定 doc/response/args）；(b) 回放侧对 doc 与 metadata 不一致的步登记 captureGap 并跳过
+      严格匹配。另：本轮临时启用了 -Dnop.graphql.schema-introspection.enabled=true（RPC 分支
+      newGraphQLContext 占位 query 所需），若改用 ParsedGraphQLRequest 直构则可去除。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。

@@ -60,8 +60,31 @@ public class ReplayEngineAdapter {
                 if (body == null)
                     body = request.get("data");
                 System.err.println("[R32DBG-ADP] rpcOp=" + opName + " body=" + (body == null ? "null" : body.getClass().getName() + ":" + String.valueOf(body).substring(0, Math.min(80, String.valueOf(body).length()))));
+                // REST 层对未声明键宽容忽略；executeRpc 的 checkOperationArgs 是硬校验，
+                // 这里按 schema 声明过滤 body 键
                 ApiRequest<Object> apiRequest = new ApiRequest<>();
-                apiRequest.setData(body);
+                if (body instanceof Map<?, ?> bodyMap) {
+                    Map<String, Object> filtered = new LinkedHashMap<>();
+                    io.nop.graphql.core.ast.GraphQLFieldDefinition def = null;
+                    try {
+                        def = graphQLEngine.getOperationDefinition(null, opName);
+                    } catch (Exception e) {
+                        /* schema 不可用时退化为原样传递 */
+                    }
+                    java.util.Set<String> declaredKeys = null;
+                    if (def != null) {
+                        java.util.List<String> names = def.getArgNames();
+                        if (names != null)
+                            declaredKeys = new java.util.HashSet<>(names);
+                    }
+                    for (Map.Entry<?, ?> en : bodyMap.entrySet()) {
+                        if (declaredKeys == null || declaredKeys.contains(String.valueOf(en.getKey())))
+                            filtered.put(String.valueOf(en.getKey()), en.getValue());
+                    }
+                    apiRequest.setData(filtered);
+                } else {
+                    apiRequest.setData(body);
+                }
                 graphQLEngine.initRpcContext(ctx, null, opName, apiRequest);
                 ApiResponse<?> response = io.nop.api.core.util.FutureHelper
                         .syncGet(graphQLEngine.executeRpcAsync(ctx));
@@ -85,6 +108,13 @@ public class ReplayEngineAdapter {
             opRef0 = request.get("path");
         if (opRef0 instanceof String os0 && os0.contains("/"))
             opField0 = os0.substring(os0.lastIndexOf('/') + 1);
+        // 录制器的 REST 普通化 doc 可能与 path/operationName 不一致（doc 反映真实执行的
+        // 操作）——以 doc 中实际出现的字段为准做 schema 过滤与注入定位
+        if (queryText != null && (opField0 == null || !queryText.contains(opField0))) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\w+__\\w+)").matcher(queryText);
+            if (m.find())
+                opField0 = m.group(1);
+        }
 
         Object rawBody = request.get("body");
         if (queryText != null && !queryText.contains("$data") && rawBody instanceof Map<?, ?> bodyMap
@@ -104,6 +134,8 @@ public class ReplayEngineAdapter {
                 if (names != null)
                     declared = new java.util.HashSet<>(names);
             }
+            System.err.println("[R32DBG-ARG] op=" + opField0 + " opDef=" + (opDef == null ? "null" : "found")
+                    + " declared=" + declared);
             StringBuilder args = new StringBuilder();
             for (Map.Entry<?, ?> en : bodyMap.entrySet()) {
                 if (declared != null && !declared.contains(String.valueOf(en.getKey())))
