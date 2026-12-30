@@ -64,7 +64,15 @@
 ## Phases
 ### Phase 1：面板功能补齐（时间轴联动/失败跳转/回放入口/gaps 显示）+ spanId 修复
 Status: in progress
-> 进展（2026-12-31 02:4x）：spanId Java 侧产出已落地
+> 进展（2026-12-31 02:5x）：面板最小闭环已实现并提交（flux 仓 aed057d12）——recording-tab
+> 新增 record.status 状态条/gaps 区（useCallback 轮询）、export 后 bundleDir 展示 + 回放
+> 按钮（GraphQL ReplayDriver__replay，页面登录态 token）、协议 fixture（spanId 样例）；
+> vitest 9/9 绿（全套 467 绿 by impl agent）；lint 修复（i18next code 包裹、useCallback、
+> unused 清理）。spanId Java 侧已落地（77631e905d）。待做：同步链重建（panel bundle→
+> flux-test-support→mvn→ERP 解包）+ ERP 真实页面 flux spec + 协议 schema 层 spanId
+> （impl agent 报告：correlateSpansQueryResult.spans items 为裸 object，schema 层强制
+> 超出边界未动——如实登记）。
+> （前次进展）spanId Java 侧产出已落地
 > （RecordingServiceBoundaryCollector.java——span.put("spanId", recordingSessionId +
 > "-" + nextChildSeq())，复用 RecordingOperationInvoker 生成口径）；nop-devtools-recorder
 > 编译+单测 ok:true（BUILD 整体失败为无关模块 nop-code-cli/service 既有失败，
