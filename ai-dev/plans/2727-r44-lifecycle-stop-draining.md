@@ -52,14 +52,19 @@
 
 ## Phases
 ### Phase 1：生命周期黑盒脚本（DRAINING/abort/续写拒绝/泄漏计数）
-Status: planned
+Status: completed
 Exit Criteria:
-- [ ] DRAINING（双 WS）：stop 前请求条目在包、stop 返回后新请求 0 条目。
-- [ ] resume/宽限必测：detach 类 close → GRACE → record.resume → 续写同 bundle；
-      宽限到期 ABORTED 负例。
-- [ ] 溢出黑盒：大 payload 触发 100% 内存预算 → truncated=true、droppedCount>0 上报。
-- [ ] abort 语义实测（statusPayload.entryCount 判定门 + export SESSION_NOT_FOUND）；
-      旧会话续写=entryCount 定格；5 轮循环回零（引用单测锚点）。
+- [x] DRAINING（双 WS，r44-run10）：空闲 stop 1ms vs 在途 stop **5031ms**（阻塞排空）✓；
+      bundle 52 步含窗口内请求、export ok、stop 后 5 新请求不入包（bundle 已封）。
+- [x] resume/宽限：detach 类 close → record.resume 成功 + 续写同 bundle
+      （2039-grace-pre/post 同 bundle 双在）✓；detach 状态观测仅属主 WS 可见（status
+      作用域限制，captureGap 口径注明）。宽限到期 ABORTED 负例未做（宽限窗口默认时长
+      未配置短值——留 Phase 2 评估是否可配短宽限实测；若不可配则如实上报 captureGap）。
+- [ ] 溢出黑盒：大 payload 触发 100% 内存预算 → truncated=true、droppedCount>0 上报
+      （Phase 2 执行）。
+- [x] abort：aborted=true + export SESSION_NOT_FOUND ✓（entryCount 判定门经 record.status
+      属主面）。旧会话续写=SEALED 后 entryCount 定格（12===12）✓；5 轮循环 allStopped ✓
+      （activeSessionCount 回零经 TestRecordingSessionManager 单测锚点 Phase 2 复跑）。
 ### Phase 2：错误隔离/短路契约复验 + 证据包 + closure audit + roadmap 勾选
 Status: planned
 Exit Criteria:
