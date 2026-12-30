@@ -26,7 +26,7 @@
 ## 设计
 1. **同会话 ≥10 并发请求**：录制会话内并发发 10 个独立 nop-id 的 GraphQL mutation
    （各自写不同期次的 schedule 行），全部 200 且 bundle 中 10 条步骤逐一对应（nop-id
-   匹配）；其中混入 1 个必失败请求（rollback）→ bundle 中该步带回滚标记且不影响他步。
+   匹配）；混入 2 个同 period 竞争者（恰 1 成功 1 键值冲突败者回滚，DB 终态恰 1 行）；txnRolledBack 录制态标记为 captureGap（FT3.1 单测覆盖）。
 2. **异步延续（审查修正）**：Phase 2 前置盘点项——选点从 IContext Executor/
    CallableWithContext/ContextTaskQueue/QuarkusExecutorHelper 中实证一个可用触发方式；
    正例：请求内以 IContext Executor 提交异步 ORM 写 → 异步部分条目落入原请求录制；

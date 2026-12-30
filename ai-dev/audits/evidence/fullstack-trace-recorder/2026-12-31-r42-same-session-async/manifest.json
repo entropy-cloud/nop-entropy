@@ -10,8 +10,8 @@
   "command": "r42-same-session-driver.mjs --concurrency 10; ReplayDriver__asyncTouchWithContext/NoContext under recording",
   "shell": "bash",
   "exitCode": 0,
-  "startedAt": "2026-12-31T02:30:00+08:00",
-  "finishedAt": "2026-12-31T02:35:00+08:00"
+  "startedAt": "2026-12-31T02:42:00+08:00",
+  "finishedAt": "2026-12-31T02:45:30+08:00"
  },
  "repositories": {
   "backend": {
@@ -79,23 +79,15 @@
    ]
   }
  ],
- "notes": "Phase1: 同会话 10 并发（bundleSteps=23, requestIds 非空且两两互异）+ 同 UK 竞争者败者 DB 回滚。Phase2: 正例 asyncTouchWithContext（IContext Executor）异步 ORM 写被录制捕获（sql-trace serverSeq 落于请求步间）；负例 asyncTouchNoContext（裸线程最小 IContext）独立会话 0 sql-trace 条目（业务成功不入包）。",
+ "notes": "Phase1 判定门（driver 修订后）：uniquePeriodOk=10（N=10 全成功）、raceWinnerOk=1、raceLoserRolledBack=1（键值冲突败者 DB 回滚，DB 终态恰 1 行/nonce）、bundleSteps=22 requestIds 非空且两两互异。txnRolledBack 录制态标记为 captureGap（FT3.1 单测+R3.3 replay 覆盖）。Phase2 正/负例见 sql-trace artifacts。driver commit 156e08d104 + 修订版随本证据提交。",
  "artifacts": [
   {
    "id": "r42-same-session-run",
    "storage": "repo",
    "path": "raw/r42-same-session-run.json",
    "mediaType": "application/json",
-   "bytes": 1513,
-   "sha256": "2e74ae09afcbc8edcc74e535a1ae1cb415ed8c500332926acdf3d54f9d9e2d36"
-  },
-  {
-   "id": "r42-first-run",
-   "storage": "repo",
-   "path": "raw/r42-run1.json",
-   "mediaType": "application/json",
-   "bytes": 1513,
-   "sha256": "2e74ae09afcbc8edcc74e535a1ae1cb415ed8c500332926acdf3d54f9d9e2d36"
+   "bytes": 1409,
+   "sha256": "22eba3801520c5c14f4a35afb1bde5f96bbb8586cce292f664e98f13cc83fe02"
   },
   {
    "id": "sql-trace-pos-captured",
@@ -128,6 +120,14 @@
    "mediaType": "application/json5",
    "bytes": 891,
    "sha256": "f91dcce333f12e45629c00aba77fc313d7db805ca5ef65cee382b539599f884d"
+  },
+  {
+   "id": "db-final-state-verify",
+   "storage": "repo",
+   "path": "raw/db-final-state-verify.json",
+   "mediaType": "application/json",
+   "bytes": 782,
+   "sha256": "5f155effccbcfe54bf480c0548b3f271a73031c9445b168c5cae0bcb42fc595a"
   }
  ]
 }
