@@ -118,6 +118,10 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       （manifest.json5/causality.json/vars-lineage.json5）。
 - [x] **证据包**：ai-dev/audits/evidence/fullstack-trace-recorder/2026-12-30-r31-erp-entry/
       （schema 对齐 r23；check-fullstack-evidence.mjs exit 0；knownCaptureGaps: causality-empty）。
+- [x] **spec 重写为连贯终版（spec92 GREEN）**：seed→mount→opener→tabs→start→业务页导航→
+      correlation 诊断（信息性）→stop→settle→export（重试点击+bundleDir 断言）→API 断言。
+      每次运行落一个 bundle（8 个已积累）。causality 仍空（known gap：请求头流入待修，
+      属 R3.2 前置）。
 - [ ] **双缺陷精确定位（spec68，2026-12-30）**：
   1. **record.export 无响应=客户端侧挂起（jstack 实证服务端全空闲）**——40s 后仍无响应且服务端
      线程全 park（无 blocked）；即 export rpc 未发出或响应未匹配。 suspect：业务页 GraphQL WS
