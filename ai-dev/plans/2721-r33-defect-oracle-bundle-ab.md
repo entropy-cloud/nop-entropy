@@ -64,6 +64,11 @@ Exit Criteria:
 - [ ] **mutation 回放探针（先行）**：以一次非录制快速回放验证 post 状态机 mutation 步
       （状态流转/审批/成本聚合多步写）可确定性回放——补 R3.2 未覆盖面；若失败，先修
       recorder 再继续 R3.3。
+- [x] **Phase 1 进行中（2026-12-30 21:2x）**：ffe329fc3 revert 已就位（worktree 未提交，
+      精确移除 flushSession+clearEntitySessionCache 两段）；reverted 构建 OK（mvn install
+      -pl module-assets/erp-ast-service -am exit 0）。WI21 复跑（ib check --paths
+      TestErpAstMaintenance）：run=202 failed=0 errors=2——失败细节（是否 UK 撞键）下轮从
+      fork 日志确认；直接 mvn surefire 走 fork VM crash 不可信，一律走 ib。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
