@@ -118,6 +118,13 @@ Exit Criteria:
       后续 100200 引用步 not-found——下轮在 player 挂 actual-error 日志定位 create 失败原因
       （怀疑：回放序中 seed 步失败或 create 的 code 唯一冲突）。注意 Bundle 产物随
       _tmp/r22-erp-run 清理而丢——Bundle A/B 归档须复制到 evidence raw/（下轮立即补）。
+- [x] **回放推进（2026-12-30 22:1x）**：Bundle A（归档 _tmp/r33-bundleA-dce0b3d0）回放
+      已推进到 step 008/009（seed×3 ✓、create ✓(id=100200 与录制一致！)、submit/startWork/
+      cost×2 ✓），step 009 completeWork 报 maintenance 100200 not-found——即 create 的
+      响应返回了 id=100200 且匹配成功，但该行随后消失（create 事务提交时点回滚或 ORM
+      缓存/flush 时序问题）。下轮：查 create 事务提交链（@BizMutation 事务边界 + ORM
+      flush），确认 100200 行为何消失；或改用逐条 ReplayDriver__resetEntitySequence+
+      分段回放验证。oracle 断言本体已定。
 - [ ] 录制 Bundle A 并 export；检查 captureGaps（不得有 blocking-for-h2）。
 
 ### Phase 2 - Bundle B + oracle（Feature）
