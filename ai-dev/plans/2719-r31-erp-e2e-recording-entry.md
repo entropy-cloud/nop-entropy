@@ -112,9 +112,11 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       (a) 用 dev 构建拿真实堆栈定位循环点；(b) 若确认为 nop-debugger 缺陷则立 ISSUE
       （gateway 连接失败不应无限 setState）并修；(c) 临时绕过：面板先无 gateway 渲染、
 - [ ] **双缺陷精确定位（spec68，2026-12-30）**：
-  1. **record.export 对 0 条目 SEALED 会话服务端挂死**——export rpc 10s+ 无响应（action 行停在
-     stop；客户端 rpc 无缺省超时）。修法：recorder assembler 空会话快速返回空 bundle 或显式
-     错误；客户端 recordRpc 补 rpcTimeoutMs 缺省。
+  1. **record.export 无响应=客户端侧挂起（jstack 实证服务端全空闲）**——40s 后仍无响应且服务端
+     线程全 park（无 blocked）；即 export rpc 未发出或响应未匹配。 suspect：业务页 GraphQL WS
+     接管/关闭了 panel 的 WS（socket non-OPEN → send 进 queue 永不冲刷）。修法：
+     WebSocketTransport 增加发送失败/关闭日志（localStorage r31ws）+ recordRpc 缺省超时 +
+     pending rpc 拒绝。
   2. **ERP 页面条目未流入录制会话（currentSeq=0）**——请求关联 wrapper 只拦 window.fetch，
      ERP 业务栈（amis/flux ajax）疑走 XHR → 四头未注入 → 服务端 0 条目。修法：correlation
      增加 XHR 拦截（XMLHttpRequest 包装）或业务栈 fetch 化确认。
