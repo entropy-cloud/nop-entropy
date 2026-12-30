@@ -71,6 +71,11 @@ Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
       已知残留：extensions/example-extension-demo 资产随本次 sync 清空（跳过 prebuild 的
       demo 构建所致）——extension-demo spec 如受影响按需补跑 sync-extension-demo。
 - [ ] 选定并核验真实业务页面/交互路径（真实表单/查询操作可用，非 mock fallback 面）。
+- [ ] **卸载根因确认 + 架构裁定**：r31bye cleanup 证实 shell 树重挂载（createRoot 同容器二次
+      render 替换旧树）会卸载 tree 内面板——**裁定：面板改 body 直挂独立 React root，
+      main.tsx 改命令式挂载（不进 Provider 树）**，与 shell 生命周期解耦（标准 devtools
+      overlay 模式）。当前已部署独立 root 渲染版但组件仍在树内（仍被卸载），下轮完成
+      命令式挂载改造 + 重跑 spec。
 - [ ] **链路推进（spec32-37 系列）**：同步 XHR 登录（status 200，token 种入 ✓）→ mount 轮询拾取
       → d4 module ok → **d5 mounted（setMounted 调用 ✓、controller 创建 ✓、api 暴露 ✓）**
       → 但 15s 后 `mount div` 不在 DOM（mount:false + api:true）——**mount 后被卸载**。
