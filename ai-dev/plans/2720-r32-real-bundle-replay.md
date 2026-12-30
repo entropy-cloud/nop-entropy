@@ -56,6 +56,13 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       stack 是 match 链，但对照实验互相矛盾——实际是编译态/源码态不一致）。下轮：等其他代理
       nop-autotest-core 修好或单独跑 TestRecordingBundlePlayer fork，读 R32DEBUG 输出定位
       模板中的 @-串，然后按裁定实施转义修复并全绿。
+- [x] **根因终于闭合（2026-12-30 16:5x）**：转义一直不生效的真因是 RecordingBundlePlayer.escapeAtStrings
+      里遗留的 `if (true) return value; // TEMP DEBUG` 硬返回守卫（早前对照实验埋的，未被后续
+      编辑移除）。移除后 unknown-pattern 消失，真实 R3.1 bundle 回放推进到响应匹配阶段——
+      step 001 getPage 报 match-fail：实际响应 data=null（jsonPath=data, object-is-null），
+      即回放执行 getPage 本身失败。下轮：诊断回放态 getPage 为何 data=null（auth context/
+      args 还原/i18n），修通后冲 allMatched=true。教训：埋点调试必须用 assert 校验替换是否
+      真正生效；多轮 replace 互相踩踏时先读文件现状再改。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
