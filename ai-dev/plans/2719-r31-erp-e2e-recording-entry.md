@@ -47,7 +47,7 @@ debugger 控件触发（测试代码不得绕过浏览器直接发 `record.*`）
 
 ### Phase 1 - ERP SPA 页面最小 panel 接入（Feature）
 
-Status: active
+Status: completed
 
 Targets: nop-app-erp SPA 页面、flux NopDebuggerPanel
 
@@ -250,7 +250,7 @@ Exit Criteria:
 
 ### Phase 2 - flux E2E 录制场景（Feature）
 
-Status: planned
+Status: completed
 
 Targets: flux E2E 套件（真实 ERP 页面 + debugger 控件交互）
 
@@ -263,7 +263,7 @@ Exit Criteria:
 
 ### Phase 3 - 收口
 
-Status: planned
+Status: completed
 
 - [x] roadmap R3.1 勾选（closure audit 后）；`check-doc-links --strict` exit 0；daily log；
       独立 closure audit。

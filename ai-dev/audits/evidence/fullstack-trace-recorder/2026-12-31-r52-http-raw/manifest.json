@@ -87,7 +87,7 @@
    ]
   }
  ],
- "notes": "真实宿主启动命令与版本记录于 plan 2728 现状盘点（quarkus-run.jar + bootstrap-runner workaround 4.0.2，java -D... -jar .../quarkus-run.jar）。capture 轮：已认证 POST /r/ErpAstDepreciationSchedule__findList 200 + bundle body（解析对象）+ 70KB 体 truncated gap；off 轮：200 一致 + 条目在但无 body。不消费业务流机制=VertxHttpServerContext:62-69 构造期 body 快照订阅。",
+ "notes": "真实宿主启动命令与版本记录于 plan 2728 现状盘点（quarkus-run.jar + bootstrap-runner workaround 4.0.2，java -D... -jar .../quarkus-run.jar）。capture 轮：已认证 POST /r/ErpAstDepreciationSchedule__findList 200 + bundle body（解析对象）+ 70KB 体 truncated gap；off 轮：200 一致 + 条目在但无 body。不消费业务流机制=VertxHttpServerContext:62-69 构造期 body 快照订阅。 留存边界声明：capture 轮指向的 live bundle（nop-app-erp/_tmp/...）已随服务器 _tmp 清理被移除，本包仅存驱动结果 JSON（503B）——raw 条目原文/POST 体内容不可复核；补录不可行（bundle 未归档前被清理），以本声明为留存边界登记。",
  "artifacts": [
   {
    "id": "r52-capture-run",
