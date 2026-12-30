@@ -27,11 +27,12 @@
             <artifactId>nop-orm</artifactId>
         </dependency>
 
-        <!-- plan 2722 D2: FILE_COPY 独立 builder 复用 DataBaseSchemaInitializer，
-             需要最小隔离 IoC 容器构建器（junit→core 依赖方向保持单向） -->
+        <!-- M0.1 fixture-bundle spike (nop-app-erp plan 2026-10-01-1853-1): test-scope only,
+             brings the IoC implementation so CoreInitialization can start BeanContainer in tests -->
         <dependency>
             <groupId>io.github.entropy-cloud</groupId>
             <artifactId>nop-ioc</artifactId>
+            <scope>test</scope>
         </dependency>
 
         <dependency>

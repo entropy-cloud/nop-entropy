@@ -13,11 +13,6 @@ import io.nop.api.core.annotations.autotest.SnapshotTest;
 import io.nop.api.core.exceptions.ErrorCode;
 import io.nop.autotest.core.AutoTestCase;
 import io.nop.autotest.core.data.AutoTestDataHelper;
-import io.nop.autotest.core.dbsnapshot.AutoTestDbSnapshotConfigs;
-import io.nop.autotest.core.dbsnapshot.AutoTestDbSnapshotFileCopy;
-import io.nop.autotest.core.dbsnapshot.AutoTestDbSnapshotSupport;
-import io.nop.core.unittest.BaseTestCase;
-import io.nop.dao.DaoConfigs;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;
@@ -36,12 +31,6 @@ public abstract class JunitAutoTestCase extends AutoTestCase {
 
     protected TestInfo testInfo;
 
-    /** plan 2721：本类 arm 的 mem URL（null = 快照未启用/非 localDb） */
-    private String snapshotJdbcUrl;
-
-    /** plan 2722：本方法文件副本 base（FILE_COPY 模式，null = 未启用或自愈回退原生建库） */
-    private java.nio.file.Path fileCopyBase;
-
     @BeforeEach
     public void init(TestInfo testInfo) {
         this.testInfo = testInfo;
@@ -51,33 +40,9 @@ public abstract class JunitAutoTestCase extends AutoTestCase {
         File caseDataDir = new File(getCasesDir(), path);
         configExecutionMode(testInfo);
         initCaseDataDir(caseDataDir);
-        // plan 2722 D1/D3：FILE_COPY hook 必须位于 configExecutionMode() 之后、initBeans() 之前，
-        // 以压过 configLocalDb() 可能的 URL 覆写，并作为本次容器初始化的唯一数据源 URL。
-        // OFF / SQL_REPLAY 模式直接短路零变化。
-        if (AutoTestDbSnapshotConfigs.mode() == AutoTestDbSnapshotConfigs.Mode.FILE_COPY) {
-            AutoTestDbSnapshotFileCopy.cleanupDeferredCopies();
-            String copyUrl = AutoTestDbSnapshotFileCopy.prepareCopyUrl();
-            if (copyUrl != null) {
-                this.fileCopyBase = AutoTestDbSnapshotFileCopy.copyBaseFromUrl(copyUrl);
-                setTestConfig(DaoConfigs.CFG_DATASOURCE_JDBC_URL, copyUrl);
-            }
-        }
-        // plan 2721（D1/D3）：SQL_REPLAY opt-in DB schema 快照复用。关闭态 arm==null 短路零变化。
-        snapshotJdbcUrl = snapshotJdbcUrl();
-        AutoTestDbSnapshotSupport.restoreBeforeContainerStart(snapshotJdbcUrl);
         initBeans();
-        AutoTestDbSnapshotSupport.exportAfterSchemaReady(snapshotJdbcUrl);
         initDao();
         runLazyActions();
-    }
-
-    /**
-     * plan 2721：本类经 NopTestConfigProcessor localDb 分支 arm 的 mem URL（未 arm 时为 null，
-     * 快照钩子全部短路）。
-     */
-    private String snapshotJdbcUrl() {
-        Object url = BaseTestCase.getTestConfigs().get(DaoConfigs.CFG_DATASOURCE_JDBC_URL.getName());
-        return url instanceof String ? (String) url : null;
     }
 
     void initVariant(TestInfo testInfo) {
@@ -104,14 +69,6 @@ public abstract class JunitAutoTestCase extends AutoTestCase {
     public void destroy(ExtensionContext ctx) {
         complete(ctx.getExecutionException().isEmpty());
         afterDestroy();
-        // plan 2722 D4①：FILE_COPY 模式显式关闭当前方法数据源后删除副本（失败 WARN+登记，
-        // 回退下一方法 initBeans() 前 + shutdown hook）。绝不对活库执行 SHUTDOWN。
-        if (fileCopyBase != null) {
-            AutoTestDbSnapshotFileCopy.releaseAndDeleteCopy(fileCopyBase, true);
-            this.fileCopyBase = null;
-        }
-        // plan 2721（D1-④）：SQL_REPLAY 每方法 teardown 显式 SHUTDOWN 释放 mem 驻留。
-        AutoTestDbSnapshotSupport.releaseAfterMethod(snapshotJdbcUrl());
     }
 
     protected void afterDestroy() {

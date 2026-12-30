@@ -1,17 +1,20 @@
-# 单测 DB 快照收益化路线图（SCRIPT 产物瘦身 / 场景复测）
+# 单测 DB schema 快照复用：已证伪并移除（负方向归档）
 
-> Status: parked（plan 2721 闭审 follow-up；v1 特性已落地但缺省关闭，勿在当前 erp 规模开启）
-> 依据: plan 2721（nop-entropy 3294595d3f，audit-2721 accepted）Execution B/D 负结果根因
+> Status: closed-negative（plan 2721 / 2722 均 accepted-with-honest-negative，特性代码已 revert；保留本文件避免重复投入）
+> 结论: 每方法建全 schema **不是当前测试耗时瓶颈**。v1（SCRIPT/RUNSCRIPT SQL 重放）与 v2（`<key>.mv.db` 文件复制）两轮实测均不带来 wall-time 收益，v2 冷快照甚至 +87.3%；温快照仅与原生持平（31.93s vs 34.5s）。真正大头是每方法容器 restart / IoC bean 装载 + 模型缓存重载，与 DB 建库路径无关。
 
-## 背景
+## 实测依据（归档，不再立项）
 
-plan 2721 实现 opt-in schema 快照复用（语句级 RUNSCRIPT 恢复 + SHUTDOWN IMMEDIATELY 释放 + 三档清理），正确性/隔离/无泄漏全部实测达标；但 erp 宿主实测 **wall-time 不降反升**（assets 37.10→45.70s，contract 93.55→109.56s）：H2 CREATE TABLE 内联索引使原生建表不慢于 SCRIPT 产物重建，且每方法 destroy+重连开销为新增成本。
+| 方案 | erp assets wall time | DDL 数 | 结论 |
+|---|---|---|---|
+| 原生（现状） | 31.5s 中位 | 85,080 | 基线 |
+| v1 SQL_REPLAY（plan 2721，H2 内联索引） | 45.70s（+23%） | 重放 1,250 条/方法 | 负收益，已移除 |
+| v2 FILE_COPY 冷快照（plan 2722，4 fork 各建 builder） | 59s（+87.3%） | 13,080 | 负收益，已移除 |
+| v2 FILE_COPY 温快照 | 31.93s | 13,080 | 仅持平，无收益 |
 
-## WI 候选（立项前置条件：更大 schema（>500 表）或更慢介质（网络盘/容器 fsync 重）场景出现真实痛点时复测）
+- 计划与闭审记录保留：`ai-dev/plans/2721-autotest-db-snapshot.md`、`ai-dev/plans/2722-autotest-db-snapshot-file-copy.md`（含评审实测推翻 URL INIT、活库 SHUTDOWN 炸 Hikari、`.mv.db.mv.db` 后缀等平台知识）。
+- 功能代码撤销：`git revert` 两笔特性提交；`nop-autotest` 恢复原状；`ai-dev/logs/2026/12-30.md` 保留最终结论条目。
 
-- [ ] WI-A SCRIPT 产物瘦身：`SCRIPT TO` 导出降级为纯 DDL（剔除 SEQUENCE/USER/逐条 CREATE INDEX 噪声，索引合入建表语句或改批量），并实测对重建耗时的影响（Owner: plan 2721 Execution B-5 根因节；deps: 复测触发）
-- [ ] WI-B 平台 hook 门控 DDL：仅在「DDL 成本 > 恢复成本」可动态判定的场景启用快照（如按表数/索引数阈值），或 `initDatabaseSchema` 改为按快照旁路整体跳过（Owner: AutoTestCaseDataBaseInitializer；deps: WI-A 证明产物可更快）
-- [ ] WI-C 会话级复用探索：同一 JVM 内同签名方法直接复用同一 mem 库 + 用例级数据回滚替代每方法重建（触碰隔离语义，须先过全局单例风险评估——plan 2721 Baseline 隔离约束在案）
-- [ ] WI-D 文件复制模式（plan 2722；**parked 状态的例外主动测量试点**，为澄清「复制数据文件 vs SQL 重放」性能问题在当前 190 表 erp 规模立项，不受上方 >500 表/慢介质前置条件限制）：独立 builder 建库固化为 `<key>.mv.db`、每方法 `Files.copy` 随机副本 + 三层自动删除；替代 v1 SCRIPT/RUNSCRIPT SQL 重放。性能门禁为测量+如实披露（H2 file 首次打开 22-45ms vs mem DDL 9-27ms，不预设必然下降）
+## 若未来另立优化方向
 
-- [ ] WI-E 跨 fork 共享只读 `<key>.mv.db` 固化（plan 2722 闭审 follow-up）：冷快照时 4 个并行 surefire fork 各自重复完整 builder 建库（≈72s 墙钟）是 FILE_COPY 冷启动负收益的唯一根因；温快照实测 31.93s 与 OFF 34.5s 持平。方向 = pre-build 单 builder（测试套件启动前一次生成）+ 文件锁/原子发布供多 fork 只读共享，消除重复建库（Owner: plan 2722 Execution/Closure F2；deps: WI-D 完成）。另附 minor 后续：builder 临时目录纳入孤儿清扫（F4）、`nop.orm.init-database-schema` 门控对齐（F3）、冷/温分层对比记录（F1）。
+不要再优化 schema 建库；应先针对「每方法容器 restart / IoC bean 装载」做剖析，并在 Nop 全局单例约束下评估隔离边界，方可立项。

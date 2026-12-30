@@ -12,8 +12,6 @@ import io.nop.api.core.annotations.autotest.NopTestConfig;
 import io.nop.api.core.annotations.core.OptionalBoolean;
 import io.nop.api.core.time.CoreMetrics;
 import io.nop.autotest.core.AutoTestConfigs;
-import io.nop.autotest.core.dbsnapshot.AutoTestDbSnapshotConfigs;
-import io.nop.autotest.core.dbsnapshot.AutoTestDbSnapshotSupport;
 import io.nop.autotest.core.util.TestClock;
 import io.nop.commons.util.StringHelper;
 import io.nop.config.ConfigConstants;
@@ -38,14 +36,7 @@ public class NopTestConfigProcessor {
             setTestConfig(DaoConfigs.CFG_DATASOURCE_USERNAME, "sa");
             setTestConfig(DaoConfigs.CFG_DATASOURCE_PASSWORD, "");
             // Note：在 Linux 中 H2 默认是大写模式，在单元测试中直接配置启用大小写无关，以确保兼容性
-            String jdbcUrl = "jdbc:h2:mem:" + StringHelper.generateUUID() + ";CASE_INSENSITIVE_IDENTIFIERS=TRUE";
-            // plan 2721 D1 / plan 2722 D1：仅 SQL_REPLAY 模式走 v1 mem arm；
-            // FILE_COPY 模式不设 DB_CLOSE_DELAY、不 armForClass（后续 hook 覆写为副本 URL）。
-            if (AutoTestDbSnapshotConfigs.mode() == AutoTestDbSnapshotConfigs.Mode.SQL_REPLAY) {
-                jdbcUrl = jdbcUrl + ";" + AutoTestDbSnapshotConfigs.DB_CLOSE_DELAY;
-                AutoTestDbSnapshotSupport.armForClass(jdbcUrl);
-            }
-            setTestConfig(DaoConfigs.CFG_DATASOURCE_JDBC_URL, jdbcUrl);
+            setTestConfig(DaoConfigs.CFG_DATASOURCE_JDBC_URL, "jdbc:h2:mem:" + StringHelper.generateUUID() + ";CASE_INSENSITIVE_IDENTIFIERS=TRUE");
         }
 
         if (config.forceSaveOutput()) {

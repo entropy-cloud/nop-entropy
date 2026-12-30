@@ -16,7 +16,6 @@ import io.nop.api.core.time.CoreMetrics;
 import io.nop.core.initialize.CoreInitialization;
 import io.nop.core.resource.component.ResourceComponentManager;
 import io.nop.core.unittest.BaseTestCase;
-import io.nop.autotest.core.dbsnapshot.AutoTestDbSnapshotSupport;
 import org.junit.jupiter.api.extension.AfterAllCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
@@ -77,9 +76,6 @@ public class NopJunitExtension implements BeforeAllCallback, AfterAllCallback {
         CoreInitialization.destroy();
         CoreMetrics.registerClock(CoreMetrics.defaultClock());
         BaseTestCase.endTest();
-
-        // plan 2721：清除 DB 快照 arm 状态，防止本类 mem URL 泄漏到同一 fork 的下一测试类
-        AutoTestDbSnapshotSupport.disarm();
 
         // 恢复配置环境：本测试类通过 @NopTestProperty / setTestConfig / assignConfigValue
         // 注入的值不应泄漏到同 fork 中后续不经过本 Extension 的代码
