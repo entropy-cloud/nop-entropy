@@ -70,7 +70,17 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
-- **Phase 1 关键分流发现（2026-12-31 02:1x）**：probe（kernelAttach=false）走新代码
+- [x] **Phase 1 全路径打通（2026-12-31 02:2x）**：真因 = finalize 的整对象赋值
+      （diagnosticsRef.current = diagnostics）覆盖了 runner-spec 的 merge——且 chaos 源
+      spec-diagnostics.ts 从未带补丁（早前直接改的是 nop-entropy resources 副本，被
+      同步覆盖）。修复：traceEvidence 采集正式落入 chaos src/spec-diagnostics.ts
+      （sessionStorage 持久化 + failureRequest/unavailable 口径）。端到端实证：
+      r33-bundle-b 真实录制 run 的 results.json 含 **12 条 traceEvidence**（每请求独立
+      真实 traceId：seed a32143c8/a2fcfd0a/d645b51f...，requestId=null 如实）。
+      commits：chaos spec-diagnostics/runner-spec/spec-loader + vendored resync。
+      Phase 1 Exit Criteria 剩：无 trace 场景 unavailableReason 显式化（已实现，
+      待断言验证）+ sessionId 与录制 bundle 目录一致性抽查。
+- **Phase 1 关键分流发现（2026-12-31 02:1x）**- **Phase 1 关键分流发现（2026-12-31 02:1x）**：probe（kernelAttach=false）走新代码
   ✓；r33-b（kernelAttach.attached=true，kernel 录制会话）**不走 runner-spec/spec-diagnostics
   新代码**（R34GUARD/R34DBG 均未出现，diagnostics 仅 {sessionId}，该 sessionId 字符串
   来自页面侧 __NOP_DEBUGGER_API__——ERP FluxDebuggerPanelMount）→ kernel 附加的 spec
