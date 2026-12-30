@@ -70,6 +70,14 @@ RUN/TC 测试记录不只存顶层 traceId：每个测试记录携带按请求/�
   resources → 重建 nop-flux-test-support JAR → run-flux-test.sh 重解包生效。
 - 已做的 JAR 副本补丁（spec-diagnostics/runner-spec 的 traceEvidence 采集）保留为参考
   实现，正式落地迁到 chaos 源后以源为准。
+- **决定性证据（2026-12-31 01:3x）**：JAR 内 cli.js（5,509,132B）经 grep 实证**不含**
+  esbuildCommandAndArgs；最新 run（16:33:08Z，marker 验证父进程加载的就是解包文件）的
+  stack 仍引用 cli.js:9245 esbuildCommandAndArgs——**运行时加载的内容与 JAR/磁盘内容
+  不一致**。强怀疑：共享 worktree 上其他 agent 并行改写/重建 nop-flux-test-support
+  （git status 显示同资源树 driver.mjs/runner-spec.js/spec-diagnostics.js 有未提交改动，
+  cli.js 被多方轮换——见 git log）。下轮：git log 全量核对 cli.js 的最近提交者/时间，
+  与并行 agent 协调；或以 FLUX_TEST_SUPPORT_DIR 指向**本 plan 专属解包目录**（隔离
+  并行干扰）+ 确认 runner 正常后再落地 traceEvidence。
 - **阻塞排障进展（2026-12-31 01:2x）**：拿到的 stack（cli.js:9245 esbuildCommandAndArgs
   引用 __filename）与**当前解包的 cli.js 不符**——HEAD 版 cli.js 无内联 esbuild API、无该
   函数（grep 实证）；且该行当前内容是 undici 类。推论：存在**另一份 cli.js 副本在运行期
