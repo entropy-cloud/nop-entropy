@@ -63,6 +63,15 @@ request/response，验证响应与写入结果 allMatched；不允许仅用合�
       即回放执行 getPage 本身失败。下轮：诊断回放态 getPage 为何 data=null（auth context/
       args 还原/i18n），修通后冲 allMatched=true。教训：埋点调试必须用 assert 校验替换是否
       真正生效；多轮 replace 互相踩踏时先读文件现状再改。
+- [x] **转义生效确认（2026-12-30 17:0x，commit a286fb50ad）**：atPaths=[] 证明 expectedResponse
+      @-串全部转义，unknown-pattern 彻底消失。step 001 匹配推进到 data=null：
+      `nop.err.graphql.field-null-arg PageProvider__getPage path 不允许为空`——**根因**：
+      真实 ERP REST 录制的 step request 是原始 HTTP 形态（path/method/headers/body），
+      而 ReplayEngineAdapter.executeGraphqlOrRest 期望规范化形态（query+variables）；
+      R2.3 合成 fixture 直接给规范化形态故未暴露。**下轮**：在 adapter（或 player replayStep）
+      增加 REST 原始形态→规范化转换：operationName '/r/Op__x' 去 /r/ 前缀得操作名，body 包
+      variables={data: body}，query 构造 $data 注入（对齐 R2.3 注释的形态）；注意选择集如何
+      与录制响应（解包后 data=实体）对齐。修通后继续冲 allMatched=true。
 
 ### Phase 2 - 修复/补齐（Feature，视 Phase 1 结果）
 - [ ] 按探针结果修 replay 驱动或 recorder 侧缺口（如 fixture 快照装载、rpc-proxy 命名）。
